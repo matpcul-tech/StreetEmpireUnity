@@ -292,6 +292,7 @@ namespace StreetEmpire.EditorTools
             cycle.sun = sunLight; cycle.sky = RenderSettings.skybox; cycle.duskFog = RenderSettings.fogColor;
             cycle.dayFog = DayFog; cycle.nightFog = NightFog;
             var fillT = root.transform.Find("Character Fill"); if (fillT) cycle.fill = fillT.GetComponent<Light>();
+            var townFillT = root.transform.Find("Town Fill"); if (townFillT) cycle.townFill = townFillT.GetComponent<Light>();
             var nightFillT = root.transform.Find("Night Fill"); if (nightFillT) cycle.nightFill = nightFillT.GetComponent<Light>();
             var moonT = root.transform.Find("Moon"); if (moonT) cycle.moon = moonT.GetComponent<Light>();
             // v74: only the Sovereign Asset windows_lit materials glow (a flat color, no emission map); walls never do
@@ -903,13 +904,23 @@ namespace StreetEmpire.EditorTools
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = SkyCube("Assets/Art/Materials/SkyReflection.cubemap", 64, 1);
             RenderSettings.reflectionIntensity = 0.35f;
-            // a soft fill for people only (rendering layer 2, set on every character): from the side away from the sun,
-            // no shadows, so the player and the people on the street stand out from the road
+            // a soft fill for people and cars (rendering layer 2, set on every character and car): from the side away
+            // from the sun, no shadows, so the player and the people on the street stand out from the road. URP reads a
+            // light's layers from its UniversalAdditionalLightData, so it is set there: without it this light lit every
+            // wall and the whole ground by day, with no shadows, which flattened the town.
             var fill = new GameObject("Character Fill").AddComponent<Light>();
             fill.type = LightType.Directional; fill.color = new Color(0.86f, 0.84f, 1f); fill.intensity = 0.55f; fill.shadows = LightShadows.None;
             fill.renderingLayerMask = 2;
+            fill.GetUniversalAdditionalLightData().renderingLayers = 2u;
             fill.transform.rotation = Quaternion.LookRotation(-new Vector3(-SunDir.x, 0.55f, -SunDir.z).normalized);
             fill.transform.SetParent(root, false);
+            // the same fill for everything (all layers), which DayCycle brings in only as the sun goes down: at night
+            // the town is lit by it as before (it is the main light once the sun is off). By day it is off, so the sun
+            // and the sky alone light the walls and the ground.
+            var townFill = new GameObject("Town Fill").AddComponent<Light>();
+            townFill.type = LightType.Directional; townFill.color = fill.color; townFill.intensity = 0f; townFill.shadows = LightShadows.None;
+            townFill.transform.rotation = fill.transform.rotation;
+            townFill.transform.SetParent(root, false);
             // block pass: the night fill, for people and cars alone. URP reads a light's layers from its
             // UniversalAdditionalLightData (the fill above has none, so it lights everything); this one carries
             // layer 2 there. DayCycle brings it up with the night and aims it from the camera's side.

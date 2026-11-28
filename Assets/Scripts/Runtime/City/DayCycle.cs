@@ -50,11 +50,18 @@ namespace StreetEmpire.City
         public const float NightMoon = 0.17f, NightReflection = 0.20f;
         /// <summary>The night fill on people and cars (SceneBuilder's "Night Fill" light): its brightness at full night, and
         /// where it comes from, off the camera's heading: down from above, and round to one side.
-        /// It has to stay dimmer than the Character Fill is at night (0.30 in the keys): with the sun off URP takes the
-        /// brightest directional light as its main light, and that has to remain the Character Fill, which lights
+        /// It has to stay dimmer than the town fill is at night (0.30 in the keys): with the sun off URP takes the
+        /// brightest directional light as its main light, and that has to remain the Town Fill, which lights
         /// everything. At 0.42 this light took its place and the crosswalks, drawn as one mesh for the whole town,
         /// lost the fill and went dark.</summary>
         public Light nightFill;
+        /// <summary>The fill for everything (SceneBuilder's "Town Fill"): the Character Fill reaches people and cars only
+        /// (layer 2), and this one carries the rest of the keyed fill, in the share TownShare gives it: none while the
+        /// sun is well up (the walls and the ground are lit by the sun and the sky alone), all of it at night, when it is
+        /// the main light. The two always add up to the keyed fill, so people and cars are lit as they were.</summary>
+        public Light townFill;
+        /// <summary>The town's share of the fill for a sun elevation in degrees: 0 from 6 degrees up, 1 at 1 degree and below.</summary>
+        public static float TownShare(float elevation) => 1f - Smooth(1f, 6f, elevation);
         public const float NightFill = 0.29f, NightFillPitch = 22f, NightFillYaw = -28f;
         float lastGlow = -1, lastSky = -1;
         Color[] windowBase = new Color[0], signBase = new Color[0];
@@ -190,7 +197,9 @@ namespace StreetEmpire.City
             RenderSettings.ambientEquatorColor = Color.Lerp(a.aEq, b.aEq, t);
             RenderSettings.ambientGroundColor = Color.Lerp(a.aGround, b.aGround, t);
             RenderSettings.reflectionIntensity = L(a.refl, b.refl);
-            if (fill) fill.intensity = L(a.fill, b.fill);
+            float fillKey = L(a.fill, b.fill), townShare = TownShare(elev);
+            if (fill) fill.intensity = fillKey * (1f - townShare);
+            if (townFill) { townFill.intensity = fillKey * townShare; townFill.enabled = townFill.intensity > 0.005f; }
             if (nightFill)
             {
                 // block pass: a dim cool light on people and cars only (rendering layer 2), from over the camera's
