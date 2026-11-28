@@ -41,7 +41,7 @@ namespace StreetEmpire.Tests
                     pitch += body.HeadPitch; pitchMax = Mathf.Max(pitchMax, body.HeadPitch); pitchMin = Mathf.Min(pitchMin, body.HeadPitch); ridden += body.HeadPitchRidden; n++;
                     if (n == 40)
                     {
-                        yield return new WaitForEndOfFrame();
+                        // the bones still hold last frame's finished pose here (coroutines resume before this frame's Animator)
                         var mid = who.transform.position + Vector3.up * 1.0f;
                         cam.transform.position = mid - Vector3.forward * 4.2f + Vector3.up * 0.2f; cam.transform.LookAt(mid);
                         cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); tex.Apply(); RenderTexture.active = null;
