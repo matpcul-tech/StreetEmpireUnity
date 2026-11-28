@@ -35,6 +35,60 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(ParkedCars.IsBike("sport-bike") && ParkedCars.IsBike("dirt-bike") && ParkedCars.IsBike("cruiser")); Assert.IsFalse(ParkedCars.IsBike("sedan"));
         }
 
+        /// <summary>The rider on each of the three bikes, from the side: where he sits and whether his hands reach the bars.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheRiderSitsEveryBike()
+        {
+            Time.timeScale = 1f; MuggerOpening.AutoStart = false; JobBoard.AutoStart = false; SideHustles.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            wasFrozen = GameClock.Frozen; wasHour = GameClock.FrozenHour; clockSet = true; GameClock.Frozen = true; GameClock.FrozenHour = 14f;
+            var s = GameSession.Instance; var player = Object.FindFirstObjectByType<PlayerMotor>(); var user = player.GetComponent<VehicleUser>();
+            var hud = GameObject.Find("HUD"); if (hud) hud.SetActive(false);
+            var cam = Camera.main; BuildingCuller.On = false;
+            foreach (var mb in cam.GetComponents<MonoBehaviour>()) if (mb.GetType().Name == "CinemachineBrain") mb.enabled = false;
+            cam.fieldOfView = 40f;
+            var rt = new RenderTexture(640, 360, 24); var tex = new Texture2D(640, 360, TextureFormat.RGB24, false);
+            int seen = 0;
+            foreach (string kind in new[] { "cruiser", "dirt-bike", "sport-bike" })
+            {
+                var mark = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).FirstOrDefault(m => m.model == kind && ParkedCars.Drivable(m));
+                if (mark == null) { Debug.Log($"[BikeTests] no {kind} parked in this town"); continue; }
+                var bike = ParkedCars.Take(mark); Assert.IsNotNull(bike, kind);
+                Assert.IsTrue(s.SpawnPoint(out var at, 15f, 90f, 4f), "a clear street");
+                bike.Place(at, 0f);
+                yield return new WaitForFixedUpdate(); yield return null;
+                player.Teleport(bike.transform.position - bike.transform.right * 1.6f + Vector3.up * 0.3f, 0f);
+                yield return null; yield return null;
+                user.scriptUse = true;
+                yield return null; yield return null;
+                Assert.AreSame(bike, user.Car, "on the " + kind); Assert.IsTrue(user.Riding);
+                yield return new WaitForSeconds(0.6f);
+                Assert.Greater(user.Forward, 0.1f, "seated forward on the " + kind); Assert.Greater(user.Tuck, 5f, "leaning in on the " + kind);
+                var bt = bike.transform; Vector3 mid = bt.position + Vector3.up * 0.95f;
+                foreach (var (name, eye) in new[] { ("rider-side", mid - bt.right * 3.2f + Vector3.up * 0.15f), ("rider-quarter", mid - bt.right * 2.4f + bt.forward * 2.2f + Vector3.up * 0.5f) })
+                {
+                    cam.transform.position = eye; cam.transform.LookAt(mid);
+                    for (int f = 0; f < 3; f++) yield return null;
+                    var snap = cam.gameObject.AddComponent<LateSnap>(); snap.cam = cam; snap.rt = rt;
+                    while (!snap.done) yield return null;
+                    Object.Destroy(snap);
+                    var prev = RenderTexture.active; RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); tex.Apply(); RenderTexture.active = prev;
+                    string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(75));
+                    int parts = (b64.Length + 5999) / 6000;
+                    for (int i = 0; i < parts; i++)
+                        Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] {0}-{1} {2}/{3} {4}", name, kind, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
+                }
+                user.scriptUse = true;
+                yield return null; yield return null; yield return new WaitForSeconds(0.3f);
+                Assert.IsNull(user.Car, "off the " + kind);
+                seen++;
+            }
+            Object.Destroy(rt); Object.Destroy(tex);
+            Assert.Greater(seen, 0, "a bike to sit");
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator AParkedMotorcycleIsRiddenInTheOpen()
         {
@@ -62,7 +116,7 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(player.GetComponentsInChildren<Renderer>().All(r => r.enabled), "the rider is on show, not hidden as in a car");
             yield return new WaitForSeconds(0.6f);
             Assert.IsTrue(player.animator.GetCurrentAnimatorStateInfo(0).IsName("Riding"), "seated, hands out front");
-            Assert.Less(Vector3.Distance(player.transform.position, bike.transform.position + bike.transform.rotation * (user.bikeSeat + Vector3.forward * (user.Tuck > 0f ? user.sportForward : 0f))), 0.05f, "in the saddle");
+            Assert.Less(Vector3.Distance(player.transform.position, bike.transform.position + bike.transform.rotation * (user.bikeSeat + Vector3.forward * user.Forward)), 0.05f, "in the saddle");
             if (kind == "sport-bike")
             {
                 Assert.Greater(user.Tuck, 10f, "tucked forward over the tank on a sport bike");

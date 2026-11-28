@@ -26,6 +26,12 @@ namespace StreetEmpire.Player
         /// he sits there. The seated clip is a car driver's: upright with the arms straight out, which on the sport bike
         /// left him on the tail with his hands a forearm short of the bars (phone, build 001608c).</summary>
         public float sportTuck = 24f, sportForward = 0.28f;
+        /// <summary>The same for the cruiser and the dirt bike. On the cruiser he sat back on the rear fender, upright,
+        /// with his hands a forearm short of the bars (phone, build 4d5af48: "the rider is not leaned in with hands on
+        /// the bars"): a little lean, and the seat well forward.</summary>
+        public float cruiserTuck = 9f, cruiserForward = 0.26f, dirtTuck = 13f, dirtForward = 0.2f;
+        /// <summary>How far forward of bikeSeat he sits on the bike he is riding.</summary>
+        public float Forward { get; private set; }
         Transform tuckSpine, tuckHead; Quaternion tuckedSpine; bool tucked;
         /// <summary>The forward tip in use on the bike he is riding.</summary>
         public float Tuck { get; private set; }
@@ -55,7 +61,7 @@ namespace StreetEmpire.Player
             {
                 // in the saddle, leaning with the bike about the line its tyres stand on
                 var ct = Car.transform; var roll = Quaternion.Euler(0f, 0f, lean != null ? lean.Roll : 0f);
-                var seat = bikeSeat + Vector3.forward * (Tuck > 0f ? sportForward : 0f);
+                var seat = bikeSeat + Vector3.forward * Forward;
                 transform.SetPositionAndRotation(ct.position + ct.rotation * (roll * seat), ct.rotation * roll);
                 // the tuck bends him at the waist only: tipping the whole body hung his legs straight down past the pegs
                 if (Tuck > 0f && tuckSpine != null && !(tucked && tuckSpine.localRotation == tuckedSpine))
@@ -86,7 +92,9 @@ namespace StreetEmpire.Player
             motor.enabled = false; cc.enabled = false;
             // in a car he is out of sight; on a motorcycle he is on show, seated with his hands out on the bars
             Riding = Car.bike; lean = Riding ? Car.GetComponent<BikeLean>() : null;
-            Tuck = Riding && Car.stats != null && Car.stats.id == "sport-bike" ? sportTuck : 0f;
+            string bikeKind = Riding && Car.stats != null ? Car.stats.id : null;
+            Tuck = bikeKind == "sport-bike" ? sportTuck : bikeKind == "cruiser" ? cruiserTuck : bikeKind == "dirt-bike" ? dirtTuck : 0f;
+            Forward = bikeKind == "sport-bike" ? sportForward : bikeKind == "cruiser" ? cruiserForward : bikeKind == "dirt-bike" ? dirtForward : 0f;
             tucked = false;
             if (Tuck > 0f && tuckSpine == null && motor.animator != null && motor.animator.isHuman)
             { tuckSpine = motor.animator.GetBoneTransform(HumanBodyBones.Spine); tuckHead = motor.animator.GetBoneTransform(HumanBodyBones.Head); }
@@ -102,7 +110,7 @@ namespace StreetEmpire.Player
         {
             var car = Car; if (car == null) return;
             car.hasDriver = false; Car = null;
-            Riding = false; Tuck = 0f; lean = null; if (motor.animator != null) motor.animator.SetBool(RidingId, false);
+            Riding = false; Tuck = 0f; Forward = 0f; lean = null; if (motor.animator != null) motor.animator.SetBool(RidingId, false);
             var t = car.transform;
             Vector3 pos = t.position - t.right * exitOffset;
             if (Blocked(pos)) pos = t.position + t.right * exitOffset;
