@@ -186,5 +186,35 @@ namespace StreetEmpire.Tests
             Debug.Log($"[FixShots] {marks.Length} parked vehicles, {bad.Count} overlapping pairs");
             Assert.AreEqual(0, bad.Count, "overlapping parked vehicles: " + string.Join("; ", bad.Take(8)));
         }
+
+        /// <summary>Traffic cars spawned on the same spot never end up inside one another or inside a parked car.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator SpawnedCarsNeverInterpenetrate()
+        {
+            yield return Setup(14f);
+            var s = GameSession.Instance; var made = new System.Collections.Generic.List<JobCar>(); int tried = 0;
+            for (int i = 0; i < 25; i++)
+            {
+                if (!s.SpawnPoint(out var at, 0f, 160f, 3f)) continue;
+                for (int k = 0; k < 3; k++) { tried++; var c = JobCar.Spawn(at, 0.01f); if (c != null) made.Add(c); yield return null; }
+            }
+            yield return new WaitForFixedUpdate();
+            var bad = new System.Collections.Generic.List<string>();
+            var parked = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => m.kind == "parked car" && m.GetComponent<BoxCollider>() != null).Select(m => m.GetComponent<BoxCollider>()).ToArray();
+            var boxes = made.Where(c => c != null).Select(c => c.GetComponent<BoxCollider>()).Where(b => b != null).ToArray();
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                foreach (var o in boxes.Skip(i + 1).Concat(parked))
+                {
+                    var a = boxes[i];
+                    if ((a.transform.position - o.transform.position).sqrMagnitude > 25f * 25f) continue;
+                    if (Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, o, o.transform.position, o.transform.rotation, out _, out float depth) && depth > 0.05f)
+                        bad.Add($"{a.name} at {a.transform.position:0.0} into {o.name} at {o.transform.position:0.0} by {depth:0.00}");
+                }
+            }
+            Debug.Log($"[FixShots] {tried} spawns tried, {boxes.Length} made, {bad.Count} overlaps");
+            Assert.Greater(boxes.Length, 20, "most of the spawns were made");
+            Assert.IsEmpty(bad, "spawned cars inside others: " + string.Join("; ", bad.Take(8)));
+        }
     }
 }
