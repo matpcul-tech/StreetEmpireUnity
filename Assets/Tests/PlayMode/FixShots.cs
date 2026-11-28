@@ -49,9 +49,11 @@ namespace StreetEmpire.Tests
             foreach (var mb in cam.GetComponents<MonoBehaviour>()) if (mb.GetType().Name == "CinemachineBrain") mb.enabled = false;
             cam.farClipPlane = 800f;
             rt = new RenderTexture(W, H, 24); tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            // the first frame drawn is not lit like the rest (a car came out white): take one and throw it away
+            yield return Shoot("warm-up", cam.transform.position, cam.transform.position + cam.transform.forward, 60f, false);
         }
 
-        IEnumerator Shoot(string name, Vector3 eye, Vector3 look, float fov)
+        IEnumerator Shoot(string name, Vector3 eye, Vector3 look, float fov, bool log = true)
         {
             cam.fieldOfView = fov; cam.transform.position = eye; cam.transform.LookAt(look);
             yield return null; yield return null;
@@ -60,6 +62,7 @@ namespace StreetEmpire.Tests
             Object.Destroy(snap);
             var prev = RenderTexture.active; RenderTexture.active = rt;
             tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply(); RenderTexture.active = prev;
+            if (!log) yield break;
             string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(88));
             int parts = (b64.Length + 5999) / 6000;
             for (int i = 0; i < parts; i++)
