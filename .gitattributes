@@ -116,3 +116,8 @@ docs/sovereign-assets/vehicles-wave-c/*.jpg -filter -diff -merge binary
 Assets/Art/Textures/Buildings/*__windows_* -filter -diff -merge binary
 Assets/Art/Textures/Buildings/*__sign_lit_emission.jpg -filter -diff -merge binary
 Assets/Art/Textures/Neon/** -filter -diff -merge binary
+# the two buses with their side glass rebuilt flat (tools/flat_glass.mjs): kept in git itself, since this session cannot upload to LFS
+Assets/Art/Models/Cars/V2/school-bus.glb -filter -diff -merge binary
+Assets/Art/Models/Cars/V2/LOD1/school-bus.glb -filter -diff -merge binary
+Assets/Art/Models/Cars/V2/city-bus.glb -filter -diff -merge binary
+Assets/Art/Models/Cars/V2/LOD1/city-bus.glb -filter -diff -merge binary
