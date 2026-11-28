@@ -23,7 +23,7 @@ namespace StreetEmpire.Tests
             var camGo = new GameObject("Walk cam"); var cam = camGo.AddComponent<Camera>(); cam.enabled = false; cam.fieldOfView = 38f;
             var rt = new RenderTexture(640, 360, 24); var tex = new Texture2D(640, 360, TextureFormat.RGB24, false);
             // a clear straight on the road beside the start
-            Vector3 from = player.transform.position + new Vector3(2f, 0.3f, 3f), dir = Vector3.right;
+            Vector3 from = player.transform.position + new Vector3(2f, 0.05f, 3f), dir = Vector3.right;
             float worstUp = -99, worstDown = 99, worstBack = 99, worstFwd = -99; string upWho = "", backWho = "";
             for (int i = 0; i < life.templates.Length; i++)
             {
@@ -35,7 +35,8 @@ namespace StreetEmpire.Tests
                 float t = 0, lean = 0, leanMin = 99, leanMax = -99, pitch = 0, pitchMax = -99, pitchMin = 99, ridden = 0; int n = 0;
                 while (t < 3.2f)
                 {
-                    body.Move(dir * 1.25f, Time.deltaTime); t += Time.deltaTime; yield return null;
+                    // walking on the spot: the walk loop at its own pace, wherever the ground would let him go
+                    body.animator.SetFloat("Speed", 1.8f); body.animator.speed = 1f; t += Time.deltaTime; yield return null;
                     if (t < 1.2f) continue;
                     lean += body.Lean; leanMin = Mathf.Min(leanMin, body.Lean); leanMax = Mathf.Max(leanMax, body.Lean);
                     pitch += body.HeadPitch; pitchMax = Mathf.Max(pitchMax, body.HeadPitch); pitchMin = Mathf.Min(pitchMin, body.HeadPitch); ridden += body.HeadPitchRidden; n++;
@@ -60,8 +61,8 @@ namespace StreetEmpire.Tests
             }
             GameClock.Frozen = false;
             Debug.Log($"[WalkTests] worst: face up {worstUp:0.0} ({upWho}), face down {worstDown:0.0}, lean back {worstBack:0.0} ({backWho}), lean forward {worstFwd:0.0}");
-            Assert.Less(worstUp, 12f, $"nobody walks with the face tipped at the sky ({upWho})");
-            Assert.Greater(worstDown, -25f, "nor staring at the ground");
+            Assert.Less(worstUp, NpcBody.FaceUpMax + 4f, $"nobody walks with the face tipped at the sky ({upWho})");
+            Assert.Greater(worstDown, -NpcBody.FaceDownMax - 4f, "nor staring at the ground");
             Assert.Greater(worstBack, -6f, $"nobody walks leaning back ({backWho})");
         }
     }

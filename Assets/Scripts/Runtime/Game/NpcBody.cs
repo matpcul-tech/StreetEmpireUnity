@@ -19,9 +19,12 @@ namespace StreetEmpire.Game
         public float restLean;
         public float turnRate = 300f;
         CharacterController cc; float vy, animParam; Transform spine, neck, head; Quaternion headRest;
-        /// <summary>The head keeps the facing the clip gave it when the spine is straightened under it. Off, the
-        /// head rides the spine back and looks at the sky (phone, build 4d5af48: "the woman's head is back again").</summary>
+        /// <summary>The face is kept between these limits, degrees up from level. Straightening the spine carries the
+        /// head back with it, and how far differs by model: measured walking, most end within 7 degrees of level, the
+        /// woman in the white shirt 25 up and the woman in teal 49 up (phone, build 4d5af48: "the woman's head is back
+        /// again"). Holding the clip's own head facing instead left most of them staring at the ground, 20 degrees down.</summary>
         public static bool HoldHead = true;
+        public const float FaceUpMax = 3f, FaceDownMax = 8f;
         /// <summary>How far the face is tipped up from level, degrees (down is negative), as drawn this frame, and
         /// what it would have been had the head ridden the straightened spine.</summary>
         public float HeadPitch { get; private set; }
@@ -92,8 +95,6 @@ namespace StreetEmpire.Game
             if (spine != null && !IsDown && !(hasCorrected && spine.localRotation == corrected))
             {
                 float raw = ShotDirector.Lean(animator, transform);
-                // where the clip pointed the head and neck, before the spine turns under them
-                Quaternion headWas = head != null ? head.rotation : Quaternion.identity, neckWas = neck != null ? neck.rotation : Quaternion.identity;
                 // the average follows the stride's sway slowly (half a second), but a change of gait (a stop, a start,
                 // a turn into a run) moves the lean by more than the sway ever does, and then it catches up at once:
                 // following that slowly left him hunched 16 degrees for the first half second of every walk
@@ -112,11 +113,13 @@ namespace StreetEmpire.Game
                 if (head != null)
                 {
                     HeadPitchRidden = Pitch();
-                    if (HoldHead)
+                    float over = HeadPitchRidden > FaceUpMax ? HeadPitchRidden - FaceUpMax : HeadPitchRidden < -FaceDownMax ? HeadPitchRidden + FaceDownMax : 0f;
+                    if (HoldHead && over != 0f)
                     {
-                        // the neck goes half way back, the head the rest: the face looks where the clip had it looking
-                        if (neck != null) neck.rotation = Quaternion.Slerp(neck.rotation, neckWas, 0.5f);
-                        head.rotation = headWas;
+                        // the neck takes a third of it and the head the rest, so the bend is shared and not a hinge at
+                        // the skull. A step toward a limit that stops there: a frame the Animator skipped cannot add up.
+                        if (neck != null) neck.rotation = Quaternion.AngleAxis(over * 0.35f, transform.right) * neck.rotation;
+                        head.rotation = Quaternion.AngleAxis(Pitch() - (over > 0f ? FaceUpMax : -FaceDownMax), transform.right) * head.rotation;
                     }
                 }
                 corrected = spine.localRotation; hasCorrected = true;
