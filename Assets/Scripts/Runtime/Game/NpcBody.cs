@@ -18,7 +18,17 @@ namespace StreetEmpire.Game
         /// posed lean every frame instead.</summary>
         public float restLean;
         public float turnRate = 300f;
-        CharacterController cc; float vy, animParam; Transform spine;
+        CharacterController cc; float vy, animParam; Transform spine, neck, head; Quaternion headRest;
+        /// <summary>The face is kept between these limits, degrees up from level. Straightening the spine carries the
+        /// head back with it, and how far differs by model: measured walking, most end within 7 degrees of level, the
+        /// woman in the white shirt 25 up and the woman in teal 49 up (phone, build 4d5af48: "the woman's head is back
+        /// again"). Holding the clip's own head facing instead left most of them staring at the ground, 20 degrees down.</summary>
+        public static bool HoldHead = true;
+        public const float FaceUpMax = 3f, FaceDownMax = 8f;
+        /// <summary>How far the face is tipped up from level, degrees (down is negative), as drawn this frame, and
+        /// what it would have been had the head ridden the straightened spine.</summary>
+        public float HeadPitch { get; private set; }
+        public float HeadPitchRidden { get; private set; }
         static readonly int SpeedId = Animator.StringToHash("Speed"), GroundedId = Animator.StringToHash("Grounded");
         public CharacterController Controller => cc != null ? cc : cc = GetComponent<CharacterController>();
         public float Speed { get; private set; }
@@ -28,7 +38,12 @@ namespace StreetEmpire.Game
 
         void Awake()
         {
-            if (animator != null && animator.isHuman) spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            if (animator != null && animator.isHuman)
+            {
+                spine = animator.GetBoneTransform(HumanBodyBones.Spine); neck = animator.GetBoneTransform(HumanBodyBones.Neck); head = animator.GetBoneTransform(HumanBodyBones.Head);
+                // the rest pose looks straight ahead: the head's facing is read against it
+                if (head != null) headRest = Quaternion.Inverse(transform.rotation) * head.rotation;
+            }
         }
 
         public void Move(Vector3 planarVelocity, float dt)
@@ -65,6 +80,10 @@ namespace StreetEmpire.Game
         /// <summary>Average forward lean the upper body is brought to (degrees). The UAL walk itself carries
         /// about 12 degrees of torso tilt on top of the rig's rest lean; the stride's own sway is kept.</summary>
         public float uprightLean = 3f;
+        /// <summary>The lean a walk is brought to instead. Held as upright as a man standing, the walkers looked to be
+        /// leaning back against their own stride, the legs reaching out ahead of a bolt upright body (phone, build
+        /// 4d5af48: "pedestrians still with the weird walk"). A real walk carries the chest a little ahead of the hips.</summary>
+        public float walkLean = 7f;
         /// <summary>A lean this far from the running average is a change of gait, not the stride's sway (degrees).</summary>
         public const float GaitGap = 6f;
         Quaternion corrected; bool hasCorrected, hasAvg; float avgLean;
@@ -85,7 +104,8 @@ namespace StreetEmpire.Game
                 // following that slowly left him hunched 16 degrees for the first half second of every walk
                 float gap = Mathf.Abs(raw - avgLean);
                 avgLean = hasAvg ? Mathf.Lerp(avgLean, raw, 1f - Mathf.Exp(-Time.deltaTime / (gap > GaitGap ? 0.06f : 0.5f))) : raw; hasAvg = true;
-                float turn = Mathf.Clamp(avgLean - uprightLean, -5f, 35f);
+                float gait = animator != null ? Mathf.Clamp01(animator.GetFloat(SpeedId) / 1.8f) : 0f;
+                float turn = Mathf.Clamp(avgLean - Mathf.Lerp(uprightLean, walkLean, gait), -5f, 35f);
                 spine.rotation = Quaternion.AngleAxis(-turn, transform.right) * spine.rotation;
                 // the hips to spine segment does not turn with the spine, so the lean drops by less than the
                 // turn; measure how much it did drop and turn the rest of the way
@@ -95,9 +115,28 @@ namespace StreetEmpire.Game
                     if (r > 0.3f && r < 1f)
                         spine.rotation = Quaternion.AngleAxis(-Mathf.Min(turn * (1f / r - 1f), 20f), transform.right) * spine.rotation;
                 }
+                if (head != null)
+                {
+                    HeadPitchRidden = Pitch();
+                    float over = HeadPitchRidden > FaceUpMax ? HeadPitchRidden - FaceUpMax : HeadPitchRidden < -FaceDownMax ? HeadPitchRidden + FaceDownMax : 0f;
+                    if (HoldHead && over != 0f)
+                    {
+                        // the neck takes a third of it and the head the rest, so the bend is shared and not a hinge at
+                        // the skull. A step toward a limit that stops there: a frame the Animator skipped cannot add up.
+                        if (neck != null) neck.rotation = Quaternion.AngleAxis(over * 0.35f, transform.right) * neck.rotation;
+                        head.rotation = Quaternion.AngleAxis(Pitch() - (over > 0f ? FaceUpMax : -FaceDownMax), transform.right) * head.rotation;
+                    }
+                }
                 corrected = spine.localRotation; hasCorrected = true;
             }
             Lean = ShotDirector.Lean(animator, transform);
+            if (head != null) HeadPitch = Pitch();
+        }
+
+        float Pitch()
+        {
+            var f = (Quaternion.Inverse(transform.rotation) * head.rotation * Quaternion.Inverse(headRest)) * Vector3.forward;
+            return Mathf.Atan2(f.y, new Vector2(f.x, f.z).magnitude) * Mathf.Rad2Deg;
         }
 
         public void Face(Vector3 at)
