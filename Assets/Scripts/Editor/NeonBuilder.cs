@@ -4,6 +4,7 @@
 // day and full from dusk (NeonGlow), and throws a spill of its own color on the sidewalk through the storefront
 // lights (DayCycle lights the nearest few).
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -115,7 +116,11 @@ namespace StreetEmpire.EditorTools
         {
             // 3 m back from the front-most point: an awning or a step can stand well out from the wall, and a band that
             // caught only that seated the sign at awning height behind the store's own board
-            float y = float.NegativeInfinity, z0 = b.max.z - 3f, x1 = w * 0.5f;
+            // and the height most of the width reaches, not the single highest point: two vent stacks near the front of
+            // the laundromat lifted its sign a metre clear of the wall, legs and all (phone, build 4d5af48: "the sign is
+            // floating"). The width is cut into columns, each keeps its own highest point, and the height four in five of them stay under decides.
+            const int Cols = 24; var top = new float[Cols]; for (int i = 0; i < Cols; i++) top[i] = float.NegativeInfinity;
+            float z0 = b.max.z - 3f, x1 = w * 0.5f;
             foreach (var f in inst.GetComponentsInChildren<MeshFilter>())
             {
                 var mesh = f.sharedMesh; if (mesh == null) continue;
@@ -123,10 +128,12 @@ namespace StreetEmpire.EditorTools
                 foreach (var v in mesh.vertices)
                 {
                     var p = xf.TransformPoint(v);
-                    if (p.z >= z0 && p.x >= -x1 && p.x <= x1) y = Mathf.Max(y, p.y);
+                    if (p.z < z0 || p.x < -x1 || p.x > x1) continue;
+                    int i = Mathf.Clamp((int)((p.x + x1) / w * Cols), 0, Cols - 1); top[i] = Mathf.Max(top[i], p.y);
                 }
             }
-            return float.IsNegativeInfinity(y) ? b.max.y : y;
+            var have = top.Where(t => !float.IsNegativeInfinity(t)).OrderBy(t => t).ToArray();
+            return have.Length == 0 ? b.max.y : have[Mathf.Min(have.Length - 1, (int)(have.Length * 0.8f))];
         }
 
         static Material neonFrameMat;
