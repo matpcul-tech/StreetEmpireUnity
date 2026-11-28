@@ -1,0 +1,76 @@
+// Where each car's lamps are on its mesh. The glows used to be set from the body box (a third of its width in from
+// each side, on its front plane), which on a rounded nose left them out in the air ahead of the car and beside the
+// fenders (phone, build 4d5af48). These were read from the front views of each car's own mesh and a ray from ahead
+// to the nose surface at that spot: x is the distance of each lamp from the centre line, y its height, z the nose
+// (or tail) surface there. Tail lamps sit at the same x. Cars not in the table keep the old box rule.
+// Motorcycle lamps are listed apart: one headlamp on the centre line and one tail lamp.
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace StreetEmpire.Vehicles
+{
+    public static class CarLampSpots
+    {
+        public readonly struct Spot
+        {
+            public readonly float x, headY, headZ, tailY, tailZ;
+            public Spot(float x, float headY, float headZ, float tailY, float tailZ) { this.x = x; this.headY = headY; this.headZ = headZ; this.tailY = tailY; this.tailZ = tailZ; }
+        }
+
+        static readonly Dictionary<string, Spot> Cars = new()
+        {
+            ["sedan-clean"] = new Spot(0.65f, 0.55f, 2.28f, 0.51f, -2.34f),
+            ["sedan"] = new Spot(0.79f, 0.69f, 2.29f, 0.65f, -2.33f),
+            ["police"] = new Spot(0.69f, 0.69f, 2.36f, 0.65f, -2.44f),
+            ["coupe"] = new Spot(0.50f, 0.52f, 2.20f, 0.50f, -2.23f),
+            ["lowrider"] = new Spot(0.72f, 0.61f, 2.58f, 0.57f, -2.61f),
+            ["pickup"] = new Spot(0.73f, 0.88f, 2.51f, 0.84f, -2.54f),
+            ["suv"] = new Spot(0.72f, 0.82f, 2.26f, 0.78f, -2.31f),
+            ["taxi"] = new Spot(0.66f, 0.76f, 2.42f, 0.72f, -2.47f),
+            ["van"] = new Spot(0.74f, 1.00f, 2.45f, 0.96f, -2.47f),
+            ["hatchback"] = new Spot(0.60f, 0.62f, 1.91f, 0.58f, -1.97f),
+            ["minivan"] = new Spot(0.57f, 0.74f, 2.24f, 0.70f, -2.29f),
+            ["luxury-sedan"] = new Spot(0.58f, 0.64f, 2.43f, 0.60f, -2.55f),
+            ["limo"] = new Spot(0.80f, 1.03f, 4.41f, 0.99f, -4.53f),
+            ["tow-truck"] = new Spot(0.96f, 1.04f, 4.26f, 0.70f, -4.34f),
+            ["ambulance"] = new Spot(0.76f, 0.94f, 3.19f, 0.90f, -3.15f),
+            ["ice-cream-truck"] = new Spot(0.84f, 0.91f, 3.23f, 0.87f, -3.25f),
+            ["armored-truck"] = new Spot(0.92f, 1.05f, 3.11f, 1.01f, -3.30f),
+            ["swat-van"] = new Spot(0.88f, 1.05f, 3.10f, 1.01f, -3.31f),
+            ["school-bus"] = new Spot(0.72f, 1.08f, 5.73f, 1.04f, -5.90f),
+            ["city-bus"] = new Spot(0.85f, 0.94f, 5.98f, 0.90f, -6.07f),
+            ["fire-engine"] = new Spot(1.10f, 1.22f, 4.81f, 0.70f, -4.94f),
+            ["garbage-truck"] = new Spot(0.76f, 1.12f, 4.85f, 1.08f, -4.84f),
+            ["dump-truck"] = new Spot(1.14f, 1.15f, 4.16f, 0.70f, -4.24f),
+            ["semi-tractor"] = new Spot(0.88f, 0.94f, 3.09f, 0.70f, -3.19f),
+        };
+
+        /// <summary>Headlamp and tail lamp on a bike, bike space: the lamp on the centre line at this height and depth.</summary>
+        static readonly Dictionary<string, Spot> Bikes = new()
+        {
+            ["cruiser"] = new Spot(0f, 0.95f, 0.74f, 0.72f, -0.98f),
+            ["dirt-bike"] = new Spot(0f, 1.00f, 0.47f, 0.92f, -0.68f),
+            ["sport-bike"] = new Spot(0f, 0.90f, 0.78f, 0.95f, -0.95f),
+        };
+
+        public static bool TryGetCar(string kind, out Spot s) => kind != null && Cars.TryGetValue(kind, out s);
+        public static bool TryGetBike(string kind, out Spot s) => kind != null && Bikes.TryGetValue(kind, out s);
+        public static IEnumerable<string> CarKinds => Cars.Keys;
+
+        /// <summary>The kind a car body was built from, read from its drawn mesh ("car-sedan" or "car-sedan-lod1"), or null.</summary>
+        public static string KindOf(Transform car)
+        {
+            if (car == null) return null;
+            var model = car.Find("Model"); var mf = model != null ? model.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null) return null;
+            string n = mf.sharedMesh.name;
+            if (!n.StartsWith("car-")) return null;
+            n = n.Substring(4); if (n.EndsWith("-lod1")) n = n.Substring(0, n.Length - 5);
+            return n;
+        }
+
+        /// <summary>The glow size for a car of this length: a lamp on a long truck is bigger than on a hatchback.</summary>
+        public static float HeadSize(float length) => length > 5.6f ? 0.5f : 0.42f;
+        public static float TailSize(float length) => length > 5.6f ? 0.38f : 0.3f;
+    }
+}

@@ -116,6 +116,7 @@ namespace StreetEmpire.EditorTools
             // 3 m back from the front-most point: an awning or a step can stand well out from the wall, and a band that
             // caught only that seated the sign at awning height behind the store's own board
             float y = float.NegativeInfinity, z0 = b.max.z - 3f, x1 = w * 0.5f;
+            var cells = new Dictionary<(int, int), float>();
             foreach (var f in inst.GetComponentsInChildren<MeshFilter>())
             {
                 var mesh = f.sharedMesh; if (mesh == null) continue;
@@ -123,10 +124,22 @@ namespace StreetEmpire.EditorTools
                 foreach (var v in mesh.vertices)
                 {
                     var p = xf.TransformPoint(v);
-                    if (p.z >= z0 && p.x >= -x1 && p.x <= x1) y = Mathf.Max(y, p.y);
+                    if (p.z < z0 || p.x < -x1 || p.x > x1) continue;
+                    y = Mathf.Max(y, p.y);
+                    var key = ((int)Mathf.Floor(p.x / 0.3f), (int)Mathf.Floor(p.z / 0.3f));
+                    cells[key] = cells.TryGetValue(key, out float have) ? Mathf.Max(have, p.y) : p.y;
                 }
             }
-            return float.IsNegativeInfinity(y) ? b.max.y : y;
+            if (float.IsNegativeInfinity(y)) return b.max.y;
+            // a rooftop box or vent that stands well above the roof is not the roof: measured from the laundromat's, the
+            // sign stood 1.7 m up in the air (phone, build v76o). Where the highest point is more than half a metre over
+            // what the tops of 80 percent of the 0.3 m cells in the band reach, the roof is taken as that.
+            var tops = new List<float>();
+            foreach (var kv in cells) if (kv.Value >= b.min.y + b.size.y * 0.5f) tops.Add(kv.Value);
+            if (tops.Count < 6) return y;
+            tops.Sort();
+            float roof = tops[(int)(0.8f * (tops.Count - 1))];
+            return y - roof > 0.5f ? roof : y;
         }
 
         static Material neonFrameMat;

@@ -62,7 +62,14 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(player.GetComponentsInChildren<Renderer>().All(r => r.enabled), "the rider is on show, not hidden as in a car");
             yield return new WaitForSeconds(0.6f);
             Assert.IsTrue(player.animator.GetCurrentAnimatorStateInfo(0).IsName("Riding"), "seated, hands out front");
-            Assert.Less(Vector3.Distance(player.transform.position, bike.transform.position + bike.transform.rotation * (user.bikeSeat + Vector3.forward * (user.Tuck > 0f ? user.sportForward : 0f))), 0.05f, "in the saddle");
+            {
+                // his hips are on this bike's seat, and the lean never runs him off it
+                var hipBone = player.animator.GetBoneTransform(HumanBodyBones.Hips);
+                Assert.Less(Vector3.Distance(hipBone.position, bike.transform.TransformPoint(user.Fit.hips) + bike.transform.forward * user.Forward), 0.12f, "in the saddle");
+                Assert.Less(user.HandOffGrip(true), 0.1f, "left hand on its grip"); Assert.Less(user.HandOffGrip(false), 0.1f, "right hand on its grip");
+                Assert.Less(user.FootOffPeg(true), 0.12f, "left foot on its peg"); Assert.Less(user.FootOffPeg(false), 0.12f, "right foot on its peg");
+                Assert.Greater(user.Tuck, 5f, "leaning forward into the bike");
+            }
             if (kind == "sport-bike")
             {
                 Assert.Greater(user.Tuck, 10f, "tucked forward over the tank on a sport bike");
