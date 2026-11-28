@@ -5,12 +5,13 @@
 // a sheet and hard at a real corner. (Relaxing the mesh instead, rim held, did not work: the glass is in too many
 // loose pieces, and points wandered a metre.)
 // Only the glass positions and normals change: every other byte of the model stays as it was.
-// usage: node flat_glass.mjs in.glb out.glb [axis across the vehicle: 0 x, 1 y, 2 z]
+// usage: node flat_glass.mjs in.glb out.glb [axis across the vehicle: 0 x, 1 y, 2 z] [pane width, m: posts, rail, sill, header] [body colour map: clean stripes]
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
-const [src, dst, stepsArg, paneArg] = process.argv.slice(2);
-const PANE = parseFloat(paneArg || "0"), POST = 0.075, RAIL = 0.035;   // pane width in metres: 0 for no posts
+const [src, dst, stepsArg, paneArg, mapArg] = process.argv.slice(2);
+const DARK = 70;   // a point of the colour map this dark or darker (0 to 255) is stripe, not paint
+const PANE = parseFloat(paneArg || "0"), POST = 0.075, RAIL = 0.035, SILL = 0.2, HEADER = 0.12;   // pane width in metres: 0 for no posts
 const SIDE = parseInt(stepsArg || "0", 10), UP = 1, LONG = SIDE === 0 ? 2 : 0, MIN_AREA = 2.0, CREASE = Math.cos(35 * Math.PI / 180);
 await MeshoptDecoder.ready; await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
@@ -157,6 +158,24 @@ for (const mesh of doc.getRoot().listMeshes()) {
           // the rail: one strip the length of the band, at the height most of its columns are centred on
           const mids = cols.slice(a, b + 1).filter((c) => c).map((c) => (c[0] + c[1]) / 2).sort((x, y) => x - y), vm = v0 + mids[mids.length >> 1] * CELL;
           flat(u0 + (a + 1) * CELL, u0 + (b - 1) * CELL, vm - RAIL / 2, vm + RAIL / 2);
+          // a sill and a header in the same paint. The opening the glass shows through is the torn edge of the body's
+          // own skin, so the foot of the windows ran up and down by a hand's width (phone, build 9d42858). A board
+          // along the foot with a straight top, and one along the head with a straight bottom, give the row a true
+          // line. Where the band steps (the door end) each stretch gets its own.
+          const pct = (list, q) => { const o = [...list].sort((x, y) => x - y); return o[Math.min(o.length - 1, Math.max(0, Math.floor(o.length * q)))]; };
+          const win = Math.round(0.6 / CELL), level = (k, i) => { const l = []; for (let j = Math.max(a, i - win); j <= Math.min(b, i + win); j++) if (cols[j]) l.push(cols[j][k]); return l.length ? pct(l, 0.5) : null; };
+          let seg = a;
+          for (let i = a + 1; i <= b + 1; i++) {
+            const la = i <= b ? level(0, i) : null, lb = level(0, i - 1), ta = i <= b ? level(1, i) : null, tb = level(1, i - 1);
+            const brk = i > b || la === null || lb === null || Math.abs(la - lb) * CELL > 0.05 || Math.abs(ta - tb) * CELL > 0.05;
+            if (!brk) continue;
+            const part = cols.slice(seg, i).filter((c) => c);
+            if (part.length * CELL > 0.4) {
+              const foot = v0 + (pct(part.map((c) => c[0]), 0.93) + 1) * CELL, head = v0 + (pct(part.map((c) => c[1]), 0.07) - 1) * CELL;
+              if (head - foot > 0.3) { flat(u0 + seg * CELL, u0 + i * CELL, foot - SILL, foot); flat(u0 + seg * CELL, u0 + i * CELL, head, head + HEADER); }
+            }
+            seg = i;
+          }
         }
       }
       for (const t of gone) dropped.add(t[3]);
@@ -194,28 +213,101 @@ for (const mesh of doc.getRoot().listMeshes()) {
     report.push(`${mesh.getName()}: ${n} corners, ${wn} points, ${sheets} sides rebuilt flat (crumple was ${before.toFixed(1)} deg between neighbours), ${dropped.size} old triangles out, ${added.idx.length / 3} new in`);
   }
 }
-// the posts join the body's paint, coloured from the middle of its largest flat side panel
-if (posts.idx.length) {
-  let paint = null; for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) if (prim.getMaterial() && prim.getMaterial().getName() === "paint") paint = prim;
-  if (!paint) throw new Error("no paint to make the posts from");
-  const pa = paint.getAttribute("POSITION"), ua = paint.getAttribute("TEXCOORD_0"), ia = paint.getIndices().getArray();
-  let best = 0, uv = [0.5, 0.5];
-  for (let t = 0; t < ia.length; t += 3) {
+// The black stripes down each side are painted in the body's colour map, on skin that is creased, so they come out
+// with ragged edges, breaks and a wander (phone, build 9d42858). The map is read back through the side triangles
+// onto a 2 cm grid; a stripe is a band of rows that is dark along a good part of the bus. A clean strip is laid
+// over each, a few millimetres proud: straight edges, the band's own height, and only along the stretches where
+// the old stripe ran (so none crosses a wheel arch). It takes its black from the darkest point found in the band.
+const stripes = { pos: [], nrm: [], idx: [] };
+let darkUv = null, darkest = 255;
+let map = null;
+if (mapArg) { const sharp = (await import("sharp")).default; const { data, info } = await sharp(mapArg).removeAlpha().raw().toBuffer({ resolveWithObject: true }); map = { data, w: info.width, h: info.height }; }
+const lum = (u, v) => { const x = Math.min(map.w - 1, Math.max(0, Math.floor((u - Math.floor(u)) * map.w))), y = Math.min(map.h - 1, Math.max(0, Math.floor((v - Math.floor(v)) * map.h))), o = (y * map.w + x) * 3; return 0.3 * map.data[o] + 0.59 * map.data[o + 1] + 0.11 * map.data[o + 2]; };
+if (map) for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {
+  if (!prim.getMaterial() || prim.getMaterial().getName() !== "paint") continue;
+  const pa = prim.getAttribute("POSITION"), ta = prim.getAttribute("TEXCOORD_0"), ia = prim.getIndices().getArray(), UP = 1, LONG = SIDE === 0 ? 2 : 0, CELL = 0.02;
+  const P = (i) => pa.getElement(i, [0, 0, 0]).concat(ta.getElement(i, [0, 0]));
+  let lo = 1e9, hi = -1e9; for (let i = 0; i < pa.getCount(); i++) { const x = P(i)[SIDE]; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+  const mid = (lo + hi) / 2;
+  for (const sign of [1, -1]) {
+    const T = [];
+    for (let t = 0; t < ia.length; t += 3) {
+      const A = P(ia[t]), B = P(ia[t+1]), C = P(ia[t+2]);
+      const e1 = B.map((x, k) => x - A[k]), e2 = C.map((x, k) => x - A[k]);
+      const f = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]], l = Math.hypot(...f) || 1;
+      if (f[SIDE] / l * sign > 0.8 && (A[SIDE] - mid) * sign > 0) T.push([A, B, C, l / 2]);
+    }
+    if (T.reduce((x, t) => x + t[3], 0) < 2) continue;
+    // the side panel there: across = a + b * height, least squares over the triangles' corners
+    let sw = 0, sv = 0, svv = 0, sx = 0, svx = 0;
+    for (const t of T) for (const q of t.slice(0, 3)) { sw += t[3]; sv += t[3]*q[UP]; svv += t[3]*q[UP]*q[UP]; sx += t[3]*q[SIDE]; svx += t[3]*q[UP]*q[SIDE]; }
+    const den = sw*svv - sv*sv, pb = Math.abs(den) > 1e-9 ? (sw*svx - sv*sx) / den : 0, pa0 = (sx - pb*sv) / sw;
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const t of T) for (const q of t.slice(0, 3)) { u0 = Math.min(u0, q[LONG]); u1 = Math.max(u1, q[LONG]); v0 = Math.min(v0, q[UP]); v1 = Math.max(v1, q[UP]); }
+    const nu = Math.ceil((u1 - u0) / CELL) + 1, nv = Math.ceil((v1 - v0) / CELL) + 1, grid = new Uint8Array(nu * nv);
+    for (const [A, B, C] of T) {
+      const ax = A[LONG], ay = A[UP], bx = B[LONG], by = B[UP], cx = C[LONG], cy = C[UP], d = (bx-ax)*(cy-ay) - (cx-ax)*(by-ay); if (Math.abs(d) < 1e-10) continue;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - u0) / CELL)), i1 = Math.min(nu - 1, Math.floor((Math.max(ax, bx, cx) - u0) / CELL)), j0 = Math.max(0, Math.floor((Math.min(ay, by, cy) - v0) / CELL)), j1 = Math.min(nv - 1, Math.floor((Math.max(ay, by, cy) - v0) / CELL));
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const px = u0 + (i + 0.5) * CELL, py = v0 + (j + 0.5) * CELL, w1 = ((bx-px)*(cy-py) - (cx-px)*(by-py)) / d, w2 = ((cx-px)*(ay-py) - (ax-px)*(cy-py)) / d;
+        const w3 = 1 - w1 - w2; if (w1 < -0.05 || w2 < -0.05 || w3 < -0.05) continue;
+        const tu = w1 * A[3] + w2 * B[3] + w3 * C[3], tv = w1 * A[4] + w2 * B[4] + w3 * C[4], L = lum(tu, tv);
+        if (L < DARK) { grid[i * nv + j] = 1; if (L < darkest) { darkest = L; darkUv = [tu, tv]; } }
+      }
+    }
+    // rows the marking fills along a good part of the bus are a stripe; neighbouring rows make one band
+    const rows = Array.from({ length: nv }, (_, j) => { let c = 0; for (let i = 0; i < nu; i++) c += grid[i * nv + j]; return c; });
+    const need = Math.max(...rows) * 0.35, bands = []; let s0 = -1;
+    for (let j = 0; j <= nv; j++) { const on = j < nv && rows[j] >= need; if (on && s0 < 0) s0 = j; if (!on && s0 >= 0) { bands.push([s0, j]); s0 = -1; } }
+    for (const [ja, jb] of bands) {
+      if ((jb - ja) * CELL > 0.3 || (jb - ja) < 2) continue;      // a dark panel, not a stripe; or a hair
+      const on = Array.from({ length: nu }, (_, i) => { let c = 0; for (let j = Math.max(0, ja - 2); j < Math.min(nv, jb + 2); j++) c += grid[i * nv + j]; return c >= (jb - ja) * 0.4; });
+      for (let pass = 0; pass < 8; pass++) for (let i = 1; i < nu - 1; i++) if (!on[i] && on[i - 1] && on.slice(i + 1, i + 9).some((x) => x)) on[i] = true;   // close breaks up to 16 cm
+      let r0 = -1;
+      for (let i = 0; i <= nu; i++) {
+        const o = i < nu && on[i]; if (o && r0 < 0) r0 = i;
+        if (!o && r0 >= 0) {
+          if ((i - r0) * CELL > 0.6) {
+            const ua = u0 + r0 * CELL, ub = u0 + i * CELL, va = v0 + ja * CELL - 0.008, vb = v0 + jb * CELL + 0.008;
+            const at = (uu, vv) => { const q = [0, 0, 0]; q[LONG] = uu; q[UP] = vv; q[SIDE] = pa0 + pb * vv + sign * 0.007; return q; };
+            const nrm = [0, 0, 0]; nrm[SIDE] = sign; nrm[UP] = -pb * sign; const nl = Math.hypot(...nrm); nrm.forEach((x, k) => nrm[k] = x / nl);
+            const quad = [at(ua, va), at(ub, va), at(ub, vb), at(ua, vb)];
+            const e1 = quad[1].map((x, k) => x - quad[0][k]), e2 = quad[2].map((x, k) => x - quad[0][k]);
+            const fx = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];
+            const order = fx[0]*nrm[0] + fx[1]*nrm[1] + fx[2]*nrm[2] > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+            const base = stripes.pos.length / 3; for (const q of quad) { stripes.pos.push(...q); stripes.nrm.push(...nrm); } for (const k of order) stripes.idx.push(base + k);
+          }
+          r0 = -1;
+        }
+      }
+    }
+  }
+}
+// new flat pieces join a material already on the body, coloured from the middle of that material's largest side-facing triangle
+const join = (name, extraSet, what, fixedUv) => {
+  if (!extraSet.idx.length) return;
+  let target = null; for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) if (prim.getMaterial() && prim.getMaterial().getName() === name) target = prim;
+  if (!target) throw new Error("no " + name + " on the body");
+  const pa = target.getAttribute("POSITION"), ua = target.getAttribute("TEXCOORD_0"), ia = target.getIndices().getArray();
+  let best = 0, uv = fixedUv || [0.5, 0.5];
+  if (!fixedUv) for (let t = 0; t < ia.length; t += 3) {
     const A = pa.getElement(ia[t], [0,0,0]), B = pa.getElement(ia[t+1], [0,0,0]), C = pa.getElement(ia[t+2], [0,0,0]);
     const e1 = B.map((x, k) => x - A[k]), e2 = C.map((x, k) => x - A[k]);
     const f = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]], l = Math.hypot(...f);
-    if (l > best && Math.abs(f[SIDE]) / l > 0.95) { best = l; const a = ua.getElement(ia[t], [0,0]), b = ua.getElement(ia[t+1], [0,0]), c = ua.getElement(ia[t+2], [0,0]); uv = [(a[0]+b[0]+c[0]) / 3, (a[1]+b[1]+c[1]) / 3]; }
+    if (l > best && Math.abs(f[SIDE]) / l > 0.9) { best = l; const a = ua.getElement(ia[t], [0,0]), b = ua.getElement(ia[t+1], [0,0]), c = ua.getElement(ia[t+2], [0,0]); uv = [(a[0]+b[0]+c[0]) / 3, (a[1]+b[1]+c[1]) / 3]; }
   }
-  const n0 = pa.getCount(), extra = posts.pos.length / 3, total = n0 + extra;
-  for (const sem of paint.listSemantics()) {
-    const acc = paint.getAttribute(sem), size = acc.getElementSize(), b = new Float32Array(total * size); b.set(acc.getArray());
-    if (sem === "POSITION") b.set(posts.pos, n0 * size); else if (sem === "NORMAL") b.set(posts.nrm, n0 * size);
+  const n0 = pa.getCount(), extra = extraSet.pos.length / 3, total = n0 + extra;
+  for (const sem of target.listSemantics()) {
+    const acc = target.getAttribute(sem), size = acc.getElementSize(), b = new Float32Array(total * size); b.set(acc.getArray());
+    if (sem === "POSITION") b.set(extraSet.pos, n0 * size); else if (sem === "NORMAL") b.set(extraSet.nrm, n0 * size);
     else if (sem === "TEXCOORD_0") for (let k = 0; k < extra; k++) { b[(n0 + k) * 2] = uv[0]; b[(n0 + k) * 2 + 1] = uv[1]; }
     acc.setArray(b);
   }
-  const all = Array.from(ia).concat(posts.idx.map((x) => x + n0));
-  paint.getIndices().setArray(total > 65535 ? Uint32Array.from(all) : Uint16Array.from(all));
-  report.push(`${posts.idx.length / 6} posts and rails in the paint`);
-}
+  const all = Array.from(ia).concat(extraSet.idx.map((x) => x + n0));
+  target.getIndices().setArray(total > 65535 ? Uint32Array.from(all) : Uint16Array.from(all));
+  report.push(`${extraSet.idx.length / 6} ${what}`);
+};
+join("paint", posts, "posts, rails, sills and headers in the paint");
+join("paint", stripes, "clean stripes over the painted ones", darkUv);
 await io.write(dst, doc);
 console.log(src.split("/").pop() + " | " + (report.join(" | ") || "no glass mesh"));
