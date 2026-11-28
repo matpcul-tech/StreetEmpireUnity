@@ -102,12 +102,46 @@ namespace StreetEmpire.EditorTools
                 if (r.name.Contains("MainSign")) roof = Mathf.Max(roof, r.bounds.max.y);
             float wall = BandFrontZ(inst, 0f, roof - 0.4f, w, 0.8f); if (float.IsNegativeInfinity(wall)) wall = b.max.z;
             const float lift = 0.4f;
+            // the legs go down to what is under them: the highest surface at each leg's spot, up to 0.8 m over the roofline
+            // (a parapet or the board the sign stands behind), and down to the roof itself where the band's highest point was a
+            // vent or a stair box off to the side. Measured on the built stores, the car wash legs hung 0.3 m up in the air
+            // and the liquor store's stood 0.6 m inside its parapet.
+            float under = LegSurfaceY(holder, new[] { -w * 0.36f, w * 0.36f }, wall - 0.3f - 0.12f, roof + 0.8f);
+            if (!float.IsNegativeInfinity(under)) roof = under;
             Debug.Log($"[SceneBuilder] roof sign {(Wide)cell} on {inst.name}: wall top {roof:F2} m, building top {b.max.y:F2} m, wall front {wall:F2}, lot front {b.max.z:F2}");
             var at = new Vector3(0f, roof + lift + h * 0.5f, wall - 0.3f);
             NeonQuad(holder, cell, false, at, w, h, true);
             // a frame to stand on: two legs down to the roof behind the backing panel
             for (int side = -1; side <= 1; side += 2)
                 NeonBar(holder, "Sign Frame leg", new Vector3(side * w * 0.36f, roof + (lift + h * 0.5f) * 0.5f - 0.1f, at.z - 0.12f), new Vector3(0.09f, lift + h * 0.5f + 0.2f, 0.09f));
+        }
+
+        /// <summary>The highest surface of a building's own meshes (not the neon or the sign frame) at x-z spots, no higher than a limit;
+        /// the lower of the highest at each spot is what both legs can stand on. Negative infinity when nothing is there.</summary>
+        static float LegSurfaceY(GameObject holder, float[] xs, float z, float limit)
+        {
+            float lowest = float.PositiveInfinity;
+            foreach (float x in xs)
+            {
+                float best = float.NegativeInfinity;
+                foreach (var f in holder.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (f.name.StartsWith("Neon") || f.name.StartsWith("Sign Frame") || f.sharedMesh == null) continue;
+                    var m = f.sharedMesh; var xf = f.transform.localToWorldMatrix; var vs = m.vertices; var tr = m.triangles;
+                    for (int i = 0; i + 2 < tr.Length; i += 3)
+                    {
+                        Vector3 a = xf.MultiplyPoint3x4(vs[tr[i]]), b = xf.MultiplyPoint3x4(vs[tr[i + 1]]), c = xf.MultiplyPoint3x4(vs[tr[i + 2]]);
+                        float d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Mathf.Abs(d) < 1e-9f) continue;
+                        float u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d, v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d, k = 1f - u - v;
+                        if (u < 0f || v < 0f || k < 0f) continue;
+                        float y = u * a.y + v * b.y + k * c.y;
+                        if (y <= limit && y > best) best = y;
+                    }
+                }
+                if (float.IsNegativeInfinity(best)) return float.NegativeInfinity;
+                lowest = Mathf.Min(lowest, best);
+            }
+            return lowest;
         }
 
         /// <summary>The top of the front wall across a sign's width: the highest point within 3 m of the front.</summary>

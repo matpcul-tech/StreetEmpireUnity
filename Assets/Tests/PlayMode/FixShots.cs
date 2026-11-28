@@ -238,7 +238,7 @@ namespace StreetEmpire.Tests
             return y <= o.y;
         }
 
-        /// <summary>Each car's headlamp glows sit on the car: inside its body box (a few cm over for the lens) and within half a metre
+        /// <summary>Each car's headlamp glows sit on the car: inside its body box (a few cm over for the lens) and within 0.7 m (a truck bed overhangs its tail lamps)
         /// of its mesh, and each bike's lamp too. Before, the glows stood in the air off a rounded nose.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator EveryLampGlowSitsOnItsVehicle()
@@ -264,7 +264,7 @@ namespace StreetEmpire.Tests
                     float near = verts.Count == 0 ? 0f : Mathf.Sqrt(verts.Min(v => (v - lamp.position).sqrMagnitude));
                     Debug.Log($"[FixShots] {kind} {lamp.name} at {lp:0.00}, {near:0.00} m from the mesh");
                     if (Mathf.Abs(d.x) > half.x || Mathf.Abs(d.y) > half.y || Mathf.Abs(d.z) > half.z) bad.Add($"{kind} {lamp.name} outside the body at {lp:0.00}");
-                    else if (near > 0.5f) bad.Add($"{kind} {lamp.name} {near:0.00} m off the mesh");
+                    else if (near > 0.7f) bad.Add($"{kind} {lamp.name} {near:0.00} m off the mesh");
                 }
                 Assert.Greater(n, 0, kind + " has lamps");
                 car.gameObject.SetActive(false); checkedKinds++;
