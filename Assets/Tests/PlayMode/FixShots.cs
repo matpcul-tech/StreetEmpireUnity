@@ -163,5 +163,25 @@ namespace StreetEmpire.Tests
             }
             Assert.Greater(shot, 0, "roof signs photographed");
         }
+
+        /// <summary>Parked vehicles keep clear of each other: no two body boxes interpenetrate (a depth over 5 cm).</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator NoTwoParkedVehiclesOverlap()
+        {
+            yield return Setup(14f);
+            var marks = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => m.kind == "parked car" && m.GetComponent<BoxCollider>() != null).ToArray();
+            var bad = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < marks.Length; i++)
+                for (int j = i + 1; j < marks.Length; j++)
+                {
+                    if ((marks[i].transform.position - marks[j].transform.position).sqrMagnitude > 30f * 30f) continue;
+                    var a = marks[i].GetComponent<BoxCollider>(); var b = marks[j].GetComponent<BoxCollider>();
+                    if (Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out float depth) && depth > 0.05f)
+                        bad.Add($"{marks[i].model} at {marks[i].transform.position:0.0} and {marks[j].model} at {marks[j].transform.position:0.0} overlap {depth:0.00} m");
+                }
+            foreach (var l in bad) Debug.Log("[FixShots] overlap: " + l);
+            Debug.Log($"[FixShots] {marks.Length} parked vehicles, {bad.Count} overlapping pairs");
+            Assert.AreEqual(0, bad.Count, "overlapping parked vehicles: " + string.Join("; ", bad.Take(8)));
+        }
     }
 }
