@@ -64,6 +64,42 @@ namespace StreetEmpire.Tests
             for (int i = 0; i < 30; i++) yield return null; // run a few frames; any error log fails the test
         }
 
+        /// <summary>The Character Fill is for people and cars only: it carries rendering layer 2 in its
+        /// UniversalAdditionalLightData (the layer URP reads), so by day it no longer lights walls and ground. The Town Fill
+        /// (all layers) takes the keyed fill over only as the sun goes down, so the night is lit as before.</summary>
+        [UnityTest]
+        public IEnumerator CharacterFillLightsOnlyPeopleAndCarsByDay()
+        {
+            StreetEmpire.Game.MuggerOpening.AutoStart = false; SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            bool wasFrozen = StreetEmpire.Game.GameClock.Frozen; float wasHour = StreetEmpire.Game.GameClock.FrozenHour;
+            var lights = Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var fill = lights.FirstOrDefault(l => l.name == "Character Fill");
+            var town = lights.FirstOrDefault(l => l.name == "Town Fill");
+            Assert.IsNotNull(fill, "character fill light"); Assert.IsNotNull(town, "town fill light");
+            var data = fill.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+            Assert.IsNotNull(data, "the character fill has UniversalAdditionalLightData, where URP reads its layers");
+            Assert.AreEqual(2u, (uint)data.renderingLayers, "the character fill reaches rendering layer 2 (people and cars) only");
+            var townData = town.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+            Assert.IsTrue(townData == null || (((uint)townData.renderingLayers) & 1u) != 0u, "the town fill reaches the default layer");
+            Assert.AreEqual(LightShadows.None, town.shadows);
+            try
+            {
+                StreetEmpire.Game.GameClock.Frozen = true;
+                StreetEmpire.Game.GameClock.FrozenHour = 14f;
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.Greater(fill.intensity, 0.4f, "people and cars keep their fill by day");
+                Assert.IsFalse(town.enabled, "no fill on the town by day");
+                StreetEmpire.Game.GameClock.FrozenHour = 22f;
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.IsTrue(town.enabled && town.intensity > 0.25f, "the town fill is the night's main fill");
+                Assert.AreEqual(0.30f, fill.intensity + town.intensity, 0.01f, "the two add up to the keyed fill");
+            }
+            finally { StreetEmpire.Game.GameClock.Frozen = wasFrozen; StreetEmpire.Game.GameClock.FrozenHour = wasHour; }
+            Assert.AreEqual(0f, StreetEmpire.City.DayCycle.TownShare(20f), 1e-4f, "none with the sun well up");
+            Assert.AreEqual(1f, StreetEmpire.City.DayCycle.TownShare(0f), 1e-4f, "all of it at the horizon");
+        }
+
         /// <summary>v73/v74: the character fill light, a real light per street lamp, the moon, fight feedback and the
         /// Arm guards prompt are built into the scene; the night turns the lamps and the moon on and the windows up.</summary>
         [UnityTest]

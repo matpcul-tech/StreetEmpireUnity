@@ -159,6 +159,29 @@ namespace StreetEmpire.Vehicles
             m.triangles = new[] { 0, 1, 2, 0, 2, 3 }; m.RecalculateBounds(); return m;
         }
 
+        static readonly System.Collections.Generic.Dictionary<Mesh, Vector3[]> bodies = new();
+
+        /// <summary>How far the body itself reaches, front or back, at a lamp's place across and up the car. The ends of
+        /// the box are the tip of the bumper and the width of the mirrors: a lamp set there hung in the air ahead of a
+        /// corner that curves away under it (phone, build 4d5af48: "the lights are back to the weird circles"). Read
+        /// off the drawn mesh once per model; the box end if the mesh cannot be read.</summary>
+        public static float Reach(Transform car, float x, float y, bool front, float boxEnd)
+        {
+            var model = car != null ? car.Find("Model") : null; var mf = model != null ? model.GetComponent<MeshFilter>() : null;
+            var mesh = mf != null ? mf.sharedMesh : null; if (mesh == null || !mesh.isReadable) return boxEnd;
+            if (!bodies.TryGetValue(mesh, out var v)) { v = mesh.vertices; bodies[mesh] = v; }
+            Vector3 off = model.localPosition; float best = front ? float.MinValue : float.MaxValue; bool any = false;
+            for (int i = 0; i < v.Length; i++)
+            {
+                float vx = v[i].x + off.x, vy = v[i].y + off.y, vz = v[i].z + off.z;
+                if (Mathf.Abs(vx - x) > 0.2f || Mathf.Abs(vy - y) > 0.18f) continue;
+                if (front ? vz > best : vz < best) { best = vz; any = true; }
+            }
+            // a hair proud of the surface; never farther out than the box
+            if (!any) return boxEnd;
+            return front ? Mathf.Min(boxEnd, best + 0.025f) : Mathf.Max(boxEnd, best - 0.025f);
+        }
+
         static GameObject Lamp(Transform parent, string name, Vector3 at, float size, Material mat, bool rear)
         {
             var go = new GameObject(name); go.transform.SetParent(parent, false);
