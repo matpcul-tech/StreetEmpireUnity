@@ -18,7 +18,14 @@ namespace StreetEmpire.Game
         /// posed lean every frame instead.</summary>
         public float restLean;
         public float turnRate = 300f;
-        CharacterController cc; float vy, animParam; Transform spine;
+        CharacterController cc; float vy, animParam; Transform spine, neck, head; Quaternion headRest;
+        /// <summary>The head keeps the facing the clip gave it when the spine is straightened under it. Off, the
+        /// head rides the spine back and looks at the sky (phone, build 4d5af48: "the woman's head is back again").</summary>
+        public static bool HoldHead = true;
+        /// <summary>How far the face is tipped up from level, degrees (down is negative), as drawn this frame, and
+        /// what it would have been had the head ridden the straightened spine.</summary>
+        public float HeadPitch { get; private set; }
+        public float HeadPitchRidden { get; private set; }
         static readonly int SpeedId = Animator.StringToHash("Speed"), GroundedId = Animator.StringToHash("Grounded");
         public CharacterController Controller => cc != null ? cc : cc = GetComponent<CharacterController>();
         public float Speed { get; private set; }
@@ -28,7 +35,12 @@ namespace StreetEmpire.Game
 
         void Awake()
         {
-            if (animator != null && animator.isHuman) spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            if (animator != null && animator.isHuman)
+            {
+                spine = animator.GetBoneTransform(HumanBodyBones.Spine); neck = animator.GetBoneTransform(HumanBodyBones.Neck); head = animator.GetBoneTransform(HumanBodyBones.Head);
+                // the rest pose looks straight ahead: the head's facing is read against it
+                if (head != null) headRest = Quaternion.Inverse(transform.rotation) * head.rotation;
+            }
         }
 
         public void Move(Vector3 planarVelocity, float dt)
@@ -80,6 +92,8 @@ namespace StreetEmpire.Game
             if (spine != null && !IsDown && !(hasCorrected && spine.localRotation == corrected))
             {
                 float raw = ShotDirector.Lean(animator, transform);
+                // where the clip pointed the head and neck, before the spine turns under them
+                Quaternion headWas = head != null ? head.rotation : Quaternion.identity, neckWas = neck != null ? neck.rotation : Quaternion.identity;
                 // the average follows the stride's sway slowly (half a second), but a change of gait (a stop, a start,
                 // a turn into a run) moves the lean by more than the sway ever does, and then it catches up at once:
                 // following that slowly left him hunched 16 degrees for the first half second of every walk
@@ -95,9 +109,26 @@ namespace StreetEmpire.Game
                     if (r > 0.3f && r < 1f)
                         spine.rotation = Quaternion.AngleAxis(-Mathf.Min(turn * (1f / r - 1f), 20f), transform.right) * spine.rotation;
                 }
+                if (head != null)
+                {
+                    HeadPitchRidden = Pitch();
+                    if (HoldHead)
+                    {
+                        // the neck goes half way back, the head the rest: the face looks where the clip had it looking
+                        if (neck != null) neck.rotation = Quaternion.Slerp(neck.rotation, neckWas, 0.5f);
+                        head.rotation = headWas;
+                    }
+                }
                 corrected = spine.localRotation; hasCorrected = true;
             }
             Lean = ShotDirector.Lean(animator, transform);
+            if (head != null) HeadPitch = Pitch();
+        }
+
+        float Pitch()
+        {
+            var f = (Quaternion.Inverse(transform.rotation) * head.rotation * Quaternion.Inverse(headRest)) * Vector3.forward;
+            return Mathf.Atan2(f.y, new Vector2(f.x, f.z).magnitude) * Mathf.Rad2Deg;
         }
 
         public void Face(Vector3 at)
