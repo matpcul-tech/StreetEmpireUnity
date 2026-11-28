@@ -37,13 +37,34 @@ namespace StreetEmpire.Vehicles
                 // out at the corners of the box (on a bike those hung in the air ahead of the wheel and either side of
                 // the tail). They ride on the drawn model so they lean with it.
                 var on = transform.Find("Model") ?? transform;
-                heads = new[] { Lamp(on, "Headlamp", new Vector3(c.x, bottom + s.y * 0.66f, front - s.z * 0.17f), 0.3f, headMat, false) };
-                tails = new[] { Lamp(on, "Tail lamp", new Vector3(c.x, bottom + s.y * 0.62f, back + s.z * 0.07f), 0.2f, tailMat, true) };
+                // on the lamp itself: the spot read from each bike's mesh (CarLampSpots), the box rule for any other bike
+                if (CarLampSpots.TryGetBike(car.stats != null ? car.stats.id : null, out var bs))
+                {
+                    heads = new[] { Lamp(on, "Headlamp", new Vector3(c.x, bs.headY, bs.headZ + 0.03f), 0.3f, headMat, false) };
+                    tails = new[] { Lamp(on, "Tail lamp", new Vector3(c.x, bs.tailY, bs.tailZ - 0.03f), 0.2f, tailMat, true) };
+                }
+                else
+                {
+                    heads = new[] { Lamp(on, "Headlamp", new Vector3(c.x, bottom + s.y * 0.66f, front - s.z * 0.17f), 0.3f, headMat, false) };
+                    tails = new[] { Lamp(on, "Tail lamp", new Vector3(c.x, bottom + s.y * 0.62f, back + s.z * 0.07f), 0.2f, tailMat, true) };
+                }
             }
             else
             {
-                heads = new[] { Lamp(transform, "Headlamp L", new Vector3(c.x - x, y, Reach(transform, c.x - x, y, true, front)), 0.5f, headMat, false), Lamp(transform, "Headlamp R", new Vector3(c.x + x, y, Reach(transform, c.x + x, y, true, front)), 0.5f, headMat, false) };
-                tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - x, y + 0.08f, Reach(transform, c.x - x, y + 0.08f, false, back)), 0.38f, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + x, y + 0.08f, Reach(transform, c.x + x, y + 0.08f, false, back)), 0.38f, tailMat, true) };
+                // on the headlamps of the car's own mesh when it is in the table; the old rule (a third of the box width in
+                // from each side on the front plane, which left the glows in the air ahead of a rounded nose) otherwise
+                if (CarLampSpots.TryGetCar(car != null && car.stats != null ? car.stats.id : null, out var cs) || CarLampSpots.TryGetCar(CarLampSpots.KindOf(transform), out cs))
+                {
+                    float hs = CarLampSpots.HeadSize(s.z), ts = CarLampSpots.TailSize(s.z);
+                    heads = new[] { Lamp(transform, "Headlamp L", new Vector3(c.x - cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false), Lamp(transform, "Headlamp R", new Vector3(c.x + cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false) };
+                    tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - cs.x, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + cs.x, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true) };
+                    y = cs.headY; front = cs.headZ + 0.04f;
+                }
+                else
+                {
+                    heads = new[] { Lamp(transform, "Headlamp L", new Vector3(c.x - x, y, front), 0.5f, headMat, false), Lamp(transform, "Headlamp R", new Vector3(c.x + x, y, front), 0.5f, headMat, false) };
+                    tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - x, y + 0.08f, back), 0.38f, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + x, y + 0.08f, back), 0.38f, tailMat, true) };
+                }
             }
             pool = Pool(transform, c, s);
             var b = new GameObject("Headlight beam"); b.transform.SetParent(transform, false);
@@ -83,10 +104,22 @@ namespace StreetEmpire.Vehicles
             var root = new GameObject("Lamps"); root.transform.SetParent(car, false);
             Vector3 c = box.center, s = box.size; float bottom = c.y - s.y * 0.5f, y = bottom + Mathf.Clamp(s.y * 0.42f, 0.55f, 0.95f), x = s.x * 0.33f;
             float front = c.z + s.z * 0.5f + 0.03f, back = c.z - s.z * 0.5f - 0.03f;
-            Lamp(root.transform, "Headlamp L", new Vector3(c.x - x, y, Reach(car, c.x - x, y, true, front)), 0.5f, headMat, false).SetActive(true);
-            Lamp(root.transform, "Headlamp R", new Vector3(c.x + x, y, Reach(car, c.x + x, y, true, front)), 0.5f, headMat, false).SetActive(true);
-            Lamp(root.transform, "Tail lamp L", new Vector3(c.x - x, y + 0.08f, Reach(car, c.x - x, y + 0.08f, false, back)), 0.38f, tailMat, true).SetActive(true);
-            Lamp(root.transform, "Tail lamp R", new Vector3(c.x + x, y + 0.08f, Reach(car, c.x + x, y + 0.08f, false, back)), 0.38f, tailMat, true).SetActive(true);
+            if (CarLampSpots.TryGetCar(CarLampSpots.KindOf(car), out var cs))
+            {
+                // on the headlamps of the body it wears (see Build)
+                float hs = CarLampSpots.HeadSize(s.z), ts = CarLampSpots.TailSize(s.z);
+                Lamp(root.transform, "Headlamp L", new Vector3(c.x - cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false).SetActive(true);
+                Lamp(root.transform, "Headlamp R", new Vector3(c.x + cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false).SetActive(true);
+                Lamp(root.transform, "Tail lamp L", new Vector3(c.x - cs.x, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true).SetActive(true);
+                Lamp(root.transform, "Tail lamp R", new Vector3(c.x + cs.x, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true).SetActive(true);
+            }
+            else
+            {
+                Lamp(root.transform, "Headlamp L", new Vector3(c.x - x, y, front), 0.5f, headMat, false).SetActive(true);
+                Lamp(root.transform, "Headlamp R", new Vector3(c.x + x, y, front), 0.5f, headMat, false).SetActive(true);
+                Lamp(root.transform, "Tail lamp L", new Vector3(c.x - x, y + 0.08f, back), 0.38f, tailMat, true).SetActive(true);
+                Lamp(root.transform, "Tail lamp R", new Vector3(c.x + x, y + 0.08f, back), 0.38f, tailMat, true).SetActive(true);
+            }
             Pool(root.transform, c, s).SetActive(true);
             return root;
         }

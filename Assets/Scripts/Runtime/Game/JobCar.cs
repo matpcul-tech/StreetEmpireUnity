@@ -63,8 +63,30 @@ namespace StreetEmpire.Game
             car.alongZ = Mathf.Abs(at.x - nx) <= Mathf.Abs(at.z - nz);
             car.line = car.alongZ ? nx : nz; car.along = car.alongZ ? at.z : at.x;
             car.dir = Random.value < 0.5f ? 1 : -1;
-            car.Place(true);
+            car.Place(true); Physics.SyncTransforms();
+            // clear of every parked car, driven car and other traffic car: slid along its street until it is, or not made
+            for (int tries = 0; tries < 8 && !Clear(go, box); tries++)
+            {
+                var span = car.alongZ ? s.spanZ : s.spanX; float lo = Mathf.Min(span.x, span.y) + 3f, hi = Mathf.Max(span.x, span.y) - 3f;
+                car.along = Mathf.Clamp(car.along + (tries % 2 == 0 ? 1 : -1) * 6.5f * (1 + tries / 2), lo, hi);
+                car.Place(true); Physics.SyncTransforms();
+            }
+            if (!Clear(go, box)) { Object.Destroy(go); return null; }
             return car;
+        }
+
+        /// <summary>True when the body box of a car touches no parked car, no driven car and no other traffic car.</summary>
+        public static bool Clear(GameObject self, BoxCollider box)
+        {
+            if (self == null || box == null) return true;
+            var t = self.transform; var half = Vector3.Scale(box.size, t.lossyScale) * 0.48f;
+            foreach (var h in Physics.OverlapBox(t.TransformPoint(box.center), half, t.rotation, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.transform.IsChildOf(t)) continue;
+                var pm = h.GetComponent<PropMarker>();
+                if (h.GetComponentInParent<StreetEmpire.Vehicles.CarController>() != null || h.GetComponentInParent<JobCar>() != null || (pm != null && pm.kind == "parked car")) return false;
+            }
+            return true;
         }
 
         static float Nearest(float[] lines, float v) { float best = lines[0]; foreach (var l in lines) if (Mathf.Abs(l - v) < Mathf.Abs(best - v)) best = l; return best; }
