@@ -53,8 +53,8 @@ namespace StreetEmpire.Vehicles
             ["sport-bike"] = new Spot(0f, 0.90f, 0.78f, 0.95f, -0.95f),
         };
 
-        public static bool TryGetCar(string kind, out Spot s) => kind != null && Cars.TryGetValue(kind, out s);
-        public static bool TryGetBike(string kind, out Spot s) => kind != null && Bikes.TryGetValue(kind, out s);
+        public static bool TryGetCar(string kind, out Spot s) { s = default; return kind != null && Cars.TryGetValue(kind, out s); }
+        public static bool TryGetBike(string kind, out Spot s) { s = default; return kind != null && Bikes.TryGetValue(kind, out s); }
         public static IEnumerable<string> CarKinds => Cars.Keys;
 
         /// <summary>The kind a car body was built from, read from its drawn mesh ("car-sedan" or "car-sedan-lod1"), or null.</summary>
