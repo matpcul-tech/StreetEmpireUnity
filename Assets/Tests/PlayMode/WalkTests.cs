@@ -63,7 +63,8 @@ namespace StreetEmpire.Tests
             Debug.Log($"[WalkTests] worst: face up {worstUp:0.0} ({upWho}), face down {worstDown:0.0}, lean back {worstBack:0.0} ({backWho}), lean forward {worstFwd:0.0}");
             Assert.Less(worstUp, NpcBody.FaceUpMax + 4f, $"nobody walks with the face tipped at the sky ({upWho})");
             Assert.Greater(worstDown, -NpcBody.FaceDownMax - 4f, "nor staring at the ground");
-            Assert.Greater(worstBack, -6f, $"nobody walks leaning back ({backWho})");
+            Assert.Greater(worstBack, 3f, $"a walk carries the chest ahead of the hips ({backWho})");
+            Assert.Less(worstFwd, 11f, "without hunching");
         }
     }
 }

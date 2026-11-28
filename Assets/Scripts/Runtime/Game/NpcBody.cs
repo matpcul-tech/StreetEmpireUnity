@@ -80,6 +80,10 @@ namespace StreetEmpire.Game
         /// <summary>Average forward lean the upper body is brought to (degrees). The UAL walk itself carries
         /// about 12 degrees of torso tilt on top of the rig's rest lean; the stride's own sway is kept.</summary>
         public float uprightLean = 3f;
+        /// <summary>The lean a walk is brought to instead. Held as upright as a man standing, the walkers looked to be
+        /// leaning back against their own stride, the legs reaching out ahead of a bolt upright body (phone, build
+        /// 4d5af48: "pedestrians still with the weird walk"). A real walk carries the chest a little ahead of the hips.</summary>
+        public float walkLean = 7f;
         /// <summary>A lean this far from the running average is a change of gait, not the stride's sway (degrees).</summary>
         public const float GaitGap = 6f;
         Quaternion corrected; bool hasCorrected, hasAvg; float avgLean;
@@ -100,7 +104,8 @@ namespace StreetEmpire.Game
                 // following that slowly left him hunched 16 degrees for the first half second of every walk
                 float gap = Mathf.Abs(raw - avgLean);
                 avgLean = hasAvg ? Mathf.Lerp(avgLean, raw, 1f - Mathf.Exp(-Time.deltaTime / (gap > GaitGap ? 0.06f : 0.5f))) : raw; hasAvg = true;
-                float turn = Mathf.Clamp(avgLean - uprightLean, -5f, 35f);
+                float gait = animator != null ? Mathf.Clamp01(animator.GetFloat(SpeedId) / 1.8f) : 0f;
+                float turn = Mathf.Clamp(avgLean - Mathf.Lerp(uprightLean, walkLean, gait), -5f, 35f);
                 spine.rotation = Quaternion.AngleAxis(-turn, transform.right) * spine.rotation;
                 // the hips to spine segment does not turn with the spine, so the lean drops by less than the
                 // turn; measure how much it did drop and turn the rest of the way
