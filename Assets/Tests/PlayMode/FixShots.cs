@@ -149,9 +149,9 @@ namespace StreetEmpire.Tests
             foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(x => x.name.StartsWith("Neon ")).OrderBy(x => x.name))
             {
                 var holder = r.transform.parent; string key = r.name + "|" + (holder != null ? holder.name : "");
-                if (holder == null || !seen.Add(key) || seen.Count > 14) continue;
+                if (holder == null) continue;
                 var legs = holder.GetComponentsInChildren<Transform>().Where(x => x.name == "Sign Frame leg").ToArray();
-                if (legs.Length == 0) continue;
+                if (legs.Length == 0 || !seen.Add(key) || seen.Count > 14) continue;
                 var st = r.transform; Vector3 p = st.position;
                 var hb = holder.GetComponentsInChildren<Renderer>().Where(x => !x.name.StartsWith("Neon") && !x.name.StartsWith("Sign Frame")).Select(x => x.bounds).ToArray();
                 Debug.Log($"[FixShots] sign {r.name} on {holder.name} at {p:0.00} legs {legs.Length} leg bottom y {legs.Min(l => l.position.y - l.lossyScale.y * 0.5f):0.00}");
