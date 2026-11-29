@@ -16,6 +16,9 @@ using UnityEngine.TestTools;
 
 namespace StreetEmpire.Tests
 {
+    // A photo class: left out of every run (the workflow passes -testCategory !Photos) and run only when asked for
+    // by name. It was these that took a run from 25 minutes to 45.
+    [Category("Photos")]
     [PrebuildSetup(typeof(SceneSetup))]
     public class FixShots
     {

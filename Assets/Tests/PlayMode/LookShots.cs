@@ -19,6 +19,9 @@ namespace StreetEmpire.Tests
         void LateUpdate() { if (done) return; cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; done = true; }
     }
 
+    // A photo class: left out of every run (the workflow passes -testCategory !Photos) and run only when asked for
+    // by name. It was these that took a run from 25 minutes to 45.
+    [Category("Photos")]
     [PrebuildSetup(typeof(SceneSetup))]
     public class LookShots
     {

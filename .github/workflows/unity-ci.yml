@@ -68,7 +68,9 @@ jobs:
         with:
           # a quick check (the tests input) runs the named PlayMode tests alone: about 10 minutes, not 25
           testMode: ${{ inputs.tests && 'playmode' || 'all' }}
-          customParameters: ${{ inputs.tests && format('-testFilter {0}', inputs.tests) || '' }}
+          # the photo classes are left out of every run (Matt, Nov 28: he plays the build and sends screenshots, and the
+          # photo runs were where the time went). They still run when asked for by name with the tests input.
+          customParameters: ${{ inputs.tests && format('-testFilter {0}', inputs.tests) || '-testCategory !Photos' }}
           cliVersion: v0.1.76 # pinned: the "latest" lookup can hit a GitHub API 403
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Test results
