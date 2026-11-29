@@ -31,6 +31,15 @@ namespace StreetEmpire.Tests
                 Assert.IsNotNull(s.GetComponent<MeshRenderer>().sharedMaterial, "every patch has its material");
             }
             Assert.IsTrue(under, "the player stands on a patch, at his feet");
+            // by day the sun throws the real shadow and the patch steps back; at night it is all there is
+            bool frozen = GameClock.Frozen; float hour = GameClock.FrozenHour;
+            GameClock.Frozen = true; GameClock.FrozenHour = 13f;
+            yield return new WaitForSeconds(0.5f);
+            Assert.Less(shades.PersonStrength, 0.3f, "a trace under a person at midday"); Assert.Less(shades.CarStrength, 0.6f, "less under a car at midday");
+            GameClock.FrozenHour = 1f;
+            yield return new WaitForSeconds(0.5f);
+            Assert.Greater(shades.PersonStrength, 0.9f, "full at night"); Assert.Greater(shades.CarStrength, 0.9f);
+            GameClock.Frozen = frozen; GameClock.FrozenHour = hour;
         }
     }
 }

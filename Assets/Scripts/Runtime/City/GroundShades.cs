@@ -19,6 +19,14 @@ namespace StreetEmpire.City
         public const float Range = 60f;
         public const int Max = 56;
         public const float CarShade = 0.62f, PersonShade = 0.5f, Lift = 0.035f;
+        /// <summary>How much of a patch is left in full daylight. By day the sun already throws a real shadow to one side,
+        /// and a full dark patch straight under the body as well read as a second, wrong shadow (phone, Nov 28: "why is
+        /// the shadow not corrected during the day"). A car keeps the dark under its floor; a person keeps a trace at the feet.</summary>
+        public const float CarByDay = 0.45f, PersonByDay = 0.18f;
+        /// <summary>The share of full strength the patches are drawn at now, cars and people.</summary>
+        public float CarStrength { get; private set; } = 1f;
+        public float PersonStrength { get; private set; } = 1f;
+        DayCycle day; static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         /// <summary>How many patches are out this frame, and how many of them lie under cars.</summary>
         public int Drawn { get; private set; }
         public int UnderCars { get; private set; }
@@ -112,6 +120,10 @@ namespace StreetEmpire.City
         void Update()
         {
             if (!On || !Ready()) { Hide(0); Drawn = UnderCars = 0; return; }
+            if (day == null) day = FindFirstObjectByType<DayCycle>();
+            float night = day != null ? day.Night : 1f;
+            CarStrength = Mathf.Lerp(CarByDay, 1f, night); PersonStrength = Mathf.Lerp(PersonByDay, 1f, night);
+            carMat.SetColor(BaseColor, new Color(0f, 0f, 0f, CarShade * CarStrength)); personMat.SetColor(BaseColor, new Color(0f, 0f, 0f, PersonShade * PersonStrength));
             if (cam == null) cam = Camera.main;
             if (cam == null) { Hide(0); return; }
             // look again twice a second, and at once when the camera has jumped (a cut, a respawn, a ride across town)
