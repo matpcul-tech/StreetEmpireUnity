@@ -23,7 +23,7 @@ namespace StreetEmpire.Player
             if (animator != null && animator.isHuman) spine = animator.GetBoneTransform(HumanBodyBones.Spine);
         }
 
-        void LateUpdate() { Straighten(); ArmRest.Apply(animator); }
+        void LateUpdate() { Straighten(); LegEase.Apply(animator); ArmRest.Apply(animator); }
 
         void Straighten()
         {

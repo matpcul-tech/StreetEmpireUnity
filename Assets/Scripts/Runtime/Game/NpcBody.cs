@@ -88,7 +88,7 @@ namespace StreetEmpire.Game
         public const float GaitGap = 6f;
         Quaternion corrected; bool hasCorrected, hasAvg; float avgLean;
 
-        void LateUpdate() { Body(); ArmRest.Apply(animator); }
+        void LateUpdate() { Body(); LegEase.Apply(animator); ArmRest.Apply(animator); }
 
         void Body()
         {
