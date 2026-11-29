@@ -68,7 +68,8 @@ jobs:
         with:
           # a quick check (the tests input) runs the named PlayMode tests alone: about 10 minutes, not 25
           testMode: ${{ inputs.tests && 'playmode' || 'all' }}
-          customParameters: ${{ inputs.tests && format('-testFilter {0}', inputs.tests) || '' }}
+          # a pull request leaves the photo classes out (they run on main and by name): 45 minutes back to about 25
+          customParameters: ${{ inputs.tests && format('-testFilter {0}', inputs.tests) || (github.event_name == 'pull_request' && '-testCategory !Photos' || '') }}
           cliVersion: v0.1.76 # pinned: the "latest" lookup can hit a GitHub API 403
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Test results

@@ -12,6 +12,9 @@ using UnityEngine.TestTools;
 
 namespace StreetEmpire.Tests
 {
+    // A photo class: left out of a pull request's run (the workflow passes -testCategory !Photos there) and run
+    // on every merge to main and whenever asked for by name. It was these that took a run from 25 minutes to 45.
+    [Category("Photos")]
     [PrebuildSetup(typeof(SceneSetup))]
     public class FillShots
     {

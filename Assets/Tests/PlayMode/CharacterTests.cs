@@ -70,9 +70,15 @@ namespace StreetEmpire.Tests
             // a punch plays the jab or cross state
             var pa = player.GetComponentInChildren<Animator>();
             player.GetComponent<PlayerCombat>().scriptAttack = true;
-            yield return new WaitForSeconds(0.15f);
-            var st = pa.GetCurrentAnimatorStateInfo(0); var nx = pa.GetNextAnimatorStateInfo(0);
-            Assert.IsTrue(st.IsName("Punch Jab") || st.IsName("Punch Cross") || nx.IsName("Punch Jab") || nx.IsName("Punch Cross"), "punch clip plays");
+            // looked for over a second, not at one instant: read once at 0.15 s it missed on a slow runner (PR 75, first run)
+            bool punched = false;
+            for (float t = 0f; t < 1f && !punched; t += Time.deltaTime)
+            {
+                var st = pa.GetCurrentAnimatorStateInfo(0); var nx = pa.GetNextAnimatorStateInfo(0);
+                punched = st.IsName("Punch Jab") || st.IsName("Punch Cross") || nx.IsName("Punch Jab") || nx.IsName("Punch Cross");
+                if (!punched) yield return null;
+            }
+            Assert.IsTrue(punched, "punch clip plays");
         }
 
         [UnityTest]
