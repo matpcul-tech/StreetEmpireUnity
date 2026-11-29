@@ -10,6 +10,10 @@
 // ENDS=- naming the side of that axis the rear is on: the rear gets jambs, a deep sill and posts (a wall with windows
 // and a door light, not one torn sheet), the windscreen thin boards round it and one centre post, neither a rail.
 // PAINT_AXIS names the across axis again so the boards take the side panels' yellow.
+// PAINT_UV=u,v names the texel the boards take when the largest side panel is not the colour wanted.
+// REAR_PANES, REAR_JAMB and REAR_SILL shape the rear wall: a school bus has three wide lights there (one in the
+// emergency door), a city bus one. Small square ones read as an armored car's plate windows (phone, build d35420e).
+// A city bus: wide panes with NORAIL=1 (no sash rail) and HEADER / SILL in metres for a deeper board over a torn edge.
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
@@ -152,10 +156,18 @@ for (const mesh of doc.getRoot().listMeshes()) {
         let a = cols.findIndex((c) => c), b = cols.length - 1 - [...cols].reverse().findIndex((c) => c);
         if (a >= 0 && b > a) {
           const rear = ENDS !== 0 && sign === ENDS, front = ENDS !== 0 && !rear;
-          const SILL = rear ? 0.45 : front ? 0.08 : 0.2, HEADER = front ? 0.08 : 0.12, JAMB = rear ? 0.3 : front ? 0.1 : 0;
-          const len = (b - a) * CELL, count = front ? 2 : Math.max(1, Math.round(len / PANE)), step = len / count;
+          const SILL = rear ? parseFloat(process.env.REAR_SILL || "0.45") : front ? 0.08 : parseFloat(process.env.SILL || "0.2"), HEADER = front ? 0.08 : parseFloat(process.env.HEADER || "0.12"), JAMB = rear ? parseFloat(process.env.REAR_JAMB || "0.3") : front ? 0.1 : 0;
+          const len = (b - a) * CELL, count = front ? 2 : rear && process.env.REAR_PANES ? parseInt(process.env.REAR_PANES, 10) : Math.max(1, Math.round(len / PANE)), step = len / count;
           // boards that cross are set a millimetre apart, so none flickers through another
+          // an end's boards stop inside the side panels (their own width near that end: a mirror or a bumper end
+          // stands wider and is left out)
+          let uLim = Infinity;
+          if (ENDS !== 0) { const wide = [];
+            for (const m2 of doc.getRoot().listMeshes()) for (const p2 of m2.listPrimitives()) { if (!p2.getMaterial() || p2.getMaterial().getName() !== "paint") continue; const pp = p2.getAttribute("POSITION");
+              for (let q = 0; q < pp.getCount(); q++) { const e = pp.getElement(q, [0, 0, 0]); if (Math.abs(e[SIDE] - plane[0]) < 0.7) wide.push(Math.abs(e[U])); } }
+            wide.sort((x, y) => x - y); if (wide.length) uLim = wide[Math.floor(wide.length * 0.9)] - 0.015; }
           const flat = (ua, ub, va, vb, inset = 0.003) => {
+            ua = Math.max(ua, -uLim); ub = Math.min(ub, uLim); if (ub - ua < 0.01) return;
             const at = (uu, vv) => { const p = [0, 0, 0]; p[U] = uu; p[V] = vv; const o = [uu, vv]; const k0 = others[0] === U ? 0 : 1; p[SIDE] = plane[0] + plane[1]*o[k0] + plane[2]*o[1-k0] - sign * inset; return p; };
             const nrm = [0, 0, 0]; nrm[SIDE] = sign; nrm[others[0]] = -plane[1] * sign; nrm[others[1]] = -plane[2] * sign; const nl = Math.hypot(...nrm); nrm.forEach((x, k) => nrm[k] = x / nl);
             const quad = [at(ua, va), at(ub, va), at(ub, vb), at(ua, vb)];
@@ -170,22 +182,21 @@ for (const mesh of doc.getRoot().listMeshes()) {
           }
           // the rail: one strip the length of the band, at the height most of its columns are centred on
           const mids = cols.slice(a, b + 1).filter((c) => c).map((c) => (c[0] + c[1]) / 2).sort((x, y) => x - y), vm = v0 + mids[mids.length >> 1] * CELL;
-          if (!ENDS) flat(u0 + (a + 1) * CELL, u0 + (b - 1) * CELL, vm - RAIL / 2, vm + RAIL / 2);
+          if (!ENDS && !process.env.NORAIL) flat(u0 + (a + 1) * CELL, u0 + (b - 1) * CELL, vm - RAIL / 2, vm + RAIL / 2);
           if (JAMB > 0)
           {
             // a board up each side of an end window: the opening there is the body's torn skin, in wedges
-            const all = cols.slice(a, b + 1).filter((c) => c), lo = v0 + Math.min(...all.map((c) => c[0])) * CELL - 0.02, hi = v0 + Math.max(...all.map((c) => c[1])) * CELL + 0.02;
+            // up to the usual head of the opening, not its highest shard: the roof rounds off at the corners
+            const all = cols.slice(a, b + 1).filter((c) => c), heads = all.map((c) => c[1]).sort((x, y) => x - y), top = v0 + Math.max(...heads) * CELL + 0.02;
+            const lo = v0 + Math.min(...all.map((c) => c[0])) * CELL - 0.02, hi = Math.min(top, v0 + heads[heads.length >> 1] * CELL + 0.08);
             // the rear's run out a hand's width more, over the gap the torn corner leaves, and stop inside the side panels
             const out = rear ? 0.17 : 0.04;
-            if (rear)
             {
               // and a return from each board's outer edge forward to the side panel, so the open corner shows paint
-              let half = 0;
-              for (const m2 of doc.getRoot().listMeshes()) for (const p2 of m2.listPrimitives()) { if (!p2.getMaterial() || p2.getMaterial().getName() !== "paint") continue; const pp = p2.getAttribute("POSITION");
-                for (let q = 0; q < pp.getCount(); q++) { const e = pp.getElement(q, [0, 0, 0]); if (Math.abs(e[SIDE] - plane[0]) < 0.7 && e[V] > lo && e[V] < hi) half = Math.max(half, Math.abs(e[U])); } }
+              const half = uLim + 0.015;
               for (const sd of [-1, 1])
               {
-                const ue = sd < 0 ? u0 + a * CELL - out : u0 + b * CELL + out, uo = sd * (half - 0.015); if (Math.abs(uo) <= Math.abs(ue)) continue;
+                const ue = sd < 0 ? Math.max(u0 + a * CELL - out, -uLim) : Math.min(u0 + b * CELL + out, uLim), uo = sd * (half - 0.015); if (Math.abs(uo) <= Math.abs(ue)) continue;
                 const pt = (uu, vv, back) => { const p = [0, 0, 0]; p[U] = uu; p[V] = vv; const o = [uu, vv]; const k0 = others[0] === U ? 0 : 1; p[SIDE] = plane[0] + plane[1]*o[k0] + plane[2]*o[1-k0] - sign * (0.001 + back); return p; };
                 const quad = [pt(ue, lo, 0), pt(uo, lo, 0.45), pt(uo, hi, 0.45), pt(ue, hi, 0)];
                 const nrm = [0, 0, 0]; nrm[SIDE] = sign * 0.6; nrm[U] = sd * 0.8;
@@ -211,7 +222,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
             const part = cols.slice(seg, i).filter((c) => c);
             if (part.length * CELL > 0.4) {
               const foot = v0 + (pct(part.map((c) => c[0]), 0.93) + 1) * CELL, head = v0 + (pct(part.map((c) => c[1]), 0.07) - 1) * CELL;
-              if (head - foot > 0.3) { flat(u0 + seg * CELL, u0 + i * CELL, foot - (rear ? 0.1 : SILL), foot + (rear ? SILL - 0.1 : 0), ENDS ? 0.002 : 0.003); flat(u0 + seg * CELL, u0 + i * CELL, head - (rear ? 0.12 : 0), head + HEADER, ENDS ? 0.002 : 0.003); }
+              if (head - foot > 0.3) { flat(u0 + seg * CELL, u0 + i * CELL, foot - (rear ? 0.1 : SILL), foot + (rear ? SILL - 0.1 : 0), ENDS ? 0.002 : 0.003); flat(u0 + seg * CELL, u0 + i * CELL, head - (rear ? 0.12 : 0), rear ? Math.max(head + HEADER, Math.min(head + 0.15, v0 + Math.max(...part.map((c) => c[1])) * CELL)) : head + HEADER, ENDS ? 0.002 : 0.003); }
             }
             seg = i;
           }
@@ -356,7 +367,7 @@ const join = (name, extraSet, what, fixedUv) => {
   target.getIndices().setArray(total > 65535 ? Uint32Array.from(all) : Uint16Array.from(all));
   report.push(`${extraSet.idx.length / 6} ${what}`);
 };
-join("paint", posts, "posts, rails, sills and headers in the paint");
+join("paint", posts, "posts, rails, sills and headers in the paint", process.env.PAINT_UV ? process.env.PAINT_UV.split(",").map(parseFloat) : undefined);
 join("paint", stripes, "clean stripes over the painted ones", darkUv);
 await io.write(dst, doc);
 console.log(src.split("/").pop() + " | " + (report.join(" | ") || "no glass mesh"));
