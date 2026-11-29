@@ -15,7 +15,9 @@ namespace StreetEmpire.Player
         public float enterRange = 5f, exitOffset = 2.4f;
         public CinemachineCamera followCamera;
         public Transform footCameraTarget;
-        public float footRadius = CameraRig.FootRadius, carRadius = 8.5f;
+        public float footRadius = CameraRig.FootRadius, carRadius = 6.2f;
+        /// <summary>The pitch the camera takes on getting into a car: close and a little above, the car low in the frame and the road open over its roof.</summary>
+        public const float CarPitch = 14f;
 
         public CarController Car { get; private set; }
         /// <summary>On a motorcycle: seated in the open, not hidden inside.</summary>
@@ -35,7 +37,7 @@ namespace StreetEmpire.Player
         Transform spine, head, hips, upL, loL, handL, upR, loR, handR, thL, shL, ftL, thR, shR, ftR, toeL, toeR;
         Quaternion lastSpineLocal; bool haveLast, fitted; float mountedAt;
         const float ArmReach = 0.96f;
-        public float bikeRadius = 5.4f;
+        public float bikeRadius = 4.4f;
         public static readonly int RidingId = Animator.StringToHash("Riding");
         BikeLean lean;
         public bool scriptUse;
@@ -198,7 +200,7 @@ namespace StreetEmpire.Player
             if (motor.animator != null) motor.animator.SetBool(RidingId, Riding);
             // the camera backs off for a long vehicle
             var body = Car.GetComponent<BoxCollider>();
-            SetCamera(Car.cameraTarget != null ? Car.cameraTarget : Car.transform, Riding ? bikeRadius : Mathf.Max(carRadius, body != null ? body.size.z * 1.25f + 2f : carRadius));
+            SetCamera(Car.cameraTarget != null ? Car.cameraTarget : Car.transform, Riding ? bikeRadius : Mathf.Max(carRadius, body != null ? body.size.z * 0.95f + 1.9f : carRadius), CarPitch);
             return true;
         }
 
@@ -213,7 +215,7 @@ namespace StreetEmpire.Player
             foreach (var r in renderers) r.enabled = true;
             motor.enabled = true;
             motor.Teleport(pos + Vector3.up * 0.1f, t.eulerAngles.y);
-            SetCamera(footCameraTarget, footRadius);
+            SetCamera(footCameraTarget, footRadius, CameraRig.FootPitch);
         }
 
         static bool Blocked(Vector3 p)
@@ -223,12 +225,12 @@ namespace StreetEmpire.Player
             return false;
         }
 
-        void SetCamera(Transform target, float radius)
+        void SetCamera(Transform target, float radius, float pitch)
         {
             if (followCamera == null) return;
             followCamera.Follow = target; followCamera.LookAt = target;
             var orbit = followCamera.GetComponent<CinemachineOrbitalFollow>();
-            if (orbit != null) orbit.Radius = radius;
+            if (orbit != null) { orbit.Radius = radius; orbit.VerticalAxis.Value = Mathf.Clamp(pitch, orbit.VerticalAxis.Range.x, orbit.VerticalAxis.Range.y); }
             var rig = followCamera.GetComponent<CameraRig>();
             if (rig != null) { rig.alignTo = Car != null ? Car.transform : null; rig.radius = radius; }
         }

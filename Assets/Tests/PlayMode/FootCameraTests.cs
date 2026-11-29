@@ -23,11 +23,12 @@ namespace StreetEmpire.Tests
             yield return null; yield return null;
             var s = GameSession.Instance; var player = Object.FindFirstObjectByType<PlayerMotor>(); var rig = Object.FindFirstObjectByType<CameraRig>();
             var user = player.GetComponent<VehicleUser>(); var cm = rig.GetComponent<CinemachineCamera>();
-            Assert.AreEqual(3.8f, CameraRig.FootRadius); Assert.AreEqual(CameraRig.FootRadius, rig.radius, 1e-3f, "close behind him");
+            Assert.AreEqual(2.5f, CameraRig.FootRadius); Assert.AreEqual(CameraRig.FootRadius, rig.radius, 1e-3f, "close behind him");
             Assert.AreEqual(CameraRig.FootRadius, user.footRadius, 1e-3f, "and it comes back to that after a drive");
-            Assert.AreEqual(56f, cm.Lens.FieldOfView, 1e-3f, "a longer lens than before: less stretch at the edges");
+            Assert.AreEqual(CameraRig.FootLens, cm.Lens.FieldOfView, 1e-3f, "a 60 degree lens");
+            Assert.AreEqual(CameraRig.FootDrop, rig.composer.Composition.ScreenPosition.y, 1e-3f, "and low in the frame");
             Assert.AreEqual(CameraRig.FootShoulder, rig.composer.Composition.ScreenPosition.x, 1e-3f, "he stands left of center");
-            Assert.AreEqual(1.55f, user.footCameraTarget.localPosition.y, 1e-3f, "aimed at his shoulders");
+            Assert.AreEqual(CameraRig.FootAim, user.footCameraTarget.localPosition.y, 1e-3f, "aimed between his shoulder blades");
             Assert.AreSame(player.transform, rig.footFollow, "it knows who to follow");
             yield return new WaitForSeconds(0.5f);
             Assert.That(rig.orbit.Radius, Is.InRange(1.5f, CameraRig.FootRadius + 0.05f));
