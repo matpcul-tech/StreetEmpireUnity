@@ -47,13 +47,18 @@ namespace StreetEmpire.Tests
             Assert.Greater(look.road.GetFloat("_Smoothness"), daySheen + 0.2f, "the road takes a sheen at night");
             int lit = cycle.nightLights.Count(l => l != null && l.enabled);
             Assert.That(lit, Is.InRange(1, DayCycle.MaxStorefronts), "only the nearest storefront spills are lit");
+            Assert.IsNotNull(cycle.carNightFill, "the cars have a night fill of their own");
+            Assert.IsTrue(cycle.carNightFill.enabled, "on at night"); Assert.Greater(cycle.carNightFill.intensity, 0.2f, "bright enough to lift painted metal");
+            Assert.Less(cycle.carNightFill.intensity, cycle.nightFill.intensity, "and under the night fill, so it is never the main light");
             var flow = TrafficFlow.Instance; Assert.IsNotNull(flow); Assert.GreaterOrEqual(flow.Cars.Count, 1, "traffic is out");
+            foreach (var c in flow.Cars) Assert.IsTrue(c.GetComponentsInChildren<Renderer>().Any(r => (r.renderingLayerMask & 4u) != 0), "traffic is on the car fill's layer");
             foreach (var c in flow.Cars) { var lamps = c.GetComponent<CarLamps>(); Assert.IsNotNull(lamps, "traffic has lamps"); Assert.IsTrue(lamps.On, "traffic drives with its lights on at night"); }
 
             GameClock.FrozenHour = 14f;
             for (int i = 0; i < 5; i++) yield return null;
             Assert.AreEqual(daySheen, look.road.GetFloat("_Smoothness"), 1e-3f, "and the road is dry again by day");
             Assert.IsTrue(flow.Cars.All(c => !c.GetComponent<CarLamps>().On), "lights off by day");
+            Assert.IsFalse(cycle.carNightFill.enabled && cycle.carNightFill.intensity > 0.01f, "no car fill by day");
         }
     }
 }
