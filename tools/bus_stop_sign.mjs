@@ -18,6 +18,8 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
   if (mesh.getName() === "body" && name === "glass") {
     const ia = Array.from(prim.getIndices().getArray()), keep = [];
     for (let t = 0; t < ia.length; t += 3) { const near = [0, 1, 2].every((k) => { const p = pa.getElement(ia[t + k], [0, 0, 0]); return Math.abs(p[0]) > 0.9 && Math.abs(p[1] - C[1]) < 0.45 && Math.abs(p[2] - C[2]) < 0.5; }); if (!near) keep.push(ia[t], ia[t + 1], ia[t + 2]); }
+    // a part left with no triangle is taken off the mesh: the importer refuses an empty one (PR 82's first run)
+    if (keep.length === 0) { mesh.removePrimitive(prim); continue; }
     prim.getIndices().setArray(pa.getCount() > 65535 ? Uint32Array.from(keep) : Uint16Array.from(keep));
   }
   if (mesh.getName() !== "body" || name !== "paint" || done) continue;

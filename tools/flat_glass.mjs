@@ -271,6 +271,7 @@ if (ENDS !== 0) for (const mesh of doc.getRoot().listMeshes()) for (const prim o
   for (let i = 0; i < pa.getCount(); i++) end = Math.max(end, pa.getElement(i, [0, 0, 0])[SIDE] * ENDS);
   const keep = []; let out = 0;
   for (let t = 0; t < ia.length; t += 3) { if ([0, 1, 2].every((k) => pa.getElement(ia[t + k], [0, 0, 0])[SIDE] * ENDS > end - 0.6)) out++; else keep.push(ia[t], ia[t + 1], ia[t + 2]); }
+  if (out && keep.length === 0) { mesh.removePrimitive(prim); report.push(`${out} glass shards off the rear of the body`); continue; }
   if (out) { prim.getIndices().setArray(pa.getCount() > 65535 ? Uint32Array.from(keep) : Uint16Array.from(keep)); report.push(`${out} glass shards off the rear of the body`); }
 }
 // The black stripes down each side are painted in the body's colour map, on skin that is creased, so they come out
