@@ -86,7 +86,11 @@ namespace StreetEmpire.EditorTools
             Edge(streetX, streetZ, root);
             foreach (var b in blocks) for (int k = 0; k < 4; k++) Grime(b, k, StreetAt(b, k, streetX, streetZ), marks);
             Graffiti(marks);
-            foreach (var b in blocks) if (b.id == PassBlock) BlockPass(b, root.Find($"Block {b.id} props"), marks);
+            foreach (var b in blocks)
+            {
+                if (b.id == PassBlock) BlockPass(b, root.Find($"Block {b.id} props"), marks);
+                else BlockWear(b, root.Find($"Block {b.id} props"), marks);
+            }
             marks.Save(root);
 
             foreach (var kv in batches) kv.Value.matrices = placed[kv.Key].ToArray();
@@ -914,7 +918,7 @@ namespace StreetEmpire.EditorTools
                     Place("trashbag", "junk", b.id, At(b, k, Curb + J(0.1f), lamp - 1.3f - i * 0.56f + J(0.08f), SidewalkTop), Spin(), parent, Col.None, 0.02f);
                 Place("trashbag", "junk", b.id, At(b, k, 22.55f, lamp - 1.9f, 0f), Spin(), parent, Col.None, 0.02f);
                 Place("cardboard-box", "junk", b.id, At(b, k, 22.6f, lamp - 3.1f, 0f), Spin(), parent, Col.None, 0.02f);
-                PassGround(b, k, marks, r);
+                PassGround(b, k, marks, r, k.ToString());
             }
             Vector3 n = N(0), t = T(0);
             // east side, the one a new game looks at: a rusty bin, newspaper boxes at the curb, pallets by the lot
@@ -955,10 +959,10 @@ namespace StreetEmpire.EditorTools
         /// <summary>The wear on one side of the pass block: grime the length of the gutter and along the inside of
         /// the walk, cracks and oil on the road, cracks, stains and litter on the walk, two asphalt patches, puddles
         /// in the gutter and one out under the lamp.</summary>
-        static void PassGround(BlockInfo b, int k, Marks marks, System.Random r)
+        static void PassGround(BlockInfo b, int k, Marks marks, System.Random r, string tag)
         {
             var n = N(k); var t = T(k);
-            string dec = $"PassDecal{k}", wet = $"PassWet{k}", patch = $"PassPatch{k}", puddle = $"PassPuddle{k}";
+            string dec = $"PassDecal{tag}", wet = $"PassWet{tag}", patch = $"PassPatch{tag}", puddle = $"PassPuddle{tag}";
             float U() => (float)r.NextDouble();
             (Vector3 right, Vector3 up) Turn() { float a = U() * Mathf.PI * 2f; var rt = Mathf.Cos(a) * t + Mathf.Sin(a) * n; return (rt, Vector3.Cross(Vector3.up, rt) * -1f); }
             for (int i = 0; i < 4; i++)
@@ -992,6 +996,47 @@ namespace StreetEmpire.EditorTools
             marks.Decal(puddle, At(b, k, 23.9f, lamp + 1.2f, 0.012f), t, n, Vector3.up, 3.0f, 1.9f, WetPuddle1);
             // tyre marks where somebody pulled away hard
             marks.Decal(wet, At(b, k, 25.6f + U() * 1.6f, -4f + U() * 12f, 0.009f), U() < 0.5f ? t : -t, n, Vector3.up, 8f, 2.3f, WetSkid);
+        }
+
+        /// <summary>The rest of the town after the pass block: every other block gets the same worn ground on all four
+        /// sides (one mesh per block and kind, so the nearest lamps reach it) and a little put out at the curb: two
+        /// trash bags by each lamp on the side toward the middle of the block, clear of the curb palms, and now and
+        /// then a tyre, a crate, a box or a cone. Nothing here has a collider, nothing stands in the roadway where the
+        /// parked cars are dealt, and the spots kept clear for the story stay clear. Its own dice per block.</summary>
+        static void BlockWear(BlockInfo b, Transform parent, Marks marks)
+        {
+            if (parent == null) return;
+            PassModels();
+            var r = new System.Random(8200 + b.id * 13);
+            float J(float a) => (float)(r.NextDouble() * 2 - 1) * a;
+            Quaternion Spin() => Quaternion.Euler(0, J(180), 0);
+            const float Curb = CurbLine + 0.15f;
+            void Put(string model, string kind, Vector3 at, Quaternion rot, float lift = 0f, string variant = null)
+            {
+                if (Blocked(at, 0.8f)) return;
+                Place(model, kind, b.id, at, rot, parent, Col.None, 0.02f, lift: lift, variant: variant);
+            }
+            for (int k = 0; k < 4; k++)
+            {
+                PassGround(b, k, marks, r, "B" + b.id);
+                float lamp = k % 2 == 0 ? -10f : 10f, toMid = k % 2 == 0 ? 1f : -1f;
+                int bags = r.Next(4);   // none on a quarter of the sides
+                for (int i = 0; i < Mathf.Min(bags, 2); i++)
+                    Put("trashbag", "junk", At(b, k, Curb + J(0.1f), lamp + toMid * (1.25f + i * 0.56f) + J(0.06f), SidewalkTop), Spin());
+                if (r.Next(5) < 3)
+                {
+                    float s = new[] { -15.6f, 0.5f, 15.6f }[r.Next(3)] + J(0.3f);
+                    var at = At(b, k, Curb, s, SidewalkTop);
+                    switch (r.Next(5))
+                    {
+                        case 0: Put("tyre", "junk", At(b, k, Curb + 0.05f, s, SidewalkTop), Quaternion.Euler(90, J(180), 0), 0.08f); break;
+                        case 1: Put("crate", "junk", at, Spin()); break;
+                        case 2: Put("cardboard-box", "junk", at, Spin()); break;
+                        case 3: Put("traffic-cone", "cone", at, Spin()); break;
+                        default: Put("milk-crate", "milk crate", at, Spin(), 0.14f, new[] { "blue", "red", "black" }[r.Next(3)]); break;
+                    }
+                }
+            }
         }
 
         public const float PalletHeight = 0.144f;
@@ -1349,7 +1394,14 @@ namespace StreetEmpire.EditorTools
                 {
                     var patch = Textured("AsphaltPatch", "Assets/Art/Textures/Ground/worn_asphalt_basecolor.jpg", "Assets/Art/Textures/Ground/worn_asphalt_normal.jpg", 1f, 0.2f, new Color(0.46f, 0.46f, 0.48f));
                     var (wet, puddle) = WetMats();
-                    for (int k = 0; k < 4; k++) { look[$"PassDecal{k}"] = look["Decal"]; look[$"PassPatch{k}"] = patch; look[$"PassWet{k}"] = wet; look[$"PassPuddle{k}"] = puddle; }
+                    // the pass block a mesh per side, every other block one per kind
+                    foreach (var key in sets.Keys)
+                    {
+                        if (key.StartsWith("PassDecal")) look[key] = look["Decal"];
+                        else if (key.StartsWith("PassPatch")) look[key] = patch;
+                        else if (key.StartsWith("PassWet")) look[key] = wet;
+                        else if (key.StartsWith("PassPuddle")) look[key] = puddle;
+                    }
                 }
                 foreach (var kv in sets)
                 {
