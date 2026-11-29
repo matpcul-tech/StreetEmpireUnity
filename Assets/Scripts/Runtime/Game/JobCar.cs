@@ -48,7 +48,9 @@ namespace StreetEmpire.Game
             if (mesh != null)
             {
                 var model = new GameObject("Model"); model.transform.SetParent(go.transform, false);
-                model.AddComponent<MeshFilter>().sharedMesh = mesh; model.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                model.AddComponent<MeshFilter>().sharedMesh = mesh;
+                // layers 2 and 3 like every other car: without them traffic took neither the day fill nor the night fills
+                var mr = model.AddComponent<MeshRenderer>(); mr.sharedMaterials = mats; mr.renderingLayerMask |= 6u;
                 box.center = mesh.bounds.center; box.size = mesh.bounds.size;
             }
             else

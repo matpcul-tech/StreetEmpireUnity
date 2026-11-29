@@ -55,6 +55,11 @@ namespace StreetEmpire.City
         /// everything. At 0.42 this light took its place and the crosswalks, drawn as one mesh for the whole town,
         /// lost the fill and went dark.</summary>
         public Light nightFill;
+        /// <summary>A second night fill for cars alone (SceneBuilder's "Car Night Fill", rendering layer 3): its
+        /// brightness at full night and its aim, steeper than the people's so roofs and hoods take it. Kept under the
+        /// night fill's level so it never becomes the main light.</summary>
+        public Light carNightFill;
+        public const float CarNightFill = 0.24f, CarNightFillPitch = 42f, CarNightFillYaw = 24f;
         /// <summary>The fill for everything (SceneBuilder's "Town Fill"): the Character Fill reaches people and cars only
         /// (layer 2), and this one carries the rest of the keyed fill, in the share TownShare gives it: none while the
         /// sun is well up (the walls and the ground are lit by the sun and the sky alone), all of it at night, when it is
@@ -213,6 +218,16 @@ namespace StreetEmpire.City
                     var look = cam.transform.forward; look.y = 0f; if (look.sqrMagnitude < 1e-4f) look = Vector3.forward;
                     nightFill.transform.rotation = Quaternion.LookRotation(look.normalized) * Quaternion.Euler(NightFillPitch, NightFillYaw, 0f);
                     nightFill.intensity = level;
+                }
+                if (carNightFill)
+                {
+                    carNightFill.enabled = cam != null;
+                    if (cam != null)
+                    {
+                        var look = cam.transform.forward; look.y = 0f; if (look.sqrMagnitude < 1e-4f) look = Vector3.forward;
+                        carNightFill.transform.rotation = Quaternion.LookRotation(look.normalized) * Quaternion.Euler(CarNightFillPitch, CarNightFillYaw, 0f);
+                        carNightFill.intensity = CarNightFill * Night;
+                    }
                 }
             }
             float glow = WindowRamp(h), sky2 = L(a.skyline, b.skyline);
