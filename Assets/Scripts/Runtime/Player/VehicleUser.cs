@@ -149,7 +149,10 @@ namespace StreetEmpire.Player
         {
             // bends him at the waist only: tipping the whole body hung his legs straight down past the pegs
             spine.rotation = Quaternion.AngleAxis(t, right) * sBase;
-            if (head != null) head.rotation = Quaternion.AngleAxis(-t * 0.6f, right) * hBase;   // eyes up the road
+            // eyes up the road: the head keeps a quarter of the lean. hBase is where the head pointed before the spine
+            // turned, so tipping it back from there by any share of the lean craned his face at the sky (CI frames of
+            // main a7eb236: 27 degrees up on the sport bike).
+            if (head != null) head.rotation = Quaternion.AngleAxis(t * 0.25f, right) * hBase;
         }
 
         /// <summary>Bends a limb (shoulder, elbow, hand or hip, knee, ankle) so its end lands on the target, with the middle joint
