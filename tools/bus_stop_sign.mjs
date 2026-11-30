@@ -10,7 +10,7 @@ await MeshoptDecoder.ready; await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
 const [inPath, outPath, U0, V0, U1, V1] = process.argv.slice(2).map((x, i) => i < 2 ? x : parseFloat(x));
 const doc = await io.read(inPath);
-const C = [1.068, 1.68, 3.28], R = 0.33;   // across, up, along: where the lump sits, and the sign's half width
+const C = [1.068, 1.68, 3.28], R = 0.33, YELLOW = [0.0703, 0.8984];   // across, up, along: where the lump sits, and the sign's half width
 let done = 0;
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {
   const name = prim.getMaterial() ? prim.getMaterial().getName() : "";
@@ -26,8 +26,11 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
   const pos = [], nrm = [], uv = [], idx = [], n0 = pa.getCount();
   for (const sd of [-1, 1]) {
     const base = pos.length / 3;
-    const put = (dz, dy) => { pos.push(sd * C[0], C[1] + dy, C[2] + dz); nrm.push(sd, 0, 0);
+    const put = (dz, dy) => { pos.push(sd * (sd < 0 ? C[0] - 0.03 : C[0]), C[1] + dy, C[2] + dz); nrm.push(sd, 0, 0);
       // read from outside, left to right: looking at the +x side the bus's length runs right to left
+      // the arm is on the driver's side only (+x). The other side's lump gets a plain patch of body yellow: a sign
+      // there was half buried in the fender (phone, build 45a1464) and no bus carries one on that side.
+      if (sd < 0) uv.push(YELLOW[0], YELLOW[1]); else
       uv.push(U0 + (0.5 - sd * dz / (2 * R)) * (U1 - U0), V0 + (0.5 - dy / (2 * R)) * (V1 - V0)); };
     put(0, 0);
     for (let i = 0; i < 8; i++) { const a = (22.5 + 45 * i) * Math.PI / 180, r = R / Math.cos(Math.PI / 8); put(r * Math.cos(a), r * Math.sin(a)); }
