@@ -200,8 +200,12 @@ namespace StreetEmpire.EditorTools
             var asphalt = TexMat("Asphalt", "worn_asphalt", district / 4.5f, 0.12f, new Color(0.78f, 0.78f, 0.8f));
             var sidewalk = TexMat("Sidewalk", "concrete_pavement", (w.block + 4) / 2.6f, 0.08f, Color.white);
             var sidewalkStrip = TexMat("SidewalkStrips", "concrete_pavement", 1f, 0.08f, Color.white);
-            var yard = TexMat("Yard", "sparse_grass", (w.block - 2) / 3.5f, 0.04f, new Color(0.74f, 0.71f, 0.52f));   // dry olive like the web yards
+            // the yards are lawn gone a little dry with leaf litter on it (leafy_grass, CC0 Poly Haven): the sparse map
+            // under an olive tint read as flat brown mud by day (phone, build 791d03f). The colour patches stay on it.
+            var yard = TexMat("Yard", "leafy_grass", (w.block - 2) / 3f, 0.04f, new Color(0.80f, 0.90f, 0.66f));
             YardVariation(yard, (w.block - 2) / 11f);
+            // the hard ground carries broad tone patches too, so a street is not one tile to the horizon
+            GroundVariation(asphalt, district / 38f); GroundVariation(sidewalk, (w.block + 4) / 23f);
             var outer = TexMat("OuterGround", "sparse_grass", 1600f / 6f, 0.03f, new Color(0.62f, 0.56f, 0.42f));   // dry lots out to the haze, not green lawn
             var line = Mat("LaneYellow", new Color32(0xb5, 0x9a, 0x3a, 255), 0.3f);   // the web center line color
             var curb = Mat("Curb", new Color32(0x6e, 0x6b, 0x66, 255), 0.1f);
@@ -730,6 +734,17 @@ namespace StreetEmpire.EditorTools
         static void YardVariation(Material m, float tile)
         {
             var v = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Ground/yard_variation.png");
+            if (v == null) return;
+            m.SetTexture("_DetailAlbedoMap", v); m.SetTextureScale("_DetailAlbedoMap", new Vector2(tile, tile));
+            m.SetFloat("_DetailAlbedoMapScale", 1f); m.EnableKeyword("_DETAIL_MULX2");
+            EditorUtility.SetDirty(m);
+        }
+
+        /// <summary>Broad, colourless tone patches over asphalt or sidewalk (tools/draw_ground_variation.py) on the URP
+        /// detail albedo slot, like the yard's colour patches.</summary>
+        static void GroundVariation(Material m, float tile)
+        {
+            var v = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Ground/ground_variation.png");
             if (v == null) return;
             m.SetTexture("_DetailAlbedoMap", v); m.SetTextureScale("_DetailAlbedoMap", new Vector2(tile, tile));
             m.SetFloat("_DetailAlbedoMapScale", 1f); m.EnableKeyword("_DETAIL_MULX2");

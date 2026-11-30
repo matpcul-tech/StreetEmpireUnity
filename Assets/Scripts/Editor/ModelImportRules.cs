@@ -69,7 +69,7 @@ namespace StreetEmpire.EditorTools
             // edge, and its alpha kept in the mips so the letters do not thin out with distance.
             if (assetPath.StartsWith("Assets/Art/Textures/Cars/V2/") && assetPath.EndsWith("_decal.png"))
             { t.wrapMode = UnityEngine.TextureWrapMode.Clamp; t.alphaIsTransparency = true; t.mipMapsPreserveCoverage = true; t.alphaTestReferenceValue = 0.5f; t.filterMode = UnityEngine.FilterMode.Trilinear; t.anisoLevel = 4; }
-            if (assetPath.EndsWith("yard_variation.png")) t.sRGBTexture = false;   // URP detail albedo: linear, 0.5 is neutral
+            if (assetPath.EndsWith("yard_variation.png") || assetPath.EndsWith("ground_variation.png")) t.sRGBTexture = false;   // URP detail albedo: linear, 0.5 is neutral
             if (assetPath.StartsWith("Assets/Art/Textures/Props/") && assetPath.Contains("chainlink")) t.wrapMode = UnityEngine.TextureWrapMode.Repeat;
             // building walls are seen at grazing angles down the street: 8x anisotropic so the mips do not shimmer
             // v75 far towers: their window grid and lit window map tile and read in the fog

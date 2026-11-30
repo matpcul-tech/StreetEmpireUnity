@@ -121,3 +121,7 @@ Assets/Art/Models/Cars/V2/school-bus.glb -filter -diff -merge binary
 Assets/Art/Models/Cars/V2/LOD1/school-bus.glb -filter -diff -merge binary
 Assets/Art/Models/Cars/V2/city-bus.glb -filter -diff -merge binary
 Assets/Art/Models/Cars/V2/LOD1/city-bus.glb -filter -diff -merge binary
+# the realism pass on ground and palms (tools/palm_fuller.mjs, tools/draw_ground_variation.py): kept in git itself, for the same reason
+Assets/Art/Models/Props/palm-tall.glb -filter -diff -merge binary
+Assets/Art/Models/Props/palm-short.glb -filter -diff -merge binary
+Assets/Art/Textures/Ground/ground_variation.png -filter -diff -merge binary
