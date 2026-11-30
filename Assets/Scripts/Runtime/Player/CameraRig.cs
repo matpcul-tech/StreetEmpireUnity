@@ -14,10 +14,10 @@ namespace StreetEmpire.Player
         public CinemachineOrbitalFollow orbit;
         public float mouseSensitivity = 0.149f, stickSpeed = 150f, touchSensitivity = 0.22f;
         public CinemachineRotationComposer composer;
-        /// <summary>On foot the camera sits right behind the right shoulder (2.5 m back on a 60 degree lens, he stands
-        /// left of center and low in the frame, cut off about the knees): his back fills the foreground and the street
+        /// <summary>On foot the camera sits behind the right shoulder (3.2 m back on a 60 degree lens: 2.5 cut him off at the knees and the phone wanted his feet in, build d35420e; he stands
+        /// left of center and a little low in the frame, whole from cap to shoes): his back holds the foreground and the street
         /// opens over his shoulder, the way a film follows a man, not a figure seen whole from across the road.</summary>
-        public const float FootRadius = 2.5f, FootShoulder = -0.1f, FootDrop = 0.12f, FootLens = 60f, FootPitch = 8f, FootAim = 1.45f;
+        public const float FootRadius = 3.2f, FootShoulder = -0.1f, FootDrop = 0.05f, FootLens = 60f, FootPitch = 8f, FootAim = 1.45f;
         public float radius = FootRadius, shoulder = FootShoulder;   // orbit radius wanted, and the on foot screen offset
         /// <summary>On foot: the player. While he walks and the view is left alone, the camera eases round behind him.</summary>
         public Transform footFollow;

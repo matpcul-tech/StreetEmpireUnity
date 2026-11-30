@@ -23,7 +23,7 @@ namespace StreetEmpire.Tests
             yield return null; yield return null;
             var s = GameSession.Instance; var player = Object.FindFirstObjectByType<PlayerMotor>(); var rig = Object.FindFirstObjectByType<CameraRig>();
             var user = player.GetComponent<VehicleUser>(); var cm = rig.GetComponent<CinemachineCamera>();
-            Assert.AreEqual(2.5f, CameraRig.FootRadius); Assert.AreEqual(CameraRig.FootRadius, rig.radius, 1e-3f, "close behind him");
+            Assert.AreEqual(3.2f, CameraRig.FootRadius); Assert.AreEqual(CameraRig.FootRadius, rig.radius, 1e-3f, "close behind him");
             Assert.AreEqual(CameraRig.FootRadius, user.footRadius, 1e-3f, "and it comes back to that after a drive");
             Assert.AreEqual(CameraRig.FootLens, cm.Lens.FieldOfView, 1e-3f, "a 60 degree lens");
             Assert.AreEqual(CameraRig.FootDrop, rig.composer.Composition.ScreenPosition.y, 1e-3f, "and low in the frame");

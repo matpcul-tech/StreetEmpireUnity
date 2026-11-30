@@ -17,7 +17,7 @@ namespace StreetEmpire.Player
         public Transform footCameraTarget;
         public float footRadius = CameraRig.FootRadius, carRadius = 6.2f;
         /// <summary>The pitch the camera takes on getting into a car: close and a little above, the car low in the frame and the road open over its roof.</summary>
-        public const float CarPitch = 14f;
+        public const float CarPitch = 22f;
 
         public CarController Car { get; private set; }
         /// <summary>On a motorcycle: seated in the open, not hidden inside.</summary>
