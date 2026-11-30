@@ -13,6 +13,7 @@
 // PAINT_UV=u,v names the texel the boards take when the largest side panel is not the colour wanted.
 // REAR_PANES, REAR_JAMB and REAR_SILL shape the rear wall: a school bus has three wide lights there (one in the
 // emergency door), a city bus one. Small square ones read as an armored car's plate windows (phone, build d35420e).
+// RAISE (metres) lifts the side windows' sill up the glass, for short windows over deep paint.
 // A city bus: wide panes with NORAIL=1 (no sash rail) and HEADER / SILL in metres for a deeper board over a torn edge.
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -156,6 +157,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
         let a = cols.findIndex((c) => c), b = cols.length - 1 - [...cols].reverse().findIndex((c) => c);
         if (a >= 0 && b > a) {
           const rear = ENDS !== 0 && sign === ENDS, front = ENDS !== 0 && !rear;
+          const RAISE = ENDS ? 0 : parseFloat(process.env.RAISE || "0");   // the sill board climbs this far up the glass: a real bus's windows are short, with deep paint under them
           const SILL = rear ? parseFloat(process.env.REAR_SILL || "0.45") : front ? 0.08 : parseFloat(process.env.SILL || "0.2"), HEADER = front ? 0.08 : parseFloat(process.env.HEADER || "0.12"), JAMB = rear ? parseFloat(process.env.REAR_JAMB || "0.3") : front ? 0.1 : 0;
           const len = (b - a) * CELL, count = front ? 2 : rear && process.env.REAR_PANES ? parseInt(process.env.REAR_PANES, 10) : Math.max(1, Math.round(len / PANE)), step = len / count;
           // boards that cross are set a millimetre apart, so none flickers through another
@@ -181,7 +183,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
             const uc = u0 + i * CELL; flat(uc - POST / 2, uc + POST / 2, v0 + (r[0] + 1) * CELL, v0 + (r[1] - 1) * CELL);
           }
           // the rail: one strip the length of the band, at the height most of its columns are centred on
-          const mids = cols.slice(a, b + 1).filter((c) => c).map((c) => (c[0] + c[1]) / 2).sort((x, y) => x - y), vm = v0 + mids[mids.length >> 1] * CELL;
+          const mids = cols.slice(a, b + 1).filter((c) => c).map((c) => (c[0] + c[1]) / 2).sort((x, y) => x - y), vm = v0 + mids[mids.length >> 1] * CELL + RAISE / 2;
           if (!ENDS && !process.env.NORAIL) flat(u0 + (a + 1) * CELL, u0 + (b - 1) * CELL, vm - RAIL / 2, vm + RAIL / 2);
           if (JAMB > 0)
           {
@@ -222,7 +224,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
             const part = cols.slice(seg, i).filter((c) => c);
             if (part.length * CELL > 0.4) {
               const foot = v0 + (pct(part.map((c) => c[0]), 0.93) + 1) * CELL, head = v0 + (pct(part.map((c) => c[1]), 0.07) - 1) * CELL;
-              if (head - foot > 0.3) { flat(u0 + seg * CELL, u0 + i * CELL, foot - (rear ? 0.1 : SILL), foot + (rear ? SILL - 0.1 : 0), ENDS ? 0.002 : 0.003); flat(u0 + seg * CELL, u0 + i * CELL, head - (rear ? 0.12 : 0), rear ? Math.max(head + HEADER, Math.min(head + 0.15, v0 + Math.max(...part.map((c) => c[1])) * CELL)) : head + HEADER, ENDS ? 0.002 : 0.003); }
+              if (head - foot > 0.3) { flat(u0 + seg * CELL, u0 + i * CELL, foot - (rear ? 0.1 : SILL), foot + (rear ? SILL - 0.1 : RAISE), ENDS ? 0.002 : 0.003); flat(u0 + seg * CELL, u0 + i * CELL, head - (rear ? 0.12 : 0), rear ? Math.max(head + HEADER, Math.min(head + 0.15, v0 + Math.max(...part.map((c) => c[1])) * CELL)) : head + HEADER, ENDS ? 0.002 : 0.003); }
             }
             seg = i;
           }
