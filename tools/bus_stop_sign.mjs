@@ -24,7 +24,7 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
   }
   if (mesh.getName() !== "body" || name !== "paint" || done) continue;
   const pos = [], nrm = [], uv = [], idx = [], n0 = pa.getCount();
-  for (const sd of [-1, 1]) {
+  for (const sd of (process.env.ONE_SIDE ? [1] : [-1, 1])) {   // ONE_SIDE: the kerb side's lump is taken off by bus_dress and a door stands there
     const base = pos.length / 3;
     const put = (dz, dy) => { pos.push(sd * (sd < 0 ? C[0] - 0.03 : C[0]), C[1] + dy, C[2] + dz); nrm.push(sd, 0, 0);
       // read from outside, left to right: looking at the +x side the bus's length runs right to left
