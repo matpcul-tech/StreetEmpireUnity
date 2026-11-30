@@ -541,7 +541,7 @@ namespace StreetEmpire.EditorTools
                 var mats = color == null ? cm.order
                     : cm.order.Select(m => m != null && m.name.EndsWith("_body") ? VehicleBuilder.Painted(m, kind, color) : m).ToList();
                 batch = NewBatch(key, cm.lod0, cm.lod1, mats, 15f, 150f, true);
-                batch.shadowDistance = 40f; batch.renderingLayers = 7;   // the night fill and the car night fill reach cars
+                batch.shadowDistance = 40f; batch.renderingLayers = 5;   // layer 3: the day fill reaches cars; the night fill (layer 2) does not, see DayCycle.CarGlow
             }
             var car = new GameObject($"Parked {kind}");
             car.transform.SetParent(parent, false);

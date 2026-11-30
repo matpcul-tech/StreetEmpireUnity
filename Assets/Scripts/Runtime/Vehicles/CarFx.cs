@@ -62,8 +62,8 @@ namespace StreetEmpire.Vehicles
                 }
                 else
                 {
-                    heads = new[] { Lamp(transform, "Headlamp L", new Vector3(c.x - x, y, front), 0.5f, headMat, false), Lamp(transform, "Headlamp R", new Vector3(c.x + x, y, front), 0.5f, headMat, false) };
-                    tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - x, y + 0.08f, back), 0.38f, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + x, y + 0.08f, back), 0.38f, tailMat, true) };
+                    heads = new[] { Lamp(transform, "Headlamp L", new Vector3(c.x - x, y, front), 0.34f, headMat, false), Lamp(transform, "Headlamp R", new Vector3(c.x + x, y, front), 0.34f, headMat, false) };
+                    tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - x, y + 0.08f, back), 0.28f, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + x, y + 0.08f, back), 0.28f, tailMat, true) };
                 }
             }
             pool = Pool(transform, c, s);
@@ -82,17 +82,20 @@ namespace StreetEmpire.Vehicles
             headMat = Glow(fx.particleMat, new Color(1f, 0.95f, 0.8f, 0.95f) * 1.6f);
             tailMat = Glow(fx.particleMat, new Color(1f, 0.08f, 0.05f, 0.55f));
             brakeMat = Glow(fx.particleMat, new Color(1f, 0.1f, 0.06f, 1f) * 2.2f);
-            poolMat = Glow(fx.particleMat, new Color(1f, 0.93f, 0.75f, 0.2f));
+            poolMat = Glow(fx.particleMat, new Color(1f, 0.93f, 0.75f, 0.26f)); poolMat.name = "Car beam"; poolMat.SetTexture("_BaseMap", Beam());
             quad = Quad();
             return true;
         }
 
         /// <summary>A soft patch of light lying on the road ahead of the car: the headlights of every car that has
         /// no real beam (a real light per car is too dear on a phone).</summary>
+        public const float PoolLength = 9.5f;
         static GameObject Pool(Transform parent, Vector3 c, Vector3 s)
         {
-            var go = Lamp(parent, "Headlight pool", new Vector3(c.x, c.y - s.y * 0.5f + 0.06f, c.z + s.z * 0.5f + 3.3f), 1f, poolMat, false);
-            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f); go.transform.localScale = new Vector3(s.x * 2.3f, 6.4f, 1f);
+            // from the bumper out: it was a round disc lying 3.3 m ahead of the nose, a circle on the road in front of
+            // every car (phone, build 0bcd467). Now two beams that leave the lamps, widen, run together and fade.
+            var go = Lamp(parent, "Headlight pool", new Vector3(c.x, c.y - s.y * 0.5f + 0.06f, c.z + s.z * 0.5f + PoolLength * 0.5f - 0.1f), 1f, poolMat, false);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f); go.transform.localScale = new Vector3(s.x * 2.7f, PoolLength, 1f);
             return go;
         }
 
@@ -115,10 +118,10 @@ namespace StreetEmpire.Vehicles
             }
             else
             {
-                Lamp(root.transform, "Headlamp L", new Vector3(c.x - x, y, front), 0.5f, headMat, false).SetActive(true);
-                Lamp(root.transform, "Headlamp R", new Vector3(c.x + x, y, front), 0.5f, headMat, false).SetActive(true);
-                Lamp(root.transform, "Tail lamp L", new Vector3(c.x - x, y + 0.08f, back), 0.38f, tailMat, true).SetActive(true);
-                Lamp(root.transform, "Tail lamp R", new Vector3(c.x + x, y + 0.08f, back), 0.38f, tailMat, true).SetActive(true);
+                Lamp(root.transform, "Headlamp L", new Vector3(c.x - x, y, front), 0.34f, headMat, false).SetActive(true);
+                Lamp(root.transform, "Headlamp R", new Vector3(c.x + x, y, front), 0.34f, headMat, false).SetActive(true);
+                Lamp(root.transform, "Tail lamp L", new Vector3(c.x - x, y + 0.08f, back), 0.28f, tailMat, true).SetActive(true);
+                Lamp(root.transform, "Tail lamp R", new Vector3(c.x + x, y + 0.08f, back), 0.28f, tailMat, true).SetActive(true);
             }
             Pool(root.transform, c, s).SetActive(true);
             return root;
@@ -144,9 +147,30 @@ namespace StreetEmpire.Vehicles
                 for (int x = 0; x < n; x++)
                 {
                     float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f, a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
-                    px[y * n + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
+                    // a hot middle and a short skirt: the lamp, not a ball of light round it
+                    px[y * n + x] = new Color(1f, 1f, 1f, a * a * a * (0.35f + 0.65f * a));
                 }
             soft.SetPixels32(px); soft.Apply(true, true); return soft;
+        }
+
+        static Texture2D beamTex;
+        /// <summary>Headlight throw seen from above: v = 1 at the bumper, v = 0 at the far end. Two lobes that start
+        /// at the lamps, widen and merge, brightest just off the nose, gone at the far end and both sides.</summary>
+        static Texture2D Beam()
+        {
+            if (beamTex != null) return beamTex;
+            const int n = 64; beamTex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Car beam", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n * 2f - 1f, t = 1f - (y + 0.5f) / n;
+                    float mid = Mathf.Lerp(0.27f, 0.4f, t), wide = Mathf.Lerp(0.07f, 0.4f, t);
+                    float l = (u + mid) / wide, r = (u - mid) / wide, across = Mathf.Clamp01(Mathf.Exp(-0.5f * l * l) + Mathf.Exp(-0.5f * r * r));
+                    float along = Mathf.SmoothStep(0f, 1f, t / 0.05f) * Mathf.Pow(1f - t, 1.7f), side = Mathf.SmoothStep(0f, 1f, (1f - Mathf.Abs(u)) / 0.3f);
+                    px[y * n + x] = new Color(1f, 1f, 1f, across * along * side);
+                }
+            beamTex.SetPixels32(px); beamTex.Apply(true, true); return beamTex;
         }
 
         static Mesh Quad()
