@@ -70,7 +70,7 @@ namespace StreetEmpire.Vehicles
         }
 
         /// <summary>The glow size for a car of this length: a lamp on a long truck is bigger than on a hatchback.</summary>
-        public static float HeadSize(float length) => length > 5.6f ? 0.5f : 0.42f;
-        public static float TailSize(float length) => length > 5.6f ? 0.38f : 0.3f;
+        public static float HeadSize(float length) => length > 5.6f ? 0.34f : 0.3f;
+        public static float TailSize(float length) => length > 5.6f ? 0.28f : 0.24f;
     }
 }

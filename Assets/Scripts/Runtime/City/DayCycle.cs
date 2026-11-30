@@ -55,11 +55,17 @@ namespace StreetEmpire.City
         /// everything. At 0.42 this light took its place and the crosswalks, drawn as one mesh for the whole town,
         /// lost the fill and went dark.</summary>
         public Light nightFill;
-        /// <summary>A second night fill for cars alone (SceneBuilder's "Car Night Fill", rendering layer 3): its
-        /// brightness at full night and its aim, steeper than the people's so roofs and hoods take it. Kept under the
-        /// night fill's level so it never becomes the main light.</summary>
-        public Light carNightFill;
-        public const float CarNightFill = 0.24f, CarNightFillPitch = 42f, CarNightFillYaw = 24f;
+        /// <summary>Car bodies at night give back this share of their own colour, the same from every side. They had
+        /// a light of their own aimed from over the camera's shoulder (and the people's fill before it): a flat side
+        /// went dark when the camera looked along it and lit up when the player walked round to face it (phone,
+        /// build 0bcd467: "it gets dark, I walk to it, it lights up"). A glow does not know where the camera is.</summary>
+        public const float CarGlow = 0.15f;
+        Material[] carBodies = new Material[0]; float lastCarGlow = -1f;
+        /// <summary>The car body materials found in the scene (shared assets: parked, driven and traffic cars).</summary>
+        public Material[] CarBodies => carBodies;
+        /// <summary>A car body wears its own colour map as its emission map (VehicleBuilder.BindV2, Painted).</summary>
+        public static bool IsCarBody(Material m) => m != null && m.IsKeywordEnabled("_EMISSION") && m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") != null && m.GetTexture("_EmissionMap") == m.GetTexture("_BaseMap")
+            && (m.name.Contains("_body") || m.name.EndsWith("_paint") || m.name.EndsWith("_trim") || m.name.EndsWith("_marking") || m.name.EndsWith("_lights"));   // "_body-red": a repaint
         /// <summary>The fill for everything (SceneBuilder's "Town Fill"): the Character Fill reaches people and cars only
         /// (layer 2), and this one carries the rest of the keyed fill, in the share TownShare gives it: none while the
         /// sun is well up (the walls and the ground are lit by the sun and the sky alone), all of it at night, when it is
@@ -89,6 +95,11 @@ namespace StreetEmpire.City
             // the far towers draw through the prop instancer (no renderers to point at copies), so they use the
             // asset materials directly
             keys = BuildKeys();
+            // the car body materials: the parked cars' batches, and whatever stands in the scene already
+            var found = new System.Collections.Generic.HashSet<Material>();
+            foreach (var inst in FindObjectsByType<PropInstancer>(FindObjectsSortMode.None)) foreach (var b in inst.batches) if (b != null && b.materials != null) foreach (var m in b.materials) if (IsCarBody(m)) found.Add(m);
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)) foreach (var m in r.sharedMaterials) if (IsCarBody(m)) found.Add(m);
+            carBodies = new Material[found.Count]; found.CopyTo(carBodies);
         }
 
         Material[] Copies(Material[] src)
@@ -157,6 +168,8 @@ namespace StreetEmpire.City
         // the dimmed walls are shared material assets: put their day color back (play mode in the editor and tests)
         void OnDisable()
         {
+            foreach (var m in carBodies) if (m) m.SetColor("_EmissionColor", Color.black);
+            lastCarGlow = -1f;
             if (dimBase == null) return;
             for (int k = 0; k < nightDimMaterials.Length && k < dimBase.Length; k++) if (nightDimMaterials[k]) nightDimMaterials[k].SetColor("_BaseColor", dimBase[k]);
             dimBase = null; lastDim = -1f;
@@ -207,9 +220,10 @@ namespace StreetEmpire.City
             if (townFill) { townFill.intensity = fillKey * townShare; townFill.enabled = townFill.intensity > 0.005f; }
             if (nightFill)
             {
-                // block pass: a dim cool light on people and cars only (rendering layer 2), from over the camera's
-                // shoulder, up with the night. Whoever is on screen has the side that faces the player lit, so faces,
-                // clothes and car bodies read between the lamp pools while the street and the walls keep their dark.
+                // block pass: a dim cool light on people only (rendering layer 2), from over the camera's shoulder, up
+                // with the night. Whoever is on screen has the side that faces the player lit, so faces and clothes
+                // read between the lamp pools while the street and the walls keep their dark. Cars are off it: on a
+                // long flat side a light that turns with the camera shows (see CarGlow).
                 float level = NightFill * Night;
                 var cam = level > 0.005f ? Camera.main : null;
                 nightFill.enabled = cam != null;
@@ -219,17 +233,9 @@ namespace StreetEmpire.City
                     nightFill.transform.rotation = Quaternion.LookRotation(look.normalized) * Quaternion.Euler(NightFillPitch, NightFillYaw, 0f);
                     nightFill.intensity = level;
                 }
-                if (carNightFill)
-                {
-                    carNightFill.enabled = cam != null;
-                    if (cam != null)
-                    {
-                        var look = cam.transform.forward; look.y = 0f; if (look.sqrMagnitude < 1e-4f) look = Vector3.forward;
-                        carNightFill.transform.rotation = Quaternion.LookRotation(look.normalized) * Quaternion.Euler(CarNightFillPitch, CarNightFillYaw, 0f);
-                        carNightFill.intensity = CarNightFill * Night;
-                    }
-                }
             }
+            float carGlow = CarGlow * Night;
+            if (Mathf.Abs(carGlow - lastCarGlow) > 0.003f) { lastCarGlow = carGlow; var c = Color.white * carGlow; foreach (var m in carBodies) if (m) m.SetColor("_EmissionColor", c); }
             float glow = WindowRamp(h), sky2 = L(a.skyline, b.skyline);
             if (dimBase == null || dimBase.Length != nightDimMaterials.Length) { dimBase = new Color[nightDimMaterials.Length]; for (int k = 0; k < dimBase.Length; k++) dimBase[k] = nightDimMaterials[k] ? nightDimMaterials[k].GetColor("_BaseColor") : Color.white; }
             float dim = Mathf.Lerp(1f, NightDim, Mathf.Max(Night, glow * 0.8f));

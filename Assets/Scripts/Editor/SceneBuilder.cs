@@ -298,7 +298,6 @@ namespace StreetEmpire.EditorTools
             var fillT = root.transform.Find("Character Fill"); if (fillT) cycle.fill = fillT.GetComponent<Light>();
             var townFillT = root.transform.Find("Town Fill"); if (townFillT) cycle.townFill = townFillT.GetComponent<Light>();
             var nightFillT = root.transform.Find("Night Fill"); if (nightFillT) cycle.nightFill = nightFillT.GetComponent<Light>();
-            var carFillT = root.transform.Find("Car Night Fill"); if (carFillT) cycle.carNightFill = carFillT.GetComponent<Light>();
             var moonT = root.transform.Find("Moon"); if (moonT) cycle.moon = moonT.GetComponent<Light>();
             // v74: only the Sovereign Asset windows_lit materials glow (a flat color, no emission map); walls never do
             cycle.windowMaterials = Object.FindObjectsByType<StreetEmpire.City.BuildingMarker>(FindObjectsSortMode.None)
@@ -926,8 +925,8 @@ namespace StreetEmpire.EditorTools
             // wall and the whole ground by day, with no shadows, which flattened the town.
             var fill = new GameObject("Character Fill").AddComponent<Light>();
             fill.type = LightType.Directional; fill.color = new Color(0.86f, 0.84f, 1f); fill.intensity = 0.55f; fill.shadows = LightShadows.None;
-            fill.renderingLayerMask = 2;
-            fill.GetUniversalAdditionalLightData().renderingLayers = 2u;
+            fill.renderingLayerMask = 6;
+            fill.GetUniversalAdditionalLightData().renderingLayers = 6u;   // people (layer 2) and cars (layer 3): this one stands still, so cars keep it
             fill.transform.rotation = Quaternion.LookRotation(-new Vector3(-SunDir.x, 0.55f, -SunDir.z).normalized);
             fill.transform.SetParent(root, false);
             // the same fill for everything (all layers), which DayCycle brings in only as the sun goes down: at night
@@ -945,13 +944,6 @@ namespace StreetEmpire.EditorTools
             nightFill.renderingLayerMask = 2; nightFill.enabled = false;
             nightFill.GetUniversalAdditionalLightData().renderingLayers = 2u;
             nightFill.transform.SetParent(root, false);
-            // cars alone (layer 3, set on every car beside layer 2): painted metal stayed near black under the fill
-            // that suits skin and cloth, so the cars take a second, steeper one on their roofs, hoods and near sides
-            var carFill = new GameObject("Car Night Fill").AddComponent<Light>();
-            carFill.type = LightType.Directional; carFill.color = new Color(0.86f, 0.91f, 1f); carFill.intensity = 0f; carFill.shadows = LightShadows.None;
-            carFill.renderingLayerMask = 4; carFill.enabled = false;
-            carFill.GetUniversalAdditionalLightData().renderingLayers = 4u;
-            carFill.transform.SetParent(root, false);
             // v74: moonlight, a blue gray directional of its own, off by day (DayCycle turns it on with the night and
             // puts it high in another quarter of the sky). When the sun is switched off it is the main light and casts the shadows.
             var moon = new GameObject("Moon").AddComponent<Light>();

@@ -44,7 +44,8 @@ namespace StreetEmpire.EditorTools
         /// near and far car share one copy. No normal map (see tools/car_v2.mjs for why).</summary>
         public static void BindV2(GameObject model, string kind)
         {
-            foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= 6u;   // layers 2 and 3: what the night fill and the car night fill reach
+            // layer 3: the day fill reaches cars there. Not layer 2: the night fill turns with the camera, which shows on a flat side.
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask = (r.renderingLayerMask & ~2u) | 4u;
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
                 foreach (var m in r.sharedMaterials)
                 {
@@ -72,6 +73,12 @@ namespace StreetEmpire.EditorTools
                         m.SetFloat("_EnvironmentReflections", 0f); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
                     }
                     // paint with a shine: the cars read as matte primer on the phone (build 7d05e48). Tires stay dull.
+                    if (part == "body")
+                    {
+                        // its own colour as an emission map, black by day: DayCycle raises it a little at night (CarGlow)
+                        m.SetTexture("_EmissionMap", t); m.SetColor("_EmissionColor", Color.black); m.EnableKeyword("_EMISSION");
+                        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                    }
                     if (part == "body") { m.SetFloat("_Smoothness", 0.74f); m.SetFloat("_Metallic", 0f); m.SetFloat("_SpecularHighlights", 1f); m.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_EnvironmentReflections", 1f); m.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); }
                     if (part == "wheel") m.SetFloat("_Smoothness", 0.3f);
                     if (part == "decal")
@@ -114,6 +121,7 @@ namespace StreetEmpire.EditorTools
             if (m == null) { m = new Material(body); AssetDatabase.CreateAsset(m, path); }
             else { m.shader = body.shader; m.CopyPropertiesFromMaterial(body); }
             m.SetTexture("_BaseMap", t); m.SetTexture("_MainTex", t); m.enableInstancing = true;
+            if (m.IsKeywordEnabled("_EMISSION")) m.SetTexture("_EmissionMap", t);   // the night glow (DayCycle.CarGlow) in this paint, not the stock one
             EditorUtility.SetDirty(m);
             return m;
         }
