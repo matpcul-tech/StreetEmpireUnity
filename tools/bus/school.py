@@ -21,10 +21,10 @@ def octagon(n,d,z,y,R):
     S.q(n,S.out(n,d,0.05),(z-R,z+R),(y-R,y+R),STOP,t=0.03,side=sw['red'],disc=8)
 # driver's side: a quarter light where the screen turns the corner, then the windows
 S.q('x+',X,(3.50,ZF),(2.2,2.93),sw['glass']); S.frame('x+',X+0.012,(3.50,ZF),(2.2,2.93),0.035,K,depth=0.012)
-# kerb side, from the front: the quarter light with the stop arm under it, then the entry door, then the windows
-S.q('x-',-X,(3.06,ZF),(2.2,2.93),sw['glass']); S.frame('x-',-(X+0.012),(3.06,ZF),(2.2,2.93),0.035,K,depth=0.012)
-octagon('x-',-X,3.48,1.68,0.31)
-D=-(X+0.02); z0,z1=2.14,3.02
+# kerb side, as on a real bus: a narrow quarter light at the corner, the entry door right behind it, then the
+# windows. No stop arm here: it swings out on the driver's side only.
+S.q('x-',-X,(3.58,ZF),(2.2,2.93),sw['glass']); S.frame('x-',-(X+0.012),(3.58,ZF),(2.2,2.93),0.035,K,depth=0.012)
+D=-(X+0.02); z0,z1=2.68,3.54
 S.q('x-',D,(z0,z1),(0.52,2.95),YEL,t=0.02); S.frame('x-',D-0.012,(z0,z1),(0.52,2.95),0.04,K,depth=0.012)
 mid=(z0+z1)/2; S.q('x-',D-0.012,(mid-0.015,mid+0.015),(0.56,2.91),K,t=0.012)
 for a in ((z0+0.09,mid-0.06),(mid+0.06,z1-0.09)):
