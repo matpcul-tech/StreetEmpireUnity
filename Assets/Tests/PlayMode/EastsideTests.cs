@@ -79,7 +79,7 @@ namespace StreetEmpire.Tests
             Assert.IsNotNull(fill, "character fill light"); Assert.IsNotNull(town, "town fill light");
             var data = fill.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
             Assert.IsNotNull(data, "the character fill has UniversalAdditionalLightData, where URP reads its layers");
-            Assert.AreEqual(2u, (uint)data.renderingLayers, "the character fill reaches rendering layer 2 (people and cars) only");
+            Assert.AreEqual(6u, (uint)data.renderingLayers, "the character fill reaches rendering layers 2 and 3 (people and cars) only");
             var townData = town.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
             Assert.IsTrue(townData == null || (((uint)townData.renderingLayers) & 1u) != 0u, "the town fill reaches the default layer");
             Assert.AreEqual(LightShadows.None, town.shadows);

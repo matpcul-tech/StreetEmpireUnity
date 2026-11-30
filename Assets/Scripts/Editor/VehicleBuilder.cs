@@ -121,6 +121,7 @@ namespace StreetEmpire.EditorTools
             if (m == null) { m = new Material(body); AssetDatabase.CreateAsset(m, path); }
             else { m.shader = body.shader; m.CopyPropertiesFromMaterial(body); }
             m.SetTexture("_BaseMap", t); m.SetTexture("_MainTex", t); m.enableInstancing = true;
+            if (m.IsKeywordEnabled("_EMISSION")) m.SetTexture("_EmissionMap", t);   // the night glow (DayCycle.CarGlow) in this paint, not the stock one
             EditorUtility.SetDirty(m);
             return m;
         }

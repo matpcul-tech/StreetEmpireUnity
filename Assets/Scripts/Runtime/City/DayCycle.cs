@@ -63,8 +63,9 @@ namespace StreetEmpire.City
         Material[] carBodies = new Material[0]; float lastCarGlow = -1f;
         /// <summary>The car body materials found in the scene (shared assets: parked, driven and traffic cars).</summary>
         public Material[] CarBodies => carBodies;
+        /// <summary>A car body wears its own colour map as its emission map (VehicleBuilder.BindV2, Painted).</summary>
         public static bool IsCarBody(Material m) => m != null && m.IsKeywordEnabled("_EMISSION") && m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") != null && m.GetTexture("_EmissionMap") == m.GetTexture("_BaseMap")
-            && (m.name.EndsWith("_body") || m.name.EndsWith("_paint") || m.name.EndsWith("_trim") || m.name.EndsWith("_marking") || m.name.EndsWith("_lights"));
+            && (m.name.Contains("_body") || m.name.EndsWith("_paint") || m.name.EndsWith("_trim") || m.name.EndsWith("_marking") || m.name.EndsWith("_lights"));   // "_body-red": a repaint
         /// <summary>The fill for everything (SceneBuilder's "Town Fill"): the Character Fill reaches people and cars only
         /// (layer 2), and this one carries the rest of the keyed fill, in the share TownShare gives it: none while the
         /// sun is well up (the walls and the ground are lit by the sun and the sky alone), all of it at night, when it is
