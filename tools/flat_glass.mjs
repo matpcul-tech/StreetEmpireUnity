@@ -129,6 +129,12 @@ for (const mesh of doc.getRoot().listMeshes()) {
       let sv = 0, svv = 0, st = 0, svt = 0, cnt = 0;
       for (let k = 0; k < n; k++) { if (Math.abs(dist(w[k])) > 0.15 || (W[w[k]*3+SIDE] - mid) * sign <= 0) continue; const h = W[w[k]*3+V], tv = UVS[k*2+1]; sv += h; svv += h*h; st += tv; svt += h*tv; cnt++; }
       const slope = cnt > 2 && (cnt*svv - sv*sv) > 1e-9 ? (cnt*svt - sv*st) / (cnt*svv - sv*sv) : 0, icpt = cnt ? (st - slope*sv) / cnt : 0.5;
+      // CAP: the sheet stops a hand above the usual head of the band and below its usual foot. What ran on past
+      // that were the model's shards up the roof and down the panel (phone, build d88c8be: "window triangles run over").
+      if (process.env.CAP) { const hs = [], fs2 = [];
+        for (let i = 0; i < nu; i++) { let best = null, s0 = -1; for (let j = 0; j <= nv; j++) { const on = j < nv && grid[i*nv+j]; if (on && s0 < 0) s0 = j; if (!on && s0 >= 0) { if (!best || j - s0 > best[1] - best[0]) best = [s0, j]; s0 = -1; } } if (best && (best[1] - best[0]) * CELL > 0.45) { fs2.push(best[0]); hs.push(best[1]); } }
+        if (hs.length) { hs.sort((x, y) => x - y); fs2.sort((x, y) => x - y); const top = hs[hs.length >> 1] + 3, bot = fs2[fs2.length >> 1] - 3;
+          for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) if (j >= top || j < bot) grid[i*nv+j] = 0; } }
       // columns with the same runs join into one wide quad
       const runsOf = (i) => { const r = []; let s = -1; for (let j = 0; j <= nv; j++) { const on = j < nv && grid[i*nv+j]; if (on && s < 0) s = j; if (!on && s >= 0) { r.push([s, j]); s = -1; } } return r; };
       let start = 0, prev = JSON.stringify(runsOf(0));

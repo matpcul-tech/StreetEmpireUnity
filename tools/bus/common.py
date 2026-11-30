@@ -17,11 +17,23 @@ def label(im, x, y, w, h, text, fg, bg, pad=4, scale=0.78):
     return [(x+1.5)/W,(y+1.5)/H,(x+w-1.5)/W,(y+h-1.5)/H]
 class Spec:
     def __init__(s): s.quads=[]; s.drop=[]
-    def q(s,n,d,a,y,c): 
+    def q(s,n,d,a,y,c,t=0,side=None,disc=0):
+        """A face looking n at d. t: a box standing t proud (its front is at d). disc: a round lamp of that many sides."""
         if a[1]-a[0]<=0 or y[1]-y[0]<=0: return
-        e={'n':n,'d':d,'a':list(a),'y':list(y)}; e['rect' if len(c)==4 else 'uv']=list(c); s.quads.append(e)
-    def frame(s,n,d,a,y,t,c):
-        s.q(n,d,(a[0],a[1]),(y[0],y[0]+t),c); s.q(n,d,(a[0],a[1]),(y[1]-t,y[1]),c); s.q(n,d,(a[0],a[0]+t),y,c); s.q(n,d,(a[1]-t,a[1]),y,c)
+        e={'n':n,'d':d,'a':list(a),'y':list(y)}; e['rect' if len(c)==4 else 'uv']=list(c)
+        if len(c)==4: e['uv']=list(side or c[:2])
+        if t: e['t']=t
+        if side: e['side']=list(side)
+        if disc: e['disc']=disc
+        s.quads.append(e)
+    def out(s,n,d,t):
+        """d moved t outward along n."""
+        return d+(t if n[1]=='+' else -t)
+    def lamp(s,n,d,cx,cy,r,c,rim,t=0.03):
+        s.q(n,s.out(n,d,t*0.5),(cx-r-0.02,cx+r+0.02),(cy-r-0.02,cy+r+0.02),rim,t=t*0.5,disc=14)
+        s.q(n,s.out(n,d,t),(cx-r,cx+r),(cy-r,cy+r),c,t=t*0.5,disc=14)
+    def frame(s,n,d,a,y,t,c,depth=0):
+        s.q(n,d,(a[0],a[1]),(y[0],y[0]+t),c,t=depth); s.q(n,d,(a[0],a[1]),(y[1]-t,y[1]),c,t=depth); s.q(n,d,(a[0],a[0]+t),(y[0]+t,y[1]-t),c,t=depth); s.q(n,d,(a[1]-t,a[1]),(y[0]+t,y[1]-t),c,t=depth)
     def wall(s,n,d,a,y,holes,c):
         """A wall with rectangular openings (all at one height band)."""
         hy0=min(h[1][0] for h in holes); hy1=max(h[1][1] for h in holes)
