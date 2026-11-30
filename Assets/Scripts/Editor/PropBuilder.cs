@@ -134,7 +134,9 @@ namespace StreetEmpire.EditorTools
                 if ((deal * 7 + i * 3) % 3 == 0) continue;
                 float s = (i == 0 ? -1 : 1) * (k == 0 ? 6.5f : 12.8f) + Jit(0.6f);
                 s = PalmOffSignedFront(b, k, s);
-                Place((deal + i) % 3 == 0 ? "palm-short" : "palm-tall", "tree", b.id, At(b, k, CurbLine, s, SidewalkTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.Pole, 0f, pole: 0.25f);
+                // no two alike: each stands a little taller or shorter and broader or leaner than the next
+                float ph = 0.86f + ((deal * 5 + i * 3 + k) % 7) * 0.05f, pw = 0.92f + ((deal * 3 + i + k * 2) % 5) * 0.045f;
+                Place((deal + i) % 3 == 0 ? "palm-short" : "palm-tall", "tree", b.id, At(b, k, CurbLine, s, SidewalkTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.Pole, 0f, new Vector3(pw, ph, pw), pole: 0.25f);
             }
             if (k == b.id % 4) Place(b.id % 3 == 0 ? "hydrant-aged" : "hydrant", "hydrant", b.id, At(b, k, CurbLine, 3.2f, SidewalkTop), Face(-n) * Quaternion.Euler(0, Jit(25), 0), parent, Col.Bounds, 0.01f);
 
@@ -271,8 +273,14 @@ namespace StreetEmpire.EditorTools
             Place("tyre", "junk", b.id, b.center + new Vector3(-1.4f, YardTop, -4.4f), Quaternion.Euler(0, Jit(180), 0), parent, Col.None, 0.02f);
             Place("dry-shrub", "bush", b.id, b.center + new Vector3(-5.6f, YardTop, -5.4f), Quaternion.Euler(0, Jit(180), 0), parent, Col.None, 0.01f);
             Place("aircon", "aircon", b.id, b.center + new Vector3(5.8f, YardTop, 5.9f), Quaternion.Euler(0, 180, 0), parent, Col.Bounds, 0.015f);
-            // v73: the dry grass clumps are cut (draw calls stayed above v67 with them); the yard keeps its color
-            // variation map. Clump() stays for a later pass.
+            // tufts where a mower does not reach: round the trees, the barrel, the unit and along the back
+            if (Clumps)
+            {
+                var gr = new System.Random(b.id * 31 + 7);
+                foreach (var o in new[] { new Vector3(-3.6f, 0, 3.4f), new Vector3(3.8f, 0, -3.2f), new Vector3(1.2f, 0, 4.6f), new Vector3(5.8f, 0, 5.9f), new Vector3(-5.6f, 0, -5.4f) })
+                    for (int i = 0; i < 2; i++) Clump(b.id, b.center + o + new Vector3(R(gr, -0.7f, 0.7f), YardTop, R(gr, -0.7f, 0.7f)), gr, parent);
+                for (int i = 0; i < 4; i++) Clump(b.id, b.center + new Vector3(R(gr, -6.5f, 6.5f), YardTop, R(gr, -6.5f, 6.5f)), gr, parent);
+            }
         }
 
         /// <summary>A dry grass clump on a yard (own model, through Sovereign Asset), size and turn varied.</summary>
@@ -282,15 +290,16 @@ namespace StreetEmpire.EditorTools
             Place("grass-clump", "grass", blockId, p, Quaternion.Euler(0, R(r, 0, 360), 0), parent, Col.None, 0.006f, new Vector3(s, R(r, 0.8f, 1.25f) * s, s));
         }
 
-        /// <summary>Off in v73: the grass clumps were cut because draw calls stayed above v67 with them.</summary>
-        static readonly bool Clumps = false;
+        /// <summary>Cut in v73 for draw calls, back for the realism pass: the phone holds 60 fps on High with room to
+        /// spare (build 791d03f), and the tufts are instanced and drawn only within 40 m.</summary>
+        static readonly bool Clumps = true;
 
         static float R(System.Random r, float a, float b) => a + (float)r.NextDouble() * (b - a);
 
         /// <summary>Grass clumps across a lot that shows the yard (pocket park, side yard).</summary>
         static void LotClumps(BlockInfo b, int k, Transform parent, int n)
         {
-            if (!Clumps) return;   // v73: cut, see Backyard
+            if (!Clumps) return;
             var r = new System.Random(b.id * 53 + k * 11 + 3);
             for (int i = 0; i < n; i++) Clump(b.id, At(b, k, R(r, 8f, 18f), R(r, -6f, 6f), YardTop), r, parent);
         }
