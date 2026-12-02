@@ -1,6 +1,7 @@
 // A drivable car: CarPhysics (the JS driving model) plus building and car collisions and ground following.
 using System.Text.RegularExpressions;
 using StreetEmpire.City;
+using StreetEmpire.Game;
 using StreetEmpire.Player;
 using StreetEmpire.Sim;
 using StreetEmpire.Sim.Data;
@@ -40,7 +41,8 @@ namespace StreetEmpire.Vehicles
         BoxCollider box;
         Transform[] wheels;
         static readonly Regex Wheel = new Regex(@"^(?!.*steer)(?=.*(?:^|[^a-z])(wheel|tire|tyre|rim))", RegexOptions.IgnoreCase);
-        readonly Collider[] hits = new Collider[16];
+        readonly Collider[] hits = new Collider[32];
+        readonly RaycastHit[] castHits = new RaycastHit[16];
 
         void Awake()
         {
@@ -83,24 +85,87 @@ namespace StreetEmpire.Vehicles
         void Collide()
         {
             var rot = Quaternion.Euler(0, state.yaw * Mathf.Rad2Deg, 0);
-            var pos = new Vector3(state.x, transform.position.y, state.z);
+            var oldPos = transform.position;
+            var pos = new Vector3(state.x, oldPos.y, state.z);
+            // a fence is a few centimeters thick and a lamp post is thinner than one step at speed, so the
+            // overlap at the end of the step misses them. Sweep the body from where it was.
+            bool bumped = SweepSolids(oldPos, pos, rot);
+            pos = new Vector3(state.x, oldPos.y, state.z);
+            ResolveOverlap(ref pos, rot, !bumped);
+            float face = state.v >= 0f ? state.heading : state.heading + Mathf.PI;
+            var heading = new Vector3(Mathf.Sin(face), 0f, Mathf.Cos(face));
+            VehicleHit.Strike(box, pos, rot, state.v, heading, gameObject, hasDriver && !aiDriven);
+        }
+
+        /// <summary>Buildings, other cars, and street props (fences, lamps, poles, signs, hydrants and the rest
+        /// of what PropBuilder gives a collider). People are not walls: VehicleHit throws them clear.
+        /// Parked cars stay solid only for a car the player drives. A cruiser held at a curb never reaches them.</summary>
+        bool BlocksCar(Collider other)
+        {
+            if (other == null || other == box || other.transform.IsChildOf(transform)) return false;
+            if (other is CharacterController) return false;
+            if (other.GetComponentInParent<NpcBody>() != null) return false;
+            if (other.GetComponent<BuildingMarker>() != null) return true;
+            if (other.GetComponentInParent<CarController>() != null) return true;
+            if (!aiDriven && other.GetComponentInParent<JobCar>() != null) return true;
+            var prop = other.GetComponentInParent<PropMarker>();
+            if (prop == null) return false;
+            if (prop.kind == "parked car") return !aiDriven;
+            return true;
+        }
+
+        bool SweepSolids(Vector3 oldPos, Vector3 pos, Quaternion rot)
+        {
+            var delta = new Vector3(pos.x - oldPos.x, 0f, pos.z - oldPos.z);
+            float dist = delta.magnitude;
+            if (dist < 1e-4f) return false;
+            var dir = delta / dist;
+            // a thin plate just past the leading face, then swept by this step. It sits outside this
+            // body, so the cast does not start inside its own collider, and it stays clear of the road slab.
+            Vector3 half = box.size * 0.5f;
+            var ax = rot * Vector3.right; var az = rot * Vector3.forward;
+            float support = Mathf.Abs(Vector3.Dot(ax, dir)) * half.x + Mathf.Abs(Vector3.Dot(az, dir)) * half.z;
+            bool lateral = Mathf.Abs(Vector3.Dot(dir, az)) < 0.55f;
+            var castHalf = lateral
+                ? new Vector3(0.05f, Mathf.Max(0.25f, half.y - 0.22f), half.z * 0.92f)
+                : new Vector3(half.x * 0.92f, Mathf.Max(0.25f, half.y - 0.22f), 0.05f);
+            float castSupport = Mathf.Abs(Vector3.Dot(ax, dir)) * castHalf.x + Mathf.Abs(Vector3.Dot(az, dir)) * castHalf.z;
+            var origin = oldPos + rot * box.center + dir * (support + castSupport + 0.03f) + Vector3.up * 0.2f;
+            int n = Physics.BoxCastNonAlloc(origin, castHalf, dir, castHits, rot, dist + 0.05f, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue; int pick = -1;
+            for (int i = 0; i < n; i++)
+            {
+                var h = castHits[i];
+                if (!BlocksCar(h.collider) || h.normal.y > 0.65f) continue;
+                if (h.distance < best) { best = h.distance; pick = i; }
+            }
+            if (pick < 0) return false;
+            var hit = castHits[pick];
+            float stop = Mathf.Max(0f, hit.distance - 0.04f);
+            state.x = oldPos.x + dir.x * stop;
+            state.z = oldPos.z + dir.z * stop;
+            var nrm = hit.normal; nrm.y = 0f;
+            if (nrm.sqrMagnitude < 1e-6f) nrm = -dir; else nrm.Normalize();
+            float was = state.v;
+            hp -= CarPhysics.HitWall(state, nrm.x, nrm.z);
+            if (Mathf.Abs(was) > 2.5f) CombatFx.Bump(hit.point);
+            return true;
+        }
+
+        void ResolveOverlap(ref Vector3 pos, Quaternion rot, bool damage)
+        {
             var center = pos + rot * box.center;
             int n = Physics.OverlapBoxNonAlloc(center, box.size * 0.5f, hits, rot, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 var other = hits[i];
-                if (other == box || other.transform.IsChildOf(transform)) continue;
-                // parked vehicles are solid to the player's car (they only have a collider and a PropMarker until
-                // someone takes one). Police cruisers pass them as before: held up at a curb they never reach the player.
-                var prop = aiDriven ? null : other.GetComponent<PropMarker>();
-                bool wall = other.GetComponent<BuildingMarker>() != null || other.GetComponentInParent<CarController>() != null || (!aiDriven && other.GetComponentInParent<StreetEmpire.Game.JobCar>() != null) || (prop != null && prop.kind == "parked car");
-                if (!wall) continue;
+                if (!BlocksCar(other)) continue;
                 if (Physics.ComputePenetration(box, pos, rot, other, other.transform.position, other.transform.rotation, out var dir, out var dist))
                 {
                     dir.y = 0; if (dir.sqrMagnitude < 1e-6f) continue; dir.Normalize();
-                    state.x += dir.x * (dist + 0.01f); state.z += dir.z * (dist + 0.01f);
+                    state.x += dir.x * (dist + 0.02f); state.z += dir.z * (dist + 0.02f);
                     pos = new Vector3(state.x, pos.y, state.z);
-                    hp -= CarPhysics.HitWall(state, dir.x, dir.z);
+                    if (damage) hp -= CarPhysics.HitWall(state, dir.x, dir.z);
                 }
             }
         }
@@ -112,7 +177,10 @@ namespace StreetEmpire.Vehicles
             for (int i = 0; i < n; i++)
             {
                 var c = rayHits[i].collider;
+                // a fence or a lamp must not become the ground, or the car drives up onto it
                 if (c == box || c.transform.IsChildOf(transform) || c.GetComponent<BuildingMarker>() != null || c is CharacterController) continue;
+                if (c.GetComponentInParent<PropMarker>() != null || c.GetComponentInParent<CarController>() != null || c.GetComponentInParent<JobCar>() != null) continue;
+                if (c.GetComponentInParent<NpcBody>() != null) continue;
                 best = Mathf.Max(best, rayHits[i].point.y);
             }
             return best;
