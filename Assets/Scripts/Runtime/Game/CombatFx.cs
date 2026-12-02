@@ -95,6 +95,13 @@ namespace StreetEmpire.Game
             }
         }
 
+        /// <summary>Dust where a vehicle hits a solid prop. No blood.</summary>
+        public static void Bump(Vector3 at)
+        {
+            if (Instance == null) return;
+            Instance.Burst(Instance.dust, at + Vector3.up * 0.25f, 8, 2.4f, new Color(0.58f, 0.5f, 0.4f), Vector3.up, 0.55f);
+        }
+
         /// <summary>Health.Damage calls this for every hit that lands.</summary>
         public static void Report(Health target, float amount, GameObject source)
         {

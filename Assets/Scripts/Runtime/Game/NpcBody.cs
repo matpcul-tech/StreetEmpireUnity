@@ -33,6 +33,10 @@ namespace StreetEmpire.Game
         public CharacterController Controller => cc != null ? cc : cc = GetComponent<CharacterController>();
         public float Speed { get; private set; }
         public bool IsDown { get; private set; }
+        /// <summary>Thrown clear of a vehicle this moment. Move requests are ignored until it lands.</summary>
+        public bool InVehicleTumble => tumbleT > 0f;
+        float tumbleT, floorY; Vector3 tumbleV; bool vehicleHold;
+        static readonly Collider[] vehicleHits = new Collider[8];
         /// <summary>Upper body lean (hips to neck, degrees, positive forward) as drawn this frame.</summary>
         public float Lean { get; private set; }
 
@@ -46,8 +50,73 @@ namespace StreetEmpire.Game
             }
         }
 
+        void Update()
+        {
+            if (tumbleT > 0f)
+            {
+                float dt = Time.deltaTime;
+                tumbleT -= dt;
+                tumbleV.y -= 14f * dt;
+                var p = transform.position + tumbleV * dt;
+                if (p.y < floorY) { p.y = floorY; tumbleV.y = 0f; tumbleV.x *= 0.8f; tumbleV.z *= 0.8f; }
+                transform.position = p;
+                if (tumbleT > 0f) return;
+                vehicleHold = true;
+            }
+            if (!vehicleHold) return;
+            if (TouchingVehicle()) return;
+            var c = Controller;
+            if (c != null && !c.enabled) c.enabled = true;
+            vehicleHold = false;
+        }
+
+        /// <summary>A car or a bike connected. Knocked down, they leave the bumper and tumble to the side.
+        /// A slow contact only steps them out, so they are not pushed along in front of the bumper.</summary>
+        public void ThrowFromVehicle(Vector3 spot, Vector3 velocity, bool knockDown, GameObject source)
+        {
+            if (tumbleT > 0.05f) return;
+            var c = Controller;
+            if (knockDown)
+            {
+                var health = GetComponent<Health>();
+                if (health != null && !health.Down) health.Damage(Mathf.Max(health.hp, 1f), source);
+                floorY = transform.position.y;
+                tumbleV = velocity;
+                tumbleT = 0.62f;
+                if (c != null && c.enabled) c.enabled = false;
+                vehicleHold = true;
+                spot.y = floorY;
+                transform.position = spot;
+                SetDown(true);
+            }
+            else
+            {
+                if (vehicleHold) return;
+                bool on = c != null && c.enabled;
+                if (on) c.enabled = false;
+                spot.y = transform.position.y;
+                transform.position = spot;
+                if (on) c.enabled = true;
+            }
+        }
+
+        bool TouchingVehicle()
+        {
+            var p = transform.position + Vector3.up * 0.8f;
+            int n = Physics.OverlapSphereNonAlloc(p, 0.4f, vehicleHits, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var col = vehicleHits[i];
+                if (col == null || col.transform.IsChildOf(transform)) continue;
+                if (col.GetComponentInParent<StreetEmpire.Vehicles.CarController>() != null) return true;
+                if (col.GetComponentInParent<JobCar>() != null) return true;
+            }
+            return false;
+        }
+
         public void Move(Vector3 planarVelocity, float dt)
         {
+            if (tumbleT > 0f || vehicleHold) return;
             var c = Controller;
             if (!c.enabled) return;
             if (c.isGrounded && vy < 0) vy = -2f;

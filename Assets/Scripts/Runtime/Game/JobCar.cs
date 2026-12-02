@@ -128,6 +128,9 @@ namespace StreetEmpire.Game
             }
             along = next;
             Place(false);
+            // the same contact as a driven car: a person is thrown clear instead of riding the bumper
+            var box = GetComponent<BoxCollider>();
+            if (box != null && v > 0.45f) VehicleHit.Strike(box, transform.position, transform.rotation, v, transform.forward, gameObject, false);
         }
 
         /// <summary>Stopped short of the next crossing: a light that is not green for this street, or a stop sign's pause.</summary>
