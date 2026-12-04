@@ -74,6 +74,7 @@ namespace StreetEmpire.Tests
             foreach (var b in Brawler.All.ToArray()) b.GetComponent<Health>().Damage(999f, s.player.gameObject);
             yield return null; yield return null;
             Assert.AreEqual(MuggerOpening.Beat.Done, o.Stage);
+            Assert.IsNotNull(o.ScoutCar, "a scout car rolls the street once the fight is over");
             StringAssert.Contains("Unc wants a word", s.Message);
             yield return null;
             StringAssert.Contains("Talk to Unc", hud.onboarding.text, "2/3 talk to Unc");

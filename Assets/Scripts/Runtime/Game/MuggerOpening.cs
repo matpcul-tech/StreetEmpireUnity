@@ -4,7 +4,7 @@
 // 56 hp with a bat); when all three are down, or after 22 s, "The street goes quiet. Unc wants a word."
 // It also keeps the onboarding steps (main.js ONB): 1/3 stop the muggers, 2/3 talk to Unc, 3/3 take a block
 // (turf capture, TurfWar).
-// Not here yet: the Red Kings scout drive by that follows the fight in the web game.
+// The scout drive by that follows the fight in the web game: one car rolls the street after the last mugger drops.
 using System.Collections.Generic;
 using System.Linq;
 using StreetEmpire.City;
@@ -58,9 +58,19 @@ namespace StreetEmpire.Game
             }
         }
 
+        /// <summary>A saved game past its start: more than the home block held, or rep earned.</summary>
+        public static bool UnderWay(GameSession s)
+        {
+            var turf = TurfWar.Instance;
+            return (turf != null && turf.State != null && turf.State.Owned(StreetEmpire.Sim.Turf.You) > 1) || (s != null && s.rep > 0);
+        }
+
         void Update()
         {
             var s = GameSession.Instance; if (s == null || s.player == null) return;
+            // a game that is already under way does not get mugged again or walked through the three steps: the opening
+            // replayed on every launch, with $26,000 and 11 blocks held (phone, build 1dc9528)
+            if (Stage == Beat.Waiting && UnderWay(s)) { Skip(); return; }
             float dt = Time.deltaTime;
             // the talk step is done once Unc's job is running; then 3/3, take a block (TurfWar calls TookBlock)
             if (Step == 1 && job != null && job.Stage != MissionRunner.State.Offered) Step = TurfWar.Instance != null ? 2 : -1;
@@ -118,6 +128,20 @@ namespace StreetEmpire.Game
             foreach (var b in crew) if (b != null && !b.GetComponent<Health>().Down) b.leave = true;
             if (Step == 0) Step = 1;
             if (say) s.Say("The street goes quiet. Unc wants a word.", 4f);
+            if (say) Scout(s);
+        }
+
+        /// <summary>Fun audit 10: the scout drive by that follows the fight in the web game. One car rolls the street
+        /// past the player, slowly, so the road is something they have watched before the first job asks them to drive.</summary>
+        public JobCar ScoutCar { get; private set; }
+        void Scout(GameSession s)
+        {
+            if (!s.SpawnPoint(out var at, 28f, 46f, 3f)) return;
+            var car = JobCar.Spawn(at, 6.5f);
+            if (car == null) return;
+            car.obeyLights = true; car.jackable = true; car.name = "Scout car";
+            car.gameObject.AddComponent<ScoutDrive>();
+            ScoutCar = car;
         }
 
         Brawler Spawn(Vector3 at, float hp, Brawler.Style style, bool bat)

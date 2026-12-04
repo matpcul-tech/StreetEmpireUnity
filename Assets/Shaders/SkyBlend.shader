@@ -37,7 +37,9 @@ Shader "StreetEmpire/SkyBlend"
                 float3 cell = floor(dir * 900.0);
                 float h = frac(sin(dot(cell, float3(12.9898, 78.233, 37.719))) * 43758.5453);
                 float star = step(0.9975, h) * (0.35 + 0.65 * frac(h * 913.0)) * saturate((dir.y - 0.15) * 4.0);
-                c += star * _Weights.z * half3(0.55, 0.58, 0.68);
+                // only once the night sky is most of the way in: at half weight they stood out of a pale dusk sky (phone, build 1dc9528, 19:09)
+                half late = saturate((_Weights.z - 0.6) / 0.4);
+                c += star * late * late * half3(0.55, 0.58, 0.68);
                 return half4(c * _Exposure, 1);
             }
             ENDCG
