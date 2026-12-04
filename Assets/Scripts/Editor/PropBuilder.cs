@@ -274,6 +274,31 @@ namespace StreetEmpire.EditorTools
             Place("tyre", "junk", b.id, b.center + new Vector3(-1.4f, YardTop, -4.4f), Quaternion.Euler(0, Jit(180), 0), parent, Col.None, 0.02f);
             Place("dry-shrub", "bush", b.id, b.center + new Vector3(-5.6f, YardTop, -5.4f), Quaternion.Euler(0, Jit(180), 0), parent, Col.None, 0.01f);
             Place("aircon", "aircon", b.id, b.center + new Vector3(5.8f, YardTop, 5.9f), Quaternion.Euler(0, 180, 0), parent, Col.Bounds, 0.015f);
+            // yard pass: the middle of a block was one fence, two palms and four bits of junk on a lawn. A second fence
+            // now crosses the first (four back yards, one panel left out as a way through), and each block is dealt a
+            // washing line, a shed, bins, and a car under a cover or a stack of crates.
+            // its own dice, so the rest of the town is dealt as before
+            var yr = new System.Random(4400 + b.id * 29); int gap = yr.Next(5);
+            float YJ(float a) => (float)(yr.NextDouble() * 2 - 1) * a;
+            Vector3 Y(float x, float z) => b.center + new Vector3(x, YardTop, z);
+            for (int i = 0; i < 5; i++)
+                if (i != gap && i != 2) Place("wood-fence", "wood fence", b.id, b.center + new Vector3(-5f + i * 2.5f, YardTop, 0), Quaternion.identity, parent, Col.Bounds, 0.01f);
+            YardModels();
+            Place("washing-line", "washing line", b.id, Y(3.5f, 2.2f), Quaternion.Euler(0, yr.Next(2) * 180f, 0), parent, Col.None, 0.02f);
+            Place("yard-shed", "shed", b.id, Y(-4.6f, -1.9f), Quaternion.Euler(0, 90f, 0), parent, Col.Bounds, 0.015f);
+            Place("trash-can", "trash can", b.id, Y(-6.3f, 1.2f), Quaternion.Euler(0, YJ(180), 0), parent, Col.Bounds, 0.012f);
+            Place("trash-can-rust", "trash can", b.id, Y(-6.25f, 1.95f), Quaternion.Euler(0, YJ(180), 0), parent, Col.Bounds, 0.012f);
+            Place("trashbag", "junk", b.id, Y(-5.6f, 1.6f), Quaternion.Euler(0, YJ(180), 0), parent, Col.None, 0.02f);
+            if (b.id % 3 == 0) Place("covered-car", "covered car", b.id, Y(4.4f, -5.2f), Quaternion.Euler(0, 90f + YJ(6f), 0), parent, Col.Bounds, 0.01f);
+            else
+            {
+                Place("crate", "junk", b.id, Y(5.6f, -5.6f), Quaternion.Euler(0, YJ(180), 0), parent, Col.None, 0.02f);
+                Place("crate", "junk", b.id, Y(5.5f, -5.6f) + Vector3.up * 0.25f, Quaternion.Euler(0, YJ(180), 0), parent, Col.None, 0.02f);
+                Place("cardboard-box", "junk", b.id, Y(4.7f, -5.9f), Quaternion.Euler(0, YJ(180), 0), parent, Col.None, 0.02f);
+                Place("milk-crate", "milk crate", b.id, Y(2.2f, 5.4f), Quaternion.Euler(0, YJ(180), 0), parent, Col.None, 0.02f, lift: 0.14f, variant: "blue");
+            }
+            Place("pallet", "pallet", b.id, Y(-2.2f, 6.2f), Quaternion.Euler(0, YJ(12f), 0), parent, Col.None, 0.012f);
+            Place("dry-shrub", "bush", b.id, Y(6.1f, 0.9f), Quaternion.Euler(0, YJ(180), 0), parent, Col.None, 0.01f);
             // tufts where a mower does not reach: round the trees, the barrel, the unit and along the back
             if (Clumps)
             {
@@ -281,6 +306,40 @@ namespace StreetEmpire.EditorTools
                 foreach (var o in new[] { new Vector3(-3.6f, 0, 3.4f), new Vector3(3.8f, 0, -3.2f), new Vector3(1.2f, 0, 4.6f), new Vector3(5.8f, 0, 5.9f), new Vector3(-5.6f, 0, -5.4f) })
                     for (int i = 0; i < 2; i++) Clump(b.id, b.center + o + new Vector3(R(gr, -0.7f, 0.7f), YardTop, R(gr, -0.7f, 0.7f)), gr, parent);
                 for (int i = 0; i < 4; i++) Clump(b.id, b.center + new Vector3(R(gr, -6.5f, 6.5f), YardTop, R(gr, -6.5f, 6.5f)), gr, parent);
+            }
+        }
+
+        /// <summary>Yard pass: the two back yard props that are built here, not modeled. A washing line (two T posts
+        /// 4 m apart, three lines, washing pegged along them) and a small plank shed with a tin roof and a door.</summary>
+        static void YardModels()
+        {
+            PassModels();   // the pallet's wood and the milk crates
+            if (!batches.ContainsKey("washing-line"))
+            {
+                var post = Plain("washing-line__post", new Color(0.42f, 0.43f, 0.44f), 0.3f);
+                var white = Plain("washing-line__white", new Color(0.86f, 0.85f, 0.8f), 0.05f); var blue = Plain("washing-line__blue", new Color(0.24f, 0.36f, 0.55f), 0.05f);
+                var temp = new GameObject("washing-line parts");
+                foreach (float x in new[] { -2f, 2f })
+                {
+                    Part(temp, post, new Vector3(x, 1f, 0), new Vector3(0.07f, 2f, 0.07f));
+                    Part(temp, post, new Vector3(x, 1.97f, 0), new Vector3(0.06f, 0.06f, 1.2f));
+                }
+                foreach (float z in new[] { -0.5f, 0f, 0.5f }) Part(temp, post, new Vector3(0, 1.96f, z), new Vector3(4f, 0.012f, 0.012f));
+                // the wash: (x, line z, width, drop, blue)
+                foreach (var (x, z, w, d, isBlue) in new[] { (-1.35f, -0.5f, 0.8f, 0.95f, false), (-0.3f, -0.5f, 0.55f, 0.6f, true), (0.9f, -0.5f, 0.9f, 1.1f, false),
+                    (-0.9f, 0.5f, 0.6f, 0.7f, true), (0.2f, 0.5f, 0.5f, 0.5f, false), (1.2f, 0.5f, 0.7f, 0.85f, true), (0.5f, 0f, 1.1f, 0.75f, false) })
+                    Part(temp, isBlue ? blue : white, new Vector3(x, 1.95f - d * 0.5f, z), new Vector3(w, d, 0.015f));
+                Built("washing-line", temp, 60f, true);
+            }
+            if (!batches.ContainsKey("yard-shed"))
+            {
+                var wood = Textured("yard-shed__planks", $"{Tex}/wood-fence__fence_boards_basecolor.jpg", $"{Tex}/wood-fence__fence_boards_normal.jpg", 1f, 0.08f, new Color(0.7f, 0.66f, 0.6f));
+                var tin = Plain("yard-shed__tin", new Color(0.33f, 0.34f, 0.35f), 0.35f); var door = Plain("yard-shed__door", new Color(0.3f, 0.24f, 0.19f), 0.1f);
+                var temp = new GameObject("yard-shed parts");
+                Part(temp, wood, new Vector3(0, 1.0f, 0), new Vector3(2.4f, 2.0f, 1.9f));
+                var roof = Part(temp, tin, new Vector3(0, 2.1f, 0.05f), new Vector3(2.7f, 0.07f, 2.3f)); roof.transform.localRotation = Quaternion.Euler(-6f, 0, 0);
+                Part(temp, door, new Vector3(0.3f, 0.92f, 0.955f), new Vector3(0.85f, 1.8f, 0.03f));
+                Built("yard-shed", temp, 80f, true);
             }
         }
 
@@ -373,6 +432,24 @@ namespace StreetEmpire.EditorTools
             return n > 0 ? sum / n : Vector3.zero;
         }
 
+        /// <summary>How tall each far tower file stands (edge-tower-a to d), for standing one on another.</summary>
+        static readonly float[] TowerTop = { 42f, 64f, 28f, 20f };
+
+        /// <summary>What stands on a far tower's roof: a plant room, a tank and a mast, one small mesh built here.</summary>
+        static string RoofKit()
+        {
+            const string name = "edge-roofkit";
+            if (batches.ContainsKey(name)) return name;
+            var metal = Plain("edge-roofkit__metal", new Color(0.34f, 0.35f, 0.37f), 0.15f);
+            var temp = new GameObject("edge-roofkit parts");
+            Part(temp, metal, new Vector3(-1.5f, 1.6f, 0.5f), new Vector3(6f, 3.2f, 4.4f));    // plant room
+            Part(temp, metal, new Vector3(3.2f, 1.1f, -2.2f), new Vector3(2.2f, 2.2f, 2.2f));   // tank
+            Part(temp, metal, new Vector3(-1.5f, 9f, 0.5f), new Vector3(0.45f, 11.6f, 0.45f));  // mast
+            Part(temp, metal, new Vector3(-1.5f, 10.5f, 0.5f), new Vector3(2.4f, 0.3f, 0.3f));  // its cross arm
+            Built(name, temp, 2000f, false);
+            return name;
+        }
+
         /// <summary>v75 district edge (Matthew's review of shot 08: the town ended on a bare plane under one flat
         /// skyline strip). A raised freeway with a sound wall rings the district 40 m out from the outer streets,
         /// and three rings of plain far towers (edge-tower-a to d, lit window maps that DayCycle brings up at night)
@@ -426,6 +503,14 @@ namespace StreetEmpire.EditorTools
                     // the tall ones more often in the back rings, so the layers step up
                     int pick = rand.Next(4); if (r > 300f && pick == 3) pick = 1; if (r < 200f && pick == 1) pick = 2;
                     Place(towers[pick], "district edge", -1, p, face, root, Col.None, 0f);
+                    // skyline pass: the four files are plain boxes (10 triangles each) and read as gray blocks. Stood on
+                    // one another they make stepped towers and towers on a podium, with plant and a mast on the roof.
+                    // The same four batches, so the only draw added is the roof kit's.
+                    float top = TowerTop[pick];
+                    if (pick == 3 && rand.Next(10) < 6) { int up = rand.Next(3) == 0 ? 0 : 2; Place(towers[up], "district edge", -1, p + face * new Vector3(((float)rand.NextDouble() - 0.5f) * 8f, top, 0f), face, root, Col.None, 0f); top += TowerTop[up]; pick = up; }
+                    if (pick == 0 && rand.Next(10) < 4) { Place(towers[2], "district edge", -1, p + Vector3.up * top, face, root, Col.None, 0f); top += TowerTop[2]; pick = 2; }
+                    else if (pick == 1 && r > 300f && rand.Next(10) < 4) { Place(towers[2], "district edge", -1, p + Vector3.up * top, face, root, Col.None, 0f); top += TowerTop[2]; pick = 2; }
+                    if (rand.Next(10) < 6) Place(RoofKit(), "district edge", -1, p + Vector3.up * top, face * Quaternion.Euler(0, 90f * rand.Next(4), 0), root, Col.None, 0f);
                 }
             }
         }
