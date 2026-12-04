@@ -9,6 +9,17 @@ namespace StreetEmpire.Player
     public class PlayerCombat : MonoBehaviour
     {
         public float range = 2.7f, damage = 18f, cooldown = 0.34f, knockback = 3.6f;
+        /// <summary>Fun audit 7: the bat's numbers (weapons.json, baked by GameBuilder) and the bat in the fist, hidden until bought.</summary>
+        public StreetEmpire.Sim.Data.WeaponData bat; public GameObject batProp;
+        public string Weapon { get; private set; } = "fists";
+        /// <summary>Puts a weapon in the player's hand. Only the bat for now.</summary>
+        public bool Give(string id)
+        {
+            if (id != "bat" || bat == null || bat.range <= 0f) return false;
+            Weapon = "bat"; range = bat.range; damage = bat.damage; cooldown = bat.cooldown; knockback = bat.knockback;
+            if (batProp) batProp.SetActive(true);
+            return true;
+        }
         public bool scriptAttack;
         public int Punches { get; private set; }
         float cd; VehicleUser user; PlayerMotor motor; bool wasLocked;

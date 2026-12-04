@@ -36,7 +36,10 @@ namespace StreetEmpire.EditorTools
             session.player = player.GetComponent<PlayerMotor>();
             var ph = player.AddComponent<Health>(); ph.max = ph.hp = 100;
             session.playerHealth = ph;
-            player.AddComponent<PlayerCombat>();
+            var combat = player.AddComponent<PlayerCombat>();
+            // fun audit 7: the bat the pawn shop sells, in the fist already and hidden until it is bought
+            combat.bat = data.Weapon("bat"); combat.batProp = HoldBat(player);
+            if (combat.batProp) combat.batProp.SetActive(false);
             player.AddComponent<HitReaction>().animator = session.player.animator;
 
             // Unc: on the home block, 6 m in from the center, facing back toward the street (ensureContacts)
@@ -213,19 +216,20 @@ namespace StreetEmpire.EditorTools
         }
 
         /// <summary>The bat (Models/Props/bat.glb, through Sovereign Asset) in the right fist, barrel forward in the bind pose.</summary>
-        static void HoldBat(GameObject who)
+        static GameObject HoldBat(GameObject who)
         {
             var anim = who.GetComponentInChildren<Animator>();
             var hand = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
-            var bat = PropBuilder.Loose("bat"); if (bat == null) return;
+            var bat = PropBuilder.Loose("bat"); if (bat == null) return null;
             bat.name = "Bat";
-            if (hand == null) { bat.transform.SetParent(who.transform, false); bat.transform.localPosition = new Vector3(0.3f, 1f, 0.2f); return; }
+            if (hand == null) { bat.transform.SetParent(who.transform, false); bat.transform.localPosition = new Vector3(0.3f, 1f, 0.2f); return bat; }
             // the knob sits just under the fist, the barrel points ahead and a little up
             var dir = (who.transform.forward + who.transform.up * 0.25f).normalized;
             bat.transform.SetPositionAndRotation(hand.position + who.transform.up * -0.02f - dir * 0.10f + who.transform.forward * 0.04f,
                 Quaternion.FromToRotation(Vector3.up, dir));
             bat.transform.SetParent(hand, true);
             foreach (var r in bat.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            return bat;
         }
 
         /// <summary>The yellow objective triangle with "UNC 18 m" under it (ObjectiveArrow).</summary>
