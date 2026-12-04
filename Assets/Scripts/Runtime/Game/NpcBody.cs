@@ -63,6 +63,13 @@ namespace StreetEmpire.Game
                 if (tumbleT > 0f) return;
                 vehicleHold = true;
             }
+            if (!vehicleHold && shove.sqrMagnitude > 0.01f)
+            {
+                // a hit carries the body back a little: its own short slide, on top of whatever its brain asks for
+                var sc = Controller; float sdt = Time.deltaTime;
+                if (sc != null && sc.enabled) sc.Move(shove * sdt);
+                shove *= Mathf.Exp(-ShoveDecay * sdt);
+            }
             if (!vehicleHold) return;
             if (TouchingVehicle()) return;
             var c = Controller;
@@ -112,6 +119,16 @@ namespace StreetEmpire.Game
                 if (col.GetComponentInParent<JobCar>() != null) return true;
             }
             return false;
+        }
+
+        Vector3 shove;
+        /// <summary>How fast a shove dies away, per second. A 3.6 m/s punch carries about 0.4 m.</summary>
+        public const float ShoveDecay = 9f;
+        /// <summary>Fun audit 1: pushed back by a hit (weapons.json knockback, meters per second at the start).</summary>
+        public void Shove(Vector3 dir, float speed)
+        {
+            dir.y = 0f; if (dir.sqrMagnitude < 1e-6f || speed <= 0f || tumbleT > 0f || vehicleHold) return;
+            shove = dir.normalized * speed;
         }
 
         public void Move(Vector3 planarVelocity, float dt)

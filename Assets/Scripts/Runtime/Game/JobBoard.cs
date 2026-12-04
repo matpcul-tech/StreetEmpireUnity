@@ -89,7 +89,7 @@ namespace StreetEmpire.Game
             {
                 var giver = runner.giver; if (giver == null) return;
                 bool near = Flat(p, giver.position) < talkRange && (user == null || user.Car == null);
-                runner.Present(MissionRunner.State.Offered, giver.position, near ? $"Press Use to talk to {m.by}" : $"Talk to {m.by}", m.by, false);
+                runner.Present(MissionRunner.State.Offered, giver.position, near ? $"Press Use to talk to {m.by}: {Offer(m)}" : $"Talk to {m.by}: {Offer(m)}", m.by, false);
                 if (scriptTalk || (near && PlayerControls.Instance.UsePressed)) Begin();
                 scriptTalk = false;
                 return;
@@ -107,8 +107,11 @@ namespace StreetEmpire.Game
             if (m == null) { runner.ForcePassed(); return; }
             var node = Node(m.by);
             if (node != null) { runner.giver = node; runner.contact = Contact(m.by) ?? runner.contact; }
-            runner.Present(MissionRunner.State.Offered, runner.giver != null ? runner.giver.position : Vector3.zero, $"Talk to {m.by}", m.by, false);
+            runner.Present(MissionRunner.State.Offered, runner.giver != null ? runner.giver.position : Vector3.zero, $"Talk to {m.by}: {Offer(m)}", m.by, false);
         }
+
+        /// <summary>Fun audit 4: what the job is and what it pays, on the prompt, before the Use press is spent.</summary>
+        public static string Offer(MissionData m) => m == null ? "" : $"{m.title}, ${m.reward}";
 
         public void Begin()
         {

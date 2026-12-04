@@ -41,7 +41,20 @@ namespace StreetEmpire.Game
                 }
         }
 
-        void OnDestroy() { if (Instance == this) Instance = null; }
+        void OnDestroy() { if (Instance == this) Instance = null; if (stopUntil > 0f) { Time.timeScale = stopFrom; stopUntil = 0f; } }
+
+        /// <summary>Fun audit 1: a clean hit holds the scene for a few frames, so a punch lands with some weight.</summary>
+        public static bool HitStopOn = true;
+        public const float HitStopScale = 0.06f;
+        static float stopUntil, stopFrom = 1f;
+        public static bool Stopped => stopUntil > 0f;
+        public static void HitStop(float seconds)
+        {
+            if (!HitStopOn || Instance == null || seconds <= 0f) return;
+            if (stopUntil <= 0f) stopFrom = Time.timeScale;   // whatever the clock ran at is what it goes back to
+            stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds); Time.timeScale = stopFrom * HitStopScale;
+        }
+        void Update() { if (stopUntil > 0f && Time.unscaledTime >= stopUntil) { Time.timeScale = stopFrom; stopUntil = 0f; } }
 
         static Mesh Ring(float r0, float r1, int seg)
         {

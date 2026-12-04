@@ -8,7 +8,7 @@ namespace StreetEmpire.Player
     [RequireComponent(typeof(PlayerMotor))]
     public class PlayerCombat : MonoBehaviour
     {
-        public float range = 2.7f, damage = 18f, cooldown = 0.34f;
+        public float range = 2.7f, damage = 18f, cooldown = 0.34f, knockback = 3.6f;
         public bool scriptAttack;
         public int Punches { get; private set; }
         float cd; VehicleUser user; PlayerMotor motor; bool wasLocked;
@@ -40,6 +40,10 @@ namespace StreetEmpire.Player
             if (face.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(face);
             bool cop = best.GetComponent<Cop>() != null, ped = best.GetComponent<Ped>() != null || best.GetComponent<Townie>() != null;
             best.Damage(damage, gameObject);
+            // fun audit 1: the hit shoves them back (weapons.json knockback) and the scene holds for three frames
+            var body = best.GetComponent<NpcBody>();
+            if (body != null && face.sqrMagnitude > 1e-4f) body.Shove(face, knockback);
+            CombatFx.HitStop(0.05f);
             if (s == null) return;
             if (cop) { s.AddHeat("hitCop"); if (best.Down) s.AddHeat("koCop"); }
             else if (ped) { s.AddHeat("hitPed"); if (best.Down) s.AddHeat("koPed"); }
