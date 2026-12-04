@@ -172,7 +172,12 @@ namespace StreetEmpire.Game
             if ((saveT += dt) > 20f) { saveT = 0; Save(); }
 
             if ((syncT -= dt) <= 0) { syncT = 0.25f; Sync(s, p); }
-            if (hud != null) { hud.turfOwned = State.Owned(Turf.You); hud.turfTotal = State.blocks.Count; }
+            if (hud != null)
+            {
+                hud.turfOwned = State.Owned(Turf.You); hud.turfTotal = State.blocks.Count;
+                float pile = 0f; foreach (var b in State.blocks) if (b.owner == Turf.You) pile += b.stash;
+                hud.turfStash = Mathf.FloorToInt(pile);
+            }
         }
 
         /// <summary>One event from the sim as a line on screen. True when block ownership changed.</summary>

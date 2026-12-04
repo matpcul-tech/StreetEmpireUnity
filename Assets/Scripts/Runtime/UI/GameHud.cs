@@ -16,6 +16,8 @@ namespace StreetEmpire.UI
         public MissionRunner mission;
         public MuggerOpening opening;
         public int turfOwned = 1, turfTotal = 25;
+        /// <summary>Fun audit 6: what is piled up on the blocks you hold, waiting to be walked onto and collected.</summary>
+        public int turfStash;
 
         void Update()
         {
@@ -31,7 +33,7 @@ namespace StreetEmpire.UI
             }
             if (weapon) weapon.text = "FISTS";
             if (hpFill && s.playerHealth) hpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(s.playerHealth.hp / s.playerHealth.max), 1f);
-            if (sub) sub.text = $"Rep {s.rep}   Turf {turfOwned}/{turfTotal}";
+            if (sub) sub.text = $"Rep {s.rep}   Turf {turfOwned}/{turfTotal}" + (turfStash >= 10 ? $"   Stash ${turfStash}" : "");
             // one Unc prompt: while the onboarding box says "Talk to Unc", the objective line stays empty
             if (objective) objective.text = mission != null && !(opening != null && opening.Step == 1) ? mission.Objective : "";
             if (onboarding)
