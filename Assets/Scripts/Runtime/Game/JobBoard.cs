@@ -87,6 +87,18 @@ namespace StreetEmpire.Game
             if (!Running && SideHustles.Instance != null && SideHustles.Instance.Busy) return;
             if (!Running)
             {
+                // fun audit 5: a failed tail, chase or race runs again from the seat; getting out calls it off
+                if (againT > 0f)
+                {
+                    if (user == null || user.Car == null || s.IsDown) againT = 0f;
+                    else
+                    {
+                        againT -= Time.deltaTime;
+                        runner.Present(MissionRunner.State.Offered, p, $"{m.title}: again in {Mathf.CeilToInt(Mathf.Max(0f, againT))}s. Get out to call it off.", m.by, false);
+                        if (againT <= 0f) { Again++; Begin(); }
+                        return;
+                    }
+                }
                 var giver = runner.giver; if (giver == null) return;
                 bool near = Flat(p, giver.position) < talkRange && (user == null || user.Car == null);
                 runner.Present(MissionRunner.State.Offered, giver.position, near ? $"Press Use to talk to {m.by}: {Offer(m)}" : $"Talk to {m.by}: {Offer(m)}", m.by, false);
@@ -300,10 +312,18 @@ namespace StreetEmpire.Game
             Offer();
         }
 
+        /// <summary>Fun audit 5: how long after a failed driving job it starts over, if the player stays in the car.</summary>
+        public const float AgainDelay = 6f;
+        float againT;
+        /// <summary>How many times a job has started over from the seat.</summary>
+        public int Again { get; private set; }
+
         void Fail(string why)
         {
             var s = GameSession.Instance; var m = Current; var c = m != null ? Contact(m.by) : null;
             Cleanup(); Fails++;
+            var seat = s.player != null ? s.player.GetComponent<VehicleUser>() : null;
+            againT = m != null && (m.kind == "tail" || m.kind == "chase" || m.kind == "race") && seat != null && seat.Car != null && !s.IsDown ? AgainDelay : 0f;
             string said = c != null && c.fail.Count > 0 ? $" {c.name}: \"{c.fail[m.index % c.fail.Count]}\"" : "";
             s.Say(why + said, 5f);
             Offer();
@@ -311,7 +331,7 @@ namespace StreetEmpire.Game
 
         void Cleanup()
         {
-            Running = false; Unhook();
+            Running = false; Unhook(); againT = 0f;
             if (car != null) Destroy(car.gameObject, car.stopped ? 12f : 0f); car = null;
             foreach (var h in hostiles) if (h != null) Destroy(h.gameObject, 20f);
             hostiles.Clear();
