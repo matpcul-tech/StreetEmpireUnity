@@ -229,6 +229,19 @@ namespace StreetEmpire.Game
             // at the corner dice game the USE press and the prompt line are the game's
             var dice = StreetDice.Instance;
             if (dice != null && dice.Near) { buy = null; if (text.Length == 0) text = dice.Prompt; }
+            // fun audit 7: at the pawn shop's door the prompt and the USE press sell the bat
+            var fists = s.player.GetComponent<PlayerCombat>();
+            if (text.Length == 0 && !inCar && !s.IsDown && fists != null && fists.Weapon == "fists" && fists.bat != null && fists.bat.range > 0f && WeaponShop.Near(p)
+                && !(job != null && job.Stage == MissionRunner.State.Offered && job.giver != null && Flat(p, job.giver.position) < job.talkRange))
+            {
+                buy = null; int price = WeaponShop.Cost(world, "bat");
+                text = $"{(ArmGuards.Touch ? "USE" : "E")}  Buy a bat (${price})";
+                if (PlayerControls.Instance != null && PlayerControls.Instance.UsePressed)
+                {
+                    if (s.cash >= price) { s.cash -= price; fists.Give("bat"); s.Say($"Bat in hand. It hits harder and reaches farther. -${price}", 3.5f); }
+                    else s.Say($"Need ${price}.", 2.5f);
+                }
+            }
             if (buy != null)
             {
                 int cost = Turf.Cost(world, buy);

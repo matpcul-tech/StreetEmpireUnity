@@ -56,6 +56,18 @@ namespace StreetEmpire.Tests
             float along = Vector3.Dot(moved, dir);
             Assert.That(along, Is.InRange(0.15f, 0.9f), "a fist carries them back a little, not across the street");
 
+            // the bat: baked from weapons.json, sold at a pawn shop that stands in the town, and it changes the swing
+            var gs = GameSession.Instance; var combat = gs.player.GetComponent<StreetEmpire.Player.PlayerCombat>();
+            Assert.AreEqual("fists", combat.Weapon); Assert.IsNotNull(combat.bat); Assert.AreEqual(34f, combat.bat.damage, 0.01f, "the bat's numbers are baked in");
+            Assert.IsNotNull(combat.batProp, "the bat is in the fist"); Assert.IsFalse(combat.batProp.activeSelf, "hidden until bought");
+            Assert.Greater(WeaponShop.Doors().Count, 0, "a pawn shop stands in the town");
+            Assert.IsTrue(WeaponShop.Near(WeaponShop.Doors()[0] + Vector3.right), "its door is a spot on the walk");
+            Assert.IsTrue(combat.Give("bat")); Assert.AreEqual("bat", combat.Weapon);
+            Assert.AreEqual(3.4f, combat.range, 0.01f); Assert.AreEqual(34f, combat.damage, 0.01f); Assert.IsTrue(combat.batProp.activeSelf, "and shown once it is");
+            yield return null; yield return null;
+            var hud = Object.FindFirstObjectByType<StreetEmpire.UI.GameHud>();
+            if (hud != null && hud.weapon != null) Assert.AreEqual("BAT", hud.weapon.text);
+
             // the prompt names the job and its pay
             var board = Object.FindFirstObjectByType<JobBoard>();
             if (board != null && board.Current != null)
