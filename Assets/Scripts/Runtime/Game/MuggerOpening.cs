@@ -58,9 +58,19 @@ namespace StreetEmpire.Game
             }
         }
 
+        /// <summary>A saved game past its start: more than the home block held, or rep earned.</summary>
+        public static bool UnderWay(GameSession s)
+        {
+            var turf = TurfWar.Instance;
+            return (turf != null && turf.State != null && turf.State.Owned(StreetEmpire.Sim.Turf.You) > 1) || (s != null && s.rep > 0);
+        }
+
         void Update()
         {
             var s = GameSession.Instance; if (s == null || s.player == null) return;
+            // a game that is already under way does not get mugged again or walked through the three steps: the opening
+            // replayed on every launch, with $26,000 and 11 blocks held (phone, build 1dc9528)
+            if (Stage == Beat.Waiting && UnderWay(s)) { Skip(); return; }
             float dt = Time.deltaTime;
             // the talk step is done once Unc's job is running; then 3/3, take a block (TurfWar calls TookBlock)
             if (Step == 1 && job != null && job.Stage != MissionRunner.State.Offered) Step = TurfWar.Instance != null ? 2 : -1;
