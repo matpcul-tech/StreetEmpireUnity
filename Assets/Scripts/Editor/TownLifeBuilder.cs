@@ -1,6 +1,6 @@
 // Town life: writes the activity spots and the townie templates into the Eastside scene.
-// A block comes to life when one of its buildings has a layout in Shops below (the tire shop and the gas
-// station to start). Every building on a live block gets a door people walk in and out of; the shops also
+// A block comes to life when one of its buildings has a layout in Shops below (the tire shop, the gas station,
+// the barber and the takeout). Every building on a live block gets a door people walk in and out of; the shops also
 // get work spots for their staff and places customers stand. To bring another business to life, add its
 // model to Shops. Spot positions are measured from the building's own footprint:
 //   x: across the front, -1 (left edge) to 1 (right edge) seen from inside looking out (Unity local +X)
@@ -66,6 +66,30 @@ namespace StreetEmpire.EditorTools
                     Visit("pump 2", 0.33f, 0.6f, "PumpGas"),
                     Work("forecourt", 0.85f, 1.3f, true, ""),
                     Work("sweeping the lot", -0.85f, 1.7f, true, "Work"),
+                },
+            },
+            // Fun audit 8: two more storefronts that were placed and empty. The barber: a chair's worth of waiting out
+            // front, the barber on the step between cuts. The takeout: someone at the counter door, someone waiting
+            // on an order, late into the night.
+            ["store-barber"] = new Shop
+            {
+                open = 9f, close = 19f,
+                spots = new[]
+                {
+                    Door("barber's door", 0f, 0.6f),
+                    Work("on the step", 0.55f, 1.0f, true, ""),
+                    Visit("waiting on a cut", -0.5f, 1.3f, ""),
+                },
+            },
+            ["store-takeout"] = new Shop
+            {
+                open = 11f, close = 23.5f,
+                spots = new[]
+                {
+                    Door("takeout door", 0f, 0.6f),
+                    Work("taking a break", -0.6f, 1.1f, true, ""),
+                    Visit("waiting on an order", 0.45f, 1.3f, ""),
+                    Visit("reading the menu", 0.1f, 1.6f, ""),
                 },
             },
         };
