@@ -91,6 +91,7 @@ namespace StreetEmpire.EditorTools
                 if (b.id == PassBlock) BlockPass(b, root.Find($"Block {b.id} props"), marks);
                 else BlockWear(b, root.Find($"Block {b.id} props"), marks);
             }
+            GroundPass(blocks, marks);
             marks.Save(root);
 
             foreach (var kv in batches) kv.Value.matrices = placed[kv.Key].ToArray();
@@ -1048,6 +1049,69 @@ namespace StreetEmpire.EditorTools
             }
         }
 
+        /// <summary>Ground pass: what ties things to the ground. A soft dark skirt round the foot of every building
+        /// (they stood on the grass and the walk like boxes set down on a table), and grass creeping over the hard
+        /// straight edges where the yard meets the walk and where a lot's pad meets the yard. All of it goes in each
+        /// block's own wet decal mesh, so no draw call is added.</summary>
+        static void GroundPass(IList<BlockInfo> blocks, Marks marks)
+        {
+            string Set(int id) => id == PassBlock ? "PassWet0" : "PassWetB" + id;
+            // the skirt starts under the building: its box takes in eaves and awnings, so the wall can stand that far in
+            const float Skirt = 1.4f, Under = 0.45f, Yard = 19f;
+            Physics.SyncTransforms();
+            foreach (var m in Object.FindObjectsByType<BuildingMarker>(FindObjectsSortMode.None))
+            {
+                var col = m.GetComponent<BoxCollider>(); if (col == null || m.transform.parent == null) continue;
+                var box = col.bounds; var mid = m.transform.parent.position; string set = Set(m.blockId);
+                for (int e = 0; e < 4; e++)
+                {
+                    // the four sides of the footprint: out is the way the shadow falls, run is along the wall
+                    Vector3 outW = e == 0 ? Vector3.right : e == 1 ? Vector3.left : e == 2 ? Vector3.forward : Vector3.back, run = e < 2 ? Vector3.forward : Vector3.right;
+                    float len = e < 2 ? box.size.z : box.size.x; int n = Mathf.Max(1, Mathf.CeilToInt(len / 2f)); float step = len / n;
+                    var start = new Vector3(e == 0 ? box.max.x : e == 1 ? box.min.x : box.min.x, 0f, e == 2 ? box.max.z : e == 3 ? box.min.z : box.min.z);
+                    for (int i = 0; i < n; i++)
+                    {
+                        var c = start + run * ((i + 0.5f) * step) + outW * (Skirt * 0.5f - Under);
+                        float off = Mathf.Max(Mathf.Abs(c.x - mid.x), Mathf.Abs(c.z - mid.z));
+                        if (off > CurbLine) continue;   // nothing hangs over the street
+                        c.y = (off > Yard ? SidewalkTop : YardTop) + 0.0035f;
+                        marks.Decal(set, c, run, outW, Vector3.up, step, Skirt, WetContact);
+                    }
+                }
+            }
+            foreach (var b in blocks)
+            {
+                var r = new System.Random(9300 + b.id * 17); float U() => (float)r.NextDouble();
+                string set = Set(b.id);
+                for (int k = 0; k < 4; k++)
+                {
+                    Vector3 n = N(k), t = T(k);
+                    // the yard's edge on the walk, between the two corner buildings
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float w = 0.42f + U() * 0.3f, s = -5.5f + i * 2.2f + (U() - 0.5f) * 0.5f;
+                        if (U() < 0.15f) continue;
+                        marks.Decal(set, At(b, k, Yard + w * 0.5f - 0.02f, s, SidewalkTop + 0.008f), U() < 0.5f ? t : -t, n, Vector3.up, 2.3f, w, WetOvergrowth);
+                    }
+                    int type = Pick(b.id, k); if (type == 0 || type == 3) continue;
+                    // the lot's pad (12.6 m by 11.6 m about 13 m out): grass over all four of its edges, growing inward
+                    for (int side = 0; side < 4; side++)
+                    {
+                        bool ends = side < 2; float len = ends ? 11.6f : 12.6f; int count = Mathf.RoundToInt(len / 2.3f);
+                        for (int i = 0; i < count; i++)
+                        {
+                            float w = 0.4f + U() * 0.3f, a = -len * 0.5f + (i + 0.5f) * len / count;
+                            if (U() < 0.2f) continue;
+                            Vector3 grow = side == 0 ? -t : side == 1 ? t : side == 2 ? n : -n, along = ends ? n : t;
+                            var c = ends ? At(b, k, 13f + a, (side == 0 ? 1f : -1f) * (6.3f - w * 0.5f + 0.02f), LotTop + 0.006f)
+                                         : At(b, k, 13f + (side == 2 ? -1f : 1f) * (5.8f - w * 0.5f + 0.02f), a, LotTop + 0.006f);
+                            marks.Decal(set, c, U() < 0.5f ? along : -along, grow, Vector3.up, len / count, w, WetOvergrowth);
+                        }
+                    }
+                }
+            }
+        }
+
         public const float PalletHeight = 0.144f;
 
         /// <summary>The props of the block pass that are built here, not modeled: a traffic cone, a wood pallet and
@@ -1134,6 +1198,9 @@ namespace StreetEmpire.EditorTools
         }
         static readonly Rect WetStrip = WetTile(0, 0), WetDust = WetTile(1, 0), WetStain = WetTile(2, 0), WetSkid = WetTile(3, 0),
             WetPuddle1 = WetTile(0, 1), WetPuddle2 = WetTile(1, 1), WetStain2 = WetTile(2, 1);
+        // ground pass: the last tile, in halves (see WetMats). Contact: dark at the bottom edge. Overgrowth: rooted at the bottom edge.
+        static Rect WetHalf(bool upper) { var r = WetTile(3, 1); return upper ? new Rect(r.x, r.y, r.width, r.height * 0.47f) : new Rect(r.x, r.y + r.height * 0.53f, r.width, r.height * 0.47f); }
+        static readonly Rect WetContact = WetHalf(false), WetOvergrowth = WetHalf(true);
 
         /// <summary>The gutter dust, sidewalk grime, stain, tyre mark and puddle materials, drawn here (no file): one
         /// atlas of 128 px tiles for both. The dirt material is matte. The puddle material is a mirror (metal): by day
@@ -1186,6 +1253,29 @@ namespace StreetEmpire.EditorTools
                     // standing water in the middle (pale: the puddle material is a mirror, this is how much it reflects),
                     // a dark damp rim round it
                     c = Color.Lerp(damp, water, deep);
+                }
+                else if (ty == 1 && tx == 3)   // ground pass: the lower half a contact shadow, the upper half grass over an edge
+                {
+                    if (v < 0.5f)
+                    {
+                        // the dark where a wall meets the ground: full from v = 0, gone by the top; the same all along u so
+                        // pieces laid end to end join
+                        float vv = v / 0.47f;
+                        float fade = 1f - Mathf.Clamp01((vv - 0.3f) / 0.7f);   // full for the first third (that part lies under the eaves), then away
+                        a = vv < 1f ? 0.66f * fade * fade * (0.86f + 0.28f * Noise(u * 6f, v * 5f + 3f)) : 0f;
+                        c = new Color(0.035f, 0.033f, 0.03f);
+                    }
+                    else
+                    {
+                        // grass creeping over a hard edge: rooted along v = 0.53, tufts of uneven reach with a ragged
+                        // top and gaps between them, nothing at either end of the tile
+                        float vv = Mathf.Clamp01((v - 0.53f) / 0.47f);
+                        float clump = Mathf.Clamp01((Noise(u * 4.3f, 3.1f) - 0.3f) / 0.5f), tuft = Noise(u * 21f, 9.7f), blade = Noise(u * 70f, 1.3f);
+                        float reach = (0.1f + 0.78f * clump * (0.45f + 0.55f * tuft)) * (0.72f + 0.28f * blade) * Mathf.Clamp01(Mathf.Min(u, 1f - u) * 9f);
+                        a = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((reach - vv) / 0.1f)) * Mathf.Clamp01((1f - v) * 14f);
+                        float tone = 0.82f + 0.36f * Noise(u * 48f + 11f, v * 48f), up = reach > 1e-3f ? Mathf.Clamp01(vv / reach) : 1f;
+                        c = Color.Lerp(new Color(0.27f, 0.25f, 0.12f), new Color(0.47f, 0.45f, 0.22f), up) * tone;
+                    }
                 }
                 c.a = a; col[y * W + x] = c;
             }
