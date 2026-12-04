@@ -11,3 +11,12 @@ How the school bus and the city bus are rebuilt from the sculpted originals (kep
 
 Run each for the near model and for `LOD1/`. The tools need `@gltf-transform/core`, `@gltf-transform/extensions`,
 `meshoptimizer` and `sharp`.
+
+## City bus front pillar (later patch)
+
+The windscreen's corner return stood proud of the leaning side glass and showed as a blue wedge in the first
+driver's side window. A black pillar covers it on both sides, laid on the finished model with `bus_dress.mjs` alone:
+
+    {"drop":[],"quads":[
+     {"n":"x+","d":1.130,"a":[5.40,5.57],"y":[1.50,2.70],"uv":[0.0166015625,0.1865234375]},
+     {"n":"x-","d":-1.174,"a":[5.47,5.57],"y":[1.50,2.70],"uv":[0.0166015625,0.1865234375]}]}
