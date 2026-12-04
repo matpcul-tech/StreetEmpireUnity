@@ -1,0 +1,54 @@
+// The fun audit (docs/fun-audit.md), item by item as each is built: a punch shoves and holds the scene, the job
+// prompt says what the job is and what it pays.
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using StreetEmpire.Game;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace StreetEmpire.Tests
+{
+    [PrebuildSetup(typeof(SceneSetup))]
+    public class FunTests
+    {
+        [TearDown] public void Reset() { MuggerOpening.AutoStart = false; Time.timeScale = 1f; TurfWar.AutoStart = true; CombatFx.HitStopOn = true; }
+
+        [UnityTest]
+        public IEnumerator APunchShovesAndHoldsTheScene()
+        {
+            MuggerOpening.AutoStart = false; TurfWar.AutoStart = false; Time.timeScale = 1f;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            Assert.IsNotNull(CombatFx.Instance, "combat fx");
+
+            // the hold: the clock drops, then comes back to what it was
+            CombatFx.HitStop(0.05f);
+            Assert.Less(Time.timeScale, 0.2f, "the scene holds on a hit");
+            float until = Time.realtimeSinceStartup + 2f;
+            while (CombatFx.Stopped && Time.realtimeSinceStartup < until) yield return null;
+            Assert.IsFalse(CombatFx.Stopped, "and lets go"); Assert.AreEqual(1f, Time.timeScale, 1e-4f, "back at full speed");
+
+            // the shove: a body with its brain switched off is carried back along the hit, a short way
+            var body = Object.FindObjectsByType<NpcBody>(FindObjectsSortMode.None).FirstOrDefault(b => b.Controller != null && b.Controller.enabled && !b.InVehicleTumble);
+            Assert.IsNotNull(body, "someone on foot");
+            foreach (var mb in body.GetComponents<MonoBehaviour>()) if (!(mb is NpcBody)) mb.enabled = false;
+            yield return null;
+            var from = body.transform.position; var dir = body.transform.right;
+            body.Shove(dir, 3.6f);
+            for (float t = 0; t < 0.8f; t += Time.deltaTime) yield return null;
+            var moved = body.transform.position - from; moved.y = 0f;
+            float along = Vector3.Dot(moved, dir);
+            Assert.That(along, Is.InRange(0.15f, 0.9f), "a fist carries them back a little, not across the street");
+
+            // the prompt names the job and its pay
+            var board = Object.FindFirstObjectByType<JobBoard>();
+            if (board != null && board.Current != null)
+            {
+                string offer = JobBoard.Offer(board.Current);
+                StringAssert.Contains(board.Current.title, offer); StringAssert.Contains("$" + board.Current.reward, offer);
+            }
+        }
+    }
+}
