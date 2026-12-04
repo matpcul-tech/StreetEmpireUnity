@@ -4,7 +4,7 @@
 // 56 hp with a bat); when all three are down, or after 22 s, "The street goes quiet. Unc wants a word."
 // It also keeps the onboarding steps (main.js ONB): 1/3 stop the muggers, 2/3 talk to Unc, 3/3 take a block
 // (turf capture, TurfWar).
-// Not here yet: the Red Kings scout drive by that follows the fight in the web game.
+// The scout drive by that follows the fight in the web game: one car rolls the street after the last mugger drops.
 using System.Collections.Generic;
 using System.Linq;
 using StreetEmpire.City;
@@ -118,6 +118,20 @@ namespace StreetEmpire.Game
             foreach (var b in crew) if (b != null && !b.GetComponent<Health>().Down) b.leave = true;
             if (Step == 0) Step = 1;
             if (say) s.Say("The street goes quiet. Unc wants a word.", 4f);
+            if (say) Scout(s);
+        }
+
+        /// <summary>Fun audit 10: the scout drive by that follows the fight in the web game. One car rolls the street
+        /// past the player, slowly, so the road is something they have watched before the first job asks them to drive.</summary>
+        public JobCar ScoutCar { get; private set; }
+        void Scout(GameSession s)
+        {
+            if (!s.SpawnPoint(out var at, 28f, 46f, 3f)) return;
+            var car = JobCar.Spawn(at, 6.5f);
+            if (car == null) return;
+            car.obeyLights = true; car.jackable = true; car.name = "Scout car";
+            car.gameObject.AddComponent<ScoutDrive>();
+            ScoutCar = car;
         }
 
         Brawler Spawn(Vector3 at, float hp, Brawler.Style style, bool bat)
@@ -138,5 +152,20 @@ namespace StreetEmpire.Game
 
         static bool Inside(Vector3 q) =>
             Physics.OverlapSphere(q + Vector3.up, 0.8f, ~0, QueryTriggerInteraction.Ignore).Any(c => c.GetComponent<BuildingMarker>() != null);
+    }
+
+    /// <summary>The scout car leaves the game once it is well away from the player, or after a minute and a half.</summary>
+    public class ScoutDrive : MonoBehaviour
+    {
+        float t;
+        void Update()
+        {
+            t += Time.deltaTime; var s = GameSession.Instance;
+            bool far = s != null && s.player != null && (s.player.transform.position - transform.position).sqrMagnitude > 150f * 150f;
+            var jc = GetComponent<JobCar>();
+            // taken by the player: it is their car now (Carjack.Take), not the opening's to remove
+            if (jc == null || !jc.enabled) { Destroy(this); return; }
+            if (far || t > 90f) Destroy(gameObject);
+        }
     }
 }
