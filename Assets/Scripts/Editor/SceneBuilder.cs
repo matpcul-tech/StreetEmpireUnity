@@ -303,6 +303,9 @@ namespace StreetEmpire.EditorTools
             cycle.windowMaterials = Object.FindObjectsByType<StreetEmpire.City.BuildingMarker>(FindObjectsSortMode.None)
                 .SelectMany(b => b.GetComponentsInChildren<Renderer>(true)).SelectMany(r => r.sharedMaterials)
                 .Where(m => m != null && Part(m) == "windows_lit" && m.IsKeywordEnabled("_EMISSION")).Distinct().ToArray();   // v75j: finished files only (raw windows_lit is dark glass)
+            // a lit window is a picture of a room or a blind: a lamp's highlight on it showed as a hard white spot on
+            // the barber's blind, under its own storefront light (phone, build 1dc9528)
+            foreach (var wm in cycle.windowMaterials) { wm.SetFloat("_SpecularHighlights", 0f); wm.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); EditorUtility.SetDirty(wm); }
             var player = PlayerBuilder.Build(w, s.blocks[0]);
             VehicleBuilder.BuildSedan(data, s.blocks[0]);
             GameBuilder.Build(data, s, player);
