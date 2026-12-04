@@ -45,6 +45,7 @@ namespace StreetEmpire.Game
         {
             Instance = this;
             if (playerHealth != null) playerHealth.KnockedOut += _ => OnPlayerDown();
+            if (GetComponent<NearMiss>() == null) gameObject.AddComponent<NearMiss>();   // fun audit 3: close passes pay
         }
 
         void OnDestroy() { if (Instance == this) Instance = null; }

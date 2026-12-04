@@ -15,6 +15,19 @@ namespace StreetEmpire.Tests
     {
         [TearDown] public void Reset() { MuggerOpening.AutoStart = false; Time.timeScale = 1f; TurfWar.AutoStart = true; CombatFx.HitStopOn = true; }
 
+        [Test]
+        public void AClosePassPaysAndATouchDoesNot()
+        {
+            Assert.AreEqual(0, NearMiss.Worth(1.5f, true, 5f, 0), "too slow");
+            Assert.AreEqual(0, NearMiss.Worth(0.6f, true, 15f, 0), "that was a hit");
+            Assert.AreEqual(0, NearMiss.Worth(3.5f, true, 15f, 0), "too wide");
+            Assert.Greater(NearMiss.Worth(1.6f, true, 15f, 0), 0, "a person, a meter off the door");
+            Assert.Greater(NearMiss.Worth(-2.4f, false, 15f, 0), 0, "a car, either side");
+            Assert.AreEqual(0, NearMiss.Worth(1.6f, false, 15f, 0), "two cars that close have touched");
+            Assert.Greater(NearMiss.Worth(1.6f, true, 15f, 2), NearMiss.Worth(1.6f, true, 15f, 0), "a run of them pays more");
+            Assert.LessOrEqual(NearMiss.Worth(1.6f, true, 40f, 30), 25, "capped");
+        }
+
         [UnityTest]
         public IEnumerator APunchShovesAndHoldsTheScene()
         {
@@ -22,6 +35,7 @@ namespace StreetEmpire.Tests
             SceneManager.LoadScene("Eastside");
             yield return null; yield return null;
             Assert.IsNotNull(CombatFx.Instance, "combat fx");
+            Assert.IsNotNull(Object.FindFirstObjectByType<NearMiss>(), "the session counts close passes");
 
             // the hold: the clock drops, then comes back to what it was
             CombatFx.HitStop(0.05f);
