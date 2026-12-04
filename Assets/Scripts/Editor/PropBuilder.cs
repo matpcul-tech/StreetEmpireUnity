@@ -1148,6 +1148,21 @@ namespace StreetEmpire.EditorTools
             {
                 var col = m.GetComponent<BoxCollider>(); if (col == null || m.transform.parent == null) continue;
                 var box = col.bounds; var mid = m.transform.parent.position; string set = Set(m.blockId);
+                // a front walk: where the front stands back from the sidewalk, a strip of concrete from the door side
+                // to the walk. The barber stood in the middle of a lawn with no way to its door (phone, build 1dc9528).
+                Vector3 fwd = m.transform.forward; fwd.y = 0f;
+                if (fwd.sqrMagnitude > 0.5f)
+                {
+                    fwd.Normalize(); var side = new Vector3(-fwd.z, 0f, fwd.x);
+                    float ext = Mathf.Abs(fwd.x) * box.extents.x + Mathf.Abs(fwd.z) * box.extents.z;
+                    float front = Vector3.Dot(box.center - mid, fwd) + ext, gap = Yard + 0.05f - front;
+                    float across = Mathf.Abs(Vector3.Dot(box.center - mid, side));
+                    if (gap > 0.5f && gap < 9f && across < Yard - 1f)
+                    {
+                        var pc = mid + fwd * (front + gap * 0.5f) + side * Vector3.Dot(box.center - mid, side);
+                        marks.Pad("Lot", pc, fwd, side, gap, 1.5f, YardTop + 0.004f);
+                    }
+                }
                 for (int e = 0; e < 4; e++)
                 {
                     // the four sides of the footprint: out is the way the shadow falls, run is along the wall
