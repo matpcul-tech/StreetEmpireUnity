@@ -32,7 +32,7 @@ namespace StreetEmpire.UI
                 float h = GameClock.Hour;   // the same clock the sun follows (DayCycle)
                 clock.text = $"{Mathf.FloorToInt(h):00}:{Mathf.FloorToInt(h % 1f * 60f):00}";
             }
-            if (weapon) { if (combat == null && s.player != null) combat = s.player.GetComponent<StreetEmpire.Player.PlayerCombat>(); weapon.text = combat != null ? combat.Weapon.ToUpperInvariant() : "FISTS"; }
+            if (weapon) { if (combat == null && s.player != null) combat = s.player.GetComponent<StreetEmpire.Player.PlayerCombat>(); weapon.text = (combat != null ? combat.Weapon.ToUpperInvariant() : "FISTS") + (s.playerHealth != null && s.playerHealth.armor >= 1f ? "   ARMOR " + Mathf.CeilToInt(s.playerHealth.armor) : ""); }
             if (hpFill && s.playerHealth) hpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(s.playerHealth.hp / s.playerHealth.max), 1f);
             if (sub) sub.text = $"Rep {s.rep}   Turf {turfOwned}/{turfTotal}" + (turfStash >= 10 ? $"   Stash ${turfStash}" : "");
             // one Unc prompt: while the onboarding box says "Talk to Unc", the objective line stays empty

@@ -233,6 +233,9 @@ namespace StreetEmpire.Game
             return false;
         }
 
+        float bayT;
+        /// <summary>How many times a garage has fixed and resprayed the player's car.</summary>
+        public int GarageJobs { get; private set; }
         /// <summary>The buy prompt on a block you hold, and the count while you hold a block you are taking.</summary>
         void Buy(GameSession s, Vector3 p, bool inCar)
         {
@@ -258,19 +261,45 @@ namespace StreetEmpire.Game
             // at the corner dice game the USE press and the prompt line are the game's
             var dice = StreetDice.Instance;
             if (dice != null && dice.Near) { buy = null; if (text.Length == 0) text = dice.Prompt; }
-            // fun audit 7: at the pawn shop's door the prompt and the USE press sell the bat
-            var fists = s.player.GetComponent<PlayerCombat>();
-            if (text.Length == 0 && !inCar && !s.IsDown && fists != null && fists.Weapon == "fists" && fists.bat != null && fists.bat.range > 0f && WeaponShop.Near(p)
+            // the pawn shop's counter (fun audit 7, then web parity): at its door the prompt and the USE press sell
+            // what this customer most needs: patching up, the bat, armor
+            var fists = s.player.GetComponent<PlayerCombat>(); var body = s.playerHealth;
+            string item = fists != null && body != null && fists.bat != null && fists.bat.range > 0f ? WeaponShop.Pick(body.hp, body.max, fists.Weapon, body.armor) : null;
+            if (text.Length == 0 && !inCar && !s.IsDown && item != null && WeaponShop.Near(p)
                 && !(job != null && job.Stage == MissionRunner.State.Offered && job.giver != null && Flat(p, job.giver.position) < job.talkRange))
             {
-                buy = null; int price = WeaponShop.Cost(world, "bat");
-                text = $"{(ArmGuards.Touch ? "USE" : "E")}  Buy a bat (${price})";
+                buy = null; int price = WeaponShop.Cost(world, item);
+                text = $"{(ArmGuards.Touch ? "USE" : "E")}  {WeaponShop.Label(item)} (${price})";
                 if (PlayerControls.Instance != null && PlayerControls.Instance.UsePressed)
                 {
-                    if (s.cash >= price) { s.cash -= price; fists.Give("bat"); s.Say($"Bat in hand. It hits harder and reaches farther. -${price}", 3.5f); }
-                    else s.Say($"Need ${price}.", 2.5f);
+                    if (s.cash < price) s.Say($"Need ${price}.", 2.5f);
+                    else
+                    {
+                        s.cash -= price;
+                        if (item == "patch") { body.Restore(); s.Say($"Patched up. -${price}", 3f); }
+                        else if (item == "bat") { fists.Give("bat"); s.Say($"Bat in hand. It hits harder and reaches farther. -${price}", 3.5f); }
+                        else { body.armor = WeaponShop.ArmorPoints; s.Say($"Armor on. It takes the hits first. -${price}", 3.5f); }
+                    }
                 }
             }
+            // web parity: the garage. Pull a car up in front of the auto garage and hold still: it is fixed and
+            // resprayed, and the heat on it is gone. No button: USE in a car is the door.
+            var seat = s.player.GetComponent<VehicleUser>(); var ride = seat != null ? seat.Car : null;
+            if (text.Length == 0 && ride != null && !s.IsDown && WeaponShop.AtBay(p) && (ride.hp < ride.stats.hp * 0.95f || s.heat > 0.5f))
+            {
+                if (s.cash < WeaponShop.GarageCost) { text = $"Garage: fix and respray is ${WeaponShop.GarageCost}"; bayT = 0f; }
+                else if (Mathf.Abs(ride.Speed) > 1.5f) { text = $"Garage: stop here to fix and respray (${WeaponShop.GarageCost})"; bayT = 0f; }
+                else
+                {
+                    bayT += Time.deltaTime; text = "Garage: hold still...";
+                    if (bayT >= 1.2f)
+                    {
+                        bayT = 0f; s.cash -= WeaponShop.GarageCost; ride.hp = ride.stats.hp; s.heat = 0f; GarageJobs++;
+                        s.Say($"Fixed and resprayed. The heat is off. -${WeaponShop.GarageCost}", 3.5f);
+                    }
+                }
+            }
+            else bayT = 0f;
             if (buy != null)
             {
                 int cost = Turf.Cost(world, buy);

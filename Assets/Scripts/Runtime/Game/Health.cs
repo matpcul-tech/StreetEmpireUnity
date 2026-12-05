@@ -8,6 +8,8 @@ namespace StreetEmpire.Game
     public class Health : MonoBehaviour
     {
         public float max = 100, hp = 100;
+        /// <summary>Web parity: armor points from the shop. They soak damage before health does.</summary>
+        public float armor;
         public bool Down => hp <= 0;
         public event Action<float, GameObject> Damaged;   // amount, source
         public event Action<GameObject> KnockedOut;       // source
@@ -15,7 +17,10 @@ namespace StreetEmpire.Game
         public void Damage(float amount, GameObject source)
         {
             if (Down || amount <= 0) return;
-            hp = Mathf.Max(0, hp - amount);
+            // armor (the pawn shop's vest) takes the hit first, point for point, until it is gone
+            float through = amount;
+            if (armor > 0f) { float a = Mathf.Min(armor, through); armor -= a; through -= a; }
+            hp = Mathf.Max(0, hp - through);
             Damaged?.Invoke(amount, source);
             if (hp <= 0) KnockedOut?.Invoke(source);
             CombatFx.Report(this, amount, source);   // rings, numbers, sparks, dust
