@@ -28,6 +28,20 @@ namespace StreetEmpire.Tests
             Assert.LessOrEqual(NearMiss.Worth(1.6f, true, 40f, 30), 25, "capped");
         }
 
+        [Test]
+        public void TheFrameGovernorGivesPictureForRate()
+        {
+            Assert.IsFalse(StreetEmpire.UI.GraphicsQuality.Governor, "off in the editor and in tests: tiers stay as built");
+            Assert.Less(StreetEmpire.UI.GraphicsQuality.Next(1f, 44f, 0, false), 1f, "a sagging rate draws a smaller frame");
+            Assert.Less(StreetEmpire.UI.GraphicsQuality.Next(1f, 31f, 0, false), StreetEmpire.UI.GraphicsQuality.Next(1f, 44f, 0, false), "a bad sag steps twice as far");
+            Assert.AreEqual(0.9f, StreetEmpire.UI.GraphicsQuality.Next(0.9f, 60f, 2, false), 1e-4f, "it waits for a run of good seconds");
+            Assert.AreEqual(0.9f, StreetEmpire.UI.GraphicsQuality.Next(0.9f, 60f, 6, true), 1e-4f, "and not right after a step down");
+            Assert.Greater(StreetEmpire.UI.GraphicsQuality.Next(0.9f, 60f, 6, false), 0.9f, "then gives the picture back");
+            Assert.AreEqual(1f, StreetEmpire.UI.GraphicsQuality.Next(1f, 60f, 9, false), 1e-4f, "never past full size");
+            Assert.AreEqual(StreetEmpire.UI.GraphicsQuality.Floor, StreetEmpire.UI.GraphicsQuality.Next(StreetEmpire.UI.GraphicsQuality.Floor, 20f, 0, false), 1e-4f, "never below the floor");
+            Assert.AreEqual(0.95f, StreetEmpire.UI.GraphicsQuality.Next(0.95f, 57f, 0, false), 1e-4f, "between the two it holds");
+        }
+
         [UnityTest]
         public IEnumerator APunchShovesAndHoldsTheScene()
         {
