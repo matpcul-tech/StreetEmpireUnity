@@ -74,7 +74,7 @@ namespace StreetEmpire.Game
             State = Persist ? Load() : null;
             if (State == null) State = Turf.Create(world, blockIds, RivalStarts(), seed, s != null ? s.cash : 150);
             else if (s != null) { s.cash = State.Crew(Turf.You).cash; s.rep = State.Crew(Turf.You).rep; }
-            Paint();
+            NameBlocks(); Paint();
         }
 
         /// <summary>A rival on each of the other three corners of the district (the first block is yours).</summary>
@@ -96,11 +96,40 @@ namespace StreetEmpire.Game
             bodies.Clear();
             var s = GameSession.Instance;
             State = Turf.Create(world, blockIds, RivalStarts(), seed, s != null ? s.cash : 150);
-            PlayerPrefs.DeleteKey(SaveKey); Paint();
+            PlayerPrefs.DeleteKey(SaveKey); NameBlocks(); Paint();
             if (JobBoard.Instance != null) JobBoard.Instance.NewGame();
             if (SideHustles.Instance != null) SideHustles.Instance.NewGame();
             if (StreetCalls.Instance != null) StreetCalls.Instance.NewGame();
             if (StreetDice.Instance != null) StreetDice.Instance.NewGame();
+        }
+
+        /// <summary>A block with a shop anyone can read from the street is called after it. The names were dealt from
+        /// world.json's list by number, so a gas station paid out as "Night Club" (phone, build 1dc9528).</summary>
+        public static string ShopName(string model)
+        {
+            if (string.IsNullOrEmpty(model)) return null;
+            if (model.Contains("gas")) return "Gas Station";
+            if (model.Contains("tire") || model.Contains("garage")) return "Tire Shop";
+            if (model.Contains("pawn")) return "Pawn Shop";
+            if (model.Contains("barber")) return "Barber Shop";
+            if (model.Contains("laundromat")) return "Laundromat";
+            if (model.Contains("liquor")) return "Liquor Store";
+            if (model.Contains("takeout")) return "Takeout";
+            if (model.Contains("bodega")) return "Bodega";
+            return null;
+        }
+
+        void NameBlocks()
+        {
+            if (State == null) return;
+            var seen = new Dictionary<int, string>();
+            foreach (var m in FindObjectsByType<StreetEmpire.City.BuildingMarker>(FindObjectsSortMode.None))
+            {
+                string n = ShopName(m.model); if (n == null) continue;
+                // the gas station and the tire shop are the biggest things on a block: they win over a corner store
+                if (!seen.TryGetValue(m.blockId, out var had) || n == "Gas Station" || (n == "Tire Shop" && had != "Gas Station")) seen[m.blockId] = n;
+            }
+            foreach (var b in State.blocks) if (seen.TryGetValue(b.id, out var name)) b.hustle = name;
         }
 
         TurfState Load()

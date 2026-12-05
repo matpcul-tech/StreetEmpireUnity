@@ -461,6 +461,21 @@ namespace StreetEmpire.EditorTools
             float x0 = xs.Min(), x1 = xs.Max(), z0 = zs.Min(), z1 = zs.Max();
             var mid = new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
             const float Out = 40f, Seg = 40f;
+            // the town ends at the freeway: nothing stopped a bike from riding under it and out over empty ground,
+            // 560 m from anything (phone, build 1dc9528). Four unseen walls stand just inside the freeway's line.
+            {
+                const float In = Out - 7f, Thick = 6f, Tall = 40f;
+                float wx0 = x0 - In, wx1 = x1 + In, wz0 = z0 - In, wz1 = z1 + In;
+                void Wall(string n, Vector3 c, Vector3 size)
+                {
+                    var g = new GameObject(n); g.transform.SetParent(root, false); g.transform.position = c;
+                    g.AddComponent<BoxCollider>().size = size; g.isStatic = true;
+                }
+                Wall("Town Edge W", new Vector3(wx0 - Thick / 2, Tall / 2, mid.z), new Vector3(Thick, Tall, wz1 - wz0 + Thick * 2));
+                Wall("Town Edge E", new Vector3(wx1 + Thick / 2, Tall / 2, mid.z), new Vector3(Thick, Tall, wz1 - wz0 + Thick * 2));
+                Wall("Town Edge S", new Vector3(mid.x, Tall / 2, wz0 - Thick / 2), new Vector3(wx1 - wx0 + Thick * 2, Tall, Thick));
+                Wall("Town Edge N", new Vector3(mid.x, Tall / 2, wz1 + Thick / 2), new Vector3(wx1 - wx0 + Thick * 2, Tall, Thick));
+            }
             var fw = Batch("edge-freeway", false, null, Vector3.one);
             if (fw != null)
             {
