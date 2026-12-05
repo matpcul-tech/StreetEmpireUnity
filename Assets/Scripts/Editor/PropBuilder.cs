@@ -329,7 +329,7 @@ namespace StreetEmpire.EditorTools
                 foreach (var (x, z, w, d, isBlue) in new[] { (-1.35f, -0.5f, 0.8f, 0.95f, false), (-0.3f, -0.5f, 0.55f, 0.6f, true), (0.9f, -0.5f, 0.9f, 1.1f, false),
                     (-0.9f, 0.5f, 0.6f, 0.7f, true), (0.2f, 0.5f, 0.5f, 0.5f, false), (1.2f, 0.5f, 0.7f, 0.85f, true), (0.5f, 0f, 1.1f, 0.75f, false) })
                     Part(temp, isBlue ? blue : white, new Vector3(x, 1.95f - d * 0.5f, z), new Vector3(w, d, 0.015f));
-                Built("washing-line", temp, 60f, true);
+                Built("washing-line", temp, 45f, false);   // no shadows: the frame rate fell on the phone after the yard pass
             }
             if (!batches.ContainsKey("yard-shed"))
             {
@@ -339,7 +339,7 @@ namespace StreetEmpire.EditorTools
                 Part(temp, wood, new Vector3(0, 1.0f, 0), new Vector3(2.4f, 2.0f, 1.9f));
                 var roof = Part(temp, tin, new Vector3(0, 2.1f, 0.05f), new Vector3(2.7f, 0.07f, 2.3f)); roof.transform.localRotation = Quaternion.Euler(-6f, 0, 0);
                 Part(temp, door, new Vector3(0.3f, 0.92f, 0.955f), new Vector3(0.85f, 1.8f, 0.03f));
-                Built("yard-shed", temp, 80f, true);
+                Built("yard-shed", temp, 60f, false);
             }
         }
 
@@ -676,6 +676,7 @@ namespace StreetEmpire.EditorTools
                 || model.StartsWith("tree-") || model.StartsWith("palm-") || model.StartsWith("street-blade")) return (40f, 170f, true);
             if (model is "grass-clump") return (14f, 40f, false);
             if (model is "dry-shrub" or "newspaper-box" or "mailbox") return (18f, 55f, false);   // small, low: no shadow caster pass (draw calls back toward v67)
+            if (model is "covered-car") return (18f, 45f, false);   // 6,000 triangles in a back yard: near only, no shadow pass
             if (model is "manhole" or "cardboard-box" or "crate" or "trashbag" or "tyre") return (15f, 45f, false);
             if (model is "wood-fence" or "chainlink-panel" or "chainlink-post" or "hedge" or "dry-hedge" or "dumpster" or "road-barrier" or "bench") return (22f, 80f, true);
             return (18f, 60f, true);
