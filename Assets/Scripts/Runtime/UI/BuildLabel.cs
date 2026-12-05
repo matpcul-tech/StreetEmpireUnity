@@ -21,7 +21,7 @@ namespace StreetEmpire.UI
             // from a phone says what the frame cost: the rate fell from 60 to 31 to 44 with nothing here to say why
             if (props == null || props.Length == 0) props = FindObjectsByType<StreetEmpire.City.PropInstancer>(FindObjectsSortMode.None);
             int draws = 0; long tris = 0; foreach (var p in props) if (p != null) { draws += p.LastDraws; tris += p.LastTriangles; }
-            text.text = label + "  " + Mathf.RoundToInt(frames / t) + " fps  d" + draws + " t" + (tris / 1000) + "k";
+            text.text = label + "  " + Mathf.RoundToInt(frames / t) + " fps  d" + draws + " t" + (tris / 1000) + "k" + (GraphicsQuality.Scale < 0.999f || GraphicsQuality.ShortShadows ? " s" + Mathf.RoundToInt(GraphicsQuality.Scale * 100f) + (GraphicsQuality.ShortShadows ? "x" : "") : "");
             frames = 0; t = 0f;
         }
     }
