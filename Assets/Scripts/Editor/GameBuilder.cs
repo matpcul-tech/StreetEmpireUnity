@@ -471,23 +471,50 @@ namespace StreetEmpire.EditorTools
             return m;
         }
 
+        /// <summary>The yellow marker at a job's target and at each race start. It was a flat yellow cylinder 2.2 m
+        /// across at one strength from foot to top, and read as a yellow box standing in the street (phone, build
+        /// 3d083a5). Now a beam of light: an open tube 1.5 m across, bright at the ground and gone by the top, added
+        /// to the picture so it never darkens what is behind it.</summary>
         static Transform Marker(Transform parent)
         {
-            var m = GameObject.CreatePrimitive(PrimitiveType.Cylinder); m.name = "Marker";
-            Object.DestroyImmediate(m.GetComponent<Collider>());
-            m.transform.SetParent(parent); m.transform.localScale = new Vector3(2.2f, 3f, 2.2f);
+            const string dir = "Assets/Art/Generated";
+            if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder("Assets/Art", "Generated");
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>($"{dir}/marker-tube.asset");
+            if (mesh == null)
+            {
+                // the built in cylinder's size (1 across, 2 tall, middle at the origin) without its caps
+                const int Sides = 20; var v = new Vector3[(Sides + 1) * 2]; var uv = new Vector2[v.Length]; var tri = new int[Sides * 6];
+                for (int k = 0; k <= Sides; k++)
+                {
+                    float a = k / (float)Sides * Mathf.PI * 2f; var o = new Vector3(Mathf.Cos(a) * 0.5f, 0f, Mathf.Sin(a) * 0.5f);
+                    v[k * 2] = o + Vector3.down; v[k * 2 + 1] = o + Vector3.up; uv[k * 2] = new Vector2(k / (float)Sides, 0f); uv[k * 2 + 1] = new Vector2(k / (float)Sides, 1f);
+                }
+                for (int k = 0; k < Sides; k++) { int a = k * 2, t = k * 6; tri[t] = a; tri[t + 1] = a + 1; tri[t + 2] = a + 2; tri[t + 3] = a + 2; tri[t + 4] = a + 1; tri[t + 5] = a + 3; }
+                mesh = new Mesh { name = "marker-tube", vertices = v, uv = uv, triangles = tri }; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+                AssetDatabase.CreateAsset(mesh, $"{dir}/marker-tube.asset");
+            }
+            var fade = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/marker-fade.asset");
+            if (fade == null)
+            {
+                const int H = 64; fade = new Texture2D(4, H, TextureFormat.RGBA32, false) { name = "marker-fade", wrapMode = TextureWrapMode.Clamp };
+                var px = new Color[4 * H];
+                for (int y = 0; y < H; y++) { float t = (y + 0.5f) / H, a = Mathf.Pow(1f - t, 1.7f); for (int x = 0; x < 4; x++) px[y * 4 + x] = new Color(1f, 1f, 1f, a); }
+                fade.SetPixels(px); fade.Apply(false, false); AssetDatabase.CreateAsset(fade, $"{dir}/marker-fade.asset");
+            }
+            var m = new GameObject("Marker", typeof(MeshFilter), typeof(MeshRenderer)); m.GetComponent<MeshFilter>().sharedMesh = mesh;
+            m.transform.SetParent(parent); m.transform.localScale = new Vector3(1.5f, 3.5f, 1.5f);
             var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Marker.mat");
             if (mat == null) { mat = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(mat, "Assets/Art/Materials/Marker.mat"); }
-            mat.SetFloat("_Surface", 1); mat.SetFloat("_Blend", 0);
-            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            mat.SetFloat("_ZWrite", 0); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); mat.SetOverrideTag("RenderType", "Transparent");
+            mat.SetFloat("_Surface", 1); mat.SetFloat("_Blend", 2);
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat("_ZWrite", 0); mat.SetFloat("_Cull", 0f); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); mat.SetOverrideTag("RenderType", "Transparent");
             mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-            mat.SetColor("_BaseColor", new Color(1f, 0.85f, 0.15f, 0.35f));
+            mat.SetTexture("_BaseMap", fade); mat.SetColor("_BaseColor", new Color(1f, 0.82f, 0.2f, 0.42f));
             EditorUtility.SetDirty(mat);
-            var r = m.GetComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            // the cylinder pivot is its middle; a child keeps the base on the ground
+            var r = m.GetComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            // the tube's pivot is its middle; a child keeps the base on the ground
             var holder = new GameObject("Marker").transform; holder.SetParent(parent);
-            m.transform.SetParent(holder); m.transform.localPosition = new Vector3(0, 3f, 0);
+            m.transform.SetParent(holder); m.transform.localPosition = new Vector3(0, 3.5f, 0);
             return holder;
         }
 
