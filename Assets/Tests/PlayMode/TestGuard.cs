@@ -17,7 +17,7 @@ namespace StreetEmpire.Tests
     /// <summary>The test framework calls this round every test of the run (TestRunCallback).</summary>
     public class TestGuard : ITestRunCallback
     {
-        static bool sideHustles, blockLife, traffic, calls, mugger, jobs, dice, persist, turf, frozen, culler;
+        static bool sideHustles, blockLife, traffic, calls, mugger, jobs, dice, persist, turf, frozen, culler, videoAllow;
         static float hour, timeScale; static int jacked;
         /// <summary>How many tests this has wrapped (a test checks it is really running).</summary>
         public static int Wrapped { get; private set; }
@@ -31,6 +31,7 @@ namespace StreetEmpire.Tests
             sideHustles = SideHustles.AutoStart; blockLife = BlockLife.AutoStart; traffic = TrafficFlow.AutoStart; calls = StreetCalls.AutoStart;
             mugger = MuggerOpening.AutoStart; jobs = JobBoard.AutoStart; dice = StreetDice.AutoStart; persist = TurfWar.Persist; turf = TurfWar.AutoStart;
             frozen = GameClock.Frozen; hour = GameClock.FrozenHour; culler = BuildingCuller.On; timeScale = Time.timeScale; jacked = Carjack.Count;
+            videoAllow = OpeningVideo.Allow; OpeningVideo.Allow = false; OpeningVideo.ClearUrlOverride();
             Random.InitState(20261127);
             Wrapped++;
         }
@@ -41,6 +42,7 @@ namespace StreetEmpire.Tests
             SideHustles.AutoStart = sideHustles; BlockLife.AutoStart = blockLife; TrafficFlow.AutoStart = traffic; StreetCalls.AutoStart = calls;
             MuggerOpening.AutoStart = mugger; JobBoard.AutoStart = jobs; StreetDice.AutoStart = dice; TurfWar.Persist = persist; TurfWar.AutoStart = turf;
             GameClock.Frozen = frozen; GameClock.FrozenHour = hour; BuildingCuller.On = culler; Time.timeScale = timeScale; Carjack.Count = jacked;
+            OpeningVideo.Allow = videoAllow; OpeningVideo.ClearUrlOverride();
         }
     }
 

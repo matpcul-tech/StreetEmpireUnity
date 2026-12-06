@@ -1,0 +1,20 @@
+Opening video
+
+Put the file here, with this exact name:
+
+    Assets/StreamingAssets/Opening/one-block.mp4
+
+That is the only path the game reads (OpeningVideo.RelativePath).
+Replace the file. Do not rename it and do not add a second clip.
+
+Spec the player is built for:
+    1280 x 720
+    H.264
+    about 50 seconds
+    about 20 MB
+
+Android and WebGL both play it from this StreamingAssets folder by URL.
+If one-block.mp4 is missing, the game starts straight into play and does not log an error.
+
+On WebGL the browser may block sound until the first tap. That tap starts the clip.
+The next tap skips it. On Android the clip starts by itself and a tap skips it.
