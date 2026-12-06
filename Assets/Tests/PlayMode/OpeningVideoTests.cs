@@ -119,12 +119,16 @@ namespace StreetEmpire.Tests
             SceneManager.LoadScene("Eastside");
             yield return null;
             yield return null;
+            var s = GameSession.Instance;
             var job = Object.FindFirstObjectByType<MissionRunner>();
+            var board = JobBoard.Instance;
             Assert.IsFalse(OpeningVideo.Blocking, "a saved game does not play the clip");
             Assert.AreEqual(OpeningVideo.Phase.Off, OpeningVideo.Current);
-            Assert.AreEqual(MissionRunner.State.Passed, job.Stage, "Bag Back is already behind a saved game");
+            Assert.GreaterOrEqual(board.Next, 2, "the saved job index is still in force");
+            Assert.IsTrue(job.External, "the board has the later job, not a fresh Bag Back");
+            StringAssert.DoesNotContain(OpeningVideo.UncLine, s.Message ?? "");
             Assert.AreEqual(1.7f, Time.timeScale, 0.001f);
-            Assert.IsTrue(GameSession.Instance.player.inputEnabled);
+            Assert.IsTrue(s.player.inputEnabled);
         }
     }
 }
