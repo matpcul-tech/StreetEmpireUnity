@@ -61,7 +61,7 @@ namespace StreetEmpire.Vehicles
             if (hasDriver)
             {
                 // a job shot has the camera: the car stays put until the shot gives the sticks back
-                if (JobCutscene.Blocking) { throttle = 0f; steer = 0f; hb = false; }
+                if (JobCutscene.Blocking || OpeningVideo.Blocking) { throttle = 0f; steer = 0f; hb = false; }
                 else
                 {
                     var c = PlayerControls.Instance;

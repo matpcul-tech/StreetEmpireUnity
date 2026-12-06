@@ -29,7 +29,7 @@ namespace StreetEmpire.Player
         void Update()
         {
             cd -= Time.deltaTime;
-            if (StreetEmpire.Game.JobCutscene.Blocking || StreetEmpire.Game.JobCutscene.AtePointer)
+            if (StreetEmpire.Game.JobCutscene.Blocking || StreetEmpire.Game.JobCutscene.AtePointer || StreetEmpire.Game.OpeningVideo.Blocking)
             {
                 wasLocked = Cursor.lockState == CursorLockMode.Locked;
                 return;

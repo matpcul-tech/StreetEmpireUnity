@@ -5,6 +5,8 @@
 // It also keeps the onboarding steps (main.js ONB): 1/3 stop the muggers, 2/3 talk to Unc, 3/3 take a block
 // (turf capture, TurfWar).
 // The scout drive by that follows the fight in the web game: one car rolls the street after the last mugger drops.
+// A new game with Assets/StreamingAssets/Opening/one-block.mp4 plays that video first (OpeningVideo).
+// Skipping or finishing it starts Bag Back and does not run this scuffle. A saved game still skips the scuffle.
 using System.Collections.Generic;
 using System.Linq;
 using StreetEmpire.City;
@@ -33,6 +35,7 @@ namespace StreetEmpire.Game
 
         void Start()
         {
+            if (FindFirstObjectByType<OpeningVideo>() == null) gameObject.AddComponent<OpeningVideo>();
             wait = delay;
             if (!AutoStart) { Stage = Beat.Done; Step = -1; }
         }
@@ -41,7 +44,7 @@ namespace StreetEmpire.Game
         public void TookBlock() { if (Step == 2) Step = -1; }
 
         /// <summary>No scuffle and no onboarding box (screenshot set ups that are about something else).</summary>
-        public void Skip() { if (Stage == Beat.Waiting) Stage = Beat.Done; Step = -1; }
+        public void Skip() { if (Stage == Beat.Waiting) Stage = Beat.Done; Step = -1; OpeningVideo.Abort(); }
 
         public string StepText
         {
@@ -67,6 +70,7 @@ namespace StreetEmpire.Game
 
         void Update()
         {
+            if (OpeningVideo.Blocking) return;
             var s = GameSession.Instance; if (s == null || s.player == null) return;
             // a game that is already under way does not get mugged again or walked through the three steps: the opening
             // replayed on every launch, with $26,000 and 11 blocks held (phone, build 1dc9528)

@@ -48,7 +48,7 @@ namespace StreetEmpire.Player
 
         void Update()
         {
-            if (StreetEmpire.Game.JobCutscene.Blocking || StreetEmpire.Game.JobCutscene.AtePointer) { scriptUse = false; return; }
+            if (StreetEmpire.Game.JobCutscene.Blocking || StreetEmpire.Game.JobCutscene.AtePointer || StreetEmpire.Game.OpeningVideo.Blocking) { scriptUse = false; return; }
             bool scripted = scriptUse;
             bool use = scriptUse || PlayerControls.Instance.UsePressed; scriptUse = false;
             if (!use) return;
