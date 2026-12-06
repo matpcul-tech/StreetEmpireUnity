@@ -109,8 +109,8 @@ namespace StreetEmpire.Game
                     if (!outro) yield break;
                     Release();
                     if (g != null) p.Teleport(g.position + g.forward * 1.8f, g.eulerAngles.y + 180f);
-                    var aim = runner.bag != null ? runner.bag.position : runner.Target;
-                    Show(runner.mission, false, !fail, g, aim, runner.bag);
+                    var hookAim = runner.bag != null ? runner.bag.position : runner.Target;
+                    Show(runner.mission, false, !fail, g, hookAim, runner.bag);
                     yield break;
                 }
                 if (board == null) yield break;
@@ -128,12 +128,12 @@ namespace StreetEmpire.Game
                 if (board.Mark != null) board.Mark.stopped = true;
                 if (!outro) yield break;
                 Release();
-                Vector3 aim = board.AimPoint;
+                Vector3 boardAim = board.AimPoint;
                 bool byGiver = kind == "collect" || kind == "fetch" || kind == "beat" || kind == "hit"
                     || kind == "defend" || kind == "take" || kind == "own" || kind == "escape";
                 if (giver != null && byGiver) p.Teleport(giver.position + giver.forward * 1.8f, giver.eulerAngles.y + 180f);
-                else p.Teleport(aim + Vector3.right * 2.4f, 0f);
-                Show(board.Current, false, !fail, giver, aim, board.Mark != null ? board.Mark.transform : null);
+                else p.Teleport(boardAim + Vector3.right * 2.4f, 0f);
+                Show(board.Current, false, !fail, giver, boardAim, board.Mark != null ? board.Mark.transform : null);
             }
             finally { HoldLastFrame = false; }
         }
