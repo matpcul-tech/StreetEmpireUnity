@@ -32,6 +32,7 @@ namespace StreetEmpire.Player
 
         void Update()
         {
+            if (StreetEmpire.Game.JobCutscene.Blocking) { touchDelta = Vector2.zero; return; }
             if (orbit == null) return;
             var look = PlayerControls.Instance.LookStick * stickSpeed * Time.deltaTime;
             var mouse = Mouse.current;

@@ -48,6 +48,7 @@ namespace StreetEmpire.Player
 
         void Update()
         {
+            if (StreetEmpire.Game.JobCutscene.Blocking || StreetEmpire.Game.JobCutscene.AtePointer) { scriptUse = false; return; }
             bool scripted = scriptUse;
             bool use = scriptUse || PlayerControls.Instance.UsePressed; scriptUse = false;
             if (!use) return;
@@ -198,6 +199,7 @@ namespace StreetEmpire.Player
             if (Riding && spine == null) FindBones();
             if (!Riding) foreach (var r in renderers) r.enabled = false;
             if (motor.animator != null) motor.animator.SetBool(RidingId, Riding);
+            if (!Riding) StreetEmpire.Game.JobPose.On(motor).Door(true);
             // the camera backs off for a long vehicle
             var body = Car.GetComponent<BoxCollider>();
             SetCamera(Car.cameraTarget != null ? Car.cameraTarget : Car.transform, Riding ? bikeRadius : Mathf.Max(carRadius, body != null ? body.size.z * 0.95f + 1.9f : carRadius), CarPitch);
@@ -207,6 +209,7 @@ namespace StreetEmpire.Player
         public void Exit()
         {
             var car = Car; if (car == null) return;
+            bool stepOut = !Riding && !car.bike;
             car.hasDriver = false; Car = null;
             Riding = false; Tuck = 0f; Forward = 0f; lean = null; if (motor.animator != null) motor.animator.SetBool(RidingId, false);
             var t = car.transform;
@@ -215,6 +218,7 @@ namespace StreetEmpire.Player
             foreach (var r in renderers) r.enabled = true;
             motor.enabled = true;
             motor.Teleport(pos + Vector3.up * 0.1f, t.eulerAngles.y);
+            if (stepOut) StreetEmpire.Game.JobPose.On(motor).Door(false);
             SetCamera(footCameraTarget, footRadius, CameraRig.FootPitch);
         }
 

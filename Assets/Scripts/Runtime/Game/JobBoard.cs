@@ -95,7 +95,7 @@ namespace StreetEmpire.Game
                     {
                         againT -= Time.deltaTime;
                         runner.Present(MissionRunner.State.Offered, p, $"{m.title}: again in {Mathf.CeilToInt(Mathf.Max(0f, againT))}s. Get out to call it off.", m.by, false);
-                        if (againT <= 0f) { Again++; Begin(); }
+                        if (againT <= 0f) { Again++; Begin(true); }
                         return;
                     }
                 }
@@ -125,7 +125,8 @@ namespace StreetEmpire.Game
         /// <summary>Fun audit 4: what the job is and what it pays, on the prompt, before the Use press is spent.</summary>
         public static string Offer(MissionData m) => m == null ? "" : $"{m.title}, ${m.reward}";
 
-        public void Begin()
+        /// <summary>Start the job on offer. A retry from the seat (againT) passes true so the intro does not play again.</summary>
+        public void Begin(bool replay = false)
         {
             var s = GameSession.Instance; var m = Current; if (s == null || m == null || Running) return;
             Running = true; timeLeft = m.time; downs0 = s.Busts + s.Wasted;
@@ -154,6 +155,56 @@ namespace StreetEmpire.Game
                     break;
             }
             if ((m.kind == "tail" || m.kind == "chase") && car == null) { Fail("No car to follow."); return; }
+            if (replay) JobCutscene.Release();
+            else JobCutscene.Show(m, true, true, runner != null ? runner.giver : null, AimPoint, car != null ? car.transform : null);
+        }
+
+        /// <summary>Where the intro sweep should land: the marked car, the drop, the shop, the block, the bag's street.</summary>
+        public Vector3 AimPoint
+        {
+            get
+            {
+                var m = Current;
+                var s = GameSession.Instance;
+                Vector3 feet = s != null && s.player != null ? s.player.transform.position : Vector3.zero;
+                Vector3 ahead = feet + (s != null && s.player != null ? s.player.transform.forward : Vector3.forward) * 18f;
+                if (m == null) return target.sqrMagnitude > 1f ? target : ahead;
+                switch (m.kind)
+                {
+                    case "tail":
+                    case "chase":
+                        if (car != null) return car.Position;
+                        break;
+                    case "race":
+                        if (points.Count > 0) return points[Mathf.Clamp(step, 0, points.Count - 1)];
+                        break;
+                    case "hit":
+                        if (hostiles.Count > 0 && hostiles[0] != null) return hostiles[0].transform.position;
+                        break;
+                    case "take":
+                    case "beat":
+                    case "defend":
+                    case "own":
+                    {
+                        var turf = TurfWar.Instance;
+                        if (turf != null)
+                        {
+                            int id = blockId;
+                            if (id < 0 && m.kind == "own") id = PickBlock(feet, false, false);
+                            if (id >= 0) return turf.Center(id);
+                        }
+                        break;
+                    }
+                    case "collect":
+                    case "fetch":
+                    case "chop":
+                    case "deliver":
+                        return target;
+                    case "escape":
+                        return ahead;
+                }
+                return target.sqrMagnitude > 1f ? target : ahead;
+            }
         }
 
         void Tick(GameSession s, MissionData m, Vector3 p, CarController driving)
@@ -301,8 +352,11 @@ namespace StreetEmpire.Game
         void Pass()
         {
             var s = GameSession.Instance; var m = Current; var c = Contact(m.by);
+            Vector3 aim = AimPoint; var who = runner != null ? runner.giver : null;
+            Transform watch = car != null ? car.transform : null;
             s.cash += m.reward; s.rep += m.rep; Done++;
             Cleanup();
+            JobCutscene.Show(m, false, true, who, aim, watch);
             string said = c != null && c.pass.Count > 0 ? $"\n{c.name}: \"{c.pass[m.index % c.pass.Count]}\"" : "";
             Next++;
             if (TurfWar.Persist) { PlayerPrefs.SetInt(SaveKey, Next); PlayerPrefs.Save(); }
@@ -321,7 +375,10 @@ namespace StreetEmpire.Game
         void Fail(string why)
         {
             var s = GameSession.Instance; var m = Current; var c = m != null ? Contact(m.by) : null;
+            Vector3 aim = s != null && s.player != null ? s.player.transform.position : AimPoint;
+            var who = runner != null ? runner.giver : null;
             Cleanup(); Fails++;
+            if (m != null) JobCutscene.Show(m, false, false, who, aim, null);
             var seat = s.player != null ? s.player.GetComponent<VehicleUser>() : null;
             againT = m != null && (m.kind == "tail" || m.kind == "chase" || m.kind == "race") && seat != null && seat.Car != null && !s.IsDown ? AgainDelay : 0f;
             string said = c != null && c.fail.Count > 0 ? $" {c.name}: \"{c.fail[m.index % c.fail.Count]}\"" : "";
@@ -332,7 +389,10 @@ namespace StreetEmpire.Game
         void Cleanup()
         {
             Running = false; Unhook(); againT = 0f;
-            if (car != null) Destroy(car.gameObject, car.stopped ? 12f : 0f); car = null;
+            JobCutscene.Release();
+            // leave the marked car in place long enough for the payoff shot to find it, then drop it
+            if (car != null) { car.stopped = true; Destroy(car.gameObject, 8f); }
+            car = null;
             foreach (var h in hostiles) if (h != null) Destroy(h.gameObject, 20f);
             hostiles.Clear();
         }

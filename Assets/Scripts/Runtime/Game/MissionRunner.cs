@@ -103,6 +103,7 @@ namespace StreetEmpire.Game
             bag.position = Target + Vector3.up * 0.25f; Show(true);
             var s = GameSession.Instance;
             s.Say(string.Join("\n", mission.brief.Append(mission.intro)), 6f);
+            JobCutscene.Show(mission, true, true, giver, Target, bag);
         }
 
         Vector3 HookDrop()
@@ -128,6 +129,7 @@ namespace StreetEmpire.Game
             string said = contact.pass.Count > 0 ? $"\n{contact.name}: \"{contact.pass[mission.index % contact.pass.Count]}\"" : "";
             s.Say($"Job done: {mission.title}. +${mission.reward}{said}", 5f);
             objective = "";
+            JobCutscene.Show(mission, false, true, giver, giver != null ? giver.position : Target, bag);
         }
 
         void Fail(string why)
@@ -137,6 +139,8 @@ namespace StreetEmpire.Game
             Stage = State.Offered; Fails++; Show(false);
             string said = contact.fail.Count > 0 ? $" {contact.name}: \"{contact.fail[mission.index % contact.fail.Count]}\"" : "";
             s.Say(why + said, 5f);
+            Vector3 at = s.player != null ? s.player.transform.position : Target;
+            JobCutscene.Show(mission, false, false, giver, at, null);
         }
 
         void Show(bool on) { if (marker) marker.gameObject.SetActive(on); if (bag) bag.gameObject.SetActive(on); }
