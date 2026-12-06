@@ -29,6 +29,19 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void TheCounterSellsWhatIsNeededAndArmorTakesTheHitsFirst()
+        {
+            Assert.AreEqual("patch", WeaponShop.Pick(40f, 100f, "fists", 0f), "hurt comes first");
+            Assert.AreEqual("bat", WeaponShop.Pick(100f, 100f, "fists", 0f));
+            Assert.AreEqual("armor", WeaponShop.Pick(100f, 100f, "bat", 20f));
+            Assert.IsNull(WeaponShop.Pick(100f, 100f, "bat", 100f), "nothing left to sell");
+            var go = new GameObject("armor test"); var h = go.AddComponent<Health>(); h.armor = 30f;
+            h.Damage(20f, null); Assert.AreEqual(100f, h.hp, 0.01f); Assert.AreEqual(10f, h.armor, 0.01f);
+            h.Damage(25f, null); Assert.AreEqual(85f, h.hp, 0.01f, "what the armor cannot take goes through"); Assert.AreEqual(0f, h.armor, 0.01f);
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
         public void TheFrameGovernorGivesPictureForRate()
         {
             Assert.IsFalse(StreetEmpire.UI.GraphicsQuality.Governor, "off in the editor and in tests: tiers stay as built");
@@ -76,6 +89,7 @@ namespace StreetEmpire.Tests
             Assert.IsNotNull(combat.batProp, "the bat is in the fist"); Assert.IsFalse(combat.batProp.activeSelf, "hidden until bought");
             Assert.Greater(WeaponShop.Doors().Count, 0, "a pawn shop stands in the town");
             Assert.IsTrue(WeaponShop.Near(WeaponShop.Doors()[0] + Vector3.right), "its door is a spot on the walk");
+            Assert.Greater(WeaponShop.Bays().Count, 0, "a garage stands in the town, with a spot out front to pull up on");
             Assert.IsTrue(combat.Give("bat")); Assert.AreEqual("bat", combat.Weapon);
             Assert.AreEqual(3.4f, combat.range, 0.01f); Assert.AreEqual(34f, combat.damage, 0.01f); Assert.IsTrue(combat.batProp.activeSelf, "and shown once it is");
             yield return null; yield return null;
