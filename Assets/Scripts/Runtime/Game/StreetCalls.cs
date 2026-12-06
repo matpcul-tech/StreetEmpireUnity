@@ -25,6 +25,10 @@ namespace StreetEmpire.Game
         /// <summary>How close is stepping in, and how far is walking off (offer) or leaving the fight.</summary>
         public const float StepIn = 13f, WalkOff = 34f, Leave = 42f;
 
+        /// <summary>How far off a call stands when it is offered to a driver.</summary>
+        public const float CarNear = 22f, CarFar = 31f;
+        /// <summary>Calls that were offered while the player was driving.</summary>
+        public int FromCar { get; private set; }
         public enum Kind { Incursion, Ambush, Deal }
         public enum Phase { None, Offer, Fight }
         public Phase Now { get; private set; }
@@ -74,7 +78,7 @@ namespace StreetEmpire.Game
             if (mr != null && !mr.External && (mr.Stage == MissionRunner.State.GetBag || mr.Stage == MissionRunner.State.ReturnBag)) return true;
             if (JobBoard.Instance != null && JobBoard.Instance.Running) return true;
             if (SideHustles.Instance != null && SideHustles.Instance.Busy) return true;
-            var user = s.player.GetComponent<VehicleUser>(); if (user != null && user.Car != null) return true;
+            // fun audit 9: a call can meet the player in the car now. It arms up the street; rolling past lets it go.
             foreach (var c in s.cops) if (c != null && (c.transform.position - p).sqrMagnitude < 45f * 45f) return true;
             return false;
         }
@@ -83,7 +87,9 @@ namespace StreetEmpire.Game
         {
             var turf = TurfWar.Instance; if (turf == null || turf.State == null) { wait = 8f; return; }
             string crew = RivalNear(turf, p); if (crew == null) { wait = 8f; return; }
-            if (!s.SpawnPoint(out var at, minDist + 2f, minDist + 10f, 1.1f)) { wait = 3f; return; }
+            var seat = s.player.GetComponent<VehicleUser>(); bool driving = seat != null && seat.Car != null;
+            // from the seat it stands farther off (inside the walk off range, so there is time to turn in)
+            if (!s.SpawnPoint(out var at, driving ? CarNear : minDist + 2f, driving ? CarFar : minDist + 10f, 1.1f)) { wait = 3f; return; }
             Current = (Kind)(Offered % 3); Spot = at; crewName = turf.CrewName(crew);
             string text;
             switch (Current)
@@ -124,8 +130,8 @@ namespace StreetEmpire.Game
                 men.Add(h);
             }
             if (men.Count == 0) { wait = 8f; return; }
-            Offered++; Now = Phase.Offer; t = offer;
-            s.Say(text, 6f);
+            Offered++; Now = Phase.Offer; t = offer; if (driving) FromCar++;
+            s.Say(driving ? text + " Pull over for it, or roll on." : text, 6f);
         }
 
         void Step(GameSession s, Vector3 p)
