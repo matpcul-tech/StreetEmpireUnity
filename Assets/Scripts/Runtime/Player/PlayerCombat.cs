@@ -29,6 +29,11 @@ namespace StreetEmpire.Player
         void Update()
         {
             cd -= Time.deltaTime;
+            if (StreetEmpire.Game.JobCutscene.Blocking || StreetEmpire.Game.JobCutscene.AtePointer || StreetEmpire.Game.OpeningVideo.Blocking)
+            {
+                wasLocked = Cursor.lockState == CursorLockMode.Locked;
+                return;
+            }
             // as on the web, a click hits only while the mouse is locked (the click that locks it does not)
             var pc = PlayerControls.Instance;
             bool attack = scriptAttack || pc.AttackPressed || (pc.ClickPressed && wasLocked); scriptAttack = false;

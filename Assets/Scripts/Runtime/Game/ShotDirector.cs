@@ -38,6 +38,10 @@
 //                hit numbers, sparks, dust and shockwaves show on cue (game camera)
 //   shot=mugger  the opening scuffle as a new game plays it (every other shot skips it)
 //   gfx=high     (with any shot) start on the High graphics tier instead of Ultra
+//   shot=intro-KIND  job intro, held on the last frame (name, pay, and the real target)
+//   shot=outro-KIND  success payoff, held on the last frame
+//   shot=fail-KIND   the short fail shot, held on the last frame
+//   KIND: hook, collect, fetch, chop, deliver, take, own, tail, chase, race, beat, hit, defend, escape
 using System.Collections;
 using StreetEmpire.Player;
 using StreetEmpire.Vehicles;
@@ -70,6 +74,12 @@ namespace StreetEmpire.Game
             var s = GameSession.Instance; var job = FindFirstObjectByType<MissionRunner>();
             if (s == null) yield break;
             var p = s.player;
+            if (JobCutscene.IsShotName(shot))
+            {
+                StartCoroutine(JobCutscene.ShotRoutine(shot, p));
+                Debug.Log($"[ShotDirector] {shot}");
+                yield break;
+            }
             switch (shot)
             {
                 case "job":

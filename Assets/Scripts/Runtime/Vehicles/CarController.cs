@@ -60,9 +60,14 @@ namespace StreetEmpire.Vehicles
             float throttle = 0, steer = 0; bool hb = false;
             if (hasDriver)
             {
-                var c = PlayerControls.Instance;
-                var m = c.Move;
-                throttle = scriptThrottle ?? Throttle(m.y, c.Gas, c.Reverse, PlayerControls.TouchPedals); steer = scriptSteer ?? m.x; hb = scriptHandbrake || c.Sprint;
+                // a job shot has the camera: the car stays put until the shot gives the sticks back
+                if (JobCutscene.Blocking || OpeningVideo.Blocking) { throttle = 0f; steer = 0f; hb = false; }
+                else
+                {
+                    var c = PlayerControls.Instance;
+                    var m = c.Move;
+                    throttle = scriptThrottle ?? Throttle(m.y, c.Gas, c.Reverse, PlayerControls.TouchPedals); steer = scriptSteer ?? m.x; hb = scriptHandbrake || c.Sprint;
+                }
             }
             else if (aiDriven) { throttle = aiThrottle; steer = aiSteer; }
             if (Wrecked) throttle = 0f;
