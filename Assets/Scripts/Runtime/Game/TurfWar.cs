@@ -28,7 +28,7 @@ namespace StreetEmpire.Game
 #endif
         /// <summary>Tests that check exact cash or the message line (the job, the scuffle) turn the turf loop off before the scene loads.</summary>
         public static bool AutoStart = true;
-        const string SaveKey = "turf.v1";
+        public const string SaveKey = "turf.v1";
 
         [Header("Baked by GameBuilder")]
         public WorldFile world;

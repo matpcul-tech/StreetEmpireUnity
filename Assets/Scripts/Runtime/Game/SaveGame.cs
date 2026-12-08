@@ -1,0 +1,37 @@
+// What counts as a saved game, and how to wipe one. The title screen uses this for Continue (shown only when a save
+// exists) and for New Game (asks first when a save exists, then wipes). Keys are the ones the game already writes:
+// the job list (JobBoard), the turf (TurfWar) and the stash finds (SideHustles). The graphics tier is a setting, not a save.
+using StreetEmpire.Sim;
+using UnityEngine;
+
+namespace StreetEmpire.Game
+{
+    public static class SaveGame
+    {
+        /// <summary>A save with progress in it: a job done, a block taken or rep earned. A fresh game's start state does not count.</summary>
+        public static bool Exists()
+        {
+            if (PlayerPrefs.GetInt(JobBoard.SaveKey, 0) >= 1) return true;
+            var j = PlayerPrefs.GetString(TurfWar.SaveKey, "");
+            if (string.IsNullOrEmpty(j)) return false;
+            try
+            {
+                var st = JsonUtility.FromJson<TurfState>(j);
+                if (st == null) return false;
+                var me = st.Crew(Turf.You);
+                return st.Owned(Turf.You) > 1 || st.taken > 0 || (me != null && me.rep > 0);
+            }
+            catch (System.Exception) { return false; }
+        }
+
+        /// <summary>Delete the save: the next scene load is a new game.</summary>
+        public static void Wipe()
+        {
+            PlayerPrefs.DeleteKey(JobBoard.SaveKey);
+            PlayerPrefs.DeleteKey(TurfWar.SaveKey);
+            PlayerPrefs.DeleteKey(SideHustles.StashKey);
+            PlayerPrefs.Save();
+            Debug.Log("[SaveGame] wiped");
+        }
+    }
+}

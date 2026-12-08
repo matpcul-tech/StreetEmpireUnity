@@ -18,5 +18,9 @@ Spec the player is built for:
 Android and WebGL both play it from this StreamingAssets folder by URL.
 If one-block.mp4 is missing, the game starts straight into play and does not log an error.
 
+The title screen (Boot scene) has Watch Opening, which plays this clip and comes back to the title. New Game wipes the save,
+then plays the clip before Bag Back. Continue never plays it.
+Every step logs with [OpeningVideo] (adb logcat -s Unity).
+
 On WebGL the browser may block sound until the first tap. That tap starts the clip.
 The next tap skips it. On Android the clip starts by itself and a tap skips it.
