@@ -1,6 +1,6 @@
 // What counts as a saved game, and how to wipe one. The title screen uses this for Continue (shown only when a save
 // exists) and for New Game (asks first when a save exists, then wipes). Keys are the ones the game already writes:
-// the job list (JobBoard), the turf (TurfWar) and the stash finds (SideHustles). The graphics tier is a setting, not a save.
+// the job list (JobBoard), the turf (TurfWar) and the stash finds (SideHustles). The job intro clips seen per kind (JobVideo.SeenKey) go with them, so a New Game plays each clip again. The graphics tier is a setting, not a save.
 using StreetEmpire.Sim;
 using UnityEngine;
 
@@ -30,6 +30,7 @@ namespace StreetEmpire.Game
             PlayerPrefs.DeleteKey(JobBoard.SaveKey);
             PlayerPrefs.DeleteKey(TurfWar.SaveKey);
             PlayerPrefs.DeleteKey(SideHustles.StashKey);
+            JobVideo.ResetSeen();
             PlayerPrefs.Save();
             Debug.Log("[SaveGame] wiped");
         }

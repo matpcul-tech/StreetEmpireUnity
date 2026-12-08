@@ -3,6 +3,9 @@
 // (the marked car, the drop, the chop shop, the bag, the block). A tap skips. A retry from the seat
 // (JobBoard againT) does not play the intro again.
 //
+// The first intro of each kind is a lip-synced clip instead (JobVideo): Show hands every intro to JobVideo.TryPlay first, and
+// the in-engine shot below runs when there is no clip for that mission, the kind was already seen, or the clip cannot play.
+//
 // The world clock is not frozen. Job timers, WaitForSeconds in tests, and hit-stop keep their own scale.
 // What the shot saved (the scale and whether the player could move) is put back when the shot ends, when
 // it is skipped, and when the app is paused or sent to the background. A scale of 0 is always put back,
@@ -29,7 +32,7 @@ namespace StreetEmpire.Game
         };
 
         public static JobCutscene Instance { get; private set; }
-        public static bool Blocking => Instance != null && (Instance.on || Instance.held);
+        public static bool Blocking => (Instance != null && (Instance.on || Instance.held)) || JobVideo.Blocking;
         public static bool Holding => Instance != null && Instance.held;
         public static bool IsIntro => Instance != null && Instance.on && Instance.intro && !Instance.held;
         public static bool AtePointer { get; private set; }
@@ -73,11 +76,14 @@ namespace StreetEmpire.Game
         {
             if (m == null || !Known(m.kind)) return;
             var cs = Ensure();
+            // The first intro of each kind is a lip-synced clip (JobVideo). A shot capture holds the last in-engine frame, so it never uses one.
+            // When there is no clip to play, or the clip cannot, the in-engine shot below plays exactly as before.
+            if (intro && !HoldLastFrame && JobVideo.TryPlay(m, () => { if (cs != null) cs.BeginShot(m, intro, success, giver, aim, watch); })) return;
             cs.BeginShot(m, intro, success, giver, aim, watch);
         }
 
         /// <summary>Drop a shot and put input, camera, and clock back. Used when a job is cleaned up.</summary>
-        public static void Release() { if (Instance != null) Instance.End(true); }
+        public static void Release() { JobVideo.Abort(); if (Instance != null) Instance.End(true); }
 
         public static JobCutscene Ensure()
         {
@@ -178,7 +184,11 @@ namespace StreetEmpire.Game
         public void Backgrounded() { if (on || held) End(true); }
 
         /// <summary>A tap, or a test, skips the shot.</summary>
-        public void Skip() { if (on || held) { AtePointer = true; End(true); } }
+        public void Skip()
+        {
+            if (JobVideo.Blocking) { JobVideo.Skip(); return; }
+            if (on || held) { AtePointer = true; End(true); }
+        }
 
         void BeginShot(MissionData m, bool asIntro, bool ok, Transform who, Vector3 at, Transform follow)
         {
