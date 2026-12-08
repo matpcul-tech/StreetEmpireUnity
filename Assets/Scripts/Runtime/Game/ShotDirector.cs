@@ -1112,6 +1112,17 @@ namespace StreetEmpire.Game
             float back = kind == "hit" || kind == "beat" ? 15f : 4.5f;
             var at = who.position + face * back; at.y = who.position.y + 0.1f;
             p.Teleport(at, Mathf.Atan2(-face.x, -face.z) * Mathf.Rad2Deg);
+            yield return null; yield return null;
+            // a fixed camera out on the street, a little to the side, so the person, the beam and the player all show
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                var brain = cam.GetComponent<Unity.Cinemachine.CinemachineBrain>(); if (brain) brain.enabled = false;
+                var side = Vector3.Cross(Vector3.up, face).normalized;
+                float off = back + 4f;
+                cam.transform.position = who.position + face * off + side * 3f + Vector3.up * 2.6f;
+                cam.transform.LookAt(who.position + face * (back * 0.4f) + Vector3.up * 1.1f);
+            }
             Debug.Log($"[ShotDirector] person-{kind}: {who.name} at {who.position}, on the road: {JobSpots.OnRoad(who.position)}");
         }
     }
