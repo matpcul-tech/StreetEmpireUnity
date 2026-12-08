@@ -54,7 +54,7 @@ namespace StreetEmpire.Player
             if (best == null) return;
             var face = best.transform.position - transform.position; face.y = 0;
             if (face.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(face);
-            bool cop = best.GetComponent<Cop>() != null, ped = best.GetComponent<Ped>() != null || best.GetComponent<Townie>() != null;
+            bool cop = best.GetComponent<Cop>() != null, ped = best.GetComponent<Ped>() != null || best.GetComponent<Townie>() != null || best.GetComponent<JobPerson>() != null;
             best.Damage(damage, gameObject);
             // fun audit 1: the hit shoves them back (weapons.json knockback) and the scene holds for three frames
             var body = best.GetComponent<NpcBody>();
