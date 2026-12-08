@@ -41,8 +41,8 @@ namespace StreetEmpire.Boot
         public bool HasSave { get; private set; }
         public bool ConfirmShowing => Current == Mode.Confirm;
 
-        Texture2D backdrop, solidDark, solidLit, solidPanel;
-        GUIStyle titleStyle, buttonStyle, primaryStyle, bodyStyle, smallStyle;
+        Texture2D backdrop, solidDark, solidLit, solidPanel, solidMid;
+        GUIStyle titleStyle, buttonStyle, primaryStyle, yesStyle, bodyStyle, smallStyle;
         int styleHeight;
 
         void Start()
@@ -71,6 +71,7 @@ namespace StreetEmpire.Boot
             if (solidDark != null) Destroy(solidDark);
             if (solidLit != null) Destroy(solidLit);
             if (solidPanel != null) Destroy(solidPanel);
+            if (solidMid != null) Destroy(solidMid);
         }
 
         // ---- the actions (the buttons call these; tests do too) ----
@@ -160,7 +161,8 @@ namespace StreetEmpire.Boot
             styleHeight = Screen.height;
             solidDark ??= Solid(new Color(0.05f, 0.05f, 0.06f, 0.82f));
             solidLit ??= Solid(new Color(0.96f, 0.5f, 0.08f, 1f));
-            solidPanel ??= Solid(new Color(0.04f, 0.04f, 0.05f, 0.94f));
+            solidPanel ??= Solid(new Color(0.06f, 0.06f, 0.07f, 1f));
+            solidMid ??= Solid(new Color(0.24f, 0.24f, 0.27f, 1f));
             int fs = Mathf.Max(18, Screen.height / 20);
             titleStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(30, Screen.height / 8), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.96f, 0.5f, 0.08f) } };
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = fs, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
@@ -169,6 +171,8 @@ namespace StreetEmpire.Boot
             primaryStyle = new GUIStyle(buttonStyle);
             primaryStyle.normal.background = primaryStyle.hover.background = solidLit; primaryStyle.active.background = primaryStyle.focused.background = solidDark;
             primaryStyle.normal.textColor = primaryStyle.hover.textColor = Color.black; primaryStyle.active.textColor = primaryStyle.focused.textColor = Color.white;
+            yesStyle = new GUIStyle(buttonStyle);
+            yesStyle.normal.background = yesStyle.hover.background = solidMid;
             bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(18, Screen.height / 24), alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white } };
             smallStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 50), alignment = TextAnchor.LowerLeft, normal = { textColor = new Color(1f, 1f, 1f, 0.6f) } };
         }
@@ -221,29 +225,26 @@ namespace StreetEmpire.Boot
 
             float bw = Mathf.Min(sa.width * 0.6f, Screen.height * 1.1f), bh = Mathf.Max(64f, h * 0.15f), gap = h * 0.03f;
             float top = sa.y + h * 0.36f, x = sa.x + (sa.width - bw) / 2f;
-            bool menu = Current == Mode.Menu;
-            bool was = GUI.enabled; GUI.enabled = menu;
-            if (HasSave)
+            if (Current == Mode.Menu)
             {
-                if (GUI.Button(new Rect(x, top, bw, bh), "CONTINUE", primaryStyle)) PressContinue();
+                if (HasSave)
+                {
+                    if (GUI.Button(new Rect(x, top, bw, bh), "CONTINUE", primaryStyle)) PressContinue();
+                    top += bh + gap;
+                }
+                if (GUI.Button(new Rect(x, top, bw, bh), "NEW GAME", HasSave ? buttonStyle : primaryStyle)) PressNewGame();
                 top += bh + gap;
+                if (GUI.Button(new Rect(x, top, bw, bh), "WATCH OPENING", buttonStyle)) PressWatchOpening();
             }
-            if (GUI.Button(new Rect(x, top, bw, bh), "NEW GAME", HasSave ? buttonStyle : primaryStyle)) PressNewGame();
-            top += bh + gap;
-            if (GUI.Button(new Rect(x, top, bw, bh), "WATCH OPENING", buttonStyle)) PressWatchOpening();
-            GUI.enabled = was;
 
             if (Current == Mode.Confirm)
             {
-                GUI.color = new Color(0f, 0f, 0f, 0.55f);
-                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-                GUI.color = Color.white;
-                float pw = Mathf.Min(sa.width * 0.8f, Screen.height * 1.5f), ph = h * 0.56f;
-                var panel = new Rect(sa.x + (sa.width - pw) / 2f, sa.y + (h - ph) / 2f, pw, ph);
+                float pw = Mathf.Min(sa.width * 0.8f, Screen.height * 1.5f), ph = h * 0.5f;
+                var panel = new Rect(sa.x + (sa.width - pw) / 2f, sa.y + h * 0.35f, pw, ph);
                 GUI.DrawTexture(panel, solidPanel);
                 GUI.Label(new Rect(panel.x + 24f, panel.y + 12f, panel.width - 48f, ph * 0.46f), ConfirmText, bodyStyle);
                 float by = panel.y + ph * 0.56f, bw2 = (pw - 72f) / 2f, bh2 = Mathf.Max(64f, h * 0.15f);
-                if (GUI.Button(new Rect(panel.x + 24f, by, bw2, bh2), "YES", buttonStyle)) ConfirmYes();
+                if (GUI.Button(new Rect(panel.x + 24f, by, bw2, bh2), "YES", yesStyle)) ConfirmYes();
                 if (GUI.Button(new Rect(panel.x + 48f + bw2, by, bw2, bh2), "CANCEL", primaryStyle)) ConfirmCancel();
             }
         }
