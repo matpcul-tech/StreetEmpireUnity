@@ -1,1 +1,1 @@
-{"drop":[{"min":[-1.0,0.8,-1.9],"max":[-0.55,1.8,0.62],"mats":["glass"],"mesh":"glass","all":true},{"min":[0.55,0.8,-1.9],"max":[1.0,1.8,0.62],"mats":["glass"],"mesh":"glass","all":true}],"quads":[]}
+{"drop":[{"min":[-1.0,0.8,-1.9],"max":[-0.55,1.8,0.62],"mats":["glass"],"mesh":"glass","all":true},{"min":[0.55,0.8,-1.9],"max":[1.0,1.8,0.62],"mats":["glass"],"mesh":"glass","all":true},{"min":[-0.75,1.0,-2.45],"max":[0.75,1.78,-1.95],"mats":["glass"],"mesh":"glass","all":true}],"quads":[]}
