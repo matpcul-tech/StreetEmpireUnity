@@ -6,7 +6,8 @@
 // (turf capture, TurfWar).
 // The scout drive by that follows the fight in the web game: one car rolls the street after the last mugger drops.
 // A new game with Assets/StreamingAssets/Opening/one-block.mp4 plays that video first (OpeningVideo).
-// Skipping or finishing it starts Bag Back and does not run this scuffle. A saved game still skips the scuffle.
+// Skipping or finishing it starts Bag Back and does not run this scuffle. A saved game skips the scuffle and the video
+// (Continue on the title screen); New Game on the title screen wipes the save and so gets the video.
 using System.Collections.Generic;
 using System.Linq;
 using StreetEmpire.City;
@@ -37,7 +38,9 @@ namespace StreetEmpire.Game
         {
             if (FindFirstObjectByType<OpeningVideo>() == null) gameObject.AddComponent<OpeningVideo>();
             wait = delay;
-            if (!AutoStart) { Stage = Beat.Done; Step = -1; }
+            // Continue on the title screen goes straight into the saved game: no scuffle, no onboarding box, no clip
+            bool cont = StreetEmpire.Boot.TitleScreen.ConsumeContinue();
+            if (!AutoStart || cont) { Stage = Beat.Done; Step = -1; }
         }
 
         /// <summary>The player took his first block: onboarding is done.</summary>

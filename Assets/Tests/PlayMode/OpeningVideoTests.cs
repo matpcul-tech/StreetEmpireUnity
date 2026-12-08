@@ -1,5 +1,5 @@
 // The opening clip: a new game enters the video, skip or end starts Bag Back on Unc's line,
-// a missing file just starts play, and a saved game never plays the clip.
+// a missing file just starts play, a saved game never plays the clip, and the HUD button replays it without changing the game.
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
@@ -139,6 +139,35 @@ namespace StreetEmpire.Tests
             StringAssert.DoesNotContain(OpeningVideo.UncLine, s.Message ?? "");
             Assert.AreEqual(1.7f, Time.timeScale, 0.001f);
             Assert.IsTrue(s.player.inputEnabled);
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator WatchOpeningButtonReplaysWithoutChangingTheGame()
+        {
+            MuggerOpening.AutoStart = false;
+            OpeningVideo.SetUrlOverride(StandInPath());
+            Time.timeScale = 1.7f;
+            SceneManager.LoadScene("Eastside");
+            yield return null;
+            yield return null;
+            var s = GameSession.Instance;
+            var job = Object.FindFirstObjectByType<MissionRunner>();
+            var button = GameObject.Find(OpeningVideo.ReplayButtonName);
+            Assert.IsNotNull(button, "the Watch Opening button is on the HUD");
+            Assert.IsFalse(OpeningVideo.Blocking);
+            float cash = s.cash; int rep = s.rep; var stage = job.Stage; bool input = s.player.inputEnabled;
+            button.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            Assert.IsTrue(OpeningVideo.Blocking, "pressing it plays the clip");
+            Assert.AreEqual(0f, Time.timeScale, 0.001f);
+            Assert.IsFalse(s.player.inputEnabled);
+            Assert.IsFalse(OpeningVideo.Replay(), "a second replay while it shows is refused");
+            OpeningVideo.Instance.Skip();
+            Assert.IsFalse(OpeningVideo.Blocking);
+            Assert.AreEqual(1.7f, Time.timeScale, 0.001f);
+            Assert.AreEqual(input, s.player.inputEnabled);
+            Assert.AreEqual(cash, s.cash); Assert.AreEqual(rep, s.rep);
+            Assert.AreEqual(stage, job.Stage, "no job was started");
+            StringAssert.DoesNotContain(OpeningVideo.UncLine, s.Message ?? "");
         }
     }
 }

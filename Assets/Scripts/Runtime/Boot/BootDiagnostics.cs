@@ -14,6 +14,7 @@ namespace StreetEmpire.Boot
     public static class BootDiagnostics
     {
         public const string OkMarker = "RUNNING_OK";
+        public const string BackgroundMarker = "BACKGROUNDED", ResumeMarker = "RESUMED", QuitMarker = "QUIT_CLEAN";
         static readonly object gate = new();
         static StreamWriter writer;
         static int lines;
@@ -23,8 +24,14 @@ namespace StreetEmpire.Boot
         public static string PreviousLog { get; private set; } = "";
         /// <summary>How Android says the last process ended (Android 11+), or a note why it is unknown.</summary>
         public static string PreviousExit { get; private set; } = "";
-        /// <summary>True when the last run never reached the OK marker or Android reports a crash, ANR or kill for memory.</summary>
+        /// <summary>True only for a real crash or ANR, or a run of this same install that was cut off before it reached its menu
+        /// or Eastside without being sent to the background. An uninstall, a reinstall, an update, a swipe away, a normal quit and
+        /// a log restored by Android Auto Backup from another install do not count.</summary>
         public static bool PreviousCrashed { get; private set; }
+        /// <summary>True when the crashed run had got as far as the menu or Eastside (so it is a crash, not a failed start).</summary>
+        public static bool PreviousStarted { get; private set; }
+        /// <summary>Why the previous log was set aside (restored from another install, or an older build), or empty.</summary>
+        public static string PreviousNote { get; private set; } = "";
         public static string LogPath => Path.Combine(Application.persistentDataPath, "boot-log.txt");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -35,15 +42,25 @@ namespace StreetEmpire.Boot
                 string path = LogPath, prev = path + ".prev";
                 if (File.Exists(path)) { File.Copy(path, prev, true); PreviousLog = File.ReadAllText(prev); }
                 bool hadLog = PreviousLog.Length > 0;
+                string stamp = InstallStamp();
                 writer = new StreamWriter(path, false, Encoding.UTF8) { AutoFlush = true };
                 startTime = Time.realtimeSinceStartup;
                 Write($"boot {DateTime.Now:yyyy-MM-dd HH:mm:ss} {Application.version} {LabelText()}");
+                Write("install " + stamp);
                 Write($"device {SystemInfo.deviceModel} | {SystemInfo.operatingSystem} | ram {SystemInfo.systemMemorySize} MB");
                 Write($"gpu {SystemInfo.graphicsDeviceName} | {SystemInfo.graphicsDeviceType} | {SystemInfo.graphicsDeviceVersion} | vram {SystemInfo.graphicsMemorySize} MB | astc {SystemInfo.SupportsTextureFormat(TextureFormat.ASTC_6x6)}");
                 Application.logMessageReceivedThreaded += OnLog;
                 SceneManager.sceneLoaded += (s, m) => Write($"scene loaded {s.name} ({Mem()})");
-                bool exitCrash = ReadExitInfo();
-                PreviousCrashed = exitCrash || (hadLog && !PreviousLog.Contains(OkMarker));
+                bool sameInstall = !hadLog || WrittenBy(PreviousLog, stamp);
+                int exitReason = ReadExitInfo(BootTime(PreviousLog));
+                bool realCrash = exitReason == 4 || exitReason == 5 || exitReason == 6;
+                PreviousStarted = PreviousLog.Contains(OkMarker);
+                if (hadLog && !sameInstall)
+                    PreviousNote = "The earlier log is from another install or an older build (Android Auto Backup restores app files after a reinstall, and an update ends the old process), so it is not read as a crash.";
+                // a log of another install says nothing about this one, and neither does a run that went to the background;
+                // a crash or ANR record counts when it is newer than this install's previous log
+                PreviousCrashed = hadLog && sameInstall && (!EndedCleanly(PreviousLog) || realCrash);
+                if (PreviousNote.Length > 0) Write(PreviousNote);
                 var go = new GameObject("BootHeartbeat") { hideFlags = HideFlags.HideAndDontSave };
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 go.AddComponent<BootHeartbeat>();
@@ -64,6 +81,54 @@ namespace StreetEmpire.Boot
             }
         }
 
+        /// <summary>Writes a marker line even when the log is full, so the end of the log always says how the run ended.</summary>
+        public static void Mark(string marker)
+        {
+            lock (gate)
+            {
+                if (writer == null) return;
+                try { writer.WriteLine($"[{Time.realtimeSinceStartup - startTime:0.00}s] {marker}"); } catch { }
+            }
+        }
+
+        /// <summary>The run reached its menu or Eastside, quit normally, or was last sent to the background (home, recents, a swipe
+        /// away). Anything else ended mid start, which is what the crash screen is for.</summary>
+        public static bool EndedCleanly(string log)
+        {
+            if (string.IsNullOrEmpty(log)) return true;
+            if (log.Contains(OkMarker) || log.Contains(QuitMarker)) return true;
+            return log.LastIndexOf(BackgroundMarker, StringComparison.Ordinal) > log.LastIndexOf(ResumeMarker, StringComparison.Ordinal);
+        }
+
+        /// <summary>True when this log was written by the install the stamp describes. An older build wrote no stamp.</summary>
+        public static bool WrittenBy(string log, string stamp) => !string.IsNullOrEmpty(log) && log.Contains("install " + stamp);
+
+        /// <summary>The time on a log's first "boot yyyy-MM-dd HH:mm:ss" line.</summary>
+        public static DateTime? BootTime(string log)
+        {
+            if (string.IsNullOrEmpty(log)) return null;
+            int i = log.IndexOf("] boot ", StringComparison.Ordinal);
+            if (i < 0 || log.Length < i + 7 + 19) return null;
+            return DateTime.TryParseExact(log.Substring(i + 7, 19), "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t) ? t : null;
+        }
+
+        /// <summary>First install and last update time of this app, so a log restored from another install (or left by an older build) can be told apart.</summary>
+        static string InstallStamp()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                var act = UnityEngine.Android.AndroidApplication.currentActivity;
+                var pm = act.Call<AndroidJavaObject>("getPackageManager");
+                var pi = pm.Call<AndroidJavaObject>("getPackageInfo", act.Call<string>("getPackageName"), 0);
+                return $"first={pi.Get<long>("firstInstallTime")} update={pi.Get<long>("lastUpdateTime")}";
+            }
+            catch (Exception) { return "unknown"; }
+#else
+            return "n/a";
+#endif
+        }
+
         static void OnLog(string message, string stack, LogType type)
         {
             if (type == LogType.Log && lines > 300) return;
@@ -77,17 +142,17 @@ namespace StreetEmpire.Boot
 
         /// <summary>ActivityManager.getHistoricalProcessExitReasons for this app. Native crash traces are a
         /// protobuf tombstone, so only their readable strings are kept (abort message, library and function names).</summary>
-        static bool ReadExitInfo()
+        static int ReadExitInfo(DateTime? prevBoot)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
                 int sdk = new AndroidJavaClass("android.os.Build$VERSION").GetStatic<int>("SDK_INT");
-                if (sdk < 30) { PreviousExit = $"Android API {sdk}: exit reasons need Android 11"; return false; }
+                if (sdk < 30) { PreviousExit = $"Android API {sdk}: exit reasons need Android 11"; return 0; }
                 var act = UnityEngine.Android.AndroidApplication.currentActivity;
                 var am = act.Call<AndroidJavaObject>("getSystemService", "activity");
                 var list = am.Call<AndroidJavaObject>("getHistoricalProcessExitReasons", act.Call<string>("getPackageName"), 0, 1);
-                if (list == null || list.Call<int>("size") == 0) { PreviousExit = "no earlier exit recorded"; return false; }
+                if (list == null || list.Call<int>("size") == 0) { PreviousExit = "no earlier exit recorded"; return 0; }
                 var info = list.Call<AndroidJavaObject>("get", 0);
                 int reason = info.Call<int>("getReason");
                 string desc = info.Call<string>("getDescription");
@@ -108,12 +173,17 @@ namespace StreetEmpire.Boot
                 }
                 PreviousExit = sb.ToString();
                 Write(PreviousExit.Split('\n')[0]);
-                return reason == 3 || reason == 4 || reason == 5 || reason == 6 || reason == 9;
+                // Android keeps one record per exit of this package: a crash record older than the previous log's boot line belongs
+                // to an earlier run, so it does not count. "signaled (2)" is the reason code (an app killed by a signal, as the
+                // system does when an install replaces it), not signal 2.
+                var at = DateTimeOffset.FromUnixTimeMilliseconds(when).LocalDateTime;
+                if (prevBoot.HasValue && at < prevBoot.Value.AddSeconds(-5)) { PreviousExit += "\n(this exit is older than the previous log, so it is not counted)"; return 0; }
+                return reason;
             }
-            catch (Exception e) { PreviousExit = "exit info unavailable: " + e.Message; return false; }
+            catch (Exception e) { PreviousExit = "exit info unavailable: " + e.Message; return 0; }
 #else
             PreviousExit = "exit reasons are only read on Android";
-            return false;
+            return 0;
 #endif
         }
 
