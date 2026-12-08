@@ -1,8 +1,10 @@
 Opening video
 
-Put the file here, with this exact name:
+The approved One Block opening (v3) is here:
 
     Assets/StreamingAssets/Opening/one-block.mp4
+
+It is stored with Git LFS, so a clone needs git lfs pull to get the real file.
 
 That is the only path the game reads (OpeningVideo.RelativePath).
 Replace the file. Do not rename it and do not add a second clip.
