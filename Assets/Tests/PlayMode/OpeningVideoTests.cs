@@ -41,7 +41,13 @@ namespace StreetEmpire.Tests
             TurfWar.Persist = false;
             PlayerPrefs.DeleteKey(JobBoard.SaveKey);
             if (withClip) OpeningVideo.SetUrlOverride(StandInPath());
-            else OpeningVideo.ClearUrlOverride();
+            else
+            {
+                // The real clip is in StreamingAssets now, so the missing-file case points the override at a path that is not there.
+                var gone = Path.Combine(Application.temporaryCachePath, "no-such-opening.mp4");
+                if (File.Exists(gone)) File.Delete(gone);
+                OpeningVideo.SetUrlOverride(gone);
+            }
             SceneManager.LoadScene("Eastside");
             yield return null;
             yield return null;
@@ -50,7 +56,11 @@ namespace StreetEmpire.Tests
         [UnityTest, Timeout(180000)]
         public IEnumerator MissingFileFallsThrough()
         {
-            Assert.IsFalse(File.Exists(Path.Combine(Application.streamingAssetsPath, OpeningVideo.RelativePath)), "the real clip is not in the tree yet");
+            var clip = Path.Combine(Application.streamingAssetsPath, OpeningVideo.RelativePath);
+            Assert.IsTrue(File.Exists(clip), "the approved clip is in StreamingAssets");
+            var head = new byte[32];
+            using (var fs = File.OpenRead(clip)) fs.Read(head, 0, head.Length);
+            Assert.IsFalse(System.Text.Encoding.ASCII.GetString(head).StartsWith("version https://git-lfs"), "the clip is the real file, not a Git LFS pointer");
             yield return LoadNewGame(false);
             var s = GameSession.Instance;
             var opening = Object.FindFirstObjectByType<MuggerOpening>();
