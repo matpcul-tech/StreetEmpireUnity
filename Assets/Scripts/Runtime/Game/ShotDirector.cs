@@ -42,6 +42,9 @@
 //   shot=outro-KIND  success payoff, held on the last frame
 //   shot=fail-KIND   the short fail shot, held on the last frame
 //   KIND: hook, collect, fetch, chop, deliver, take, own, tail, chase, race, beat, hit, defend, escape
+//   shot=person-KIND the job of that kind running (intro skipped) with the player on the street a few meters out
+//                from the person it sends you to, facing them, beam on them (game camera). KIND: collect, fetch,
+//                deliver, chop, take (the block is handed over first), hit, beat
 using System.Collections;
 using StreetEmpire.Player;
 using StreetEmpire.Vehicles;
@@ -77,6 +80,12 @@ namespace StreetEmpire.Game
             if (JobCutscene.IsShotName(shot))
             {
                 StartCoroutine(JobCutscene.ShotRoutine(shot, p));
+                Debug.Log($"[ShotDirector] {shot}");
+                yield break;
+            }
+            if (shot.StartsWith("person-"))
+            {
+                StartCoroutine(PersonShot(shot.Substring(7), p));
                 Debug.Log($"[ShotDirector] {shot}");
                 yield break;
             }
@@ -1068,6 +1077,53 @@ namespace StreetEmpire.Game
                 }
                 yield return null;
             }
+        }
+
+        /// <summary>shot=person-KIND: the job started, its intro skipped, the player standing a few meters out on the
+        /// street from the person the job sends them to, facing them, with the yellow beam on them.</summary>
+        IEnumerator PersonShot(string kind, PlayerMotor p)
+        {
+            var board = JobBoard.Instance; var runner = MissionRunner.Instance;
+            if (board == null || runner == null || p == null) yield break;
+            int idx = -1;
+            for (int i = 1; i < board.missions.Count; i++) if (board.missions[i].kind == kind) { idx = i; break; }
+            if (idx < 0) yield break;
+            board.SkipTo(idx);
+            yield return null;
+            var g = runner.giver;
+            if (g != null) p.Teleport(g.position + g.forward * 2.1f, g.eulerAngles.y + 180f);
+            yield return null;
+            board.scriptTalk = true;
+            yield return null; yield return null;
+            JobCutscene.Release();
+            if (kind == "take")
+            {
+                var turf = TurfWar.Instance;
+                var b = turf != null && turf.State != null && board.BlockId >= 0 ? turf.State.Block(board.BlockId) : null;
+                if (b != null) b.owner = StreetEmpire.Sim.Turf.You;
+                for (int k = 0; k < 3; k++) yield return null;
+            }
+            Transform who = board.Person != null ? board.Person.transform
+                : board.Hostiles.Count > 0 && board.Hostiles[0] != null ? board.Hostiles[0].transform : null;
+            if (who == null) { Debug.Log($"[ShotDirector] person-{kind}: nobody to show"); yield break; }
+            Vector3 face = board.Person != null ? board.Person.homeFace : JobBoard.NearestStreet(who.position) - who.position;
+            face.y = 0f; if (face.sqrMagnitude < 0.01f) face = Vector3.forward; face.Normalize();
+            // a posted crew man comes for the player inside 14 m: stand back from those
+            float back = kind == "hit" || kind == "beat" ? 15f : 4.5f;
+            var at = who.position + face * back; at.y = who.position.y + 0.1f;
+            p.Teleport(at, Mathf.Atan2(-face.x, -face.z) * Mathf.Rad2Deg);
+            yield return null; yield return null;
+            // a fixed camera out on the street, a little to the side, so the person, the beam and the player all show
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                var brain = cam.GetComponent<Unity.Cinemachine.CinemachineBrain>(); if (brain) brain.enabled = false;
+                var side = Vector3.Cross(Vector3.up, face).normalized;
+                float off = back + 4f;
+                cam.transform.position = who.position + face * off + side * 3f + Vector3.up * 2.6f;
+                cam.transform.LookAt(who.position + face * (back * 0.4f) + Vector3.up * 1.1f);
+            }
+            Debug.Log($"[ShotDirector] person-{kind}: {who.name} at {who.position}, on the road: {JobSpots.OnRoad(who.position)}");
         }
     }
 }

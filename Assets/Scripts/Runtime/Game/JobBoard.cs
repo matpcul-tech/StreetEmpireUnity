@@ -15,6 +15,10 @@
 //   beat     knock out N of a crew          hit   knock out one named man
 //   defend   get to your block and knock out the N who come for it
 //   escape   you are wanted: lose the police
+//
+// The jobs that are about meeting someone end at a person (JobPerson), standing at a door, a shop front or by a
+// parked car on the sidewalk (JobSpots), never on the road: the collect stops, the fetch courier, the deliver buyer,
+// the chop shop man, the shopkeeper who hands over a block you took, the hit's mark and the beat job's crew.
 using System.Collections.Generic;
 using System.Linq;
 using StreetEmpire.City;
@@ -53,12 +57,19 @@ namespace StreetEmpire.Game
         public Vector3 Target => target;
         public JobCar Mark => car;
         public IReadOnlyList<Health> Hostiles => hostiles;
+        /// <summary>The person the job sends you to right now (collect, fetch, deliver, chop, take), or null.</summary>
+        public JobPerson Person => person;
+        /// <summary>Collect stops met, fetch pickups, beat knockouts so far.</summary>
+        public int Progress => count;
+        /// <summary>The block a take, beat, hit or defend job is about, or -1.</summary>
+        public int BlockId => blockId;
 
         bool owns; float timeLeft; int downs0, count, step, blockId = -1;
         Vector3 target; string targetName = "";
         float followed, lost, close, hitCool, alive; int hits;
         JobCar car; readonly List<Health> hostiles = new(); readonly List<Vector3> points = new();
         string[] carKinds; bool anyCar;
+        JobPerson person; readonly List<JobPerson> people = new(); List<JobSpot> spots; bool spoke; string lastLine = "";
 
         void Awake() => Instance = this;
         void OnDestroy() { if (Instance == this) Instance = null; Unhook(); }
@@ -131,26 +142,48 @@ namespace StreetEmpire.Game
             var s = GameSession.Instance; var m = Current; if (s == null || m == null || Running) return;
             Running = true; timeLeft = m.time; downs0 = s.Busts + s.Wasted;
             count = step = hits = 0; followed = lost = close = hitCool = alive = 0; blockId = -1; points.Clear(); hostiles.Clear(); carKinds = null; anyCar = false;
+            ReleasePeople(); spoke = false; lastLine = "";
             s.Say(string.Join("\n", m.brief.Append(m.intro)), 6f);
             if (m.heat > 0) s.AddHeat(m.heat);
             var p = s.player.transform.position;
             switch (m.kind)
             {
-                case "collect": target = StreetPoint(35, 90); break;
-                case "fetch": target = StreetPoint(110, 400); break;
+                case "collect": target = Meet(m, 35, 90, null) ? person.home : StreetPoint(35, 90); break;
+                case "fetch": target = Meet(m, 110, 400, null) ? person.home : StreetPoint(110, 400); break;
                 case "chop": case "deliver":
+                {
                     carKinds = Kinds(m.car); anyCar = carKinds == null || !Exists(carKinds);
-                    target = m.kind == "chop" ? ChopShop() : m.home && TurfWar.Instance != null && TurfWar.Instance.centers.Length > 0 ? NearestStreet(TurfWar.Instance.centers[0]) : StreetPoint(120, 400);
+                    bool met;
+                    if (m.kind == "chop")
+                    {
+                        var shop = ChopBuilding();
+                        met = shop != null && MeetNear(m, shop.transform.position, q => q.building == shop, q => q.blockId == shop.blockId);
+                        target = met ? person.home : ChopShop();
+                    }
+                    else if (m.home && TurfWar.Instance != null && TurfWar.Instance.centers.Length > 0)
+                    {
+                        int home = TurfWar.Instance.blockIds.Length > 0 ? TurfWar.Instance.blockIds[0] : -1;
+                        met = MeetNear(m, TurfWar.Instance.centers[0], q => q.blockId == home && q.kind != JobSpot.Kind.ByCar, q => q.blockId == home);
+                        target = met ? person.home : NearestStreet(TurfWar.Instance.centers[0]);
+                    }
+                    else
+                    {
+                        met = Meet(m, 120, 400, q => q.kind == JobSpot.Kind.ByCar || q.shop);
+                        target = met ? person.home : StreetPoint(120, 400);
+                    }
                     break;
+                }
                 case "take": blockId = PickBlock(p, m.rival, false); break;
                 case "tail": car = JobCar.Spawn(StreetPoint(25, 60), 8f); break;
                 case "chase": car = JobCar.Spawn(StreetPoint(30, 70), 15f); break;
                 case "race": Loop(p); break;
-                case "beat": Hook(); blockId = PickBlock(p, false, true, m.crew); break;
+                case "beat": Hook(); blockId = PickBlock(p, false, true, m.crew); Crew(m); break;
                 case "defend": blockId = OwnBlock(p); break;
                 case "hit":
                     Hook(); blockId = PickBlock(p, false, true, m.crew);
-                    target = blockId >= 0 ? NearestStreet(TurfWar.Instance.Center(blockId)) : StreetPoint(60, 140);
+                    // the mark waits on a stoop of the rival block, not on the street in front of it
+                    target = blockId >= 0 && Stoop(blockId, TurfWar.Instance.Center(blockId), out var stoop) ? stoop.at
+                        : blockId >= 0 ? NearestStreet(TurfWar.Instance.Center(blockId)) : StreetPoint(60, 140);
                     if (TurfWar.Instance != null) { var h = TurfWar.Instance.SpawnHostile(m.crew, target, true, string.IsNullOrEmpty(m.who) ? "The mark" : m.who, true); if (h != null) hostiles.Add(h); }
                     break;
             }
@@ -219,13 +252,31 @@ namespace StreetEmpire.Game
                     int need = m.kind == "fetch" ? 1 : Mathf.Max(1, m.need);
                     if (step == 0)
                     {
-                        if (Flat(p, target) < near)
+                        Vector3 at = person != null ? person.transform.position : target;
+                        float r = driving != null ? carReach : person != null ? JobPerson.Reach : near;
+                        if (Flat(p, at) < r && (person == null || !person.Down))
                         {
                             count++;
-                            if (count >= need) { step = 1; s.Say($"Got it. Back to {m.by}.", 3f); }
-                            else { target = StreetPoint(35, 90); s.Say($"{count} of {need}.", 2f); }
+                            string said = "";
+                            if (person != null)
+                            {
+                                person.Handoff(s.player.transform, true, runner != null ? runner.bag : null);
+                                said = $"{person.role}: \"{person.line}\"\n";
+                                person.Release(); person = null;
+                            }
+                            if (count >= need) { step = 1; s.Say($"{said}Got it. Back to {m.by}.", 3.5f); }
+                            else { target = Meet(m, 35, 90, null) ? person.home : StreetPoint(35, 90); s.Say($"{said}{count} of {need}.", 3f); }
                         }
-                        if (step == 0) { Go(target, "DROP", (need > 1 ? $"Pick up the drop. {count} of {need}." : "Pick up the drop at the yellow marker.") + clock); break; }
+                        if (step == 0)
+                        {
+                            if (person != null)
+                            {
+                                string who = person.role.ToLowerInvariant();
+                                Go(person.transform.position, person.label, (need > 1 ? $"Collect from the {who} on the marker. {count} of {need}." : $"Meet the {who} on the marker.") + clock);
+                            }
+                            else Go(target, "DROP", (need > 1 ? $"Pick up the drop. {count} of {need}." : "Pick up the drop at the yellow marker.") + clock);
+                            break;
+                        }
                     }
                     if (Flat(p, runner.giver.position) < reach) { Pass(); break; }
                     runner.Present(MissionRunner.State.ReturnBag, runner.giver.position, $"Bring it back to {m.by}." + clock, m.by, false);
@@ -244,12 +295,19 @@ namespace StreetEmpire.Game
                         break;
                     }
                     if (m.minHp > 0 && driving.stats.hp > 0 && driving.hp / driving.stats.hp < m.minHp) { Fail("The car is too beat up."); break; }
-                    if (Flat(p, target) < carReach)
+                    Vector3 to = person != null ? person.transform.position : target;
+                    if (Flat(p, to) < carReach)
                     {
+                        if (person != null) { person.Handoff(s.player.transform, false, runner != null ? runner.bag : null); lastLine = $"{person.role}: \"{person.line}\"\n"; }
                         if (m.kind == "chop") { var user = s.player.GetComponent<VehicleUser>(); if (user != null) user.Exit(); Destroy(driving.gameObject); }
                         Pass(); break;
                     }
-                    Go(target, m.kind == "chop" ? "CHOP SHOP" : "DROP", m.kind == "chop" ? "Drive it to the chop shop." : m.minHp > 0 ? "Drive it to the marker. Keep it clean." : "Drive it to the marker.");
+                    if (person != null)
+                    {
+                        string who = person.role.ToLowerInvariant();
+                        Go(to, m.kind == "chop" ? "CHOP SHOP" : person.label, m.kind == "chop" ? $"Drive it to the {who} at the chop shop." : m.minHp > 0 ? $"Drive it to the {who} on the marker. Keep it clean." : $"Drive it to the {who} on the marker.");
+                    }
+                    else Go(target, m.kind == "chop" ? "CHOP SHOP" : "DROP", m.kind == "chop" ? "Drive it to the chop shop." : m.minHp > 0 ? "Drive it to the marker. Keep it clean." : "Drive it to the marker.");
                     break;
                 }
                 case "take":
@@ -265,7 +323,27 @@ namespace StreetEmpire.Game
                         break;
                     }
                     var b = blockId >= 0 ? turf.State.Block(blockId) : null;
-                    if (b == null || b.owner == Turf.You) { if (b != null || alive > 1f) Pass(); break; }
+                    if (b == null) { if (alive > 1f) Pass(); break; }
+                    if (b.owner == Turf.You)
+                    {
+                        // the block is yours: its shopkeeper comes out to settle up, and that ends the job
+                        if (step == 0)
+                        {
+                            step = 1;
+                            if (!Stoop(blockId, p, out var front, true) || !Spawn(m, front)) { Pass(); break; }
+                            s.Say($"The block is yours. The {person.role.ToLowerInvariant()} wants a word.", 3f);
+                        }
+                        if (person == null) { Pass(); break; }
+                        float r = driving != null ? carReach : JobPerson.Reach;
+                        if (Flat(p, person.transform.position) < r && !person.Down)
+                        {
+                            person.Handoff(s.player.transform, true, runner != null ? runner.bag : null);
+                            lastLine = $"{person.role}: \"{person.line}\"\n";
+                            Pass(); break;
+                        }
+                        Go(person.transform.position, person.label, $"Talk to the {person.role.ToLowerInvariant()} on the marker.");
+                        break;
+                    }
                     Go(turf.Center(blockId), "BLOCK", "Take the block on the marker.");
                     break;
                 }
@@ -300,7 +378,11 @@ namespace StreetEmpire.Game
                 {
                     if (count >= m.need) { Pass(); break; }
                     string who = turf != null ? turf.CrewName(m.crew) : m.crew;
-                    Go(blockId >= 0 && turf != null ? turf.Center(blockId) : p, who.ToUpperInvariant(), $"Knock out {m.need} {who}. {count} of {m.need}.");
+                    // the beam rides the nearest of the crew still on his feet, on his stoop or coming at you
+                    Health mark = null; float md = float.MaxValue;
+                    foreach (var h in hostiles) if (h != null && !h.Down) { float d = Flat(p, h.transform.position); if (d < md) { md = d; mark = h; } }
+                    if (mark != null && !spoke && md < JobPerson.Notice) { spoke = true; s.Say($"{who}: \"{JobLines.Line(m, 0)}\"", 2.5f); }
+                    Go(mark != null ? mark.transform.position : blockId >= 0 && turf != null ? turf.Center(blockId) : p, who.ToUpperInvariant(), $"Knock out {m.need} {who}. {count} of {m.need}.");
                     break;
                 }
                 case "defend":
@@ -335,6 +417,7 @@ namespace StreetEmpire.Game
                 {
                     var h = hostiles.Count > 0 ? hostiles[0] : null;
                     if (h == null || h.Down) { Pass(); break; }
+                    if (!spoke && Flat(p, h.transform.position) < JobPerson.Notice + 4f) { spoke = true; s.Say($"{(string.IsNullOrEmpty(m.who) ? "The mark" : m.who)}: \"{JobLines.Line(m, 0)}\"", 2.5f); }
                     Go(h.transform.position, "MARK", $"Knock out the {(string.IsNullOrEmpty(m.who) ? "mark" : m.who)}.");
                     break;
                 }
@@ -362,7 +445,8 @@ namespace StreetEmpire.Game
             if (TurfWar.Persist) { PlayerPrefs.SetInt(SaveKey, Next); PlayerPrefs.Save(); }
             var n = Current;
             string hand = n != null && !string.IsNullOrEmpty(n.handoff) ? "\n" + n.handoff : n == null ? "\nEvery job is done." : "";
-            s.Say($"Job done: {m.title}. +${m.reward}{said}{hand}", 7f);
+            s.Say($"{lastLine}Job done: {m.title}. +${m.reward}{said}{hand}", 7f);
+            lastLine = "";
             Offer();
         }
 
@@ -393,8 +477,77 @@ namespace StreetEmpire.Game
             // leave the marked car in place long enough for the payoff shot to find it, then drop it
             if (car != null) { car.stopped = true; Destroy(car.gameObject, 8f); }
             car = null;
-            foreach (var h in hostiles) if (h != null) Destroy(h.gameObject, 20f);
+            foreach (var h in hostiles)
+            {
+                if (h == null) continue;
+                // the beat job's crew still standing walk off; the rest are cleared away later as before
+                var br = h.GetComponent<Brawler>();
+                if (br != null && !h.Down && br.posted && !br.Alerted && h.name.EndsWith("(job)")) br.leave = true;
+                else Destroy(h.gameObject, 20f);
+            }
             hostiles.Clear();
+            ReleasePeople();
+        }
+
+        // ---- people ----
+        List<JobSpot> Spots() => spots ??= JobSpots.Find();
+
+        void ReleasePeople()
+        {
+            if (person != null) person.Release();
+            foreach (var x in people) if (x != null) x.Release();
+            people.Clear(); person = null;
+        }
+
+        bool Spawn(MissionData m, JobSpot sp)
+        {
+            string role = JobLines.Role(m, sp.shop);
+            var jp = JobPerson.Spawn(sp, role, role.ToUpperInvariant(), JobLines.Line(m, count + Done));
+            if (jp == null) return false;
+            person = jp; people.Add(jp);
+            return true;
+        }
+
+        /// <summary>A person for the job min to max m from the player, at a spot `where` allows (any, if null).
+        /// Corner Collection prefers shop doors.</summary>
+        bool Meet(MissionData m, float min, float max, System.Func<JobSpot, bool> where)
+        {
+            var s = GameSession.Instance; if (s == null || s.player == null) return false;
+            System.Func<JobSpot, bool> prefer = m.kind == "collect" && !JobLines.Dock(m) ? q => q.shop || q.kind == JobSpot.Kind.Door : null;
+            if (where != null) { var w = where; var pr = prefer; prefer = pr == null ? w : q => w(q) && pr(q); }
+            return JobSpots.Pick(Spots(), s.player.transform.position, min, max, null, prefer, out var pick) && Spawn(m, pick);
+        }
+
+        /// <summary>A person at the free spot nearest a place: the first filter that has one wins, within 60 m.</summary>
+        bool MeetNear(MissionData m, Vector3 at, params System.Func<JobSpot, bool>[] wheres)
+        {
+            foreach (var w in wheres)
+                if (JobSpots.Nearest(Spots(), at, w, out var sp) && Flat(sp.at, at) < 60f) return Spawn(m, sp);
+            return false;
+        }
+
+        /// <summary>A spot on a block's sidewalk (a door or a front), the one nearest `near`; shop doors first.</summary>
+        bool Stoop(int block, Vector3 near, out JobSpot sp, bool shopFirst = false)
+        {
+            if (shopFirst && JobSpots.Nearest(Spots(), near, x => x.blockId == block && x.shop, out sp)) return true;
+            return JobSpots.Nearest(Spots(), near, x => x.blockId == block && x.kind != JobSpot.Kind.ByCar, out sp)
+                || JobSpots.Nearest(Spots(), near, x => x.blockId == block, out sp);
+        }
+
+        /// <summary>The beat job's crew: one man of the crew per knockout asked for, each holding a stoop of the block.</summary>
+        void Crew(MissionData m)
+        {
+            var turf = TurfWar.Instance; if (turf == null || blockId < 0) return;
+            var c = turf.Center(blockId);
+            var used = new List<Vector3>();
+            foreach (var x in Spots().Where(q => q.blockId == blockId && q.kind != JobSpot.Kind.ByCar).OrderBy(q => Flat(q.at, c)))
+            {
+                if (used.Count >= Mathf.Max(1, m.need)) break;
+                if (used.Any(u => Flat(u, x.at) < 4f)) continue;
+                used.Add(x.at);
+                var h = turf.SpawnHostile(m.crew, x.at, false, $"{turf.CrewName(m.crew)} on the corner (job)", true);
+                if (h != null) hostiles.Add(h);
+            }
         }
 
         /// <summary>Put a given job on offer (tests, and trying one job without playing up to it).</summary>
@@ -427,6 +580,9 @@ namespace StreetEmpire.Game
             float nx = s.streetX.OrderBy(x => Mathf.Abs(x - q.x)).First(), nz = s.streetZ.OrderBy(z => Mathf.Abs(z - q.z)).First();
             return Mathf.Abs(nx - q.x) <= Mathf.Abs(nz - q.z) ? new Vector3(nx, 0, q.z) : new Vector3(q.x, 0, nz);
         }
+
+        static BuildingMarker ChopBuilding() =>
+            FindObjectsByType<BuildingMarker>(FindObjectsSortMode.None).FirstOrDefault(b => b.model != null && b.model.Contains("chop"));
 
         Vector3 ChopShop()
         {
