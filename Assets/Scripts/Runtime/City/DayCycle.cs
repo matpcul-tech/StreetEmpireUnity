@@ -29,7 +29,7 @@ namespace StreetEmpire.City
         public Material[] windowMaterials = new Material[0], skylineMaterials = new Material[0], signMaterials = new Material[0];
         /// <summary>v75e: small warm spills in front of lit storefronts (the pawn shop), on the window ramp only.</summary>
         public Light[] nightLights = new Light[0];
-        public const float StorefrontIntensity = 2.6f;
+        public const float StorefrontIntensity = 3.1f;
         /// <summary>Night look: every signed store has a spill now, so only the nearest few to the camera are lit
         /// (URP's visible light cap, shared with the street lamps).</summary>
         public const int MaxStorefronts = 3;
@@ -73,7 +73,10 @@ namespace StreetEmpire.City
         public Light townFill;
         /// <summary>The town's share of the fill for a sun elevation in degrees: 0 from 6 degrees up, 1 at 1 degree and below.</summary>
         public static float TownShare(float elevation) => 1f - Smooth(1f, 6f, elevation);
-        public const float NightFill = 0.29f, NightFillPitch = 22f, NightFillYaw = -28f;
+        // 0.24, under the town fill (0.30), so this light never becomes the main light. The cool edge moved onto
+        // the character shader. What is left here is a warm fill on the camera side, so a face at the 3.2 m
+        // pull-up picks up the lamps instead of a blue wash.
+        public const float NightFill = 0.24f, NightFillPitch = 22f, NightFillYaw = -28f;
         float lastGlow = -1, lastSky = -1;
         Color[] windowBase = new Color[0], signBase = new Color[0];
 
@@ -100,6 +103,11 @@ namespace StreetEmpire.City
             foreach (var inst in FindObjectsByType<PropInstancer>(FindObjectsSortMode.None)) foreach (var b in inst.batches) if (b != null && b.materials != null) foreach (var m in b.materials) if (IsCarBody(m)) found.Add(m);
             foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)) foreach (var m in r.sharedMaterials) if (IsCarBody(m)) found.Add(m);
             carBodies = new Material[found.Count]; found.CopyTo(carBodies);
+            if (FindFirstObjectByType<CharacterNight>() == null)
+            {
+                var bounce = gameObject.AddComponent<CharacterNight>();
+                bounce.cycle = this;
+            }
         }
 
         Material[] Copies(Material[] src)
@@ -220,10 +228,10 @@ namespace StreetEmpire.City
             if (townFill) { townFill.intensity = fillKey * townShare; townFill.enabled = townFill.intensity > 0.005f; }
             if (nightFill)
             {
-                // block pass: a dim cool light on people only (rendering layer 2), from over the camera's shoulder, up
-                // with the night. Whoever is on screen has the side that faces the player lit, so faces and clothes
-                // read between the lamp pools while the street and the walls keep their dark. Cars are off it: on a
-                // long flat side a light that turns with the camera shows (see CarGlow).
+                // a warm fill on people only (rendering layer 2), from over the camera's shoulder, up with the night.
+                // The cool edge is the character shader's rim, so this side can carry lamp warmth onto a face at the
+                // 3.2 m pull-up. It stays dimmer than the town fill (see NightFill). Cars are off it: on a long flat
+                // side a light that turns with the camera shows (see CarGlow).
                 float level = NightFill * Night;
                 var cam = level > 0.005f ? Camera.main : null;
                 nightFill.enabled = cam != null;

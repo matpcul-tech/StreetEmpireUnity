@@ -37,12 +37,18 @@ namespace StreetEmpire.Tests
             for (int i = 0; i < 5; i++) yield return null;
             float daySheen = look.road.GetFloat("_Smoothness");
             Assert.AreEqual(0f, look.Level, 1e-3f, "no night look at 14:00"); Assert.AreEqual(0f, look.Weight, 1e-3f);
+            var bounce = Object.FindFirstObjectByType<CharacterNight>();
+            Assert.IsNotNull(bounce, "character night bounce, no extra lights");
+            Assert.Less(Shader.GetGlobalFloat("_SE_Night"), 0.05f, "the character shader is told it is day");
             Assert.AreEqual(0, cycle.nightLights.Count(l => l != null && l.enabled), "storefront spills off by day");
             Assert.Less(neon.Level, 0.2f, "neon barely lit by day");
 
             GameClock.FrozenHour = 22f;
             yield return new WaitForSeconds(9f);
             Assert.Greater(look.Weight, 0.95f, "the night volume is in at 22:00");
+            Assert.Greater(Shader.GetGlobalFloat("_SE_Night"), 0.9f, "the character shader is told it is night");
+            Assert.AreEqual(CharacterNight.LampRange, 14f, 0.01f, "lamp bounce reaches a step past the real pool");
+            Assert.AreEqual(0, Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l => l.name.Contains("Character Bounce")), "no extra character lights");
             Assert.Greater(neon.Level, 1.2f, "neon full at night"); Assert.Greater(neon.steady.GetColor("_BaseColor").maxColorComponent, 1.2f, "bright enough to bloom");
             Assert.Greater(look.road.GetFloat("_Smoothness"), daySheen + 0.2f, "the road takes a sheen at night");
             int lit = cycle.nightLights.Count(l => l != null && l.enabled);

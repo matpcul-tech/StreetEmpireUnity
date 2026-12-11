@@ -138,13 +138,18 @@ namespace StreetEmpire.EditorTools
         {
             const string p = "Assets/Art/Materials/Player.mat";
             Directory.CreateDirectory("Assets/Art/Materials");
+            var shader = GameBuilder.CharacterShader();
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
-            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, p); }
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, p); }
+            m.shader = shader;
             m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Characters/Player/player_basecolor.jpg"));
             m.SetColor("_BaseColor", Color.white);
             var n = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Characters/Player/player_normal.jpg");
-            if (n != null) { m.SetTexture("_BumpMap", n); m.EnableKeyword("_NORMALMAP"); }
-            m.SetFloat("_Smoothness", 0.3f);
+            m.SetTexture("_BumpMap", n);
+            m.SetFloat("_BumpScale", n != null ? 1f : 0f);
+            m.SetFloat("_Smoothness", GameBuilder.ClothSmoothness);
+            m.SetFloat("_SpecWeight", GameBuilder.ClothSpec);
+            m.enableInstancing = false;
             EditorUtility.SetDirty(m);
             return m;
         }

@@ -15,7 +15,7 @@ namespace StreetEmpire.City
     {
         public Light[] lights = new Light[0];
         public DayCycle cycle;
-        public float intensity = 45f;   // v75b raised 34 to 80 for faint pools; v75c: the faint pools were per vertex lighting (GraphicsSetup), 45 per pixel
+        public float intensity = 52f;   // v75c was 45 per pixel. Phase 1 warms the pools a step (color in SceneBuilder) and lifts this a little so the pool reads at the pull-up. No new lamps.
         public int maxOn = 11;   // night look: one fewer, the storefront spills share the cap
         /// <summary>The street lamp globe material (PropBuilder); a run-time copy glows with the lamp level.</summary>
         public Material globe;

@@ -40,6 +40,8 @@ namespace StreetEmpire.Game
         // NPC v4: each rival crew's own bodies, three per crew in crewTemplateIds order (man, woman, man with a bat)
         public GameObject[] crewTemplates = new GameObject[0];
         public string[] crewTemplateIds = new string[0];
+        // The player's guards. Three orange bodies, then orange-m-3 again with a bat (GameBuilder).
+        public GameObject[] youTemplates = new GameObject[0];
         // Wave A: each rival crew's boss, in crewTemplateIds order. He stands guard on his crew's last block.
         public GameObject[] crewBossTemplates = new GameObject[0];
         public float bossHp = 150f;
@@ -364,10 +366,15 @@ namespace StreetEmpire.Game
 
         GameObject Make(Vector3 at, Vector3 face, float hp, bool bat, string name, string crew, GameObject forced = null)
         {
-            // a rival crew wears its own bodies; your guards and anyone else use the plain ones
+            // a rival crew wears its own bodies; your guards wear the orange set; anyone else uses the plain ones
             int k = System.Array.IndexOf(crewTemplateIds, crew);
             GameObject pick = forced;
             if (pick == null && k >= 0 && crewTemplates.Length >= (k + 1) * 3) pick = bat ? crewTemplates[k * 3 + 2] : crewTemplates[k * 3 + (look++ % 2)];
+            if (pick == null && crew == Turf.You && youTemplates != null && youTemplates.Length > 0)
+            {
+                int n = youTemplates.Length;
+                pick = bat || n == 1 ? youTemplates[n - 1] : youTemplates[look++ % (n - 1)];
+            }
             if (pick == null)
             {
                 if (templates.Length == 0) return null;
