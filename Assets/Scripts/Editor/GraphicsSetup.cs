@@ -212,7 +212,7 @@ namespace StreetEmpire.EditorTools
             AssetDatabase.CreateAsset(profile, NightVolumePath);
             T Add<T>() where T : VolumeComponent { var c = profile.Add<T>(true); c.name = typeof(T).Name; AssetDatabase.AddObjectToAsset(c, profile); return c; }
             var bloom = Add<Bloom>(); bloom.threshold.Override(0.8f); bloom.intensity.Override(0.9f); bloom.scatter.Override(0.72f);
-            bloom.tint.Override(new Color(1f, 0.95f, 0.95f));
+            bloom.tint.Override(new Color(1f, 0.90f, 0.78f));   // lamp bloom goes warm; the cool shadow split below stays
             var grade = Add<ColorAdjustments>(); grade.postExposure.Override(0.15f); grade.contrast.Override(24f); grade.saturation.Override(24f);
             var wb = Add<WhiteBalance>(); wb.temperature.Override(-4f); wb.tint.Override(3f);
             var split = Add<SplitToning>(); split.highlights.Override(new Color(1f, 0.86f, 0.75f)); split.shadows.Override(new Color(0.42f, 0.42f, 0.62f));

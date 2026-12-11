@@ -710,6 +710,7 @@ namespace StreetEmpire.EditorTools
             var look = nv.AddComponent<StreetEmpire.City.NightLook>(); look.night = night;
             look.cycle = Object.FindFirstObjectByType<StreetEmpire.City.DayCycle>();
             var neon = nv.AddComponent<StreetEmpire.City.NeonGlow>(); neon.cycle = look.cycle; neon.steady = NeonSteady; neon.flicker = NeonFlicker;
+            var bounce = nv.AddComponent<StreetEmpire.City.CharacterNight>(); bounce.cycle = look.cycle;
             var tiles = GameObject.Find("Ground Tiles");
             look.road = tiles == null ? null : tiles.GetComponentInChildren<MeshRenderer>()?.sharedMaterial;
             if (look.road == null) Debug.LogWarning("[SceneBuilder] night look: no road material");
@@ -862,7 +863,7 @@ namespace StreetEmpire.EditorTools
         /// <summary>v75 night light: one warm spot light per street lamp at its head, straight down (a 100 degree cone with
         /// a soft 50 degree inner core, range 13 m, about 3000 K, no shadows), so each lamp throws a real pool on the
         /// ground; switched on by LampLights. No ground decals.</summary>
-        public static readonly Color Lamp3000K = new(1f, 0.706f, 0.42f);
+        public static readonly Color Lamp3000K = new(1f, 0.64f, 0.34f);   // a step under 3000 K, so the pool reads warmer on the asphalt
         const float LampRange = 13f;
         static void LampLightsBuild(Transform root, StreetEmpire.City.DayCycle cycle)
         {
@@ -939,11 +940,11 @@ namespace StreetEmpire.EditorTools
             townFill.type = LightType.Directional; townFill.color = fill.color; townFill.intensity = 0f; townFill.shadows = LightShadows.None;
             townFill.transform.rotation = fill.transform.rotation;
             townFill.transform.SetParent(root, false);
-            // block pass: the night fill, for people and cars alone. URP reads a light's layers from its
-            // UniversalAdditionalLightData (the fill above has none, so it lights everything); this one carries
-            // layer 2 there. DayCycle brings it up with the night and aims it from the camera's side.
+            // night fill, people only (layer 2). Warm, so the camera side of a face picks up the lamps. The cool
+            // rim lives in the character shader. URP reads a light's layers from its UniversalAdditionalLightData.
+            // DayCycle brings this one up with the night and aims it from the camera's side.
             var nightFill = new GameObject("Night Fill").AddComponent<Light>();
-            nightFill.type = LightType.Directional; nightFill.color = new Color(0.90f, 0.94f, 1f); nightFill.intensity = 0f; nightFill.shadows = LightShadows.None;
+            nightFill.type = LightType.Directional; nightFill.color = new Color(1.0f, 0.86f, 0.70f); nightFill.intensity = 0f; nightFill.shadows = LightShadows.None;
             nightFill.renderingLayerMask = 2; nightFill.enabled = false;
             nightFill.GetUniversalAdditionalLightData().renderingLayers = 2u;
             nightFill.transform.SetParent(root, false);

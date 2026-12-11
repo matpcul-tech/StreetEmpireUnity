@@ -42,6 +42,9 @@ namespace StreetEmpire.Tests
             float t = 0; while (turf.FriendlyBodies < 1 && t < 3f) { t += Time.deltaTime; yield return null; }
             Assert.AreEqual(1, turf.FriendlyBodies, "your guard stands on your block");
             Assert.AreEqual(0, Brawler.All.Count, "your own guard never comes for you");
+            Assert.AreEqual(5, turf.youTemplates.Length, "four orange bodies, and one of the men holds a bat");
+            var mine = Object.FindObjectsByType<TurfGuard>(FindObjectsSortMode.None);
+            Assert.IsTrue(mine.Length > 0 && mine.All(g => g.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name.StartsWith("orange-")), "your guards wear the orange crew, not a townie");
 
             // onto the Car Wash block, out on its sidewalk: the two Locals show up and hold their posts
             var c = turf.Center(1);

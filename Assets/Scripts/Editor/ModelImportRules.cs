@@ -10,7 +10,7 @@ namespace StreetEmpire.EditorTools
     {
         // bump when the rules change: the CI Library cache otherwise keeps textures imported under the old rules
         // (2: cutout coverage, 4x4 ASTC alpha maps, anisotropic building walls)
-        public override uint GetVersion() => 3;   // 3: v75g/h 2048 wall normal and roughness maps for Matthew's files
+        public override uint GetVersion() => 4;   // 4: character color maps get 4x anisotropic, for faces at the pull-up
         static bool IsCharacter(string p) => p.StartsWith("Assets/Art/Models/Characters/") && p.EndsWith(".fbx");
         static bool IsClips(string p) => p.StartsWith("Assets/Art/Animations/") && p.EndsWith(".fbx");
 
@@ -75,6 +75,8 @@ namespace StreetEmpire.EditorTools
             // v75 far towers: their window grid and lit window map tile and read in the fog
             if (assetPath.Contains("Props/edge-")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 4; }
             if (building) { t.anisoLevel = 8; t.filterMode = UnityEngine.FilterMode.Trilinear; }   // spec E.2: mipmaps on, 8x anisotropic
+            // character color, seen at 3.2 m: 4x anisotropic on the few 1024 maps, not on the whole town
+            if (assetPath.Contains("/Characters/") && !normal && !data) { t.anisoLevel = 4; t.filterMode = UnityEngine.FilterMode.Trilinear; }
             // palm fronds are alpha tested: keep their coverage in the mips so the crowns do not thin out with
             // distance, and keep the alpha channel on WebGL (DXT5, not DXT1)
             // every alpha tested map (palm fronds, dry plants, the chain link wire, decals): keep the coverage in the

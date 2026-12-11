@@ -45,6 +45,16 @@ namespace StreetEmpire.UI
 
         /// <summary>One step of the governor: the scale to use after a window that ran at this many frames a second.
         /// roomy counts the windows in a row with frames to spare; holding is true just after a step down.</summary>
+        /// <summary>Mip bias for character maps only, at this render scale. log2(scale) is how many mips the smaller
+        /// frame would drop. Putting that back on faces keeps a 3.2 m close up nearer full-size sharpness without
+        /// drawing the town any bigger. Clamped so a deep drop cannot shimmer. The 0.68 floor stays: raising it
+        /// spends the fill rate the governor is there to save.</summary>
+        public static float CharMipBias(float scale)
+        {
+            if (scale >= 0.999f) return 0f;
+            return Mathf.Clamp(Mathf.Log(Mathf.Max(scale, 0.5f), 2f), -0.55f, 0f);
+        }
+
         public static float Next(float scale, float fps, int roomy, bool holding)
         {
             if (fps < Low) return Mathf.Max(Floor, scale - (fps < 40f ? Down * 2f : Down));
@@ -78,6 +88,7 @@ namespace StreetEmpire.UI
             urp.renderScale = Mathf.Clamp(baseScale * Scale, 0.4f, 1f);
             urp.shadowDistance = ShortShadows ? baseShadow * 0.5f : baseShadow;
             urp.shadowCascadeCount = ShortShadows ? Mathf.Min(2, baseCascades) : baseCascades;
+            Shader.SetGlobalFloat("_SE_CharMipBias", CharMipBias(urp.renderScale));
         }
 
         void OnDisable()
@@ -85,6 +96,7 @@ namespace StreetEmpire.UI
             // hand the tier back as it was built
             var urp = QualitySettings.renderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             if (urp != null && (Scale < 1f || ShortShadows)) { urp.renderScale = baseScale; urp.shadowDistance = baseShadow; urp.shadowCascadeCount = baseCascades; }
+            Shader.SetGlobalFloat("_SE_CharMipBias", 0f);
             Scale = 1f; ShortShadows = false;
         }
 
@@ -101,6 +113,8 @@ namespace StreetEmpire.UI
             var now = QualitySettings.renderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             baseScale = now != null ? now.renderScale : 1f; baseShadow = now != null ? now.shadowDistance : 60f; baseCascades = now != null ? now.shadowCascadeCount : 2;
             ShortShadows = false; Scale = 1f; roomy = 0; low = 0; hold = 0f; frames = 0; window = 0f; settle = Settle;
+            // editor and tests stay on the built mips. A phone on High is already under full size, so faces get the bias now.
+            Shader.SetGlobalFloat("_SE_CharMipBias", Governor ? CharMipBias(baseScale) : 0f);
             float reach = Tier == Ultra ? 1.3f : 0.8f;
             QualitySettings.lodBias = reach;
             foreach (var inst in FindObjectsByType<StreetEmpire.City.PropInstancer>(FindObjectsSortMode.None)) inst.distanceScale = reach;

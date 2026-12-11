@@ -180,6 +180,10 @@ namespace StreetEmpire.EditorTools
             turf.crewTemplates = CrewLooks.SelectMany((c, k) => new[] { c.man, c.woman, c.man }.Select((look, i) =>
                 Fighter($"{c.crew} Template {i + 1}", new Vector3(i * 3, -60, 6 + k * 3), look, i == 2))).ToArray();
             turf.crewBossTemplates = BossLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Boss Template", new Vector3(12, -60, 6 + k * 3), look, false)).ToArray();
+            // the player's own guards. Four unused player bodies, dyed orange (tools/crew_colors.py). The last copy
+            // of the second man holds the bat. Unarmed guards rotate the four. They used to fall through to townies.
+            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeLooks[2], OrangeLooks[3], OrangeLooks[2] }
+                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 4)).ToArray();
             turf.prompt = pt; turf.hud = hud; turf.radar = radar; turf.job = runner; turf.opening = opening; turf.arm = arm;
             hud.turfTotal = turf.blockIds.Length;
 
@@ -296,9 +300,29 @@ namespace StreetEmpire.EditorTools
         public readonly struct Look
         {
             public readonly string dir, prefix; public readonly float height;
-            public Look(string dir, string prefix, float height) { this.dir = dir; this.prefix = prefix; this.height = height; }
-            public string Fbx => $"Assets/Art/Models/Characters/{dir}/{prefix}.fbx";
+            // meshName: the fbx and the normal, when the material name (prefix) is not the file name.
+            // albedoPath: a derived color map. Null uses a graded file under Textures/Characters when one exists.
+            public readonly string meshName, albedoPath;
+            public Look(string dir, string prefix, float height, string meshName = null, string albedoPath = null)
+            {
+                this.dir = dir; this.prefix = prefix; this.height = height; this.meshName = meshName; this.albedoPath = albedoPath;
+            }
+            public string Mesh => string.IsNullOrEmpty(meshName) ? prefix : meshName;
+            public string Fbx => $"Assets/Art/Models/Characters/{dir}/{Mesh}.fbx";
+            public string Normal => $"Assets/Art/Models/Characters/{dir}/{Mesh}_normal.jpg";
+            public string Albedo
+            {
+                get
+                {
+                    if (!string.IsNullOrEmpty(albedoPath)) return albedoPath;
+                    string graded = $"Assets/Art/Textures/Characters/{prefix}_basecolor.jpg";
+                    if (System.IO.File.Exists(graded)) return graded;
+                    return $"Assets/Art/Models/Characters/{dir}/{Mesh}_basecolor.jpg";
+                }
+            }
         }
+        /// <summary>Matte cloth. 0.3 on URP Lit was a vinyl highlight on cotton, hoodies, and denim.</summary>
+        public const float ClothSmoothness = 0.08f, ClothSpec = 0.035f;
         public static readonly Look Unc = new("Unc", "unc", 1.80f);
         public static readonly Look[] CopLooks = { new("Cops", "cop-m-1", 1.82f), new("Cops", "cop-m-2", 1.76f) };
         // The first four are NPC v3. The six after them are wave A (release meshy-chars-wave-a-2026-11-22,
@@ -327,6 +351,14 @@ namespace StreetEmpire.EditorTools
         public static readonly Look[] PlayerLooks =
         {
             new("Player", "player-f-1", 1.68f), new("Player", "player-m-2", 1.78f), new("Player", "player-m-3", 1.80f), new("Player", "player-f-4", 1.66f),
+        };
+        // The same four meshes, with derived orange accents (tools/crew_colors.py), worn by the player's guards.
+        public static readonly Look[] OrangeLooks =
+        {
+            new("Player", "orange-m-2", 1.78f, "player-m-2", "Assets/Art/Textures/Characters/orange-m-2_basecolor.jpg"),
+            new("Player", "orange-f-1", 1.68f, "player-f-1", "Assets/Art/Textures/Characters/orange-f-1_basecolor.jpg"),
+            new("Player", "orange-m-3", 1.80f, "player-m-3", "Assets/Art/Textures/Characters/orange-m-3_basecolor.jpg"),
+            new("Player", "orange-f-4", 1.66f, "player-f-4", "Assets/Art/Textures/Characters/orange-f-4_basecolor.jpg"),
         };
 
         public static GameObject Character(string name, Vector3 at, float yaw, Look look, bool body)
@@ -455,18 +487,30 @@ namespace StreetEmpire.EditorTools
             return b.size.y;
         }
 
+        public static Shader CharacterShader()
+        {
+            var s = Shader.Find("StreetEmpire/Character");
+            if (s == null) { Debug.LogError("[GameBuilder] StreetEmpire/Character is missing, characters stay on URP Lit"); s = Shader.Find("Universal Render Pipeline/Lit"); }
+            return s;
+        }
+
         static Material LookMaterial(Look look)
         {
             string dir = "Assets/Art/Materials/Characters"; System.IO.Directory.CreateDirectory(dir);
             string p = $"{dir}/{look.prefix}.mat";
+            var shader = CharacterShader();
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
-            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, p); }
-            string tex = $"Assets/Art/Models/Characters/{look.dir}/{look.prefix}";
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(tex + "_basecolor.jpg"));
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, p); }
+            m.shader = shader;
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(look.Albedo));
             m.SetColor("_BaseColor", Color.white);
-            var n = AssetDatabase.LoadAssetAtPath<Texture2D>(tex + "_normal.jpg");
-            m.SetTexture("_BumpMap", n); if (n != null) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
-            m.SetFloat("_Smoothness", 0.3f); m.enableInstancing = true;
+            var n = AssetDatabase.LoadAssetAtPath<Texture2D>(look.Normal);
+            m.SetTexture("_BumpMap", n);
+            m.SetFloat("_BumpScale", 1f);
+            m.SetFloat("_Smoothness", ClothSmoothness);
+            m.SetFloat("_SpecWeight", ClothSpec);
+            // Skinned meshes do not GPU-instance. Instancing on the material keeps them out of the SRP batcher.
+            m.enableInstancing = false;
             EditorUtility.SetDirty(m);
             return m;
         }

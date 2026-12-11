@@ -54,6 +54,9 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(1f, StreetEmpire.UI.GraphicsQuality.Next(1f, 60f, 9, false), 1e-4f, "never past full size");
             Assert.AreEqual(StreetEmpire.UI.GraphicsQuality.Floor, StreetEmpire.UI.GraphicsQuality.Next(StreetEmpire.UI.GraphicsQuality.Floor, 20f, 0, false), 1e-4f, "never below the floor");
             Assert.AreEqual(0.95f, StreetEmpire.UI.GraphicsQuality.Next(0.95f, 55f, 5, false), 1e-4f, "between the two it holds");
+            Assert.AreEqual(0f, StreetEmpire.UI.GraphicsQuality.CharMipBias(1f), 1e-4f, "full size does not sharpen past the map");
+            Assert.AreEqual(-0.55f, StreetEmpire.UI.GraphicsQuality.CharMipBias(StreetEmpire.UI.GraphicsQuality.Floor), 1e-3f, "the floor gives faces about half a mip back, and no more");
+            Assert.Greater(StreetEmpire.UI.GraphicsQuality.CharMipBias(0.85f), StreetEmpire.UI.GraphicsQuality.CharMipBias(0.68f), "a milder drop asks for less");
         }
 
         [UnityTest]
