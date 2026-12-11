@@ -149,3 +149,7 @@ tools/node_modules
 Assets/Resources/build-label.txt*
 *.keystore
 *.jks
+
+# Python cache from tools/
+**/__pycache__/
+*.pyc
