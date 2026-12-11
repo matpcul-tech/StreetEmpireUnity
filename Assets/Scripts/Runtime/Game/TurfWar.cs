@@ -40,7 +40,7 @@ namespace StreetEmpire.Game
         // NPC v4: each rival crew's own bodies, three per crew in crewTemplateIds order (man, woman, man with a bat)
         public GameObject[] crewTemplates = new GameObject[0];
         public string[] crewTemplateIds = new string[0];
-        // The player's guards. Three orange bodies, then orange-m-3 again with a bat (GameBuilder).
+        // The player's guards. orange-rp-m-1, orange-rp-f-1, then orange-rp-m-1 again with a bat (GameBuilder).
         public GameObject[] youTemplates = new GameObject[0];
         // Wave A: each rival crew's boss, in crewTemplateIds order. He stands guard on his crew's last block.
         public GameObject[] crewBossTemplates = new GameObject[0];

@@ -180,10 +180,9 @@ namespace StreetEmpire.EditorTools
             turf.crewTemplates = CrewLooks.SelectMany((c, k) => new[] { c.man, c.woman, c.man }.Select((look, i) =>
                 Fighter($"{c.crew} Template {i + 1}", new Vector3(i * 3, -60, 6 + k * 3), look, i == 2))).ToArray();
             turf.crewBossTemplates = BossLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Boss Template", new Vector3(12, -60, 6 + k * 3), look, false)).ToArray();
-            // the player's own guards: orange-m-2, orange-f-1, orange-m-3, then orange-m-3 again with the bat.
-            // orange-f-4 is not used. Her dark clothes dyed muddy. They used to fall through to townies.
-            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeLooks[2], OrangeLooks[2] }
-                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 3)).ToArray();
+            // the player's own guards: the two streetwear bodies, then the man again with the bat.
+            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeLooks[0] }
+                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 2)).ToArray();
             turf.prompt = pt; turf.hud = hud; turf.radar = radar; turf.job = runner; turf.opening = opening; turf.arm = arm;
             hud.turfTotal = turf.blockIds.Length;
 
@@ -352,13 +351,13 @@ namespace StreetEmpire.EditorTools
         {
             new("Player", "player-f-1", 1.68f), new("Player", "player-m-2", 1.78f), new("Player", "player-m-3", 1.80f), new("Player", "player-f-4", 1.66f),
         };
-        // Three of the unused player meshes, with derived orange accents (tools/crew_colors.py).
-        // player-f-4 is left out: dyeing her dark clothes went muddy.
+        // Phase 2 Orange streetwear. Two bespoke bodies under Crews, with their own base color and normal
+        // next to the FBX (no derived dye). Both files stand about 1.80 m. She is brought to 1.68 m in the
+        // game, same idea as the other crews. The dyed player meshes are not guards.
         public static readonly Look[] OrangeLooks =
         {
-            new("Player", "orange-m-2", 1.78f, "player-m-2", "Assets/Art/Textures/Characters/orange-m-2_basecolor.jpg"),
-            new("Player", "orange-f-1", 1.68f, "player-f-1", "Assets/Art/Textures/Characters/orange-f-1_basecolor.jpg"),
-            new("Player", "orange-m-3", 1.80f, "player-m-3", "Assets/Art/Textures/Characters/orange-m-3_basecolor.jpg"),
+            new("Crews", "orange-rp-m-1", 1.80f),
+            new("Crews", "orange-rp-f-1", 1.68f),
         };
 
         public static GameObject Character(string name, Vector3 at, float yaw, Look look, bool body)
