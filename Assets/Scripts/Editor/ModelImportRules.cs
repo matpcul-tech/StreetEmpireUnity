@@ -1,8 +1,10 @@
 // Import rules for character FBX files: Humanoid rigs so the CC0 Quaternius clips (UAL) retarget onto
 // the Meshy player (Mixamo bone names), in-place looping clips, and normal maps marked as such.
 // Textures under Assets/Art are GPU compressed per platform (ASTC Android, DXT WebGL).
+using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEngine;
 
 namespace StreetEmpire.EditorTools
 {
@@ -10,9 +12,44 @@ namespace StreetEmpire.EditorTools
     {
         // bump when the rules change: the CI Library cache otherwise keeps textures imported under the old rules
         // (2: cutout coverage, 4x4 ASTC alpha maps, anisotropic building walls)
-        public override uint GetVersion() => 4;   // 4: character color maps get 4x anisotropic, for faces at the pull-up
+        // (5: reduced streetwear rigs map Mixamo body bones only. The automatic pass was treating the
+        // generic hand chains as fingers.)
+        public override uint GetVersion() => 5;   // 4: character color maps get 4x anisotropic, for faces at the pull-up
         static bool IsCharacter(string p) => p.StartsWith("Assets/Art/Models/Characters/") && p.EndsWith(".fbx");
         static bool IsClips(string p) => p.StartsWith("Assets/Art/Animations/") && p.EndsWith(".fbx");
+
+        // 22 Mixamo body bones. No finger slots: the generic hand chains are not fingers.
+        static readonly (string human, string bone)[] ReducedBody =
+        {
+            ("Hips", "mixamorig:Hips"),
+            ("Spine", "mixamorig:Spine"),
+            ("Chest", "mixamorig:Spine1"),
+            ("UpperChest", "mixamorig:Spine2"),
+            ("Neck", "mixamorig:Neck"),
+            ("Head", "mixamorig:Head"),
+            ("LeftShoulder", "mixamorig:LeftShoulder"),
+            ("LeftUpperArm", "mixamorig:LeftArm"),
+            ("LeftLowerArm", "mixamorig:LeftForeArm"),
+            ("LeftHand", "mixamorig:LeftHand"),
+            ("RightShoulder", "mixamorig:RightShoulder"),
+            ("RightUpperArm", "mixamorig:RightArm"),
+            ("RightLowerArm", "mixamorig:RightForeArm"),
+            ("RightHand", "mixamorig:RightHand"),
+            ("LeftUpperLeg", "mixamorig:LeftUpLeg"),
+            ("LeftLowerLeg", "mixamorig:LeftLeg"),
+            ("LeftFoot", "mixamorig:LeftFoot"),
+            ("LeftToes", "mixamorig:LeftToeBase"),
+            ("RightUpperLeg", "mixamorig:RightUpLeg"),
+            ("RightLowerLeg", "mixamorig:RightLeg"),
+            ("RightFoot", "mixamorig:RightFoot"),
+            ("RightToes", "mixamorig:RightToeBase"),
+        };
+
+        static bool IsReducedRig(string path)
+        {
+            string file = Path.GetFileName(path);
+            return file == "blue-rp-m-1.fbx" || file == "ped-rp-m-2.fbx" || file == "ped-rp-m-3.fbx" || file == "ped-rp-f-4.fbx";
+        }
 
         void OnPreprocessModel()
         {
@@ -22,11 +59,33 @@ namespace StreetEmpire.EditorTools
             // Mixamo names fill the muscle map. A bone whose name is not a Mixamo limb stays in the
             // skeleton and is not a human bone. orange-rp-f-1's eight cloth and hip helpers are children
             // of the limb bones, beside the next Mixamo bone, so they do not sit in the human chain.
+            // blue-rp-m-1, ped-rp-m-2, ped-rp-m-3, and ped-rp-f-4 keep 22 Mixamo body bones and six generic
+            // hand bones (Bone_012 through Bone_014, Bone_019 through Bone_021) under the hands. The
+            // automatic pass maps those chains as fingers, so these four get an explicit body map.
+            if (IsReducedRig(assetPath)) MapReducedBody(m);
             m.materialImportMode = ModelImporterMaterialImportMode.None; // materials are made by PlayerBuilder
             m.importAnimation = IsClips(assetPath);
             m.importBlendShapes = false;
             m.importCameras = false; m.importLights = false;
             m.useFileScale = true; m.globalScale = 1f;
+        }
+
+        /// <summary>Body bones only. The skeleton Unity already stored (pose) is left as it is.</summary>
+        static void MapReducedBody(ModelImporter m)
+        {
+            var desc = m.humanDescription;
+            var human = new HumanBone[ReducedBody.Length];
+            for (int i = 0; i < ReducedBody.Length; i++)
+            {
+                human[i] = new HumanBone
+                {
+                    humanName = ReducedBody[i].human,
+                    boneName = ReducedBody[i].bone,
+                    limit = new HumanLimit { useDefaultValues = true },
+                };
+            }
+            desc.human = human;
+            m.humanDescription = desc;
         }
 
         void OnPreprocessAnimation()

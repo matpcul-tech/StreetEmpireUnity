@@ -31,7 +31,15 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(3, turf.templates.Length);
             Assert.AreEqual(9, turf.crewTemplates.Length, "three bodies for each rival crew");
             CollectionAssert.AreEqual(new[] { "reds", "blues", "golds" }, turf.crewTemplateIds);
-            Assert.IsTrue(turf.crewTemplates.All(x => x != null && x.GetComponent<Brawler>() != null && x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name.StartsWith(turf.crewTemplateIds[System.Array.IndexOf(turf.crewTemplates, x) / 3])), "each crew wears its own bodies");
+            Assert.IsTrue(turf.crewTemplates.All(x =>
+            {
+                string id = turf.crewTemplateIds[System.Array.IndexOf(turf.crewTemplates, x) / 3];
+                string prefix = id == "blues" ? "blue-rp-" : id == "golds" ? "gold-rp-" : id + "-";
+                return x != null && x.GetComponent<Brawler>() != null && x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name.StartsWith(prefix);
+            }), "each crew wears its own bodies");
+            var streetCrew = turf.crewTemplates.Where(x => { var n = x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name; return n.StartsWith("blue-rp-") || n.StartsWith("gold-rp-"); }).Select(x => x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial).ToArray();
+            CollectionAssert.AreEqual(new[] { "blue-rp-m-1", "blue-rp-f-1", "blue-rp-m-1", "gold-rp-m-1", "gold-rp-f-1", "gold-rp-m-1" }, streetCrew.Select(m => m.name).ToArray());
+            Assert.IsTrue(streetCrew.All(m => m != null && m.shader.name == "StreetEmpire/Character" && m.GetTexture("_BaseMap") != null && m.GetTexture("_BumpMap") != null), "blue and gold crews use CharacterCloth with their own maps");
             var c0 = turf.Center(0);
             s.player.Teleport(c0 + new Vector3(0, 0.3f, 12f), 180f);
             yield return null; yield return null;
