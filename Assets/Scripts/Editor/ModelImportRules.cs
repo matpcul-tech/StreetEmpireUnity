@@ -22,6 +22,9 @@ namespace StreetEmpire.EditorTools
             // Mixamo names fill the muscle map. A bone whose name is not a Mixamo limb stays in the
             // skeleton and is not a human bone. orange-rp-f-1's eight cloth and hip helpers are children
             // of the limb bones, beside the next Mixamo bone, so they do not sit in the human chain.
+            // blue-rp-m-1, ped-rp-m-2, ped-rp-m-3, and ped-rp-f-4 keep 22 Mixamo body bones and six generic
+            // hand bones (Bone_012 through Bone_014, Bone_019 through Bone_021) under the hands. Those are
+            // not finger bones, so the human map still uses the Mixamo hands, arms, and legs.
             m.materialImportMode = ModelImporterMaterialImportMode.None; // materials are made by PlayerBuilder
             m.importAnimation = IsClips(assetPath);
             m.importBlendShapes = false;

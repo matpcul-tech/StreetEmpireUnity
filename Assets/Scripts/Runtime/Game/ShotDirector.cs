@@ -293,7 +293,7 @@ namespace StreetEmpire.Game
             else if (ped != null)
             {
                 // a crew body or boss: stand the player on a block that crew holds so its guards come out
-                string crew = ped.StartsWith("boss-red") || ped.StartsWith("reds") ? "reds" : ped.StartsWith("boss-blue") || ped.StartsWith("blues") ? "blues" : ped.StartsWith("boss-gold") || ped.StartsWith("golds") ? "golds" : null;
+                string crew = ped.StartsWith("boss-red") || ped.StartsWith("reds") ? "reds" : ped.StartsWith("boss-blue") || ped.StartsWith("blues") || ped.StartsWith("blue-rp") ? "blues" : ped.StartsWith("boss-gold") || ped.StartsWith("golds") || ped.StartsWith("gold-rp") ? "golds" : null;
                 var turf = FindFirstObjectByType<TurfWar>();
                 if (crew != null && turf != null && turf.State != null)
                     foreach (var tb in turf.State.blocks)

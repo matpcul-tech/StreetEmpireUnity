@@ -37,7 +37,8 @@ namespace StreetEmpire.Game
         public string[] crewIds = new string[0], crewNames = new string[0];
         public Color[] crewColors = new Color[0];
         public GameObject[] templates = new GameObject[0]; // inactive brawler bodies; the last one holds a bat
-        // NPC v4: each rival crew's own bodies, three per crew in crewTemplateIds order (man, woman, man with a bat)
+        // NPC v4: each rival crew's own bodies, three per crew in crewTemplateIds order (man, woman, man with a bat).
+        // Blue Hand wears blue-rp-m-1 and blue-rp-f-1. Gold Line wears gold-rp-m-1 and gold-rp-f-1. Red Kings stay on the v4 bodies.
         public GameObject[] crewTemplates = new GameObject[0];
         public string[] crewTemplateIds = new string[0];
         // The player's guards. orange-rp-m-1, orange-rp-f-1, then orange-rp-m-1 again with a bat (GameBuilder).

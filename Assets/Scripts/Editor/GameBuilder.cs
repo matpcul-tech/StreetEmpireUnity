@@ -177,6 +177,7 @@ namespace StreetEmpire.EditorTools
             turf.templates = opening.templates;
             // NPC v4: the rival crews' own bodies, three each (man, woman, man with a bat)
             turf.crewTemplateIds = CrewLooks.Select(c => c.crew).ToArray();
+            // Blue Hand wears blue-rp, Gold Line wears gold-rp. Red Kings stay on the v4 bodies.
             turf.crewTemplates = CrewLooks.SelectMany((c, k) => new[] { c.man, c.woman, c.man }.Select((look, i) =>
                 Fighter($"{c.crew} Template {i + 1}", new Vector3(i * 3, -60, 6 + k * 3), look, i == 2))).ToArray();
             turf.crewBossTemplates = BossLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Boss Template", new Vector3(12, -60, 6 + k * 3), look, false)).ToArray();
@@ -325,11 +326,14 @@ namespace StreetEmpire.EditorTools
         public static readonly Look Unc = new("Unc", "unc", 1.80f);
         public static readonly Look[] CopLooks = { new("Cops", "cop-m-1", 1.82f), new("Cops", "cop-m-2", 1.76f) };
         // The first four are NPC v3. The six after them are wave A (release meshy-chars-wave-a-2026-11-22,
-        // docs/sovereign-assets/chars-wave-a); new ones go on the end, the first four are used by index.
+        // docs/sovereign-assets/chars-wave-a). The last eight are Phase 2 streetwear pedestrians.
+        // New ones go on the end. The first four are used by index, so they stay put.
         public static readonly Look[] PedLooks =
         {
             new("Peds", "ped-m-1", 1.78f), new("Peds", "ped-f-1", 1.66f), new("Peds", "ped-m-2", 1.72f), new("Peds", "ped-f-2", 1.70f),
             new("Peds", "ped-m-3", 1.72f), new("Peds", "ped-f-3", 1.62f), new("Peds", "ped-m-4", 1.80f), new("Peds", "ped-f-4", 1.60f), new("Peds", "ped-m-5", 1.74f), new("Peds", "ped-f-5", 1.68f),
+            new("Peds", "ped-rp-m-1", 1.80f), new("Peds", "ped-rp-f-1", 1.68f), new("Peds", "ped-rp-m-2", 1.80f), new("Peds", "ped-rp-f-2", 1.68f),
+            new("Peds", "ped-rp-m-3", 1.80f), new("Peds", "ped-rp-f-3", 1.68f), new("Peds", "ped-rp-m-4", 1.80f), new("Peds", "ped-rp-f-4", 1.68f),
         };
         // only the v3 pedestrians get the flank fix; on the wave A files the sides follow the arms far less (13 to 25
         // percent of flank vertices against 49 on ped-m-1)
@@ -338,13 +342,25 @@ namespace StreetEmpire.EditorTools
         public static readonly Look[] BossLooks = { new("Named", "boss-redkings", 1.84f), new("Named", "boss-bluehand", 1.72f), new("Named", "boss-goldline", 1.78f) };
         public static readonly Look Fence = new("Named", "contact-fence", 1.66f);
 
-        // NPC v4 (release meshy-npc-v4-2026-11-22, docs/sovereign-assets/npc-v4): two bodies for each rival crew.
-        // The files all come at 1.80 m; these are the heights they stand at in the game.
+        // Phase 2 Blue Hand and Gold Line streetwear. Two bespoke bodies each, under Crews, with their own
+        // base color and normal next to the FBX (no derived dye). Files stand about 1.80 m. Women are brought
+        // to 1.68 m in the game, same as the Orange crew.
+        public static readonly Look[] BlueLooks =
+        {
+            new("Crews", "blue-rp-m-1", 1.80f),
+            new("Crews", "blue-rp-f-1", 1.68f),
+        };
+        public static readonly Look[] GoldLooks =
+        {
+            new("Crews", "gold-rp-m-1", 1.80f),
+            new("Crews", "gold-rp-f-1", 1.68f),
+        };
+        // Red Kings stay on the NPC v4 bodies. Blue Hand and Gold Line use the streetwear looks above.
         public static readonly (string crew, Look man, Look woman)[] CrewLooks =
         {
             ("reds", new Look("Crews", "reds-m-3", 1.80f), new Look("Crews", "reds-f-2", 1.68f)),
-            ("blues", new Look("Crews", "blues-m-3", 1.76f), new Look("Crews", "blues-f-2", 1.64f)),
-            ("golds", new Look("Crews", "golds-m-3", 1.82f), new Look("Crews", "golds-f-2", 1.72f)),
+            ("blues", BlueLooks[0], BlueLooks[1]),
+            ("golds", GoldLooks[0], GoldLooks[1]),
         };
         // NPC v4: the four other bodies a player can pick. In the project, not yet selectable in the game.
         public static readonly Look[] PlayerLooks =
