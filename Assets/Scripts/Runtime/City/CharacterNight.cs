@@ -15,8 +15,11 @@ namespace StreetEmpire.City
         /// <summary>How far a storefront color reaches. The real spill is 8 to 9 m, so this still tints someone on the sidewalk.</summary>
         public const float NeonRange = 12f;
         /// <summary>Cool edge. rgb is the color, a is the strength at full night.</summary>
-        public static readonly Color Rim = new(0.42f, 0.60f, 0.98f, 0.40f);
-        public const float LampStrength = 0.50f, NeonStrength = 0.70f;
+        // Strength 0: on the phone (build 06d3dbe) the rim drew a pale outline round every person and washed one of
+        // them gray, and the bounce on top of the real lamp burned the orange hoodie to white. People are lit by the
+        // real lights alone until these are tuned on a phone.
+        public static readonly Color Rim = new(0.42f, 0.60f, 0.98f, 0f);
+        public const float LampStrength = 0f, NeonStrength = 0f;
         /// <summary>Meters in front of the camera. The follow camera sits 3.2 m back, so this is about the body.</summary>
         public const float ProbeAhead = 2.2f;
 
