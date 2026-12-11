@@ -1,7 +1,7 @@
 {
     "name": "StreetEmpire.Tests.EditMode",
     "rootNamespace": "StreetEmpire.Tests",
-    "references": ["StreetEmpire.Sim", "StreetEmpire.Runtime", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["StreetEmpire.Sim", "StreetEmpire.Runtime", "StreetEmpire.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

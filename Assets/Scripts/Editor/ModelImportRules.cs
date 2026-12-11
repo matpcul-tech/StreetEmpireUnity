@@ -19,6 +19,9 @@ namespace StreetEmpire.EditorTools
             if (!(assetImporter is ModelImporter m) || !(IsCharacter(assetPath) || IsClips(assetPath))) return;
             m.animationType = ModelImporterAnimationType.Human;
             m.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            // Mixamo names fill the muscle map. A bone whose name is not a Mixamo limb stays in the
+            // skeleton and is not a human bone. orange-rp-f-1's eight cloth and hip helpers are children
+            // of the limb bones, beside the next Mixamo bone, so they do not sit in the human chain.
             m.materialImportMode = ModelImporterMaterialImportMode.None; // materials are made by PlayerBuilder
             m.importAnimation = IsClips(assetPath);
             m.importBlendShapes = false;
