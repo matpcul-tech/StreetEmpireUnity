@@ -1,7 +1,9 @@
-// Characters. One material, one forward pass, SRP batcher (every material value sits in UnityPerMaterial).
+// Characters. One material, SRP batcher (every material value sits in UnityPerMaterial).
 // Cloth is matte: a soft wrap and a very wide, very dim specular, so a tee, a hoodie, or denim does not read as vinyl.
 // Night adds a cool rim, a warm lamp-side bounce, and the nearest storefront color. Those three are global
 // values (CharacterNight). They are not extra lights. URP's visible light cap is already full.
+// Light layers match URP Lit, so a light aimed only at cars does not land on a person.
+// DepthNormals matches URP Lit so Ultra SSAO still sees these meshes.
 Shader "StreetEmpire/Character"
 {
     Properties
@@ -35,6 +37,7 @@ Shader "StreetEmpire/Character"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
 
@@ -133,15 +136,28 @@ Shader "StreetEmpire/Character"
                 half specPower = lerp(6.0, 48.0, saturate(_Smoothness));
                 half specWeight = _SpecWeight * saturate(_Smoothness);
 
+                #if defined(_LIGHT_LAYERS)
+                uint meshRenderingLayers = GetMeshRenderingLayer();
+                #endif
+
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
-                half3 color = ClothLight(albedo, n, viewDir, mainLight, specPower, specWeight);
+                half3 color = half3(0, 0, 0);
+                // Same check as URP Lit: a light whose rendering layer misses this mesh adds nothing.
+                #if defined(_LIGHT_LAYERS)
+                if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
+                #endif
+                    color += ClothLight(albedo, n, viewDir, mainLight, specPower, specWeight);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint count = GetAdditionalLightsCount();
                 for (uint i = 0u; i < count; i++)
                 {
                     Light add = GetAdditionalLight(i, input.positionWS);
+                    #if defined(_LIGHT_LAYERS)
+                    if (!IsMatchingLightLayer(add.layerMask, meshRenderingLayers))
+                        continue;
+                    #endif
                     color += ClothLight(albedo, n, viewDir, add, specPower, specWeight);
                 }
                 #endif
@@ -236,6 +252,93 @@ Shader "StreetEmpire/Character"
             }
 
             half4 DepthFrag(DepthVaryings input) : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        // Ultra SSAO reads this pass. Packing matches URP Lit on 17.3 (oct when that keyword is on, else the
+        // world normal, with the cloth normal map). Rendering layers go out on the second target when URP asks.
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+            Cull Back
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex DepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_BumpMap);
+            SAMPLER(sampler_BumpMap);
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _BaseMap_ST;
+                float4 _BumpMap_ST;
+                half4 _BaseColor;
+                half _BumpScale;
+                half _Smoothness;
+                half _SpecWeight;
+            CBUFFER_END
+
+            struct DepthNormalAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
+                float2 uv : TEXCOORD0;
+            };
+
+            struct DepthNormalVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                half3 normalWS : TEXCOORD1;
+                half4 tangentWS : TEXCOORD2;
+            };
+
+            DepthNormalVaryings DepthNormalsVertex(DepthNormalAttributes input)
+            {
+                DepthNormalVaryings output;
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                VertexNormalInputs normalInput = GetVertexNormalInputs(input.normalOS, input.tangentOS);
+                output.normalWS = half3(normalInput.normalWS);
+                float sign = input.tangentOS.w * float(GetOddNegativeScale());
+                output.tangentWS = half4(normalInput.tangentWS.xyz, sign);
+                return output;
+            }
+
+            void DepthNormalsFragment(
+                DepthNormalVaryings input
+                , out half4 outNormalWS : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+            #endif
+            )
+            {
+                #if defined(_GBUFFER_NORMALS_OCT)
+                float3 normalWS = normalize(input.normalWS);
+                float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
+                float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
+                half3 packedNormalWS = PackFloat2To888(remappedOctNormalWS);
+                outNormalWS = half4(packedNormalWS, 0.0);
+                #else
+                float sgn = input.tangentWS.w;
+                float3 bitangent = sgn * cross(input.normalWS.xyz, input.tangentWS.xyz);
+                half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
+                float3 normalWS = TransformTangentToWorld(normalTS, half3x3(input.tangentWS.xyz, bitangent, input.normalWS.xyz));
+                outNormalWS = half4(NormalizeNormalPerPixel(normalWS), 0.0);
+                #endif
+
+                #ifdef _WRITE_RENDERING_LAYERS
+                outRenderingLayers = EncodeMeshRenderingLayer();
+                #endif
+            }
             ENDHLSL
         }
     }

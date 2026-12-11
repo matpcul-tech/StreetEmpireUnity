@@ -1,8 +1,10 @@
 # Phase 1 crew colors, zero credits. Derived albedo maps only. The delivered Meshy JPEGs stay as they are.
 #
 # Blue Hand vests move toward crew blue #3377ee. Gold Line coats move toward the boss mustard.
-# The four unused player bodies get an orange crew accent in the player's crew color #ff8a1a
-# (shirt #d9741c in crews.json). Skin, hair, and the black gutters between UV islands are left alone.
+# Orange crew accents, in the player's crew color #ff8a1a (shirt #d9741c in crews.json):
+# player-m-2 white sweatshirt, player-f-1 gray shirt (her coat matches her hair, so it stays),
+# player-m-3 gray long-sleeve shirt. player-f-4 is not dyed: a dark-clothes mask went muddy.
+# Skin, hair, and the black gutters between UV islands are left alone.
 #
 # Run: python3 tools/crew_colors.py
 #      python3 tools/crew_colors.py --out /tmp/crewprev
@@ -137,20 +139,17 @@ def white_top(im, h, s, v, sk):
     m = (s < 0.09) & (v > 0.72)
     return clean(m, sk, minimum=400, gap=1)
 
-def tan_jacket(im, h, s, v, sk):
-    m = (h >= 24) & (h <= 46) & (s > 0.14) & (s < 0.55) & (v > 0.32) & (v < 0.88) & (im[..., 1] > im[..., 2] + 0.03)
-    return clean(m, sk, minimum=80, gap=2)
+def gray_longsleeve(im, h, s, v, sk):
+    # player-m-3: the gray long-sleeve shirt. Khaki pants are saturated tan and stay khaki.
+    # The black puffer is darker than this band. Boots are brown, not gray.
+    m = (s < 0.08) & (v > 0.45) & (v < 0.88)
+    return clean(m, sk, minimum=200, gap=2)
 
 def gray_shirt(im, h, s, v, sk):
     # player-f-1: the coat and the hair are the same dark brown in this atlas, and dyeing the coat
     # comes out as orange speckles. The shirt is a clean gray, so that is the orange accent.
     m = (s < 0.10) & (v > 0.50) & (v < 0.92)
     return clean(m, sk, minimum=200, gap=1)
-
-def dark_outfit(im, h, s, v, sk):
-    # player-f-4: the black jacket and dark jeans. Hair is darker than this band and stays black. Shoes are white.
-    m = (s < 0.22) & (v > 0.08) & (v < 0.38)
-    return clean(m, sk, minimum=80, gap=2)
 
 def main():
     out_dir = OUT
@@ -174,9 +173,8 @@ def main():
     work.append(("golds-m-3", "Crews/golds-m-3_basecolor.jpg", coat, gh, 0.70, 0.58, "golds-m-3_basecolor.jpg", 1, 0.20))
     work.append(("golds-f-2", "Crews/golds-f-2_basecolor.jpg", coat, gh, 0.70, 0.56, "golds-f-2_basecolor.jpg", 1, 0.20))
     work.append(("orange-m-2", "Player/player-m-2_basecolor.jpg", white_top, oh, 0.86, 0.78, "orange-m-2_basecolor.jpg", 1, 0.0))
-    work.append(("orange-m-3", "Player/player-m-3_basecolor.jpg", tan_jacket, oh, 0.84, 0.70, "orange-m-3_basecolor.jpg", 1, 0.0))
+    work.append(("orange-m-3", "Player/player-m-3_basecolor.jpg", gray_longsleeve, oh, 0.86, 0.72, "orange-m-3_basecolor.jpg", 1, 0.0))
     work.append(("orange-f-1", "Player/player-f-1_basecolor.jpg", gray_shirt, oh, 0.86, 0.74, "orange-f-1_basecolor.jpg", 1, 0.0))
-    work.append(("orange-f-4", "Player/player-f-4_basecolor.jpg", dark_outfit, oh, 0.82, 0.50, "orange-f-4_basecolor.jpg", 1, 0.0))
 
     done = []
     for name, src, fn, hue, sat, vt, fnout, smooth, sat_keep in work:

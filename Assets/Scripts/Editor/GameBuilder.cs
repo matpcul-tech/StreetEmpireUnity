@@ -180,10 +180,10 @@ namespace StreetEmpire.EditorTools
             turf.crewTemplates = CrewLooks.SelectMany((c, k) => new[] { c.man, c.woman, c.man }.Select((look, i) =>
                 Fighter($"{c.crew} Template {i + 1}", new Vector3(i * 3, -60, 6 + k * 3), look, i == 2))).ToArray();
             turf.crewBossTemplates = BossLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Boss Template", new Vector3(12, -60, 6 + k * 3), look, false)).ToArray();
-            // the player's own guards. Four unused player bodies, dyed orange (tools/crew_colors.py). The last copy
-            // of the second man holds the bat. Unarmed guards rotate the four. They used to fall through to townies.
-            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeLooks[2], OrangeLooks[3], OrangeLooks[2] }
-                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 4)).ToArray();
+            // the player's own guards: orange-m-2, orange-f-1, orange-m-3, then orange-m-3 again with the bat.
+            // orange-f-4 is not used. Her dark clothes dyed muddy. They used to fall through to townies.
+            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeLooks[2], OrangeLooks[2] }
+                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 3)).ToArray();
             turf.prompt = pt; turf.hud = hud; turf.radar = radar; turf.job = runner; turf.opening = opening; turf.arm = arm;
             hud.turfTotal = turf.blockIds.Length;
 
@@ -352,13 +352,13 @@ namespace StreetEmpire.EditorTools
         {
             new("Player", "player-f-1", 1.68f), new("Player", "player-m-2", 1.78f), new("Player", "player-m-3", 1.80f), new("Player", "player-f-4", 1.66f),
         };
-        // The same four meshes, with derived orange accents (tools/crew_colors.py), worn by the player's guards.
+        // Three of the unused player meshes, with derived orange accents (tools/crew_colors.py).
+        // player-f-4 is left out: dyeing her dark clothes went muddy.
         public static readonly Look[] OrangeLooks =
         {
             new("Player", "orange-m-2", 1.78f, "player-m-2", "Assets/Art/Textures/Characters/orange-m-2_basecolor.jpg"),
             new("Player", "orange-f-1", 1.68f, "player-f-1", "Assets/Art/Textures/Characters/orange-f-1_basecolor.jpg"),
             new("Player", "orange-m-3", 1.80f, "player-m-3", "Assets/Art/Textures/Characters/orange-m-3_basecolor.jpg"),
-            new("Player", "orange-f-4", 1.66f, "player-f-4", "Assets/Art/Textures/Characters/orange-f-4_basecolor.jpg"),
         };
 
         public static GameObject Character(string name, Vector3 at, float yaw, Look look, bool body)

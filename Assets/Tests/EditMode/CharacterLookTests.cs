@@ -20,6 +20,9 @@ namespace StreetEmpire.Tests
             StringAssert.Contains("_SE_NeonColor", src);
             StringAssert.Contains("_SE_LampColor", src);
             StringAssert.Contains("_SE_RimColor", src);
+            StringAssert.Contains("#pragma multi_compile _ _LIGHT_LAYERS", src);
+            StringAssert.Contains("IsMatchingLightLayer", src);
+            StringAssert.Contains("LightMode\" = \"DepthNormals\"", src);
             Assert.AreEqual(1, Count(src, "LightMode\" = \"UniversalForward\""), "one forward pass");
             StringAssert.DoesNotContain("multi_compile_instancing", src);
         }
@@ -40,7 +43,7 @@ namespace StreetEmpire.Tests
             string[] names =
             {
                 "blues-m-3_basecolor.jpg", "blues-f-2_basecolor.jpg", "golds-m-3_basecolor.jpg", "golds-f-2_basecolor.jpg",
-                "orange-m-2_basecolor.jpg", "orange-m-3_basecolor.jpg", "orange-f-1_basecolor.jpg", "orange-f-4_basecolor.jpg",
+                "orange-m-2_basecolor.jpg", "orange-m-3_basecolor.jpg", "orange-f-1_basecolor.jpg",
             };
             foreach (var name in names)
             {
