@@ -3,6 +3,7 @@
 // nearest storefront color into globals the character shader samples. One set for the whole scene: the probe
 // sits about where a body is at the 3.2 m pull-up, so the person on screen gets the lamp and the sign in front
 // of the camera. Someone a block away gets little, because the bounce fades with distance.
+using StreetEmpire.Game;
 using UnityEngine;
 
 namespace StreetEmpire.City
@@ -14,12 +15,15 @@ namespace StreetEmpire.City
         public const float LampRange = 14f;
         /// <summary>How far a storefront color reaches. The real spill is 8 to 9 m, so this still tints someone on the sidewalk.</summary>
         public const float NeonRange = 12f;
-        /// <summary>Cool edge. rgb is the color, a is the strength at full night.</summary>
-        // Strength 0: on the phone (build 06d3dbe) the rim drew a pale outline round every person and washed one of
-        // them gray, and the bounce on top of the real lamp burned the orange hoodie to white. People are lit by the
-        // real lights alone until these are tuned on a phone.
-        public static readonly Color Rim = new(0.42f, 0.60f, 0.98f, 0f);
-        public const float LampStrength = 0f, NeonStrength = 0f;
+        /// <summary>Cool sky edge at full night (from 21:00). rgb is the color, a is RimStrength.
+        /// 0.40 drew a pale chalk outline on dark jeans, hair, and caps.</summary>
+        public const float RimStrength = 0.08f;
+        public static readonly Color Rim = new(0.42f, 0.60f, 0.98f, RimStrength);
+        /// <summary>The cool rim eases in across this window. DayCycle.Night is already near 1 by 19:10, so the rim does not follow it.</summary>
+        public const float RimDuskStart = 19f, RimDuskEnd = 21f;
+        /// <summary>Brought back down with the morning so the rim does not stay on after sunrise.</summary>
+        public const float RimDawnStart = 5f, RimDawnEnd = 6.5f;
+        public const float LampStrength = 0.50f, NeonStrength = 0.70f;
         /// <summary>Meters in front of the camera. The follow camera sits 3.2 m back, so this is about the body.</summary>
         public const float ProbeAhead = 2.2f;
 
@@ -50,9 +54,25 @@ namespace StreetEmpire.City
         void OnDisable()
         {
             Shader.SetGlobalFloat(NightId, 0f);
+            Shader.SetGlobalColor(RimId, Color.clear);
             Shader.SetGlobalColor(LampColorId, Color.clear);
             Shader.SetGlobalColor(NeonColorId, Color.clear);
         }
+
+        /// <summary>0 through the day and at sunset, a squared smoothstep from 19:00 to 21:00 (so 20:24 stays
+        /// twilight), then 1 until dawn.</summary>
+        public static float RimRamp(float hour)
+        {
+            float h = Mathf.Repeat(hour, 24f);
+            if (h >= RimDuskEnd || h < RimDawnStart) return 1f;
+            if (h < RimDawnEnd) return 1f - DayCycle.Smooth(RimDawnStart, RimDawnEnd, h);
+            if (h < RimDuskStart) return 0f;
+            float dusk = DayCycle.Smooth(RimDuskStart, RimDuskEnd, h);
+            return dusk * dusk;
+        }
+
+        /// <summary>Alpha written to _SE_RimColor for this hour.</summary>
+        public static float RimLevel(float hour) => RimStrength * RimRamp(hour);
 
         /// <summary>The point the bounce is measured from: a step in front of the camera, at body height.</summary>
         public static Vector3 Probe(Camera cam)
@@ -115,7 +135,9 @@ namespace StreetEmpire.City
         static void Apply(Bounce b)
         {
             Shader.SetGlobalFloat(NightId, b.night);
-            Shader.SetGlobalColor(RimId, Rim);
+            var rim = Rim;
+            rim.a = RimLevel(GameClock.Hour);
+            Shader.SetGlobalColor(RimId, rim);
             Shader.SetGlobalVector(LampPosId, b.lampPos);
             Shader.SetGlobalColor(LampColorId, b.lamp);
             Shader.SetGlobalVector(NeonPosId, b.neonPos);
