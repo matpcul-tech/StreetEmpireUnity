@@ -116,7 +116,8 @@ Shader "StreetEmpire/Character"
             half3 ClothLight(half3 albedo, float3 n, float3 viewDir, Light light, half specPower, half specWeight)
             {
                 // wrap keeps the terminator soft. Cotton does not cut to black on a hard half.
-                const half wrap = 0.45;
+                // 0.15, down from 0.45: at 0.45 the side away from the light stayed a third lit and the folds went flat
+                const half wrap = 0.15;
                 half nd = saturate((dot(n, light.direction) + wrap) / (1.0 + wrap));
                 half3 lc = light.color * (light.distanceAttenuation * light.shadowAttenuation);
                 half3 diff = albedo * lc * nd;

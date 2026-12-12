@@ -138,17 +138,17 @@ namespace StreetEmpire.EditorTools
         {
             const string p = "Assets/Art/Materials/Player.mat";
             Directory.CreateDirectory("Assets/Art/Materials");
-            var shader = GameBuilder.CharacterShader();
+            // The player is back on URP Lit, as in build 622753b. On the cloth shader (PR 107) he read flat and bright on
+            // the phone: wrapped light on every side and no screen space occlusion. The crews stay on the cloth shader.
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
             if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, p); }
             m.shader = shader;
             m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Characters/Player/player_basecolor.jpg"));
             m.SetColor("_BaseColor", Color.white);
             var n = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Characters/Player/player_normal.jpg");
-            m.SetTexture("_BumpMap", n);
-            m.SetFloat("_BumpScale", n != null ? 1f : 0f);
-            m.SetFloat("_Smoothness", GameBuilder.ClothSmoothness);
-            m.SetFloat("_SpecWeight", GameBuilder.ClothSpec);
+            if (n != null) { m.SetTexture("_BumpMap", n); m.EnableKeyword("_NORMALMAP"); }
+            m.SetFloat("_Smoothness", 0.3f);
             m.enableInstancing = false;
             EditorUtility.SetDirty(m);
             return m;
