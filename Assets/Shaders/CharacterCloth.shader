@@ -130,7 +130,7 @@ Shader "StreetEmpire/Character"
                 float bias = _SE_CharMipBias;
                 half3 albedo = SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, input.uv, bias).rgb * _BaseColor.rgb;
                 half3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(_BumpMap, sampler_BumpMap, input.uv, bias), _BumpScale);
-                float3 n = TransformTangentToWorld(nTS, half3x3(input.tangentWS, input.bitangentWS, input.normalWS));
+                float3 n = normalize(TransformTangentToWorld(nTS, half3x3(input.tangentWS, input.bitangentWS, input.normalWS)));   // a short normal reads as an edge everywhere
                 float3 viewDir = GetWorldSpaceNormalizeViewDir(input.positionWS);
 
                 half specPower = lerp(6.0, 48.0, saturate(_Smoothness));
@@ -165,8 +165,16 @@ Shader "StreetEmpire/Character"
                 color += albedo * SampleSH(n);
 
                 half night = saturate(_SE_Night);
-                half fres = pow(saturate(1.0 - dot(n, viewDir)), 3.0);
-                color += _SE_RimColor.rgb * (fres * _SE_RimColor.a * night);
+                // Cool sky catch. Power 7 (was 3) stays on the silhouette instead of washing a sleeve or a leg.
+                // Upper hemisphere: the sky hits the cap and the shoulders, not the sides and soles of dark jeans.
+                // Dark cloth keeps less of it, so denim, a black cap, and dark hair do not grow a chalk halo.
+                // _SE_RimColor.a is the clock from CharacterNight (twilight at 20:24, a whisper from 21:00). It is
+                // not multiplied by _SE_Night: that value is already near 1 by 19:10, which was the sunset glare.
+                half fres = pow(saturate(1.0 - dot(n, viewDir)), 7.0);
+                half hemi = pow(saturate(n.y * 0.5 + 0.5), 2.0);
+                half albedoLuma = dot(albedo, half3(0.2126, 0.7152, 0.0722));
+                half albedoW = lerp(0.35, 1.0, saturate(albedoLuma * 2.0));
+                color += _SE_RimColor.rgb * (fres * _SE_RimColor.a * hemi * albedoW);
                 color += Bounce(input.positionWS, n, albedo, _SE_LampPos, _SE_LampColor) * night;
                 color += Bounce(input.positionWS, n, albedo, _SE_NeonPos, _SE_NeonColor) * night;
 

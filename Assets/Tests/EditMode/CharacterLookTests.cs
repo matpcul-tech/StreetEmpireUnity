@@ -2,6 +2,7 @@
 // inside its clamp, and the derived crew maps stay at 1024.
 using System.IO;
 using NUnit.Framework;
+using StreetEmpire.City;
 using StreetEmpire.UI;
 using UnityEngine;
 
@@ -25,6 +26,61 @@ namespace StreetEmpire.Tests
             StringAssert.Contains("LightMode\" = \"DepthNormals\"", src);
             Assert.AreEqual(1, Count(src, "LightMode\" = \"UniversalForward\""), "one forward pass");
             StringAssert.DoesNotContain("multi_compile_instancing", src);
+        }
+
+        [Test]
+        public void CoolRimIsANarrowSkyCatch()
+        {
+            string src = File.ReadAllText(Path.Combine(Application.dataPath, "Shaders/CharacterCloth.shader"));
+            StringAssert.Contains("pow(saturate(1.0 - dot(n, viewDir)), 7.0)", src);
+            StringAssert.Contains("pow(saturate(n.y * 0.5 + 0.5), 2.0)", src);
+            StringAssert.Contains("lerp(0.35, 1.0, saturate(albedoLuma * 2.0))", src);
+            StringAssert.DoesNotContain("pow(saturate(1.0 - dot(n, viewDir)), 3.0)", src);
+            StringAssert.DoesNotContain("_SE_RimColor.a * night", src);
+        }
+
+        [Test]
+        public void DuskRimStaysBelowNightAndDoesNotSpike()
+        {
+            Assert.AreEqual(0.08f, CharacterNight.RimStrength, 1e-4f);
+            Assert.AreEqual(0.42f, CharacterNight.Rim.r, 1e-4f);
+            Assert.AreEqual(0.60f, CharacterNight.Rim.g, 1e-4f);
+            Assert.AreEqual(0.98f, CharacterNight.Rim.b, 1e-4f);
+            Assert.AreEqual(0.50f, CharacterNight.LampStrength, 1e-4f, "warm lamp bounce still fills the body");
+            Assert.AreEqual(0.70f, CharacterNight.NeonStrength, 1e-4f, "storefront bounce still fills the body");
+
+            Assert.AreEqual(0f, CharacterNight.RimRamp(14f), 1e-4f, "no cool rim by day");
+            Assert.AreEqual(0f, CharacterNight.RimRamp(18.67f), 1e-4f, "sunset does not turn the cool rim on");
+            Assert.AreEqual(0f, CharacterNight.RimRamp(CharacterNight.RimDuskStart), 1e-4f);
+            Assert.AreEqual(1f, CharacterNight.RimRamp(CharacterNight.RimDuskEnd), 1e-4f);
+            Assert.AreEqual(1f, CharacterNight.RimRamp(22f), 1e-4f, "full night keeps the whisper, not a second strength");
+            Assert.AreEqual(1f, CharacterNight.RimRamp(4f), 1e-4f);
+            Assert.AreEqual(0f, CharacterNight.RimRamp(CharacterNight.RimDawnEnd), 1e-4f);
+
+            float duskRamp = CharacterNight.RimRamp(20.4f);
+            float smooth = DayCycle.Smooth(CharacterNight.RimDuskStart, CharacterNight.RimDuskEnd, 20.4f);
+            Assert.AreEqual(smooth * smooth, duskRamp, 1e-4f, "20:24 is the delayed dusk curve, not DayCycle.Night");
+            Assert.Greater(duskRamp, 0.45f);
+            Assert.Less(duskRamp, 0.70f, "20:24 stays twilight, not a full night rim");
+            Assert.Less(duskRamp, CharacterNight.RimRamp(22f));
+
+            float prev = 0f;
+            for (float h = 19f; h <= 21.001f; h += 0.2f)
+            {
+                float r = CharacterNight.RimRamp(h);
+                Assert.GreaterOrEqual(r, prev - 1e-4f, $"rim ramp fell at {h}");
+                Assert.Less(r - prev, 0.30f, $"rim ramp spikes at {h}");
+                prev = r;
+            }
+
+            float dusk = CharacterNight.RimLevel(20.4f);
+            float night = CharacterNight.RimLevel(22f);
+            Assert.AreEqual(CharacterNight.RimStrength * duskRamp, dusk, 1e-4f);
+            Assert.AreEqual(CharacterNight.RimStrength, night, 1e-4f);
+            Assert.Greater(dusk, 0.02f, "twilight still separates the silhouette a little");
+            Assert.Less(dusk, 0.06f, "20:24 does not glare");
+            Assert.Less(night, 0.12f, "full night is a whisper, under the old 0.40 outline");
+            Assert.Less(dusk, night);
         }
 
         [Test]
