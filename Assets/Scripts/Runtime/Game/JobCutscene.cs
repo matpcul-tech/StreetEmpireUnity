@@ -213,7 +213,7 @@ namespace StreetEmpire.Game
             age = 0f; posed = "";
             dur = asIntro ? IntroSeconds : ok ? OutroSeconds : FailSeconds;
             title = m.title ?? "";
-            sub = asIntro || ok ? "$" + m.reward : "Failed";
+            sub = asIntro || ok ? JobBoard.Pay(m.reward) : "Failed";
             if (titleText != null) titleText.text = title;
             if (subText != null) subText.text = sub;
             if (canvas != null) canvas.SetActive(true);

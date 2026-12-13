@@ -59,7 +59,7 @@ namespace StreetEmpire.Game
         // hookDrop() offsets in source space; x is mirrored into Unity space
         static readonly Vector2[] Spots = { new(18, -6), new(-16, 14), new(22, 10), new(8, -22), new(20, 16), new(-18, -10), new(28, -2), new(-8, 22) };
 
-        void Start() { Show(false); objective = $"Talk to {contact.name}"; }
+        void Start() { Show(false); objective = $"Talk to {contact.name}: {JobBoard.Offer(mission)}"; }
 
         void Update()
         {
@@ -73,7 +73,7 @@ namespace StreetEmpire.Game
             {
                 case State.Offered:
                     bool near = Flat(p, giver.position) < talkRange && (user == null || user.Car == null);
-                    objective = near ? $"Press Use to talk to {contact.name}" : $"Talk to {contact.name}";
+                    objective = near ? $"Press Use to talk to {contact.name}: {JobBoard.Offer(mission)}" : $"Talk to {contact.name}: {JobBoard.Offer(mission)}";
                     if (scriptTalk || (near && PlayerControls.Instance.UsePressed)) Begin();
                     scriptTalk = false;
                     break;
@@ -127,7 +127,7 @@ namespace StreetEmpire.Game
             s.cash += mission.reward; s.rep += mission.rep;
             Stage = State.Passed; Show(false);
             string said = contact.pass.Count > 0 ? $"\n{contact.name}: \"{contact.pass[mission.index % contact.pass.Count]}\"" : "";
-            s.Say($"Job done: {mission.title}. +${mission.reward}{said}", 5f);
+            s.Say($"Job done: {mission.title}.{JobBoard.Earned(mission)}{said}", 5f);
             objective = "";
             JobCutscene.Show(mission, false, true, giver, giver != null ? giver.position : Target, bag);
         }

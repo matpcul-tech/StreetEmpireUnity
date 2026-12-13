@@ -51,7 +51,7 @@ namespace StreetEmpire.Tests
             player.Teleport(g.position + g.forward * 2f, g.eulerAngles.y + 180f);
             board.scriptTalk = true; yield return null; yield return null;
             JobCutscene.Release();
-            Assert.IsTrue(board.Running, kind + " is running");
+            Assert.IsTrue(board.Running, kind + " is running (a side hustle on the board: " + (SideHustles.Instance != null && SideHustles.Instance.Busy) + ")");
             yield return null; yield return null;
         }
 
@@ -76,7 +76,7 @@ namespace StreetEmpire.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator OnFootJobsEndAtAPerson()
         {
-            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SceneManager.LoadScene("Eastside");
+            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside");
             yield return null; yield return null;
             var s = GameSession.Instance; var player = Object.FindFirstObjectByType<PlayerMotor>();
             var runner = Object.FindFirstObjectByType<MissionRunner>(); var board = JobBoard.Instance;
@@ -95,6 +95,14 @@ namespace StreetEmpire.Tests
                 int before = board.Progress;
                 yield return Meet(jp, player, runner, s, "collect " + (n + 1));
                 Assert.AreEqual(before + 1, board.Progress, "the stop counts");
+                if (n < m.need - 1)
+                {
+                    // the handoff line and the HUD line for the next stop say the same count: stops made so far
+                    string made = JobBoard.Collected(board.Progress, m.need);
+                    StringAssert.Contains(made, s.Message, "the handoff line counts the stop");
+                    StringAssert.Contains(made, runner.Objective, "the HUD line says the same count");
+                    StringAssert.DoesNotContain(JobBoard.Collected(board.Progress + 1, m.need), runner.Objective, "the HUD line does not run ahead of the handoff line");
+                }
                 Assert.AreNotSame(jp, board.Person, "on to the next one");
             }
             Assert.AreEqual(MissionRunner.State.ReturnBag, runner.Stage, "every stop made");
@@ -206,7 +214,7 @@ namespace StreetEmpire.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator DrivingJobsEndAtAPerson()
         {
-            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SceneManager.LoadScene("Eastside");
+            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside");
             yield return null; yield return null;
             var s = GameSession.Instance; var player = Object.FindFirstObjectByType<PlayerMotor>();
             var runner = Object.FindFirstObjectByType<MissionRunner>(); var board = JobBoard.Instance;
