@@ -80,6 +80,47 @@ namespace StreetEmpire.EditorTools
             }
         }
 
+        /// <summary>Linux dedicated server for local dev. GameCI calls this with -customBuildPath.
+        /// subtarget Server defines UNITY_SERVER in the player. The editor target is left alone:
+        /// switching it recompiles the editor and drops this batch method before the player exists.</summary>
+        public static void BuildLinuxServer()
+        {
+            ProjectBootstrap.Ensure();
+            var path = Arg("-customBuildPath") ?? "build/StandaloneLinux64/StreetEmpireServer";
+            EditorApplication.LockReloadAssemblies();
+            BuildResult result = BuildResult.Failed;
+            try
+            {
+                var options = new BuildPlayerOptions
+                {
+                    scenes = ProjectBootstrap.BuildScenes,
+                    target = BuildTarget.StandaloneLinux64,
+                    subtarget = (int)StandaloneBuildSubtarget.Server,
+                    locationPathName = path,
+                    extraScriptingDefines = new[] { "UNITY_SERVER" },
+                    options = BuildOptions.None,
+                };
+                Debug.Log($"[CIBuild] Linux dedicated server subtarget {StandaloneBuildSubtarget.Server} at {path}");
+                var report = BuildPipeline.BuildPlayer(options);
+                result = report.summary.result;
+                var r = report.summary;
+                Debug.Log($"[CIBuild] LinuxServer {r.result} size {r.totalSize} errors {r.totalErrors} at {path}");
+                Console.WriteLine("###########################");
+                Console.WriteLine("#      Build results      #");
+                Console.WriteLine("###########################");
+                Console.WriteLine($"Duration: {r.totalTime}");
+                Console.WriteLine($"Warnings: {r.totalWarnings}");
+                Console.WriteLine($"Errors: {(r.result == BuildResult.Succeeded ? 0 : Math.Max(1, r.totalErrors))}");
+                Console.WriteLine($"Size: {r.totalSize} bytes");
+                if (r.result == BuildResult.Succeeded) Console.WriteLine("Build succeeded!");
+            }
+            finally
+            {
+                EditorApplication.UnlockReloadAssemblies();
+            }
+            if (Application.isBatchMode) EditorApplication.Exit(result == BuildResult.Succeeded ? 0 : 1);
+        }
+
         static string Arg(string name)
         {
             var a = Environment.GetCommandLineArgs();

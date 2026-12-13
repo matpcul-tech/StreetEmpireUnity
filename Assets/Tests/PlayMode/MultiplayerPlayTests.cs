@@ -1,0 +1,98 @@
+// Offline boot stays on the title with no network. A second test runs an NGO host in this same player.
+using System.Collections;
+using NUnit.Framework;
+using StreetEmpire.Boot;
+using StreetEmpire.Multiplayer;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace StreetEmpire.Tests
+{
+    public class MultiplayerPlayTests
+    {
+        [UnitySetUp]
+        public IEnumerator Before()
+        {
+            ServerLaunch.ForceDedicated = false;
+            DedicatedServerHost.PortOverride = 0;
+            RoomServer.Stop();
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator After()
+        {
+            ServerLaunch.ForceDedicated = false;
+            DedicatedServerHost.PortOverride = 0;
+            RoomServer.Stop();
+            var hosts = Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < hosts.Length; i++)
+                if (hosts[i] != null) Object.Destroy(hosts[i].gameObject);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator OfflineBootShowsTheTitleWithoutNetworkOrUgs()
+        {
+            Assert.IsFalse(ServerLaunch.HasServerArg(System.Environment.GetCommandLineArgs()), "this player was started with -server");
+            Assert.IsTrue(TitleScreen.ShouldShow(), "test runner URL skipped the title: " + Application.absoluteURL);
+            var boot = new GameObject("boot");
+            boot.AddComponent<BootScreen>();
+            yield return null;
+            Assert.IsNotNull(boot.GetComponent<TitleScreen>(), "offline launch still opens the title");
+            Assert.IsNull(NetworkManager.Singleton, "offline launch does not start a session");
+            Assert.AreEqual(0, Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length);
+            Object.Destroy(boot);
+        }
+
+        [UnityTest]
+        public IEnumerator HostSyncsCashAndRoleAndADedicatedFlagSkipsTheTitle()
+        {
+            var config = new RoomConfig("play-room", "Play Room", 8, 17778, 30, 0.05f, false);
+            var bridge = RoomServer.Start(config, host: true);
+            yield return WaitUntilListening();
+            var nm = NetworkManager.Singleton;
+            Assert.IsTrue(nm.IsServer);
+            Assert.IsTrue(nm.IsHost);
+            ulong id = nm.ServerClientId;
+            Assert.AreEqual(JoinResult.Joined, bridge.ServerJoin(id, CityRole.Crew, "red"));
+            Assert.AreEqual(RejectReason.None, bridge.Submit(WorldRequest.AddCash(id, 20)));
+            yield return null;
+            Assert.AreEqual(170, bridge.CashOf(id));
+            Assert.Greater(bridge.Revision.Value, 0);
+            Assert.AreEqual((int)CityRole.Crew, bridge.RoleOf(id));
+
+            Assert.AreEqual(RoleSwitchResult.Switched, bridge.ServerSwitch(id, CityRole.BusDriver, null));
+            yield return null;
+            Assert.AreEqual((int)CityRole.BusDriver, bridge.RoleOf(id));
+            Assert.AreEqual((int)CrewId.None, bridge.CrewOf(id));
+            Assert.AreEqual(0, bridge.CashOf(id));
+
+            RoomServer.Stop();
+            yield return null;
+            Assert.IsFalse(NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening);
+
+            ServerLaunch.ForceDedicated = true;
+            DedicatedServerHost.PortOverride = 17777;
+            var boot = new GameObject("boot");
+            boot.AddComponent<BootScreen>();
+            yield return WaitUntilListening();
+            Assert.IsNull(boot.GetComponent<TitleScreen>(), "a dedicated server does not draw the title");
+            Assert.IsTrue(NetworkManager.Singleton.IsServer);
+            Assert.IsFalse(NetworkManager.Singleton.IsClient);
+            Object.Destroy(boot);
+        }
+
+        static IEnumerator WaitUntilListening()
+        {
+            float t = 0f;
+            while (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+            {
+                t += Time.unscaledDeltaTime;
+                if (t > 3f) Assert.Fail("network session did not start listening");
+                yield return null;
+            }
+        }
+    }
+}

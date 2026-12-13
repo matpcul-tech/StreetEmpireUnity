@@ -15,6 +15,14 @@ namespace StreetEmpire.Boot
 
         void Start()
         {
+            // Dedicated server builds (UNITY_SERVER) and -server skip the title and the city scene.
+            // A normal launch never sets either, so single-player boot stays the default.
+            if (ServerLaunch.IsDedicated)
+            {
+                BootDiagnostics.Write("dedicated server, no title");
+                ServerLaunch.Begin();
+                return;
+            }
             BootDiagnostics.Write("boot scene up");
             showReport = Application.platform == RuntimePlatform.Android && BootDiagnostics.PreviousCrashed;
             if (showReport)
@@ -47,6 +55,7 @@ namespace StreetEmpire.Boot
 
         void OnGUI()
         {
+            if (ServerLaunch.IsDedicated) return;
             int fs = Mathf.Max(14, Screen.height / 40);
             text ??= new GUIStyle(GUI.skin.label) { fontSize = fs, wordWrap = true, normal = { textColor = Color.white } };
             button ??= new GUIStyle(GUI.skin.button) { fontSize = fs + 4 };
@@ -68,6 +77,7 @@ namespace StreetEmpire.Boot
 
         void Update()
         {
+            if (ServerLaunch.IsDedicated) return;
             // touch scrolling for the report
             var touch = UnityEngine.InputSystem.Touchscreen.current;
             if (showReport && !loading && touch != null && touch.primaryTouch.press.isPressed) scroll.y += touch.primaryTouch.delta.ReadValue().y;
