@@ -4,7 +4,7 @@ using Unity.Netcode;
 
 namespace StreetEmpire.Multiplayer
 {
-    public struct SeatNet : IEquatable<SeatNet>
+    public struct SeatNet : IEquatable<SeatNet>, INetworkSerializeByMemcpy
     {
         public ulong ClientId;
         public int Role;
@@ -24,7 +24,7 @@ namespace StreetEmpire.Multiplayer
         public override int GetHashCode() => ClientId.GetHashCode();
     }
 
-    public struct TurfNet : IEquatable<TurfNet>
+    public struct TurfNet : IEquatable<TurfNet>, INetworkSerializeByMemcpy
     {
         public int BlockId;
         public int Crew;
