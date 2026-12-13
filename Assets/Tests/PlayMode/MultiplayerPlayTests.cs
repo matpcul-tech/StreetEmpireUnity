@@ -55,7 +55,7 @@ namespace StreetEmpire.Tests
             var nm = NetworkManager.Singleton;
             Assert.IsTrue(nm.IsServer);
             Assert.IsTrue(nm.IsHost);
-            ulong id = nm.ServerClientId;
+            ulong id = NetworkManager.ServerClientId;
             Assert.AreEqual(JoinResult.Joined, bridge.ServerJoin(id, CityRole.Crew, "red"));
             Assert.AreEqual(RejectReason.None, bridge.Submit(WorldRequest.AddCash(id, 20)));
             yield return null;
