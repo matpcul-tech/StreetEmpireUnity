@@ -1,5 +1,6 @@
 // Clients ask. The server checks ServerWorldState and copies the result into NetworkList / NetworkVariable.
 using System;
+using StreetEmpire.Game;
 using Unity.Netcode;
 
 namespace StreetEmpire.Multiplayer
@@ -58,6 +59,7 @@ namespace StreetEmpire.Multiplayer
         {
             if (Session == null) return JoinResult.Full;
             var result = Session.Join(clientId, role, preferred);
+            if (result == JoinResult.Joined) CityPopulation.NoteSeated(Session.Roster.Count);
             if (IsSpawned && IsServer) Publish();
             return result;
         }
@@ -74,6 +76,7 @@ namespace StreetEmpire.Multiplayer
         {
             if (Session == null) return false;
             bool left = Session.Leave(clientId);
+            if (left) CityPopulation.NoteSeated(Session.Roster.Count);
             if (left && IsSpawned && IsServer) Publish();
             return left;
         }

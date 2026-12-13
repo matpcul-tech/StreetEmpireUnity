@@ -2,7 +2,8 @@
     "name": "StreetEmpire.Multiplayer",
     "rootNamespace": "StreetEmpire.Multiplayer",
     "references": [
-        "Unity.Netcode.Runtime"
+        "Unity.Netcode.Runtime",
+        "StreetEmpire.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

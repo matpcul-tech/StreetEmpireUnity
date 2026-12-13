@@ -1,5 +1,5 @@
-// Per-role rank, XP, and cash. JsonUtility shape, ready for Cloud Save once a project is linked.
-// Nothing here signs in or writes to the network.
+// Per-role rank, XP, and cash. JsonUtility shape stored in Cloud Save when the player chooses Online.
+// Nothing here signs in or writes to the network. Offline play does not call Cloud Save.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

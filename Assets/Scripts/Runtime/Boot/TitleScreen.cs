@@ -4,6 +4,7 @@
 //                   plays the One Block opening (a tap skips it) and starts Bag Back on Unc's line. With no clip it
 //                   falls back to the old scuffle opening.
 //   Watch Opening   plays the clip and comes back here; nothing in the game changes
+//   Online          signs in, joins a room, and picks a shift. The other three buttons never start that path.
 // Drawn with IMGUI like BootScreen, so the Boot scene needs no canvas or event system. Buttons are big and sit inside the
 // phone's safe area. Backdrop: a frame of one-block.mp4 (Resources/title-backdrop.bytes, a JPEG), dimmed.
 // Web builds can open it with ?title=save (pretend a save exists, to see Continue) or ?title=confirm (the Start over dialog),
@@ -17,7 +18,7 @@ namespace StreetEmpire.Boot
 {
     public class TitleScreen : MonoBehaviour
     {
-        public enum Mode { Menu, Confirm, Watching, Loading }
+        public enum Mode { Menu, Confirm, Watching, Loading, Online }
 
         public const string GameScene = "Eastside";
         public const string ConfirmText = "Start over? Your current progress will be lost.";
@@ -40,6 +41,10 @@ namespace StreetEmpire.Boot
         public Mode Current { get; private set; } = Mode.Menu;
         public bool HasSave { get; private set; }
         public bool ConfirmShowing => Current == Mode.Confirm;
+        /// <summary>Status or error line. Empty on a normal offline menu.</summary>
+        public string Banner = "";
+        public string[] RoleLabels;
+        public Action<int> RolePicked;
 
         Texture2D backdrop, solidDark, solidLit, solidPanel, solidMid;
         GUIStyle titleStyle, buttonStyle, primaryStyle, yesStyle, bodyStyle, smallStyle;
@@ -80,8 +85,59 @@ namespace StreetEmpire.Boot
         {
             if (Current != Mode.Menu || !HasSave) return false;
             Debug.Log(Tag + "Continue");
+            OnlineArrival.Clear();
             ContinueRequested = true;
             Go();
+            return true;
+        }
+
+        /// <summary>The only path that signs in or joins a room. Failure returns to this menu with Banner set.</summary>
+        public bool PressOnline()
+        {
+            if (Current != Mode.Menu) return false;
+            Debug.Log(Tag + "Online");
+            OnlineArrival.Clear();
+            Current = Mode.Online;
+            Banner = "Connecting...";
+            RoleLabels = null;
+            RolePicked = null;
+            return OnlineLaunch.Begin(this);
+        }
+
+        public void ShowRoles(string[] labels, Action<int> picked)
+        {
+            if (Current != Mode.Online) return;
+            RoleLabels = labels;
+            RolePicked = picked;
+        }
+
+        public void ShowOnlineFailure(string message)
+        {
+            OnlineArrival.Clear();
+            RoleLabels = null;
+            RolePicked = null;
+            Current = Mode.Menu;
+            Banner = string.IsNullOrWhiteSpace(message) ? "Online play is unavailable." : message;
+        }
+
+        public void EnterCity()
+        {
+            if (Current != Mode.Online) return;
+            RoleLabels = null;
+            RolePicked = null;
+            Go();
+        }
+
+        public bool CancelOnline()
+        {
+            if (Current != Mode.Online) return false;
+            Debug.Log(Tag + "Online cancelled");
+            OnlineLaunch.Cancel();
+            OnlineArrival.Clear();
+            RoleLabels = null;
+            RolePicked = null;
+            Banner = "";
+            Current = Mode.Menu;
             return true;
         }
 
@@ -90,6 +146,7 @@ namespace StreetEmpire.Boot
         {
             if (Current != Mode.Menu) return false;
             Debug.Log(Tag + "New Game, save exists: " + HasSave);
+            OnlineArrival.Clear();
             if (HasSave) { Current = Mode.Confirm; return true; }
             NewGame();
             return true;
@@ -141,6 +198,7 @@ namespace StreetEmpire.Boot
 
         void Go()
         {
+            Banner = "";
             Current = Mode.Loading;
             BootDiagnostics.Write("title: loading " + GameScene);
             Loader(GameScene);
@@ -223,8 +281,33 @@ namespace StreetEmpire.Boot
                 return;
             }
 
-            float bw = Mathf.Min(sa.width * 0.6f, Screen.height * 1.1f), bh = Mathf.Max(64f, h * 0.15f), gap = h * 0.03f;
-            float top = sa.y + h * 0.36f, x = sa.x + (sa.width - bw) / 2f;
+            int rows = Current == Mode.Online ? 1 + (RoleLabels != null ? RoleLabels.Length : 0) : (HasSave ? 4 : 3);
+            float gap = h * 0.02f;
+            float room = (h * 0.56f - gap * Mathf.Max(0, rows - 1)) / Mathf.Max(1, rows);
+            float bh = Mathf.Min(room, Mathf.Max(48f, h * 0.14f));
+            if (bh < 48f) bh = 48f;
+            float bw = Mathf.Min(sa.width * 0.72f, Screen.height * 1.1f);
+            float top = sa.y + h * 0.32f, x = sa.x + (sa.width - bw) / 2f;
+            if (!string.IsNullOrEmpty(Banner) && Current != Mode.Confirm)
+            {
+                GUI.Label(new Rect(sa.x + 16f, sa.y + h * 0.26f, sa.width - 32f, h * 0.08f), Banner, bodyStyle);
+                top = sa.y + h * 0.36f;
+            }
+            if (Current == Mode.Online)
+            {
+                if (RoleLabels != null)
+                {
+                    for (int i = 0; i < RoleLabels.Length; i++)
+                    {
+                        int picked = i;
+                        if (GUI.Button(new Rect(x, top, bw, bh), RoleLabels[i], i == 0 ? primaryStyle : buttonStyle))
+                            RolePicked?.Invoke(picked);
+                        top += bh + gap;
+                    }
+                }
+                if (GUI.Button(new Rect(x, top, bw, bh), "BACK", buttonStyle)) CancelOnline();
+                return;
+            }
             if (Current == Mode.Menu)
             {
                 if (HasSave)
@@ -235,6 +318,8 @@ namespace StreetEmpire.Boot
                 if (GUI.Button(new Rect(x, top, bw, bh), "NEW GAME", HasSave ? buttonStyle : primaryStyle)) PressNewGame();
                 top += bh + gap;
                 if (GUI.Button(new Rect(x, top, bw, bh), "WATCH OPENING", buttonStyle)) PressWatchOpening();
+                top += bh + gap;
+                if (GUI.Button(new Rect(x, top, bw, bh), "ONLINE", buttonStyle)) PressOnline();
             }
 
             if (Current == Mode.Confirm)

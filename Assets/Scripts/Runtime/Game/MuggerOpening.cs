@@ -10,6 +10,7 @@
 // (Continue on the title screen); New Game on the title screen wipes the save and so gets the video.
 using System.Collections.Generic;
 using System.Linq;
+using StreetEmpire.Boot;
 using StreetEmpire.City;
 using StreetEmpire.Player;
 using UnityEngine;
@@ -39,8 +40,9 @@ namespace StreetEmpire.Game
             if (FindFirstObjectByType<OpeningVideo>() == null) gameObject.AddComponent<OpeningVideo>();
             wait = delay;
             // Continue on the title screen goes straight into the saved game: no scuffle, no onboarding box, no clip
-            bool cont = StreetEmpire.Boot.TitleScreen.ConsumeContinue();
-            if (!AutoStart || cont) { Stage = Beat.Done; Step = -1; }
+            bool cont = TitleScreen.ConsumeContinue();
+            // Online drops straight into the city on the role beam. No scuffle and no opening clip.
+            if (!AutoStart || cont || OnlineArrival.Active) { Stage = Beat.Done; Step = -1; }
         }
 
         /// <summary>The player took his first block: onboarding is done.</summary>
