@@ -133,8 +133,23 @@ namespace StreetEmpire.Game
             runner.Present(MissionRunner.State.Offered, runner.giver != null ? runner.giver.position : Vector3.zero, $"Talk to {m.by}: {Offer(m)}", m.by, false);
         }
 
+        /// <summary>A pay figure the way every screen writes it: "$200", "$2000". Nothing for a job that pays nothing, so a prompt
+        /// or a card never shows an empty "$0" or "$000". Invariant digits, so a phone's language cannot change them.</summary>
+        public static string Pay(int amount) => amount > 0 ? "$" + amount.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+
+        /// <summary>" +$200" for the job-done line, or nothing when the job pays nothing.</summary>
+        public static string Earned(MissionData m) { var pay = m == null ? "" : Pay(m.reward); return pay.Length > 0 ? " +" + pay : ""; }
+
+        /// <summary>The collect counter, the one wording the HUD line and the handoff line both use: how many stops are made so far.</summary>
+        public static string Collected(int made, int need) => $"Collected {made} of {need}";
+
         /// <summary>Fun audit 4: what the job is and what it pays, on the prompt, before the Use press is spent.</summary>
-        public static string Offer(MissionData m) => m == null ? "" : $"{m.title}, ${m.reward}";
+        public static string Offer(MissionData m)
+        {
+            if (m == null) return "";
+            var pay = Pay(m.reward);
+            return pay.Length > 0 ? $"{m.title}, {pay}" : m.title;
+        }
 
         /// <summary>Start the job on offer. A retry from the seat (againT) passes true so the intro does not play again.</summary>
         public void Begin(bool replay = false)
@@ -265,16 +280,16 @@ namespace StreetEmpire.Game
                                 person.Release(); person = null;
                             }
                             if (count >= need) { step = 1; s.Say($"{said}Got it. Back to {m.by}.", 3.5f); }
-                            else { target = Meet(m, 35, 90, null) ? person.home : StreetPoint(35, 90); s.Say($"{said}{count} of {need}.", 3f); }
+                            else { target = Meet(m, 35, 90, null) ? person.home : StreetPoint(35, 90); s.Say($"{said}{Collected(count, need)}.", 3f); }
                         }
                         if (step == 0)
                         {
                             if (person != null)
                             {
                                 string who = person.role.ToLowerInvariant();
-                                Go(person.transform.position, person.label, (need > 1 ? $"Collect from the {who} on the marker. {count} of {need}." : $"Meet the {who} on the marker.") + clock);
+                                Go(person.transform.position, person.label, (need > 1 ? $"Collect from the {who} on the marker. {Collected(count, need)}." : $"Meet the {who} on the marker.") + clock);
                             }
-                            else Go(target, "DROP", (need > 1 ? $"Pick up the drop. {count} of {need}." : "Pick up the drop at the yellow marker.") + clock);
+                            else Go(target, "DROP", (need > 1 ? $"Pick up the drop. {Collected(count, need)}." : "Pick up the drop at the yellow marker.") + clock);
                             break;
                         }
                     }
@@ -445,7 +460,7 @@ namespace StreetEmpire.Game
             if (TurfWar.Persist) { PlayerPrefs.SetInt(SaveKey, Next); PlayerPrefs.Save(); }
             var n = Current;
             string hand = n != null && !string.IsNullOrEmpty(n.handoff) ? "\n" + n.handoff : n == null ? "\nEvery job is done." : "";
-            s.Say($"{lastLine}Job done: {m.title}. +${m.reward}{said}{hand}", 7f);
+            s.Say($"{lastLine}Job done: {m.title}.{Earned(m)}{said}{hand}", 7f);
             lastLine = "";
             Offer();
         }
