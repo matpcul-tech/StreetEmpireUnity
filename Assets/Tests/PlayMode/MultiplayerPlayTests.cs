@@ -86,13 +86,13 @@ namespace StreetEmpire.Tests
 
         static IEnumerator WaitUntilListening()
         {
-            float t = 0f;
-            while (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+            // Count frames. In batch mode the editor clock can stay at 0, and a time limit would wait forever.
+            for (int i = 0; i < 180; i++)
             {
-                t += Time.unscaledDeltaTime;
-                if (t > 3f) Assert.Fail("network session did not start listening");
+                if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening) yield break;
                 yield return null;
             }
+            Assert.Fail("network session did not start listening");
         }
     }
 }

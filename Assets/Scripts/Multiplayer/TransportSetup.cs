@@ -15,7 +15,9 @@ namespace StreetEmpire.Multiplayer
         {
             bool webGl = Application.platform == RuntimePlatform.WebGLPlayer;
             transport.UseWebSockets = ShouldUseWebSockets(webGl, config.WebSockets);
-            transport.SetConnectionData("0.0.0.0", config.Port, "0.0.0.0");
+            // Listen on every interface. The host's own client connects to localhost.
+            // A connect address of 0.0.0.0 makes StartHost wait on a socket that never completes.
+            transport.SetConnectionData("127.0.0.1", config.Port, "0.0.0.0");
         }
     }
 }

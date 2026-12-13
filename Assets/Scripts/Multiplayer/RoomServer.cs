@@ -28,7 +28,8 @@ namespace StreetEmpire.Multiplayer
             };
             nm.ConnectionApprovalCallback = (_, response) =>
             {
-                response.Approved = nm.ConnectedClientsIds.Count < config.MaxPlayers;
+                // Roster count, not the transport client list: that list is still being built while StartHost runs.
+                response.Approved = session.Roster.Count < config.MaxPlayers;
                 response.CreatePlayerObject = false;
                 response.Pending = false;
             };

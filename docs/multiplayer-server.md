@@ -17,7 +17,7 @@ chmod +x StreetEmpireServer.x86_64
 
 `-batchmode -nographics` keeps it headless. `-server` skips the title screen. A build made with the server subtarget also skips the title because `UNITY_SERVER` is set, even if `-server` is left off. Pass `-server` anyway so the same command works on a normal player build during dev.
 
-The process stays on the Boot scene, draws no title, and listens. It does not load the Eastside city. Joining from a phone or a browser is a later slice.
+The process stays on the Boot scene, draws no title, and listens on every interface. A host's own client connects to 127.0.0.1 on that same port. It does not load the Eastside city. Joining from a phone or a browser is a later slice.
 
 ### Flags and environment
 
