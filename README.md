@@ -15,8 +15,8 @@ Status: scaffold only. No gameplay yet. See [docs/PLAN.md](docs/PLAN.md) for the
 | Input | Input System 1.20.1 |
 | Camera | Cinemachine 3.1.7 |
 | Models | glTFast 6.21.0 (GLB) |
-| Multiplayer | Netcode for GameObjects 2.13.3, Unity Transport 2.7.5 |
-| CI | GameCI (unity-test-runner v4, unity-builder v6), Android and WebGL |
+| Multiplayer | Netcode for GameObjects 2.13.3, Unity Transport 2.7.5, Services Core 1.19.1, Authentication 3.9.1, Lobby 1.3.0, Cloud Save 3.4.2 |
+| CI | GameCI (unity-test-runner v4, unity-builder v6), Android, WebGL, and a Linux dedicated server |
 
 ## Layout
 
@@ -26,13 +26,14 @@ Assets/
   Scripts/
     Sim/                pure C# simulation, no UnityEngine (StreetEmpire.Sim.asmdef)
     Runtime/            Unity side: data loading, ScriptableObject definitions, Boot (StreetEmpire.Runtime.asmdef)
+    Multiplayer/        on-demand rooms and the server-authoritative world (StreetEmpire.Multiplayer.asmdef)
     Editor/             project bootstrap, data asset builder, CI build entry (StreetEmpire.Editor.asmdef)
   Tests/EditMode/       parity tests against the JS game
   Art/Models|Textures|Audio, Scenes/, Settings/
 Packages/manifest.json
 ProjectSettings/ProjectVersion.txt
 tools/                  the JS to JSON export scripts
-docs/                   plan, CI license setup, porting notes
+docs/                   plan, CI license setup, multiplayer server, porting notes
 ```
 
 The simulation mirrors `src/state.js`: `Simulation.CreateState` is `createState`, `Simulation.Step` is `step`, and `LocalSession` is the seam from `net.js`. Keeping the sim free of UnityEngine lets the same code run in the client, on a headless NGO server, and in tests.
@@ -65,7 +66,7 @@ This project was scaffolded by hand, without running the Editor, so there are no
 
 ## CI
 
-`.github/workflows/unity-ci.yml` runs EditMode tests, then builds Android (APK) and WebGL. It needs two repo secrets, UNITY_EMAIL and UNITY_PASSWORD, before it can pass; see [docs/CI-LICENSE.md](docs/CI-LICENSE.md). Until then it fails at license activation, which is expected.
+`.github/workflows/unity-ci.yml` runs EditMode and PlayMode tests, then builds Android (APK), WebGL, and a Linux dedicated server. It needs two repo secrets, UNITY_EMAIL and UNITY_PASSWORD, before it can pass; see [docs/CI-LICENSE.md](docs/CI-LICENSE.md). Until then it fails at license activation, which is expected. How to run the server locally is in [docs/multiplayer-server.md](docs/multiplayer-server.md).
 
 ## Git LFS
 

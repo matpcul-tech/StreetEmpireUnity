@@ -1,4 +1,4 @@
-# GameCI (unity-test-runner v4, unity-builder v6): EditMode tests, then Android (APK) and WebGL builds.
+# GameCI (unity-test-runner v4, unity-builder v6): EditMode and PlayMode tests, then Android (APK), WebGL, and a Linux dedicated server.
 # Needs two repo secrets (Settings > Secrets and variables > Actions):
 #   UNITY_EMAIL and UNITY_PASSWORD. GameCI (game-ci/cli based actions) activates a Personal seat with just these.
 #   No .ulf needed. See docs/CI-LICENSE.md.
@@ -186,3 +186,48 @@ jobs:
           name: StreetEmpire-${{ matrix.targetPlatform }}${{ inputs.variant && format('-{0}', inputs.variant) || '' }}
           path: build/${{ matrix.targetPlatform }}
           retention-days: 14
+
+  linux-server:
+    name: Build Linux Server
+    # Same as the player builds: starts with the tests, not after them. A quick check (tests input) skips it.
+    if: ${{ !inputs.tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: List LFS objects
+        run: git lfs ls-files -l | cut -d ' ' -f1 | sort > .lfs-assets-id
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: lfs-
+      - name: Git LFS pull (cache misses only)
+        run: git lfs pull && rm .lfs-assets-id
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-linuxserver-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-linuxserver-
+      - name: Add swap (large building imports)
+        run: |
+          sudo swapoff -a || true
+          D=/mnt; [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 30 ] || D=/
+          sudo fallocate -l 16G $D/se-swapfile && sudo chmod 600 $D/se-swapfile && sudo mkswap $D/se-swapfile && sudo swapon $D/se-swapfile || echo "no swap added"
+          free -h; df -h /
+      - uses: game-ci/unity-builder@v6
+        with:
+          targetPlatform: StandaloneLinux64
+          buildMethod: StreetEmpire.EditorTools.CIBuild.BuildLinuxServer
+          cliVersion: v0.1.76
+          buildName: StreetEmpireServer
+          customParameters: -nographics -standaloneBuildSubtarget Server
+      - name: Show Linux server output
+        if: always()
+        run: find build -maxdepth 3 | head -80
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreetEmpire-LinuxServer
+          path: build/StandaloneLinux64
+          retention-days: 14
+          if-no-files-found: error

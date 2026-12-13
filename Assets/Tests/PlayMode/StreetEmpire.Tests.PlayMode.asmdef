@@ -4,6 +4,8 @@
     "references": [
         "StreetEmpire.Sim",
         "StreetEmpire.Runtime",
+        "StreetEmpire.Multiplayer",
+        "Unity.Netcode.Runtime",
         "Unity.InputSystem",
         "Unity.Cinemachine",
         "Unity.RenderPipelines.Universal.Runtime",
