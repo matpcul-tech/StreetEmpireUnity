@@ -61,6 +61,7 @@ namespace StreetEmpire.Game
         {
             if (!AutoStart) return;
             var s = GameSession.Instance; if (s == null || s.player == null) return;
+            if (!PlayingShift.IsCrew()) { if (Now != Phase.None) End("shift"); return; }
             age += Time.deltaTime;
             Vector3 p = s.player.transform.position;
             if (Now != Phase.None) { Step(s, p); return; }

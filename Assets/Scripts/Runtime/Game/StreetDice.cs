@@ -100,7 +100,7 @@ namespace StreetEmpire.Game
         void Update()
         {
             var s = GameSession.Instance; var turf = TurfWar.Instance;
-            if (!AutoStart || s == null || s.player == null || turf == null || turf.State == null) { Table = -1; Prompt = ""; Show(false); return; }
+            if (!AutoStart || s == null || s.player == null || turf == null || turf.State == null || !PlayingShift.IsCrew()) { Table = -1; Prompt = ""; Show(false); return; }
             float dt = Time.deltaTime;
             Dice.Step(turf.State, turf.world, dt);
             var p = s.player.transform.position;

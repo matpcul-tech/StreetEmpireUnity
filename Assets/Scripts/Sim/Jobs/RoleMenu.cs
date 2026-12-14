@@ -10,6 +10,7 @@ namespace StreetEmpire.Sim.Jobs
         public string RankLine;
         public string[] Choices;
         public int Accent;
+        public string Portrait;
     }
 
     public static class RoleMenu
@@ -31,6 +32,7 @@ namespace StreetEmpire.Sim.Jobs
                     RankLine = "Rank " + Rank(ranks, wear),
                     Choices = ChoicesOf(role, swat),
                     Accent = AccentOf(role, swat),
+                    Portrait = PortraitOf(role, swat),
                 };
             }
             return cards;
@@ -90,6 +92,20 @@ namespace StreetEmpire.Sim.Jobs
             var labels = new string[bodies.Length];
             for (int i = 0; i < bodies.Length; i++) labels[i] = RoleLineup.BodyLabel(bodies[i]);
             return labels;
+        }
+
+        public static string PortraitOf(int role, bool asSwat)
+        {
+            if (role == ShiftIds.Investigator && asSwat) return "swat-m-1";
+            switch (role)
+            {
+                case ShiftIds.Investigator: return "det-m-1";
+                case ShiftIds.BusDriver: return "bus-m-1";
+                case ShiftIds.CabDriver: return "cab-m-1";
+                case ShiftIds.Ems: return "ems-m-1";
+                case ShiftIds.Mechanic: return "mech-m-1";
+                default: return "";
+            }
         }
 
         public static string[] SlugsOf(int role, bool asSwat)

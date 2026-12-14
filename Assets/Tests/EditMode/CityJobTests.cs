@@ -191,9 +191,12 @@ namespace StreetEmpire.Tests
             }
             Assert.AreEqual("Rank 2", cards[0].RankLine);
             Assert.AreEqual("Investigator", cards[1].Name);
+            Assert.AreEqual("det-m-1", cards[1].Portrait);
+            Assert.AreEqual("", cards[0].Portrait);
             CollectionAssert.Contains(RoleMenu.SlugsOf(ShiftIds.Investigator, false), "det-m-1");
             var hot = RoleMenu.Build(true, ranks);
             Assert.AreEqual("SWAT", hot[1].Name);
+            Assert.AreEqual("swat-m-1", hot[1].Portrait);
             CollectionAssert.AreEqual(RoleLineup.Bodies(ShiftIds.Swat), RoleMenu.SlugsOf(ShiftIds.Investigator, true));
             Assert.AreEqual("Rank 4", hot[1].RankLine);
 

@@ -91,6 +91,13 @@ namespace StreetEmpire.Game
         void Update()
         {
             var s = GameSession.Instance; if (s == null || s.player == null || runner == null) return;
+            // Crew jobs (Talk to Unc, Corner Collection) stay on the crew shift. Other roles keep their own work.
+            if (!PlayingShift.IsCrew())
+            {
+                Running = false;
+                if (runner.Stage != MissionRunner.State.Passed) runner.ForcePassed();
+                return;
+            }
             if (!owns) { if (runner.Stage != MissionRunner.State.Passed) return; owns = true; Offer(); return; }
             var m = Current; if (m == null) return;
             var p = s.player.transform.position; var user = s.player.GetComponent<VehicleUser>();

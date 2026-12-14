@@ -38,6 +38,7 @@ namespace StreetEmpire.Game
         Worker suspect;
         Worker patient;
         Worker wreckMark;
+        StreetEmpire.UI.GameHud hud;
 
         bool Live => SpawnBodies || OnlineArrival.Active;
 
@@ -54,6 +55,7 @@ namespace StreetEmpire.Game
             if (!Live || session == null || session.player == null)
             {
                 ShiftBoard.HasJob = false;
+                PublishHud();
                 return;
             }
             float dt = Time.deltaTime;
@@ -66,6 +68,7 @@ namespace StreetEmpire.Game
             TickPlayer(dt);
             if (ShiftSync.RemoteCity) FollowPings();
             else TickWorkers(dt);
+            PublishHud();
             postT -= dt;
             if (postT <= 0f && !ShiftSync.RemoteCity)
             {
@@ -74,22 +77,20 @@ namespace StreetEmpire.Game
             }
         }
 
-        void OnGUI()
+        void PublishHud()
         {
-            if (!Live) return;
-            string text = ShiftSync.DailyText != null ? ShiftSync.DailyText() : "";
-            if (string.IsNullOrEmpty(text) && string.IsNullOrEmpty(ShiftBoard.Prompt)) return;
-            var style = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = new Color(1f, 0.95f, 0.8f) } };
-            GUI.Label(new Rect(16f, Screen.height * 0.34f, 280f, 150f), text, style);
-            if (!string.IsNullOrEmpty(ShiftBoard.Prompt))
-                GUI.Label(new Rect(16f, Screen.height * 0.34f + 130f, 420f, 28f), ShiftBoard.Prompt, style);
+            if (hud == null) hud = Object.FindFirstObjectByType<StreetEmpire.UI.GameHud>();
+            if (hud == null) return;
+            string goals = Live && ShiftSync.DailyText != null ? ShiftSync.DailyText() : "";
+            string prompt = Live ? ShiftBoard.Prompt : "";
+            hud.ShowShift(goals, prompt);
         }
 
         void TickPlayer(float dt)
         {
             ShiftBoard.HasJob = false;
             ShiftBoard.Prompt = "";
-            int role = RoleOf(OnlineArrival.Active ? OnlineArrival.Role : "Crew");
+            int role = PlayingShift.Role();
             var pos = session.player.transform.position;
             bool hold = Holding();
             if (role == ShiftIds.Investigator || role == ShiftIds.Swat) TickCase(dt, pos, hold, role == ShiftIds.Swat);
@@ -710,17 +711,7 @@ namespace StreetEmpire.Game
 
         Vector3 Point(int salt, float x, float z) => session.spawn + new Vector3(x + salt * 3f, 0f, z);
 
-        static int RoleOf(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return ShiftIds.Crew;
-            if (name == "Investigator") return ShiftIds.Investigator;
-            if (name == "Swat") return ShiftIds.Swat;
-            if (name == "BusDriver") return ShiftIds.BusDriver;
-            if (name == "CabDriver") return ShiftIds.CabDriver;
-            if (name == "Ems") return ShiftIds.Ems;
-            if (name == "Mechanic") return ShiftIds.Mechanic;
-            return ShiftIds.Crew;
-        }
+        static int RoleOf(string name) => PlayingShift.FromName(name);
 
         static bool Holding()
         {

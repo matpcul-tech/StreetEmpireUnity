@@ -70,6 +70,7 @@ namespace StreetEmpire.Game
         void Update()
         {
             var s = GameSession.Instance; if (s == null || s.player == null) return;
+            if (!PlayingShift.IsCrew()) { if (Busy) End(); ShowStarts(false); return; }
             var p = s.player.transform.position; var user = s.player.GetComponent<VehicleUser>(); var car = user != null ? user.Car : null;
             float dt = Time.deltaTime;
             Stashes(s, p);

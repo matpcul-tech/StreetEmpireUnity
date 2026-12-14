@@ -730,13 +730,18 @@ namespace StreetEmpire.EditorTools
             hud.hpFill = fill.gameObject.AddComponent<Image>(); hud.hpFill.color = new Color32(0xee, 0x33, 0x33, 255); hud.hpFill.raycastTarget = false;
             hud.sub = T("Rep and Turf", right, new Vector2(-30, -194), new Vector2(400, 30), 21, TextAnchor.UpperRight); hud.sub.color = new Color32(0xcc, 0xcc, 0xcc, 255);
 
-            // under the radar: the job objective and the onboarding box (rgba(10,8,6,.62), 3 px #ffcc33 left edge)
-            hud.objective = T("Objective", new Vector2(0, 1), new Vector2(26, -336), new Vector2(760, 44), 27, TextAnchor.UpperLeft);
-            // v75: "Talk to Unc" clipped; it never cuts off now, with a 2 px outline over a bright street
-            hud.objective.horizontalOverflow = HorizontalWrapMode.Overflow; hud.objective.verticalOverflow = VerticalWrapMode.Overflow;
+            // under the radar: the job line, then the shift list under it, then the onboarding box.
+            // The job line wraps inside its own box so it cannot cover the list on a tall phone.
+            hud.objective = T("Objective", new Vector2(0, 1), new Vector2(GameHud.ObjectiveX, GameHud.ObjectiveY), new Vector2(GameHud.ObjectiveW, GameHud.ObjectiveH), 26, TextAnchor.UpperLeft);
+            hud.objective.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hud.objective.verticalOverflow = VerticalWrapMode.Truncate;
             Object.DestroyImmediate(hud.objective.GetComponent<Shadow>());
             var ol = hud.objective.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(0, 0, 0, 0.85f); ol.effectDistance = new Vector2(2f, -2f);
-            var box = PlayerBuilder.Rect("Onboarding", canvas.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -384), new Vector2(560, 50)); box.pivot = new Vector2(0, 1);
+            hud.daily = T("Daily Shift", new Vector2(0, 1), new Vector2(GameHud.ObjectiveX, GameHud.DailyY), new Vector2(GameHud.ObjectiveW, GameHud.DailyH), 22, TextAnchor.UpperLeft);
+            hud.daily.color = new Color(1f, 0.95f, 0.82f);
+            hud.daily.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hud.daily.verticalOverflow = VerticalWrapMode.Overflow;
+            var box = PlayerBuilder.Rect("Onboarding", canvas.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(GameHud.ObjectiveX - 2f, GameHud.OnboardingY), new Vector2(560, 50)); box.pivot = new Vector2(0, 1);
             var bg = box.gameObject.AddComponent<Image>(); bg.color = new Color(10 / 255f, 8 / 255f, 6 / 255f, 0.62f); bg.raycastTarget = false;
             var edge = PlayerBuilder.Rect("Edge", box, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(5, 0)); edge.pivot = Vector2.zero;
             var ei = edge.gameObject.AddComponent<Image>(); ei.color = new Color32(0xff, 0xcc, 0x33, 255); ei.raycastTarget = false;

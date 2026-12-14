@@ -59,6 +59,7 @@ namespace StreetEmpire.Multiplayer
                     Pay = built[i].Pay,
                     Rank = built[i].RankLine,
                     Accent = built[i].Accent,
+                    Portrait = built[i].Portrait,
                 };
             }
             title.Banner = "Pick a shift.";

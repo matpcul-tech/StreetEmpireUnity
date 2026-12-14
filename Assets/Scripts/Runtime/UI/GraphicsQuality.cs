@@ -23,7 +23,7 @@ namespace StreetEmpire.UI
             Apply(PlayerPrefs.GetInt(Key, Ultra));
         }
 
-        // The frame governor. Ultra asks a phone for a full resolution frame with 4x MSAA, HDR, SSAO and four 4096
+        // The frame governor. Ultra asks a phone for a full resolution frame with 4x MSAA, HDR and four 4096
         // shadow cascades out to 120 m: it held 60 until the town grew, then read 31 to 44 (builds 1dc9528 and
         // f8b661d). The rate is what is felt, so the picture gives first: when the rate sags the frame is drawn a
         // little smaller and scaled up, and it comes back to full size when there is room. Phones only: an editor
