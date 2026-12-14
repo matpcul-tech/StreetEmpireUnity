@@ -87,6 +87,9 @@ jobs:
   # continue-on-error plus a short timeout: a stall here cannot cancel or fail the other jobs.
   menu-capture:
     name: Menu captures
+    # After the suite, not beside it. Both jobs activate the same personal Unity seat, and the
+    # one that loses that race sits until the 60 minute cap.
+    needs: test
     continue-on-error: true
     timeout-minutes: 15
     if: ${{ !inputs.tests }}
