@@ -1,8 +1,4 @@
-// Bodies a picked shift wears. The scene build fills the lists. Offline play never sets OnlineArrival,
-// so the crew body that was built with the player stays. An online room sets the role before Eastside
-// loads, and this swaps the model before the motor and the camera read it.
-using StreetEmpire.Boot;
-using StreetEmpire.Player;
+// Bodies a picked shift wears. The scene build fills the lists. RoleWear copies one onto the player.
 using UnityEngine;
 
 namespace StreetEmpire.Game
@@ -27,36 +23,6 @@ namespace StreetEmpire.Game
             for (int i = 0; i < pool.Length; i++)
                 if (pool[i] != null) return pool[i];
             return null;
-        }
-    }
-
-    /// <summary>On the player. Runs before PlayerMotor so the animator it caches is the shift's body.</summary>
-    [DefaultExecutionOrder(-200)]
-    public class RoleWear : MonoBehaviour
-    {
-        void Awake()
-        {
-            if (!OnlineArrival.Active) return;
-            var cast = RoleCast.Instance;
-            if (cast == null) return;
-            var tpl = cast.BodyFor(OnlineArrival.Role);
-            if (tpl == null) return;
-            var inst = Instantiate(tpl);
-            var model = inst.transform.Find("Model");
-            if (model == null)
-            {
-                Destroy(inst);
-                return;
-            }
-            var old = transform.Find("Model");
-            model.SetParent(transform, false);
-            model.name = "Model";
-            model.gameObject.SetActive(true);
-            var motor = GetComponent<PlayerMotor>();
-            var anim = model.GetComponent<Animator>();
-            if (motor != null && anim != null) motor.animator = anim;
-            DestroyImmediate(inst);
-            if (old != null) DestroyImmediate(old.gameObject);
         }
     }
 }
