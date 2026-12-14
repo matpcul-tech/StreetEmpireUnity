@@ -1,5 +1,5 @@
 # Pose each role body off the T pose using the idle clip's arm swing, then render a head and shoulders still.
-import bpy, bmesh, math, os, sys
+import bpy, math, os, sys
 from pathlib import Path
 from mathutils import Vector
 
@@ -59,12 +59,19 @@ def fix_textures(mesh, folder, slug):
         return
     color_path = os.path.join(folder, slug + "_basecolor.jpg")
     normal_path = os.path.join(folder, slug + "_normal.jpg")
+    # These bodies ship as a blended material, so the dark cloth writes almost no alpha and disappears on the plate.
+    mat.blend_method = "OPAQUE"
     principled = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
     if principled:
+        alpha = principled.inputs.get("Alpha")
+        if alpha is not None:
+            if alpha.is_linked:
+                mat.node_tree.links.remove(alpha.links[0])
+            alpha.default_value = 1.0
         # Cloth, not plastic. Specular stays low so the face is not a gray sheen.
         if "Specular IOR Level" in principled.inputs:
-            principled.inputs["Specular IOR Level"].default_value = 0.18
-        principled.inputs["Roughness"].default_value = 0.62
+            principled.inputs["Specular IOR Level"].default_value = 0.08
+        principled.inputs["Roughness"].default_value = 0.78
     for n in mat.node_tree.nodes:
         if n.type != "TEX_IMAGE" or n.image is None:
             continue
@@ -77,8 +84,6 @@ def fix_textures(mesh, folder, slug):
 def pose(arm, swing):
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="POSE")
-    # Farther than the clip's own swing so the hands hang below the shoulders.
-    drop = max(swing, math.radians(82))
 
     def rot(name, euler):
         pb = arm.pose.bones.get(name)
@@ -89,93 +94,101 @@ def pose(arm, swing):
         pb.location = (0, 0, 0)
 
     def hang(upper, fore, hand):
-        # Some rigs flip the local Z axis. Keep the sign that puts the hand lowest.
+        # The armature sits on its side, so local Z is not down. Score the hand in world space.
+        ub = arm.pose.bones.get(upper)
+        fb = arm.pose.bones.get(fore)
+        hb = arm.pose.bones.get(hand)
+        if ub is None or hb is None:
+            return
+        ub.rotation_mode = "XYZ"
+        if fb is not None:
+            fb.rotation_mode = "XYZ"
         best = None
-        for sign in (-1, 1):
-            rot(upper, (0, 0, sign * drop))
-            rot(fore, (0, 0, sign * math.radians(36)))
-            bpy.context.view_layer.update()
-            hb = arm.pose.bones.get(hand)
-            z = hb.head.z if hb is not None else arm.pose.bones[upper].tail.z
-            if best is None or z < best[0]:
-                best = (z, sign)
-        rot(upper, (0, 0, best[1] * drop))
-        rot(fore, (0, 0, best[1] * math.radians(36)))
-
-    # Mixamo rest arms run out along X. A local Z turn drops them. Fingers stay on the hand.
+        for axis in range(3):
+            for deg in range(-120, 121, 8):
+                eu = [0.0, 0.0, 0.0]
+                eu[axis] = math.radians(deg)
+                ub.rotation_euler = tuple(eu)
+                if fb is not None:
+                    fe = [0.0, 0.0, 0.0]
+                    fe[axis] = math.radians(deg * 0.22)
+                    fb.rotation_euler = tuple(fe)
+                bpy.context.view_layer.update()
+                w = arm.matrix_world @ hb.head
+                # Low, and close to the ribs. A hand stuck out to the side loses.
+                score = w.z + 0.7 * abs(w.x)
+                if best is None or score < best[0]:
+                    best = (score, axis, deg, w.z, w.x)
+        eu = [0.0, 0.0, 0.0]
+        eu[best[1]] = math.radians(best[2])
+        ub.rotation_euler = tuple(eu)
+        if fb is not None:
+            fe = [0.0, 0.0, 0.0]
+            fe[best[1]] = math.radians(best[2] * 0.22)
+            fb.rotation_euler = tuple(fe)
     hang("mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:LeftHand")
     hang("mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand")
-    cut_limbs(arm)
     rot("mixamorig:Spine", (math.radians(2), 0, 0))
-    rot("mixamorig:Head", (math.radians(6), math.radians(4), 0))
+    rot("mixamorig:Head", (math.radians(3), 0, 0))
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.context.view_layer.update()
 
-def cut_limbs(arm):
-    # Hands and outer arms are deleted in the bind pose, where they stick out past the head.
-    # A posed hand that swings back up beside the face is the same vertices, so it is already gone.
-    mesh = None
-    for o in bpy.context.scene.objects:
-        if o.type == "MESH" and not o.hide_render:
-            mesh = o
-            break
-    if mesh is None:
-        return
-    bone = arm.data.bones.get("mixamorig:Head")
-    if bone is None:
-        return
-    origin = arm.matrix_world @ bone.head_local
-    bpy.ops.object.mode_set(mode="OBJECT")
-    bpy.ops.object.select_all(action="DESELECT")
-    mesh.select_set(True)
-    bpy.context.view_layer.objects.active = mesh
-    bpy.ops.object.mode_set(mode="EDIT")
-    bm = bmesh.from_edit_mesh(mesh.data)
-    mw = mesh.matrix_world
-    kill = []
-    for v in bm.verts:
-        p = mw @ v.co
-        if abs(p.x - origin.x) > 0.145 or p.z < origin.z - 0.20:
-            kill.append(v)
-    bmesh.ops.delete(bm, geom=kill, context="VERTS")
-    bmesh.update_edit_mesh(mesh.data)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.mode_set(mode="POSE")
-
-def lights_and_camera(head, key_scale):
+def lights_and_camera(mesh, head):
     scene = bpy.context.scene
     # The world is not a light. A gray world at strength 1 was the milky veil on every face.
     scene.world = bpy.data.worlds.new("Dark")
     scene.world.use_nodes = True
     bg = scene.world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0, 0, 0, 1)
-    bg.inputs[1].default_value = 0.0
+    # The plate hides the world, so this only fills the black cloth. It does not tint the backdrop.
+    bg.inputs[0].default_value = (0.62, 0.58, 0.52, 1)
+    bg.inputs[1].default_value = 1.1
     if hasattr(scene, "eevee"):
         scene.eevee.use_gtao = False
+    arm = mesh.parent if mesh.parent and mesh.parent.type == "ARMATURE" else None
+    head_b = arm.pose.bones.get("mixamorig:Head") if arm else None
+    hip_b = arm.pose.bones.get("mixamorig:Hips") if arm else None
+    if head_b is not None and hip_b is not None:
+        hw = arm.matrix_world @ head_b.head
+        hip = arm.matrix_world @ hip_b.head
+        # Head bone to hips is about two fifths of a standing body. Frame hair to mid chest from that.
+        torso = max(0.4, hw.z - hip.z)
+        frame_top = hw.z + torso * 0.34
+        frame_bot = hw.z - torso * 0.55
+        cx = hw.x
+        cy = hw.y
+    else:
+        frame_top = head.z + 0.22
+        frame_bot = head.z - 0.38
+        cx = head.x
+        cy = head.y
+    span = frame_top - frame_bot
+    cz = (frame_top + frame_bot) * 0.5
+    height = span / 0.42
     cam_data = bpy.data.cameras.new("Cam")
-    # Tight on the head so sleeves and hands stay outside the frame.
-    cam_data.lens = 85
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = span * 1.05
     cam = bpy.data.objects.new("Cam", cam_data)
     scene.collection.objects.link(cam)
-    # The head bone sits low. Aim above it so the hair stays in frame and the shoulders fall out.
-    aim = head + Vector((0.0, 0.0, 0.055))
-    cam.location = aim + Vector((0.0, -0.62, 0.0))
+    aim = Vector((cx, cy, cz))
+    cam.location = aim + Vector((0.0, -4.0, 0.0))
     cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
 
     def lamp(name, pos, energy, color, size):
         light = bpy.data.lights.new(name, "AREA")
-        light.energy = energy * key_scale
+        light.energy = energy
         light.color = color
         light.size = size
         obj = bpy.data.objects.new(name, light)
         scene.collection.objects.link(obj)
         obj.location = pos
-    lamp("Key", head + Vector((0.48, -0.85, 0.36)), 110, (1.0, 0.95, 0.88), 0.7)
-    lamp("Fill", head + Vector((-0.55, -0.75, 0.08)), 75, (0.86, 0.9, 1.0), 0.9)
-    lamp("Face", head + Vector((0.0, -0.55, 0.04)), 36, (1.0, 0.96, 0.92), 0.3)
-    lamp("Rim", head + Vector((-0.05, 0.55, 0.22)), 40, (1.0, 0.96, 0.9), 0.45)
+    # One soft setup, scaled with the body so a centimeter rig and a meter rig match.
+    # No hard white key, so light skin keeps detail.
+    unit = height / 1.75
+    power = unit * unit
+    lamp("Key", aim + Vector((0.42 * unit, -1.05 * unit, 0.32 * unit)), 36 * power, (1.0, 0.93, 0.86), 1.4 * unit)
+    lamp("Fill", aim + Vector((-0.5 * unit, -1.0 * unit, 0.08 * unit)), 24 * power, (0.84, 0.88, 1.0), 1.6 * unit)
+    lamp("Rim", aim + Vector((0.05 * unit, 1.05 * unit, 0.3 * unit)), 22 * power, (1.0, 0.96, 0.9), 1.2 * unit)
 
 def backdrop(size):
     img = bpy.data.images.new("RoleBackdrop", size, size, alpha=True, float_buffer=True)
@@ -212,9 +225,26 @@ def render_to(path, size):
     layers = nt.nodes.new("CompositorNodeRLayers")
     plate = nt.nodes.new("CompositorNodeImage")
     plate.image = backdrop(size)
+    # Curve the character only, then lay it on the dark plate. Curving the plate is what turned the backdrop gray.
+    curve = nt.nodes.new("CompositorNodeCurveRGB")
+    for channel in curve.mapping.curves:
+        channel.points[0].location = (0.0, 0.0)
+        channel.points[1].location = (1.0, 0.66)
+        channel.points.new(0.45, 0.42)
+        channel.points.new(0.7, 0.58)
+    curve.mapping.use_clip = True
+    curve.mapping.clip_min_x = 0.0
+    curve.mapping.clip_min_y = 0.0
+    curve.mapping.clip_max_x = 1.0
+    curve.mapping.clip_max_y = 0.66
+    curve.mapping.update()
+    nt.links.new(layers.outputs[0], curve.inputs[1])
+    set_alpha = nt.nodes.new("CompositorNodeSetAlpha")
+    nt.links.new(curve.outputs[0], set_alpha.inputs[0])
+    nt.links.new(layers.outputs[1], set_alpha.inputs[1])
     over = nt.nodes.new("CompositorNodeAlphaOver")
     nt.links.new(plate.outputs[0], over.inputs[1])
-    nt.links.new(layers.outputs[0], over.inputs[2])
+    nt.links.new(set_alpha.outputs[0], over.inputs[2])
     comp = nt.nodes.new("CompositorNodeComposite")
     nt.links.new(over.outputs[0], comp.inputs[0])
     scene.render.resolution_x = size
@@ -225,7 +255,7 @@ def render_to(path, size):
     # AgX or a linear file write was lifting the blacks into gray.
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "None"
-    scene.view_settings.exposure = 0.0
+    scene.view_settings.exposure = -0.15
     scene.view_settings.gamma = 1.0
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = "PNG"
@@ -233,34 +263,6 @@ def render_to(path, size):
     scene.render.image_settings.color_management = "FOLLOW_SCENE"
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
-
-def key_scale(folder, slug):
-    # Dark cloth and darker skin need more light. The backdrop stays the same.
-    path = os.path.join(ROOT, "Assets/Art/Models/Characters", folder, slug + "_basecolor.jpg")
-    if not os.path.exists(path):
-        return 1.7 if slug.startswith("swat") or slug.startswith("ems") else 1.15
-    img = bpy.data.images.load(path, check_existing=True)
-    img.colorspace_settings.name = "sRGB"
-    w, h = img.size
-    buf = [0.0] * (w * h * 4)
-    img.pixels.foreach_get(buf)
-    total = 0.0
-    n = 0
-    step = max(1, w // 24)
-    x0, x1 = w // 3, 2 * w // 3
-    y0, y1 = h // 2, 7 * h // 8
-    for y in range(y0, y1, step):
-        row = y * w
-        for x in range(x0, x1, step):
-            i = (row + x) * 4
-            total += 0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2]
-            n += 1
-    luma = total / max(1, n)
-    if luma < 0.08:
-        return 1.75
-    if luma < 0.16:
-        return 1.35
-    return 1.0
 
 def one(folder, slug, swing):
     fresh()
@@ -272,8 +274,7 @@ def one(folder, slug, swing):
     pose(arm, swing)
     head_b = arm.pose.bones.get("mixamorig:Head")
     head = arm.matrix_world @ head_b.matrix.to_translation()
-    boost = 1.4 if slug in ("swat-m-1", "swat-m-2", "ems-m-1", "mech-m-1") else 1.0
-    lights_and_camera(head, boost)
+    lights_and_camera(mesh, head)
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(THUMB, exist_ok=True)
     render_to(os.path.join(OUT, slug + ".png"), 512)
