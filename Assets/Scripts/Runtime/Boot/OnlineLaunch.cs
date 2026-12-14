@@ -22,13 +22,13 @@ namespace StreetEmpire.Boot
                 return false;
             }
             var existing = GameObject.Find("OnlineSession");
-            if (existing != null) Object.Destroy(existing);
+            if (existing != null) UnityEngine.Object.Destroy(existing);
             var go = new GameObject("OnlineSession");
             var session = go.AddComponent(type);
             var method = type.GetMethod("Open");
             if (method == null)
             {
-                Object.Destroy(go);
+                UnityEngine.Object.Destroy(go);
                 if (title != null) title.ShowOnlineFailure("Online play is not in this build.");
                 return false;
             }
@@ -39,7 +39,7 @@ namespace StreetEmpire.Boot
         public static void Cancel()
         {
             var existing = GameObject.Find("OnlineSession");
-            if (existing != null) Object.Destroy(existing);
+            if (existing != null) UnityEngine.Object.Destroy(existing);
         }
     }
 }
