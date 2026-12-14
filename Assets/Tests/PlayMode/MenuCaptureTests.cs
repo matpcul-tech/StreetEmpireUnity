@@ -56,8 +56,10 @@ namespace StreetEmpire.Tests
                 };
             }
             title.ShowCards(views, 1, null, null, null);
+            // -batchmode never resumes WaitForEndOfFrame, and the runner fails the test for yielding it.
             yield return null;
-            yield return new WaitForEndOfFrame();
+            yield return null;
+            if (!Application.isBatchMode) yield return new WaitForEndOfFrame();
             Write("role-menu.png");
 
             var slugs = RoleLineup.Bodies(ShiftIds.Investigator);
@@ -65,13 +67,15 @@ namespace StreetEmpire.Tests
             for (int i = 0; i < slugs.Length; i++) names[i] = RoleLineup.BodyLabel(slugs[i]);
             title.ShowLooks(names, 0, null, null, null, slugs);
             yield return null;
-            yield return new WaitForEndOfFrame();
+            yield return null;
+            if (!Application.isBatchMode) yield return new WaitForEndOfFrame();
             Write("character-step.png");
 
             title.enabled = false;
             BuildHud();
             yield return null;
-            yield return new WaitForEndOfFrame();
+            yield return null;
+            if (!Application.isBatchMode) yield return new WaitForEndOfFrame();
             Write("hud-top-left.png");
 
             Assert.Greater(new FileInfo(Path.Combine(dir, "role-menu.png")).Length, 8000, "role menu capture");
