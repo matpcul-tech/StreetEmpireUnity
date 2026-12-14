@@ -1,0 +1,761 @@
+// Runs the city shifts. The rules live in StreetEmpire.Sim.Jobs. This object only moves bodies and reads input.
+// In the editor the bodies stay off so the play mode tests keep the street they built. Player builds spawn them.
+using System.Collections.Generic;
+using StreetEmpire.Boot;
+using StreetEmpire.Player;
+using StreetEmpire.Sim.Jobs;
+using StreetEmpire.Vehicles;
+using UnityEngine;
+
+namespace StreetEmpire.Game
+{
+    public class ShiftDirector : MonoBehaviour
+    {
+        public static bool SpawnBodies =
+#if UNITY_EDITOR
+            false;
+#else
+            true;
+#endif
+
+        const float Arrive = 3.4f;
+        GameSession session;
+        readonly List<Worker> workers = new List<Worker>();
+        int signature = int.MinValue;
+        int tokens = 1;
+        float postT;
+        float downT;
+        float wreckT;
+        CaseWork playerCase;
+        BusRoute playerBus;
+        CabFare playerCab;
+        HoldJob playerMedic;
+        HoldJob playerWrench;
+        Vector3 lastCab;
+        float lastHp = -1f;
+        bool riding;
+        Worker ride;
+        Worker suspect;
+        Worker patient;
+        Worker wreckMark;
+
+        bool Live => SpawnBodies || OnlineArrival.Active;
+
+        void Awake() => session = GetComponent<GameSession>();
+
+        void OnDestroy()
+        {
+            ShiftBoard.HasJob = false;
+            ShiftBoard.Prompt = "";
+        }
+
+        void Update()
+        {
+            if (!Live || session == null || session.player == null)
+            {
+                ShiftBoard.HasJob = false;
+                return;
+            }
+            float dt = Time.deltaTime;
+            if (ShiftSync.PendingCash != 0)
+            {
+                session.cash += ShiftSync.PendingCash;
+                ShiftSync.PendingCash = 0;
+            }
+            if (!ShiftSync.RemoteCity) EnsureStaff();
+            TickPlayer(dt);
+            if (ShiftSync.RemoteCity) FollowPings();
+            else TickWorkers(dt);
+            postT -= dt;
+            if (postT <= 0f && !ShiftSync.RemoteCity)
+            {
+                postT = 0.5f;
+                PostCity();
+            }
+        }
+
+        void OnGUI()
+        {
+            if (!Live) return;
+            string text = ShiftSync.DailyText != null ? ShiftSync.DailyText() : "";
+            if (string.IsNullOrEmpty(text) && string.IsNullOrEmpty(ShiftBoard.Prompt)) return;
+            var style = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = new Color(1f, 0.95f, 0.8f) } };
+            GUI.Label(new Rect(16f, Screen.height * 0.34f, 280f, 150f), text, style);
+            if (!string.IsNullOrEmpty(ShiftBoard.Prompt))
+                GUI.Label(new Rect(16f, Screen.height * 0.34f + 130f, 420f, 28f), ShiftBoard.Prompt, style);
+        }
+
+        void TickPlayer(float dt)
+        {
+            ShiftBoard.HasJob = false;
+            ShiftBoard.Prompt = "";
+            int role = RoleOf(OnlineArrival.Active ? OnlineArrival.Role : "Crew");
+            var pos = session.player.transform.position;
+            bool hold = Holding();
+            if (role == ShiftIds.Investigator || role == ShiftIds.Swat) TickCase(dt, pos, hold, role == ShiftIds.Swat);
+            else if (role == ShiftIds.BusDriver) TickBus(dt, pos);
+            else if (role == ShiftIds.CabDriver) TickCab(dt, pos);
+            else if (role == ShiftIds.Ems) TickMedic(dt, pos, hold);
+            else if (role == ShiftIds.Mechanic) TickWrench(dt, pos, hold);
+            else TickVisit(pos);
+            if (riding && ride != null && ride.Body != null && !ride.Bus.Waiting)
+                StepOff();
+        }
+
+        void TickCase(float dt, Vector3 pos, bool hold, bool swat)
+        {
+            if (playerCase == null) playerCase = new CaseWork();
+            if (playerCase.Phase == 0)
+            {
+                if (session.Stars > 0) playerCase.OpenCall(true);
+                else playerCase.OpenScene();
+            }
+            Vector3 goal = playerCase.Phase <= 2 ? Point(0, 18f, 8f) : playerCase.Phase <= 4 ? Point(0, 18f, 24f) : Point(0, -16f, 14f);
+            Aim(goal, playerCase.Phase <= 2 ? "CALL" : playerCase.Phase <= 4 ? "SCENE" : "RAID");
+            if (playerCase.Phase == 1 || playerCase.Phase == 3 || playerCase.Phase == 5)
+            {
+                if (Flat(pos, goal) <= Arrive) playerCase.Arrive();
+                ShiftBoard.Prompt = "Walk to the marker.";
+                if (playerCase.Phase == 1 && SpawnBodies) EnsureSuspect(goal);
+                return;
+            }
+            if (playerCase.Phase == 2) ShiftBoard.Prompt = "Hold to cuff.";
+            else if (playerCase.Phase == 4) ShiftBoard.Prompt = "Hold to collect a clue.  " + Mathf.CeilToInt(CaseWork.SceneSeconds - playerCase.Timer) + "s";
+            else if (playerCase.Phase == 6) ShiftBoard.Prompt = "Hold to raid the block.";
+            bool near = Flat(pos, goal) <= Arrive + 1.2f;
+            var pay = playerCase.Tick(dt, hold && near, swat);
+            if (pay.Verb == JobVerb.Arrest)
+            {
+                if (suspect != null && suspect.Body != null) suspect.Body.gameObject.SetActive(false);
+                ulong who = ShiftSync.WantedCrew;
+                Pay(pay, who);
+                session.Say("Cuffed. They are headed in.", 2.5f);
+            }
+            else if (pay.Paid)
+            {
+                Pay(pay);
+                if (pay.Verb == JobVerb.Clue) session.Say("Clue collected.", 2f);
+                else if (pay.Verb == JobVerb.Raid) session.Say("Raid complete.", 2.5f);
+            }
+        }
+
+        void TickBus(float dt, Vector3 pos)
+        {
+            if (playerBus == null) playerBus = new BusRoute();
+            var stop = StopAt(playerBus.Stop);
+            Aim(stop, "STOP");
+            bool at = Flat(pos, stop) <= Arrive + 1f;
+            int boarding = at && !playerBus.Waiting ? 1 + (playerBus.Stop % 3) : 0;
+            bool other = OtherPlayerBoarding(stop);
+            ShiftBoard.Prompt = playerBus.Waiting ? "Waiting at the stop." : "Drive or walk to the stop.";
+            var pay = playerBus.Tick(dt, at, boarding, other);
+            if (pay.Verb != 0)
+            {
+                Pay(pay);
+                if (pay.Cash > 0) session.Say("Fares paid. $" + pay.Cash, 2f);
+            }
+        }
+
+        void TickCab(float dt, Vector3 pos)
+        {
+            if (playerCab == null) playerCab = new CabFare();
+            if (playerCab.Phase == 0) playerCab.Begin();
+            if (playerCab.Phase == 1)
+            {
+                var pick = Point(1, 10f, 28f);
+                Aim(pick, "PICKUP");
+                ShiftBoard.Prompt = "Pick up the fare.";
+                if (Flat(pos, pick) <= Arrive) { playerCab.ArrivePickup(); lastCab = pos; lastHp = CarHp(); }
+                return;
+            }
+            var drop = Point(1, -14f, 36f);
+            Aim(drop, "DROP");
+            float moved = Flat(pos, lastCab);
+            lastCab = pos;
+            float hp = CarHp();
+            bool crashed = lastHp >= 0f && hp >= 0f && hp < lastHp - 0.5f;
+            lastHp = hp;
+            playerCab.Drive(dt, moved, crashed);
+            ShiftBoard.Prompt = "Drop the fare. Meter $" + (JobPay.CabBase + (int)(playerCab.Meter / 10f) * JobPay.CabPerTenMeters);
+            if (Flat(pos, drop) <= Arrive)
+            {
+                var pay = playerCab.ArriveDrop();
+                if (pay.Paid)
+                {
+                    Pay(pay);
+                    session.Say(pay.Also == JobVerb.CabTip ? "Fare paid, with a tip." : "Fare paid.", 2.5f);
+                }
+            }
+        }
+
+        void TickMedic(float dt, Vector3 pos, bool hold)
+        {
+            if (playerMedic == null) playerMedic = new HoldJob(JobVerb.Revive, 2f);
+            var who = NearestDowned();
+            Vector3 goal = who != null ? who.transform.position : Point(2, -8f, 18f);
+            if (who == null && SpawnBodies)
+            {
+                downT += dt;
+                if (downT > 6f) { EnsurePatient(goal); downT = 0f; }
+            }
+            else downT = 0f;
+            Aim(goal, "PATIENT");
+            bool ready = Flat(pos, goal) <= Arrive && (who != null || !SpawnBodies);
+            ShiftBoard.Prompt = ready ? "Hold to revive." : "Reach the patient.";
+            var pay = playerMedic.Tick(dt, hold, ready);
+            if (pay.Paid)
+            {
+                if (who != null)
+                {
+                    who.GetComponent<Health>().Restore();
+                    var body = who.GetComponent<NpcBody>();
+                    if (body != null) body.SetDown(false);
+                }
+                Pay(pay);
+                session.Say("Revived.", 2f);
+            }
+        }
+
+        void TickWrench(float dt, Vector3 pos, bool hold)
+        {
+            if (playerWrench == null) playerWrench = new HoldJob(JobVerb.Repair, 2.5f);
+            var car = NearestWreck();
+            Vector3 goal = car != null ? car.transform.position : Point(3, 14f, -10f);
+            if (car == null)
+            {
+                wreckT += dt;
+                if (wreckMark == null) wreckMark = Marker("Shift Wreck", goal);
+            }
+            else wreckT = 0f;
+            if (wreckMark != null && wreckMark.Body != null) wreckMark.Body.position = goal;
+            Aim(goal, "WRECK");
+            bool ready = Flat(pos, goal) <= Arrive + 1f;
+            ShiftBoard.Prompt = ready ? "Hold to repair." : "Reach the wreck.";
+            var pay = playerWrench.Tick(dt, hold, ready && (car != null || wreckT >= 0f));
+            if (pay.Paid)
+            {
+                if (car != null && car.stats != null) car.hp = car.stats.hp;
+                Pay(pay);
+                session.Say("Repaired.", 2f);
+                wreckT = 0f;
+            }
+        }
+
+        void TickVisit(Vector3 pos)
+        {
+            if (!OnlineArrival.Active) return;
+            var goal = OnlineArrival.HasPoint ? OnlineArrival.Point : Point(4, 0f, 24f);
+            Aim(goal, "BLOCK");
+            if (Flat(pos, goal) > Arrive) { ShiftBoard.Prompt = "Check the block."; return; }
+            ShiftBoard.Prompt = "Press to check in.";
+            if (!UseDown()) return;
+            Pay(JobPay.For(JobVerb.Visit, 1));
+            session.Say("Checked in.", 1.5f);
+        }
+
+        void EnsureStaff()
+        {
+            var counts = Counts();
+            int sig = 17;
+            for (int i = 0; i < counts.Length; i++) sig = sig * 5 + counts[i];
+            if (sig == signature) return;
+            signature = sig;
+            ClearWorkers();
+            for (int i = 0; i < counts[ShiftIds.BusDriver]; i++) SpawnRoute(ShiftIds.BusDriver, i, "city-bus");
+            for (int i = 0; i < counts[ShiftIds.CabDriver]; i++) SpawnRoute(ShiftIds.CabDriver, i, "taxi");
+            for (int i = 0; i < counts[ShiftIds.Investigator]; i++) SpawnOnFoot(ShiftIds.Investigator, i, "Shift Cop");
+            for (int i = 0; i < counts[ShiftIds.Swat]; i++) SpawnOnFoot(ShiftIds.Swat, i, "Shift Swat");
+            for (int i = 0; i < counts[ShiftIds.Ems]; i++) SpawnOnFoot(ShiftIds.Ems, i, "Shift Medic");
+            for (int i = 0; i < counts[ShiftIds.Mechanic]; i++) SpawnOnFoot(ShiftIds.Mechanic, i, "Shift Mechanic");
+            SpawnAmbient(7, "vendor-m-1", "Shift Vendor");
+            SpawnAmbient(8, "office-f-1", "Shift Office");
+            SpawnAmbient(9, "elder-f-1", "Shift Elder");
+        }
+
+        void TickWorkers(float dt)
+        {
+            for (int i = 0; i < workers.Count; i++)
+            {
+                var w = workers[i];
+                if (w.Body == null) continue;
+                if (w.Role == ShiftIds.BusDriver && w.Bus != null) TickNpcBus(w, dt);
+                else if (w.Role == ShiftIds.CabDriver && w.Cab != null) TickNpcCab(w, dt);
+                else if ((w.Role == ShiftIds.Investigator || w.Role == ShiftIds.Swat) && w.Case != null) TickNpcCase(w, dt);
+                else if (w.Role == ShiftIds.Ems && w.Hold != null) TickNpcMedic(w, dt);
+                else if (w.Role == ShiftIds.Mechanic && w.Hold != null) TickNpcWrench(w, dt);
+                else if (w.Day != null) TickAmbient(w, dt);
+            }
+        }
+
+        void TickNpcBus(Worker w, float dt)
+        {
+            var stop = StopAt(w.Bus.Stop + w.Slot);
+            bool at = MoveTo(w, stop, 7f);
+            bool playerBoards = at && w.Bus.Waiting && UseDown() && RoleOf(OnlineArrival.Role) != ShiftIds.BusDriver && Flat(session.player.transform.position, stop) <= Arrive + 1.5f;
+            if (playerBoards && !riding) { riding = true; ride = w; Stick(); }
+            int board = at && !w.Bus.Waiting ? 1 + ((w.Slot + w.Bus.Stop) % 3) : 0;
+            w.Bus.Tick(dt, at, board, playerBoards);
+            if (riding && ride == w) Stick();
+        }
+
+        void TickNpcCab(Worker w, float dt)
+        {
+            if (w.Cab.Phase == 0) w.Cab.Begin();
+            Vector3 goal = w.Cab.Phase == 1 ? Point(w.Slot + 2, 8f, 20f) : Point(w.Slot + 2, -18f, 30f);
+            bool at = MoveTo(w, goal, 8f);
+            if (w.Cab.Phase == 1 && at) w.Cab.ArrivePickup();
+            else if (w.Cab.Phase == 2)
+            {
+                w.Cab.Drive(dt, 8f * dt, false);
+                if (at) w.Cab.ArriveDrop();
+            }
+        }
+
+        void TickNpcCase(Worker w, float dt)
+        {
+            if (session.Stars <= 0)
+            {
+                if (w.Day == null) w.Day = new DayLoop();
+                TickAmbient(w, dt);
+                return;
+            }
+            if (w.Case.Phase == 0) w.Case.OpenCall(true);
+            Vector3 goal = w.Case.Phase <= 2 ? Point(w.Slot, 20f, 6f) : Point(w.Slot, -12f, 16f);
+            bool at = MoveTo(w, goal, 5.5f);
+            if ((w.Case.Phase == 1 || w.Case.Phase == 3 || w.Case.Phase == 5) && at) w.Case.Arrive();
+            w.Case.Tick(dt, at, w.Role == ShiftIds.Swat || session.Stars >= 3);
+        }
+
+        void TickNpcMedic(Worker w, float dt)
+        {
+            var who = NearestDowned();
+            if (who == null) { MoveTo(w, w.Home, 3f); return; }
+            bool at = MoveTo(w, who.transform.position, 5f);
+            var pay = w.Hold.Tick(dt, at, at);
+            if (pay.Paid)
+            {
+                who.GetComponent<Health>().Restore();
+                var body = who.GetComponent<NpcBody>();
+                if (body != null) body.SetDown(false);
+            }
+        }
+
+        void TickNpcWrench(Worker w, float dt)
+        {
+            var car = NearestWreck();
+            Vector3 goal = car != null ? car.transform.position : w.Work;
+            bool at = MoveTo(w, goal, 4f);
+            var pay = w.Hold.Tick(dt, at, car != null && at);
+            if (pay.Paid && car != null && car.stats != null) car.hp = car.stats.hp;
+        }
+
+        void TickAmbient(Worker w, float dt)
+        {
+            if (w.Day == null) w.Day = new DayLoop();
+            Vector3 goal = w.Day.Phase == 2 ? w.Home : w.Work;
+            bool at = MoveTo(w, goal, 2.2f);
+            w.Day.Tick(dt, at);
+            if (w.Stall != null && w.Day.Phase == 1) w.Stall.Tick(dt, at);
+        }
+
+        void FollowPings()
+        {
+            int n = ShiftSync.Count;
+            while (workers.Count < n)
+            {
+                var ping = ShiftSync.Seen[workers.Count];
+                var at = new Vector3(ping.X, 0f, ping.Z);
+                Worker marker = SpawnBodies ? SpawnNamed(PoolFor(ping.Verb), "Shift Remote", at) : Marker("Shift Remote", at);
+                marker.Role = ping.Verb;
+                workers.Add(marker);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var ping = ShiftSync.Seen[i];
+                if (workers[i].Body == null) continue;
+                workers[i].Body.position = new Vector3(ping.X, workers[i].Body.position.y, ping.Z);
+            }
+        }
+
+        void PostCity()
+        {
+            if (ShiftSync.PublishCity == null) return;
+            var pings = new ShiftPing[workers.Count];
+            int n = 0;
+            for (int i = 0; i < workers.Count && n < pings.Length; i++)
+            {
+                var w = workers[i];
+                if (w.Body == null) continue;
+                int step = w.Bus != null ? w.Bus.Stop : w.Cab != null ? w.Cab.Phase : w.Case != null ? w.Case.Phase : w.Day != null ? w.Day.Phase : 0;
+                pings[n++] = new ShiftPing
+                {
+                    Subject = (ulong)(w.Role * 10 + w.Slot),
+                    Verb = w.Role,
+                    Step = step,
+                    X = w.Body.position.x,
+                    Z = w.Body.position.z,
+                };
+            }
+            ShiftSync.PublishCity(pings, n);
+        }
+
+        void Pay(PayLine line, ulong target = 0)
+        {
+            if (line.Verb == 0) return;
+            int token = ++tokens;
+            int result = ShiftSync.Submit != null ? ShiftSync.Submit(line.Verb, token, line.Meter, line.Flags, target) : -2;
+            if (result == -2) session.cash += line.Cash;
+            else if (result > 0) session.cash += result;
+        }
+
+        void EnsureSuspect(Vector3 at)
+        {
+            if (suspect != null && suspect.Body != null && suspect.Body.gameObject.activeSelf) return;
+            suspect = SpawnNamed(LookPool("det-m-1"), "Shift Suspect", at + new Vector3(2f, 0f, 2f));
+        }
+
+        void EnsurePatient(Vector3 at)
+        {
+            if (patient != null && patient.Body != null)
+            {
+                var health = patient.Body.GetComponent<Health>();
+                if (health != null && health.Down) return;
+            }
+            patient = SpawnNamed(LookPool("ped-m-1"), "Shift Patient", at);
+            if (patient.Body == null) return;
+            var hp = patient.Body.GetComponent<Health>();
+            if (hp == null) hp = patient.Body.gameObject.AddComponent<Health>();
+            hp.max = 30f;
+            hp.hp = 0f;
+            var body = patient.Body.GetComponent<NpcBody>();
+            if (body != null) body.SetDown(true);
+        }
+
+        int[] Counts()
+        {
+            var counts = new int[ShiftIds.Count];
+            var src = ShiftSync.PlayersOnRole;
+            if (src != null)
+                for (int i = 0; i < counts.Length && i < src.Length; i++) counts[i] = src[i];
+            if (!ShiftSync.RemoteCity && OnlineArrival.Active)
+            {
+                int role = RoleOf(OnlineArrival.Role);
+                if (role >= 0 && role < counts.Length && counts[role] < 1) counts[role] = 1;
+            }
+            return counts;
+        }
+
+        void SpawnRoute(int role, int slot, string kind)
+        {
+            var stop = StopAt(slot);
+            Worker w;
+            if (SpawnBodies)
+            {
+                var car = JobCar.Spawn(stop, role == ShiftIds.BusDriver ? 7f : 8f, null);
+                if (car != null)
+                {
+                    car.routed = true;
+                    car.name = role == ShiftIds.BusDriver ? "Shift Bus" : "Shift Cab";
+                    car.transform.SetParent(transform, true);
+                    if (CityDrivers.Instance != null) CityDrivers.Instance.Seat(car.gameObject, kind);
+                    w = new Worker { Body = car.transform, Role = role, Slot = slot };
+                }
+                else w = SpawnNamed(DriverPool(role), role == ShiftIds.BusDriver ? "Shift Bus" : "Shift Cab", stop);
+            }
+            else w = Marker(role == ShiftIds.BusDriver ? "Shift Bus" : "Shift Cab", stop);
+            w.Role = role;
+            w.Slot = slot;
+            if (role == ShiftIds.BusDriver) w.Bus = new BusRoute { Stop = slot % BusRoute.StopCount };
+            else w.Cab = new CabFare();
+            w.Home = stop;
+            workers.Add(w);
+        }
+
+        void SpawnOnFoot(int role, int slot, string name)
+        {
+            var at = Point(slot, role == ShiftIds.Ems ? -22f : 26f, 22f + slot * 8f);
+            var w = SpawnBodies ? SpawnNamed(PoolFor(role), name, at) : Marker(name, at);
+            w.Role = role;
+            w.Slot = slot;
+            w.Home = at;
+            w.Work = Point(slot, -10f, 18f);
+            if (role == ShiftIds.Investigator || role == ShiftIds.Swat) w.Case = new CaseWork();
+            else if (role == ShiftIds.Ems) w.Hold = new HoldJob(JobVerb.Revive, 2f);
+            else if (role == ShiftIds.Mechanic) w.Hold = new HoldJob(JobVerb.Repair, 2.5f);
+            w.Day = new DayLoop();
+            workers.Add(w);
+        }
+
+        void SpawnAmbient(int kind, string slug, string name)
+        {
+            var at = Point(kind, kind == 7 ? 6f : kind == 8 ? -10f : 4f, kind == 9 ? 8f : 14f);
+            var w = SpawnBodies ? SpawnNamed(LookPool(slug), name, at) : Marker(name, at);
+            w.Kind = kind;
+            w.Home = Point(kind, 8f, -18f);
+            w.Work = at;
+            w.Day = new DayLoop();
+            if (kind == 7) w.Stall = new StallJob();
+            workers.Add(w);
+        }
+
+        Worker SpawnNamed(GameObject template, string name, Vector3 at)
+        {
+            if (template == null) return Marker(name, at);
+            var go = Instantiate(template, at, Quaternion.identity, transform);
+            go.name = name;
+            go.SetActive(true);
+            Strip(go);
+            return new Worker { Body = go.transform };
+        }
+
+        static void Strip(GameObject go)
+        {
+            var cop = go.GetComponent<Cop>();
+            if (cop != null) { cop.enabled = false; Destroy(cop); }
+            var ped = go.GetComponent<Ped>();
+            if (ped != null) { ped.enabled = false; Destroy(ped); }
+            var town = go.GetComponent<Townie>();
+            if (town != null) { town.enabled = false; Destroy(town); }
+            var brawl = go.GetComponent<Brawler>();
+            if (brawl != null) { brawl.enabled = false; Destroy(brawl); }
+        }
+
+        Worker Marker(string name, Vector3 at)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            go.transform.position = at;
+            return new Worker { Body = go.transform };
+        }
+
+        bool MoveTo(Worker w, Vector3 goal, float speed)
+        {
+            if (w.Body == null) return false;
+            var body = w.Body.GetComponent<NpcBody>();
+            var flat = goal - w.Body.position;
+            flat.y = 0f;
+            if (flat.magnitude <= Arrive)
+            {
+                if (body != null) body.Move(Vector3.zero, Time.deltaTime);
+                return true;
+            }
+            var dir = flat.normalized;
+            if (body != null) body.Move(dir * speed, Time.deltaTime);
+            else
+            {
+                var car = w.Body.GetComponent<JobCar>();
+                var next = Vector3.MoveTowards(w.Body.position, new Vector3(goal.x, w.Body.position.y, goal.z), speed * Time.deltaTime);
+                if (car != null && car.routed) w.Body.rotation = Quaternion.LookRotation(dir);
+                w.Body.position = next;
+            }
+            return false;
+        }
+
+        void Stick()
+        {
+            if (ride == null || ride.Body == null || session.player == null) return;
+            var motor = session.player;
+            if (motor.enabled) motor.enabled = false;
+            var cc = motor.GetComponent<CharacterController>();
+            if (cc != null && cc.enabled) cc.enabled = false;
+            motor.transform.position = ride.Body.position + Vector3.up * 0.2f;
+        }
+
+        void StepOff()
+        {
+            riding = false;
+            var motor = session.player;
+            if (motor == null) { ride = null; return; }
+            var cc = motor.GetComponent<CharacterController>();
+            motor.enabled = true;
+            if (cc != null) cc.enabled = true;
+            motor.Teleport(ride.Body.position + ride.Body.right * 2.2f, ride.Body.eulerAngles.y);
+            ride = null;
+        }
+
+        bool OtherPlayerBoarding(Vector3 stop)
+        {
+            if (!UseDown()) return false;
+            if (RoleOf(OnlineArrival.Role) == ShiftIds.BusDriver) return false;
+            return Flat(session.player.transform.position, stop) <= Arrive + 1.5f;
+        }
+
+        void Aim(Vector3 world, string label)
+        {
+            ShiftBoard.HasJob = true;
+            ShiftBoard.Point = world;
+            ShiftBoard.Label = label;
+        }
+
+        void ClearWorkers()
+        {
+            for (int i = 0; i < workers.Count; i++)
+                if (workers[i].Body != null) Destroy(workers[i].Body.gameObject);
+            workers.Clear();
+            riding = false;
+            ride = null;
+        }
+
+        GameObject PoolFor(int role)
+        {
+            if (role == ShiftIds.Swat) return LookPool("swat-m-1");
+            if (role == ShiftIds.Investigator) return LookPool("cop-rp-m-1");
+            if (role == ShiftIds.Ems) return LookPool("ems-m-1");
+            if (role == ShiftIds.Mechanic) return LookPool("mech-m-1");
+            return DriverPool(role);
+        }
+
+        GameObject DriverPool(int role)
+        {
+            var drivers = CityDrivers.Instance;
+            if (drivers == null) return null;
+            var pool = role == ShiftIds.CabDriver ? drivers.cab : drivers.bus;
+            return First(pool);
+        }
+
+        GameObject LookPool(string slug)
+        {
+            if (session != null && session.copTemplates != null)
+            {
+                var cop = Match(session.copTemplates, slug);
+                if (cop != null) return cop;
+            }
+            var cast = RoleCast.Instance;
+            if (cast != null)
+            {
+                var body = Match(cast.swat, slug) ?? Match(cast.investigator, slug) ?? Match(cast.patrol, slug)
+                    ?? Match(cast.busDriver, slug) ?? Match(cast.cabDriver, slug) ?? Match(cast.ems, slug) ?? Match(cast.mechanic, slug);
+                if (body != null) return body;
+            }
+            var life = TownLife.Instance;
+            if (life != null && life.templates != null)
+            {
+                var ped = Match(life.templates, slug);
+                if (ped != null) return ped;
+            }
+            return null;
+        }
+
+        static GameObject Match(GameObject[] pool, string slug)
+        {
+            if (pool == null || string.IsNullOrEmpty(slug)) return null;
+            for (int i = 0; i < pool.Length; i++)
+            {
+                if (pool[i] == null) continue;
+                var rend = pool[i].GetComponentInChildren<SkinnedMeshRenderer>(true);
+                if (rend != null && rend.sharedMaterial != null && rend.sharedMaterial.name.StartsWith(slug)) return pool[i];
+            }
+            return null;
+        }
+
+        static GameObject First(GameObject[] pool)
+        {
+            if (pool == null) return null;
+            for (int i = 0; i < pool.Length; i++) if (pool[i] != null) return pool[i];
+            return null;
+        }
+
+        CarController NearestWreck()
+        {
+            CarController best = null;
+            float bd = 80f * 80f;
+            var cars = FindObjectsByType<CarController>(FindObjectsSortMode.None);
+            var mine = session.player.GetComponent<VehicleUser>();
+            for (int i = 0; i < cars.Length; i++)
+            {
+                var car = cars[i];
+                if (car == null || car.stats == null || car.stats.hp <= 0f) continue;
+                if (mine != null && mine.Car == car) continue;
+                if (car.hp > car.stats.hp * 0.7f) continue;
+                float d = (car.transform.position - session.player.transform.position).sqrMagnitude;
+                if (d < bd) { bd = d; best = car; }
+            }
+            return best;
+        }
+
+        Health NearestDowned()
+        {
+            Health best = null;
+            float bd = 70f * 70f;
+            var all = FindObjectsByType<Health>(FindObjectsSortMode.None);
+            for (int i = 0; i < all.Length; i++)
+            {
+                var hp = all[i];
+                if (hp == null || !hp.Down || hp == session.playerHealth) continue;
+                float d = (hp.transform.position - session.player.transform.position).sqrMagnitude;
+                if (d < bd) { bd = d; best = hp; }
+            }
+            return best;
+        }
+
+        float CarHp()
+        {
+            var user = session.player.GetComponent<VehicleUser>();
+            if (user == null || user.Car == null) return -1f;
+            return user.Car.hp;
+        }
+
+        Vector3 StopAt(int index)
+        {
+            int n = BusRoute.StopCount;
+            int i = ((index % n) + n) % n;
+            if (session.streetX != null && session.streetX.Length > 0 && session.streetZ != null && session.streetZ.Length > 0)
+            {
+                float x = session.streetX[session.streetX.Length / 2];
+                float z = Mathf.Lerp(Mathf.Min(session.spanZ.x, session.spanZ.y), Mathf.Max(session.spanZ.x, session.spanZ.y), (i + 1) / (float)(n + 1));
+                return new Vector3(x, 0f, z);
+            }
+            return session.spawn + new Vector3(0f, 0f, 16f + i * 14f);
+        }
+
+        Vector3 Point(int salt, float x, float z) => session.spawn + new Vector3(x + salt * 3f, 0f, z);
+
+        static int RoleOf(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return ShiftIds.Crew;
+            if (name == "Investigator") return ShiftIds.Investigator;
+            if (name == "Swat") return ShiftIds.Swat;
+            if (name == "BusDriver") return ShiftIds.BusDriver;
+            if (name == "CabDriver") return ShiftIds.CabDriver;
+            if (name == "Ems") return ShiftIds.Ems;
+            if (name == "Mechanic") return ShiftIds.Mechanic;
+            return ShiftIds.Crew;
+        }
+
+        static bool Holding()
+        {
+            if (JobCutscene.Blocking) return false;
+            var controls = PlayerControls.Instance;
+            return controls != null && controls.use.IsPressed();
+        }
+
+        static bool UseDown()
+        {
+            if (JobCutscene.Blocking) return false;
+            var controls = PlayerControls.Instance;
+            return controls != null && controls.UsePressed;
+        }
+
+        static float Flat(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x, dz = a.z - b.z;
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        sealed class Worker
+        {
+            public Transform Body;
+            public int Role;
+            public int Slot;
+            public int Kind;
+            public Vector3 Home;
+            public Vector3 Work;
+            public BusRoute Bus;
+            public CabFare Cab;
+            public CaseWork Case;
+            public HoldJob Hold;
+            public StallJob Stall;
+            public DayLoop Day;
+        }
+    }
+}

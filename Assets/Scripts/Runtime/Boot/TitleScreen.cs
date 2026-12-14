@@ -285,7 +285,8 @@ namespace StreetEmpire.Boot
             float gap = h * 0.02f;
             float room = (h * 0.56f - gap * Mathf.Max(0, rows - 1)) / Mathf.Max(1, rows);
             float bh = Mathf.Min(room, Mathf.Max(48f, h * 0.14f));
-            if (bh < 48f) bh = 48f;
+            if (rows > 5) bh = Mathf.Max(36f, Mathf.Min(bh, room));
+            else if (bh < 48f) bh = 48f;
             float bw = Mathf.Min(sa.width * 0.72f, Screen.height * 1.1f);
             float top = sa.y + h * 0.32f, x = sa.x + (sa.width - bw) / 2f;
             if (!string.IsNullOrEmpty(Banner) && Current != Mode.Confirm)

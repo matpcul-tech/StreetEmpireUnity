@@ -1,5 +1,5 @@
-// Playable shifts in a drop-in city. Medic is reserved so later saves do not renumber roles.
-// This build does not run role missions. It only stores the shift and checks who may take it.
+// Playable shifts in a drop-in city. Medic stays reserved so older saves keep their numbers.
+// Cab driver and EMS were added after Medic. SWAT is still a resolved form of Investigator.
 using System;
 
 namespace StreetEmpire.Multiplayer
@@ -12,6 +12,8 @@ namespace StreetEmpire.Multiplayer
         BusDriver = 3,
         Mechanic = 4,
         Medic = 5,
+        CabDriver = 6,
+        Ems = 7,
     }
 
     public enum RoleSwitchResult

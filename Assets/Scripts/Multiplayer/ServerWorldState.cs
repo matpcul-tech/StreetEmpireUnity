@@ -2,12 +2,13 @@
 // This is not the offline sim. Single-player Turf and Simulation are not read or written here.
 using System;
 using System.Collections.Generic;
+using StreetEmpire.Sim.Jobs;
 
 namespace StreetEmpire.Multiplayer
 {
     public enum RejectReason { None, Unauthorized, OutOfBounds, Negative, DeadPlayer }
 
-    public enum WorldAction { ClaimTurf, AddCash, SpendCash, SetHeat, Hit }
+    public enum WorldAction { ClaimTurf, AddCash, SpendCash, SetHeat, Hit, Job }
 
     public readonly struct WorldRequest
     {
@@ -17,8 +18,10 @@ namespace StreetEmpire.Multiplayer
         public int BlockId { get; }
         public int Amount { get; }
         public ulong TargetId { get; }
+        public int Extra { get; }
+        public int Flags { get; }
 
-        public WorldRequest(ulong caller, ulong subject, WorldAction action, int blockId, int amount, ulong target)
+        public WorldRequest(ulong caller, ulong subject, WorldAction action, int blockId, int amount, ulong target, int extra = 0, int flags = 0)
         {
             CallerId = caller;
             SubjectId = subject;
@@ -26,6 +29,8 @@ namespace StreetEmpire.Multiplayer
             BlockId = blockId;
             Amount = amount;
             TargetId = target;
+            Extra = extra;
+            Flags = flags;
         }
 
         public static WorldRequest AddCash(ulong id, int amount) => new WorldRequest(id, id, WorldAction.AddCash, 0, amount, 0);
@@ -33,6 +38,25 @@ namespace StreetEmpire.Multiplayer
         public static WorldRequest SetHeat(ulong id, int stars) => new WorldRequest(id, id, WorldAction.SetHeat, 0, stars, 0);
         public static WorldRequest Claim(ulong id, int block) => new WorldRequest(id, id, WorldAction.ClaimTurf, block, 0, 0);
         public static WorldRequest Hit(ulong id, ulong target, int damage) => new WorldRequest(id, id, WorldAction.Hit, 0, damage, target);
+
+        /// <summary>Amount is the verb, BlockId is the meter, Extra is the token, Flags packs crashes and bonuses.</summary>
+        public static WorldRequest Job(ulong id, int verb, int token, int meter, int flags, ulong target = 0) =>
+            new WorldRequest(id, id, WorldAction.Job, meter, verb, target, token, flags);
+    }
+
+    public struct JobPing
+    {
+        public ulong Actor;
+        public ulong Subject;
+        public int Verb;
+        public int Token;
+        public int Cash;
+        public int Xp;
+        public int Meter;
+        public int Flags;
+        public int X;
+        public int Z;
+        public int Step;
     }
 
     public struct PlayerSeat
@@ -65,10 +89,14 @@ namespace StreetEmpire.Multiplayer
             public int Hp;
             public bool Alive;
             public PlayerProfile Profile;
+            public int LastJobToken;
         }
 
         readonly Dictionary<ulong, Seat> seats = new Dictionary<ulong, Seat>();
         readonly CrewId[] owners;
+        readonly List<JobPing> jobs = new List<JobPing>();
+
+        public IReadOnlyList<JobPing> Jobs => jobs;
 
         public int BlockCount => owners.Length;
         public int PlayerCount => seats.Count;
@@ -189,6 +217,8 @@ namespace StreetEmpire.Multiplayer
                     if (request.Amount > MaxHeat) return RejectReason.OutOfBounds;
                     caller.Heat = request.Amount;
                     return RejectReason.None;
+                case WorldAction.Job:
+                    return ApplyJob(caller, request);
                 case WorldAction.Hit:
                     if (request.Amount < 0) return RejectReason.Negative;
                     if (request.Amount > MaxHit) return RejectReason.OutOfBounds;
@@ -202,6 +232,61 @@ namespace StreetEmpire.Multiplayer
                 default:
                     return RejectReason.OutOfBounds;
             }
+        }
+
+        RejectReason ApplyJob(Seat caller, WorldRequest request)
+        {
+            int verb = request.Amount;
+            int token = request.Extra;
+            if (token <= 0 || token == caller.LastJobToken) return RejectReason.OutOfBounds;
+            if (!JobPay.RoleAllows((int)caller.Role, verb)) return RejectReason.Unauthorized;
+            if (verb == JobVerb.Arrest && request.TargetId != 0)
+            {
+                if (request.TargetId == caller.Id) return RejectReason.OutOfBounds;
+                if (!seats.TryGetValue(request.TargetId, out var target)) return RejectReason.OutOfBounds;
+                if (!target.Alive) return RejectReason.DeadPlayer;
+                if (target.Role != CityRole.Crew) return RejectReason.Unauthorized;
+                target.Heat = 0;
+                target.Hp = StartingHp;
+                target.Alive = true;
+            }
+            var pay = JobPay.FromRequest(verb, request.BlockId, request.Flags);
+            if (pay.Cash < 0 || pay.Xp < 0) return RejectReason.Negative;
+            var day = DateTime.UtcNow;
+            int before = caller.Cash;
+            JobWallet.Grant(caller.Profile, caller.Role, pay, day.Year, day.Month, day.Day);
+            caller.Cash = caller.Profile.Find(caller.Role).Cash;
+            if (caller.Cash < before) return RejectReason.OutOfBounds;
+            caller.LastJobToken = token;
+            NoteJob(new JobPing
+            {
+                Actor = caller.Id,
+                Subject = request.TargetId,
+                Verb = verb,
+                Token = token,
+                Cash = caller.Cash - before,
+                Xp = pay.Xp,
+                Meter = request.BlockId,
+                Flags = request.Flags,
+                Step = request.BlockId,
+            });
+            return RejectReason.None;
+        }
+
+        public void NoteJob(JobPing ping)
+        {
+            jobs.Add(ping);
+            while (jobs.Count > 24) jobs.RemoveAt(0);
+        }
+
+        /// <summary>Drops earlier posts from one actor, then adds the new ones. Player payouts from other actors stay.</summary>
+        public void ReplaceActor(ulong actor, JobPing[] incoming, int count)
+        {
+            for (int i = jobs.Count - 1; i >= 0; i--)
+                if (jobs[i].Actor == actor) jobs.RemoveAt(i);
+            if (incoming == null || count <= 0) return;
+            if (count > incoming.Length) count = incoming.Length;
+            for (int i = 0; i < count; i++) NoteJob(incoming[i]);
         }
 
         static void MirrorCash(Seat seat)

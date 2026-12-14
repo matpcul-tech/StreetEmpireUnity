@@ -2,6 +2,7 @@
 // It does not run on Continue, New Game, or Watch Opening.
 using System.Collections;
 using StreetEmpire.Boot;
+using StreetEmpire.Sim.Jobs;
 using UnityEngine;
 
 namespace StreetEmpire.Multiplayer
@@ -13,6 +14,8 @@ namespace StreetEmpire.Multiplayer
         UgsOnlineServices services;
         bool closed;
         bool pickingCrew;
+        bool pickingBody;
+        int pendingRole;
         Coroutine heartbeat;
 
         public void Open(TitleScreen screen)
@@ -37,6 +40,7 @@ namespace StreetEmpire.Multiplayer
         {
             if (closed || title == null) return;
             pickingCrew = false;
+            pickingBody = false;
             if (heartbeat == null && flow.IsHost && !string.IsNullOrEmpty(flow.LobbyId))
                 heartbeat = StartCoroutine(Beat());
             var labels = new string[LaunchRoles.Offered.Length];
@@ -57,6 +61,17 @@ namespace StreetEmpire.Multiplayer
                 else title.Banner = "That shift is not open.";
                 return;
             }
+            if (pickingBody)
+            {
+                var picked = (CityRole)pendingRole;
+                var resolved = LaunchRoles.Resolve(picked, flow.Heat, flow.MajorRaid);
+                var bodies = RoleLineup.Bodies((int)resolved);
+                if (index < 0 || index >= bodies.Length) return;
+                if (flow.Choose(picked, CrewId.None, flow.Heat, flow.MajorRaid, index))
+                    title.Banner = "Saving...";
+                else title.Banner = "That shift is not open.";
+                return;
+            }
             if (index < 0 || index >= LaunchRoles.Offered.Length) return;
             var role = LaunchRoles.Offered[index];
             if (role == CityRole.Crew)
@@ -68,9 +83,21 @@ namespace StreetEmpire.Multiplayer
                 title.ShowRoles(labels, OnRoleButton);
                 return;
             }
-            if (flow.Choose(role, CrewId.None, flow.Heat, flow.MajorRaid))
-                title.Banner = "Saving...";
-            else title.Banner = "That shift is not open.";
+            var lookRole = LaunchRoles.Resolve(role, flow.Heat, flow.MajorRaid);
+            var looks = RoleLineup.Bodies((int)lookRole);
+            if (looks.Length == 0)
+            {
+                if (flow.Choose(role, CrewId.None, flow.Heat, flow.MajorRaid))
+                    title.Banner = "Saving...";
+                else title.Banner = "That shift is not open.";
+                return;
+            }
+            pickingBody = true;
+            pendingRole = (int)role;
+            var bodyLabels = new string[looks.Length];
+            for (int i = 0; i < looks.Length; i++) bodyLabels[i] = RoleLineup.BodyLabel(looks[i]);
+            title.Banner = "Pick a look.";
+            title.ShowRoles(bodyLabels, OnRoleButton);
         }
 
         void FailToTitle()
@@ -87,7 +114,8 @@ namespace StreetEmpire.Multiplayer
             if (closed || title == null || flow == null || flow.Profile == null) return;
             var role = flow.Role;
             var slot = flow.Profile.Find(role);
-            OnlineArrival.Set(role.ToString(), CrewIds.ToId(flow.Crew), LaunchRoles.BeamLabel(role, flow.Crew), slot.Cash, LaunchRoles.Offset(role));
+            JobBridge.Use(flow.Profile, json => services.SaveProfile(json, _ => { }));
+            OnlineArrival.Set(role.ToString(), CrewIds.ToId(flow.Crew), LaunchRoles.BeamLabel(role, flow.Crew), slot.Cash, LaunchRoles.Offset(role), flow.BodyIndex, flow.Profile.ToJson());
             if (!flow.Endpoint.Ready) OnlineArrival.Note = EdgegapAllocation.NotAssigned;
             else RoomClient.TryStart(flow.Endpoint.Address, flow.Endpoint.Port);
             title.EnterCity();

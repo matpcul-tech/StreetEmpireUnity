@@ -4,6 +4,7 @@
     "references": [
         "StreetEmpire.Multiplayer",
         "StreetEmpire.Runtime",
+        "StreetEmpire.Sim",
         "Unity.Services.Core",
         "Unity.Services.Authentication",
         "Unity.Services.Lobbies",

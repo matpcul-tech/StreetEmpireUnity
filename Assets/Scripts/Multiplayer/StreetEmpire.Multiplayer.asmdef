@@ -4,7 +4,8 @@
     "references": [
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
-        "StreetEmpire.Runtime"
+        "StreetEmpire.Runtime",
+        "StreetEmpire.Sim"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

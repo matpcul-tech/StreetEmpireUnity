@@ -17,10 +17,27 @@ namespace StreetEmpire.Multiplayer
     }
 
     [Serializable]
+    public class DailyShiftSave
+    {
+        public string Day = "";
+        public int Role = -1;
+        public string K0 = "";
+        public string K1 = "";
+        public string K2 = "";
+        public string L0 = "";
+        public string L1 = "";
+        public string L2 = "";
+        public int V0, V1, V2;
+        public int N0 = 1, N1 = 1, N2 = 1;
+        public int C0, C1, C2;
+    }
+
+    [Serializable]
     public class PlayerProfile
     {
         public string PlayerKey;
         public RoleProgress[] Roles;
+        public DailyShiftSave Daily;
 
         public static PlayerProfile Create(ulong clientId)
         {

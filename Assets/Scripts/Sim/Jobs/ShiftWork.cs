@@ -1,0 +1,238 @@
+// Small clocks for each shift. The scene moves bodies. This file only advances the job.
+namespace StreetEmpire.Sim.Jobs
+{
+    public sealed class BusRoute
+    {
+        public const float WaitSeconds = 4f;
+        public const int StopCount = 4;
+        public int Stop;
+        public float Wait;
+        public int Aboard;
+        public bool Waiting;
+        public int Delivered;
+
+        public PayLine Tick(float dt, bool atStop, int boarding, bool playerBoards)
+        {
+            if (!atStop)
+            {
+                Waiting = false;
+                Wait = 0f;
+                return default;
+            }
+            if (!Waiting)
+            {
+                Waiting = true;
+                Wait = 0f;
+                int take = boarding;
+                if (playerBoards) take += 1;
+                if (take < 0) take = 0;
+                if (take > JobPay.MaxFares) take = JobPay.MaxFares;
+                Aboard += take;
+                return default;
+            }
+            Wait += dt;
+            if (Wait < WaitSeconds) return default;
+            Waiting = false;
+            Wait = 0f;
+            int riding = Aboard;
+            bool full = riding >= 3;
+            Aboard = 0;
+            Delivered += riding;
+            Stop = (Stop + 1) % StopCount;
+            PayLine line;
+            if (riding > 0)
+            {
+                line = JobPay.For(JobVerb.BusFare, riding);
+                line.Also = JobVerb.BusStop;
+                line.Xp += 2;
+            }
+            else line = JobPay.For(JobVerb.BusStop, 1);
+            if (full)
+            {
+                line.Third = JobVerb.BusFull;
+                line.Cash += JobPay.FullBusCash;
+                line.Xp += 4;
+                line.Flags |= 4;
+            }
+            line.Meter = riding;
+            return line;
+        }
+    }
+
+    public sealed class CabFare
+    {
+        public const float FastSeconds = 80f;
+        public const float LongMeters = 30f;
+        public int Phase;
+        public float Meter;
+        public int Crashes;
+        public float Seconds;
+
+        public void Begin()
+        {
+            if (Phase == 0) Phase = 1;
+        }
+
+        public void ArrivePickup()
+        {
+            if (Phase != 1) return;
+            Phase = 2;
+            Meter = 0f;
+            Crashes = 0;
+            Seconds = 0f;
+        }
+
+        public void Drive(float dt, float meters, bool crashed)
+        {
+            if (Phase != 2) return;
+            if (meters > 0f) Meter += meters;
+            if (dt > 0f) Seconds += dt;
+            if (crashed) Crashes++;
+        }
+
+        public PayLine ArriveDrop()
+        {
+            if (Phase != 2) return default;
+            int tenths = (int)(Meter / 10f);
+            bool fast = Seconds <= FastSeconds && Crashes == 0 && Meter > 1f;
+            bool longFare = Meter >= LongMeters;
+            Phase = 0;
+            return JobPay.Cab(tenths, Crashes, fast, longFare);
+        }
+    }
+
+    public sealed class CaseWork
+    {
+        public const int ClueGoal = 3;
+        public const float SceneSeconds = 45f;
+        public const float HoldCuff = 1.5f;
+        public const float HoldRaid = 6f;
+        public const float HoldClue = 1f;
+        public int Phase;
+        public float Timer;
+        public float Hold;
+        public int Clues;
+
+        public void OpenCall(bool wanted)
+        {
+            if (Phase == 0 && wanted) Phase = 1;
+        }
+
+        public void OpenScene()
+        {
+            if (Phase == 0) Phase = 3;
+        }
+
+        public void Arrive()
+        {
+            if (Phase == 1) { Phase = 2; Hold = 0f; }
+            else if (Phase == 3) { Phase = 4; Timer = 0f; Hold = 0f; Clues = 0; }
+            else if (Phase == 5) { Phase = 6; Hold = 0f; }
+        }
+
+        public PayLine Tick(float dt, bool holding, bool raidAllowed)
+        {
+            if (Phase == 2)
+            {
+                if (!holding) { Hold = 0f; return default; }
+                Hold += dt;
+                if (Hold < HoldCuff) return default;
+                Phase = 3;
+                Hold = 0f;
+                return JobPay.For(JobVerb.Arrest, 1);
+            }
+            if (Phase == 4)
+            {
+                Timer += dt;
+                if (Timer > SceneSeconds) { Phase = 0; Timer = 0f; Clues = 0; return default; }
+                if (!holding) { Hold = 0f; return default; }
+                Hold += dt;
+                if (Hold < HoldClue) return default;
+                Hold = 0f;
+                Clues++;
+                var pay = JobPay.For(JobVerb.Clue, 1);
+                if (Clues >= ClueGoal)
+                {
+                    Phase = raidAllowed ? 5 : 0;
+                    Clues = 0;
+                    Timer = 0f;
+                }
+                return pay;
+            }
+            if (Phase == 6)
+            {
+                if (!raidAllowed) { Phase = 0; return default; }
+                if (!holding) { Hold = 0f; return default; }
+                Hold += dt;
+                if (Hold < HoldRaid) return default;
+                Phase = 0;
+                Hold = 0f;
+                return JobPay.For(JobVerb.Raid, 1);
+            }
+            return default;
+        }
+    }
+
+    public sealed class HoldJob
+    {
+        public float Held;
+        public float Need;
+        public int Verb;
+
+        public HoldJob(int verb, float need)
+        {
+            Verb = verb;
+            Need = need;
+        }
+
+        public PayLine Tick(float dt, bool holding, bool targetReady)
+        {
+            if (!targetReady || !holding) { Held = 0f; return default; }
+            Held += dt;
+            if (Held < Need) return default;
+            Held = 0f;
+            return JobPay.For(Verb, 1);
+        }
+    }
+
+    public sealed class StallJob
+    {
+        public const float SaleEvery = 8f;
+        public float Timer;
+        public int Sales;
+
+        public PayLine Tick(float dt, bool atStall)
+        {
+            if (!atStall) return default;
+            Timer += dt;
+            if (Timer < SaleEvery) return default;
+            Timer -= SaleEvery;
+            Sales++;
+            return JobPay.For(JobVerb.Sale, 1);
+        }
+    }
+
+    public sealed class DayLoop
+    {
+        public const float WorkSeconds = 20f;
+        public const float HomeSeconds = 12f;
+        public int Phase;
+        public float Timer;
+
+        public void Tick(float dt, bool arrived)
+        {
+            if (Phase == 0 && arrived) { Phase = 1; Timer = 0f; return; }
+            if (Phase == 1)
+            {
+                Timer += dt;
+                if (Timer >= WorkSeconds) { Phase = 2; Timer = 0f; }
+                return;
+            }
+            if (Phase == 2 && arrived)
+            {
+                Timer += dt;
+                if (Timer >= HomeSeconds) { Phase = 0; Timer = 0f; }
+            }
+        }
+    }
+}

@@ -55,6 +55,7 @@ namespace StreetEmpire.Multiplayer
         public PlayerProfile Profile { get; private set; }
         public CityRole Role { get; private set; }
         public CrewId Crew { get; private set; }
+        public int BodyIndex { get; private set; }
         public ServerEndpoint Endpoint { get; private set; } = new ServerEndpoint();
         public string ServerNote { get; private set; } = "";
         public bool EnteredCity { get; private set; }
@@ -80,7 +81,7 @@ namespace StreetEmpire.Multiplayer
             services.Initialize(OnInitialized);
         }
 
-        public bool Choose(CityRole role, CrewId crew, int heat, bool majorRaid)
+        public bool Choose(CityRole role, CrewId crew, int heat, bool majorRaid, int bodyIndex = 0)
         {
             if (Phase != OnlinePhase.Role || Profile == null) return false;
             if (!LaunchRoles.IsOffered(role)) return false;
@@ -94,6 +95,7 @@ namespace StreetEmpire.Multiplayer
 
             Role = resolved;
             Crew = crew;
+            BodyIndex = bodyIndex < 0 ? 0 : bodyIndex;
             var slot = Profile.Find(resolved);
             if (slot.Xp == 0 && slot.Cash == 0) slot.Cash = ServerWorldState.StartingCash;
             Normalize(Profile);

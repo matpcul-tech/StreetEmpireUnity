@@ -10,13 +10,15 @@ namespace StreetEmpire.Tests
     public class OnlineFlowTests
     {
         [Test]
-        public void OffersExactlyTheThreeLaunchRoles()
+        public void OffersTheLaunchRoles()
         {
-            Assert.AreEqual(3, LaunchRoles.Offered.Length);
+            Assert.AreEqual(6, LaunchRoles.Offered.Length);
             CollectionAssert.AreEqual(
-                new[] { CityRole.Crew, CityRole.Investigator, CityRole.BusDriver },
+                new[] { CityRole.Crew, CityRole.Investigator, CityRole.BusDriver, CityRole.CabDriver, CityRole.Ems, CityRole.Mechanic },
                 LaunchRoles.Offered);
-            Assert.IsFalse(LaunchRoles.IsOffered(CityRole.Mechanic));
+            Assert.IsTrue(LaunchRoles.IsOffered(CityRole.Mechanic));
+            Assert.IsTrue(LaunchRoles.IsOffered(CityRole.CabDriver));
+            Assert.IsTrue(LaunchRoles.IsOffered(CityRole.Ems));
             Assert.IsFalse(LaunchRoles.IsOffered(CityRole.Medic));
             Assert.IsFalse(LaunchRoles.IsOffered(CityRole.Swat));
             Assert.AreEqual(CityRole.Investigator, LaunchRoles.Resolve(CityRole.Investigator, 2, false));
@@ -51,7 +53,7 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(EdgegapAllocation.NotAssigned, flow.ServerNote);
             CollectionAssert.Contains(services.Calls, "deploy");
             Assert.AreEqual(0, services.PublishCount);
-            Assert.IsFalse(flow.Choose(CityRole.Mechanic, CrewId.None, 0, false));
+            Assert.IsFalse(flow.Choose(CityRole.Medic, CrewId.None, 0, false));
             Assert.AreEqual(OnlinePhase.Role, flow.Phase);
             Assert.IsTrue(flow.Choose(CityRole.Investigator, CrewId.None, 0, false));
             Assert.AreEqual(OnlinePhase.City, flow.Phase);

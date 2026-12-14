@@ -15,7 +15,7 @@ namespace StreetEmpire.Game
             if (!OnlineArrival.Active) return;
             var cast = RoleCast.Instance;
             if (cast == null) return;
-            var tpl = cast.BodyFor(OnlineArrival.Role);
+            var tpl = cast.BodyFor(OnlineArrival.Role, OnlineArrival.BodyIndex);
             if (tpl == null) return;
             var inst = Instantiate(tpl);
             var model = inst.transform.Find("Model");

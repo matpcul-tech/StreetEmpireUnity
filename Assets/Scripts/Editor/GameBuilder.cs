@@ -138,6 +138,10 @@ namespace StreetEmpire.EditorTools
             cast.swat = SwatLooks.Select((look, i) => ParkedBody($"SWAT Body {i + 1}", look, -100f - i * 3f)).ToArray();
             cast.investigator = DetectiveLooks.Select((look, i) => ParkedBody($"Investigator Body {i + 1}", look, -110f - i * 3f)).ToArray();
             cast.busDriver = BusLooks.Select((look, i) => ParkedBody($"Bus Shift Body {i + 1}", look, -120f - i * 3f)).ToArray();
+            cast.patrol = PatrolLooks.Select((look, i) => ParkedBody($"Patrol Body {i + 1}", look, -126f - i * 3f)).ToArray();
+            cast.cabDriver = CabLooks.Select((look, i) => ParkedBody($"Cab Shift Body {i + 1}", look, -134f - i * 3f)).ToArray();
+            cast.ems = new[] { ParkedBody("EMS Body", PedLooks[18], -142f) };
+            cast.mechanic = new[] { ParkedBody("Mechanic Body", PedLooks[19], -146f) };
             session.cruiserTemplate = VehicleBuilder.BuildPoliceTemplate(data).gameObject;
 
             // the opening scuffle (state.js openingScuffle): two plain mugger bodies and one with a bat, inactive
@@ -371,6 +375,9 @@ namespace StreetEmpire.EditorTools
             if (role == "Swat") return SwatLooks;
             if (role == "Investigator") return DetectiveLooks;
             if (role == "BusDriver") return BusLooks;
+            if (role == "CabDriver") return CabLooks;
+            if (role == "Ems") return new[] { PedLooks[18] };
+            if (role == "Mechanic") return new[] { PedLooks[19] };
             return null;
         }
         // The first four are NPC v3. The six after them are wave A (release meshy-chars-wave-a-2026-11-22,
