@@ -23,7 +23,12 @@ namespace StreetEmpire.Game
             var tpl = cast.BodyForSlug(slug);
             if (tpl == null) return false;
             var inst = Instantiate(tpl);
-            var model = inst.transform.Find("Model");
+            Transform model = null;
+            for (int i = 0; i < inst.transform.childCount; i++)
+            {
+                var child = inst.transform.GetChild(i);
+                if (child.name == "Model") { model = child; break; }
+            }
             if (model == null)
             {
                 DestroyImmediate(inst);
@@ -73,5 +78,7 @@ namespace StreetEmpire.Game
         }
 
         void Awake() => Apply();
+
+        void Start() => Apply();
     }
 }
