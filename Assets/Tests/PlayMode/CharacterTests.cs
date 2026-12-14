@@ -46,8 +46,28 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(4, peds.Select(p => MatOf(p.gameObject)).Distinct().Count(), "four different pedestrian models");
             Assert.IsTrue(peds.All(p => MatOf(p.gameObject).StartsWith("ped-")), "pedestrians wear the Locals models: " + string.Join(",", peds.Select(p => MatOf(p.gameObject))));
 
-            Assert.AreEqual(2, s.copTemplates.Length, "cop-m-1 and cop-m-2");
-            CollectionAssert.AreEquivalent(new[] { "cop-m-1", "cop-m-2" }, s.copTemplates.Select(MatOf).ToArray());
+            var officers = s.copTemplates.Select(MatOf).ToArray();
+            CollectionAssert.AreEquivalent(new[]
+            {
+                "cop-m-1", "cop-m-2",
+                "swat-m-1", "swat-m-2", "swat-f-1",
+                "det-m-1", "det-f-1",
+                "cop-rp-m-1", "cop-rp-f-1",
+            }, officers);
+            Assert.IsNotNull(player.GetComponent<RoleWear>(), "role pick can swap the player body");
+            var cast = Object.FindFirstObjectByType<RoleCast>();
+            Assert.IsNotNull(cast, "shift bodies");
+            CollectionAssert.AreEqual(new[] { "swat-m-1", "swat-m-2", "swat-f-1" }, cast.swat.Select(MatOf).ToArray());
+            CollectionAssert.AreEqual(new[] { "det-m-1", "det-f-1" }, cast.investigator.Select(MatOf).ToArray());
+            CollectionAssert.AreEqual(new[] { "bus-m-1", "bus-f-1" }, cast.busDriver.Select(MatOf).ToArray());
+            var drivers = Object.FindFirstObjectByType<CityDrivers>();
+            Assert.IsNotNull(drivers, "bus and cab drivers");
+            CollectionAssert.AreEqual(new[] { "bus-m-1", "bus-f-1" }, drivers.bus.Select(MatOf).ToArray());
+            CollectionAssert.AreEqual(new[] { "cab-m-1", "cab-f-1" }, drivers.cab.Select(MatOf).ToArray());
+            var life = TownLife.Instance;
+            Assert.IsNotNull(life, "town life");
+            Assert.AreEqual(23, life.templates.Length);
+            CollectionAssert.AreEqual(new[] { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1" }, life.templates.Skip(18).Select(MatOf).ToArray());
             Assert.IsNotNull(s.cruiserTemplate, "police cruiser template");
             Assert.IsNotNull(s.cruiserTemplate.GetComponent<PoliceCruiser>());
 

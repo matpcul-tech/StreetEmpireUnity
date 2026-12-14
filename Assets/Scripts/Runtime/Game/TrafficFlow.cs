@@ -21,7 +21,8 @@ namespace StreetEmpire.Game
         public float near = 70f, far = 130f, drop = 175f, every = 1.5f;
         public IReadOnlyList<JobCar> Cars => cars;
 
-        static readonly string[] Kinds = { "sedan-clean", "sedan", "coupe", "lowrider", "pickup", "suv", "taxi", "van", "hatchback", "minivan", "luxury-sedan" };
+        static readonly string[] Kinds = { "sedan-clean", "sedan", "coupe", "lowrider", "pickup", "suv", "taxi", "van", "hatchback", "minivan", "luxury-sedan", "city-bus", "school-bus" };
+        static readonly string[] Service = { "city-bus", "school-bus" };
         readonly List<JobCar> cars = new(); List<PropBatch> bodies; float t;
 
         void Awake() => Instance = this;
@@ -44,16 +45,34 @@ namespace StreetEmpire.Game
             }
             t -= Time.deltaTime; if (t > 0f || cars.Count >= max) return;
             t = every;
+            SpawnOne(s, null);
+            foreach (var kind in Service)
+                if (cars.Count < max && !HasKind(kind)) SpawnOne(s, kind);
+        }
+
+        void SpawnOne(GameSession s, string want)
+        {
             if (!s.SpawnPoint(out var at, near, far, 3f)) return;
             foreach (var o in JobCar.All) if (o != null && (o.transform.position - at).sqrMagnitude < 16f * 16f) return;
-            var car = JobCar.Spawn(at, Random.Range(7.5f, 10.5f), Body());
+            var body = Body(want);
+            if (!string.IsNullOrEmpty(want) && body == null) return;
+            var car = JobCar.Spawn(at, Random.Range(7.5f, 10.5f), body);
             if (car == null) return;
             car.obeyLights = true; car.jackable = true; car.name = "Traffic car"; car.transform.SetParent(transform, true);
             cars.Add(car);
+            var kind = StreetEmpire.Vehicles.CarLampSpots.KindOf(car.transform);
+            if (CityDrivers.Instance != null && kind != null) CityDrivers.Instance.Seat(car.gameObject, kind);
         }
 
-        /// <summary>A body from the parked cars' batches: the everyday kinds, any paint.</summary>
-        PropBatch Body()
+        bool HasKind(string kind)
+        {
+            for (int i = 0; i < cars.Count; i++)
+                if (cars[i] != null && StreetEmpire.Vehicles.CarLampSpots.KindOf(cars[i].transform) == kind) return true;
+            return false;
+        }
+
+        /// <summary>A body from the parked cars' batches: the everyday kinds, any paint. want limits it to one kind.</summary>
+        PropBatch Body(string want)
         {
             if (bodies == null)
             {
@@ -68,7 +87,15 @@ namespace StreetEmpire.Game
                         foreach (var k in Kinds) if (kind == k || (kind.StartsWith(k + "-") && !(k == "sedan" && kind.StartsWith("sedan-clean")))) { bodies.Add(b); break; }
                     }
             }
-            return bodies.Count > 0 ? bodies[Random.Range(0, bodies.Count)] : null;
+            if (bodies.Count == 0) return null;
+            if (string.IsNullOrEmpty(want)) return bodies[Random.Range(0, bodies.Count)];
+            var match = new List<PropBatch>();
+            foreach (var b in bodies)
+            {
+                string kind = b.name.Substring(4); int cut = kind.IndexOfAny(new[] { '@', '#' }); if (cut >= 0) kind = kind.Substring(0, cut);
+                if (kind == want || kind.StartsWith(want + "-")) match.Add(b);
+            }
+            return match.Count > 0 ? match[Random.Range(0, match.Count)] : null;
         }
     }
 }
