@@ -1,5 +1,4 @@
 // Offline boot stays on the title with no network. A second test runs an NGO host in this same player.
-using System;
 using System.Collections;
 using NUnit.Framework;
 using StreetEmpire.Boot;
@@ -35,11 +34,11 @@ namespace StreetEmpire.Tests
             OnlineArrival.Clear();
             CityPopulation.ReleaseServer();
             var online = GameObject.Find("OnlineSession");
-            if (online != null) Object.Destroy(online);
+            if (online != null) UnityEngine.Object.Destroy(online);
             RoomServer.Stop();
-            var hosts = Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var hosts = UnityEngine.Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < hosts.Length; i++)
-                if (hosts[i] != null) Object.Destroy(hosts[i].gameObject);
+                if (hosts[i] != null) UnityEngine.Object.Destroy(hosts[i].gameObject);
             yield return null;
         }
 
@@ -56,8 +55,8 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(0, OnlineLaunch.Starts, "offline launch does not start online play");
             Assert.AreEqual(0, UgsCalls(), "offline launch does not call Unity Gaming Services");
             Assert.IsFalse(OnlineArrival.Active);
-            Assert.AreEqual(0, Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length);
-            Object.Destroy(boot);
+            Assert.AreEqual(0, UnityEngine.Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length);
+            UnityEngine.Object.Destroy(boot);
         }
 
         [UnityTest]
@@ -97,12 +96,12 @@ namespace StreetEmpire.Tests
             Assert.IsFalse(NetworkManager.Singleton.IsClient);
             Assert.IsTrue(CityPopulation.HoldOpen, "a live room keeps the city running");
             Assert.IsTrue(CityPopulation.SameCity(1, 16));
-            Object.Destroy(boot);
+            UnityEngine.Object.Destroy(boot);
         }
 
         static int UgsCalls()
         {
-            var gate = Type.GetType("StreetEmpire.Multiplayer.UgsGate, StreetEmpire.Multiplayer.Ugs");
+            var gate = System.Type.GetType("StreetEmpire.Multiplayer.UgsGate, StreetEmpire.Multiplayer.Ugs");
             if (gate == null) return 0;
             var field = gate.GetField("Calls");
             return field != null ? (int)field.GetValue(null) : 0;
