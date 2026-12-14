@@ -2,6 +2,7 @@
 // Written for the CI artifact menu-captures. Not a stand-in drawing.
 using System.Collections;
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
 using StreetEmpire.Boot;
 using StreetEmpire.Sim.Jobs;
@@ -35,7 +36,11 @@ namespace StreetEmpire.Tests
         [UnityTest]
         public IEnumerator CaptureRoleMenuCharacterStepAndHud()
         {
-            Screen.SetResolution(2400, 1080, false);
+            // -batchmode has no Game view, so CaptureScreenshotAsTexture cannot find a buffer,
+            // and WaitForEndOfFrame is never resumed. The pictures are the real OnGUI and the real HUD,
+            // drawn into a texture the test owns.
+            OpenPlayView(1920, 1080);
+            Screen.SetResolution(1920, 1080, false);
             yield return null;
             host = new GameObject("Menu Capture");
             var title = host.AddComponent<TitleScreen>();
@@ -56,39 +61,137 @@ namespace StreetEmpire.Tests
                 };
             }
             title.ShowCards(views, 1, null, null, null);
-            // -batchmode never resumes WaitForEndOfFrame, and the runner fails the test for yielding it.
             yield return null;
-            yield return null;
-            if (!Application.isBatchMode) yield return new WaitForEndOfFrame();
-            Write("role-menu.png");
+            PaintMenu(title, "role-menu.png");
 
             var slugs = RoleLineup.Bodies(ShiftIds.Investigator);
             var names = new string[slugs.Length];
             for (int i = 0; i < slugs.Length; i++) names[i] = RoleLineup.BodyLabel(slugs[i]);
             title.ShowLooks(names, 0, null, null, null, slugs);
             yield return null;
-            yield return null;
-            if (!Application.isBatchMode) yield return new WaitForEndOfFrame();
-            Write("character-step.png");
+            PaintMenu(title, "character-step.png");
 
             title.enabled = false;
             BuildHud();
             yield return null;
-            yield return null;
-            if (!Application.isBatchMode) yield return new WaitForEndOfFrame();
-            Write("hud-top-left.png");
+            PaintHud("hud-top-left.png");
 
             Assert.Greater(new FileInfo(Path.Combine(dir, "role-menu.png")).Length, 8000, "role menu capture");
             Assert.Greater(new FileInfo(Path.Combine(dir, "character-step.png")).Length, 8000, "character step capture");
             Assert.Greater(new FileInfo(Path.Combine(dir, "hud-top-left.png")).Length, 4000, "hud capture");
         }
 
-        void Write(string name)
+        void PaintMenu(TitleScreen title, string name)
         {
-            var tex = ScreenCapture.CaptureScreenshotAsTexture();
-            Assert.IsNotNull(tex, name);
+            int w = Screen.width > 16 ? Screen.width : 1920;
+            int h = Screen.height > 16 ? Screen.height : 1080;
+            var rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32);
+            rt.Create();
+            var prevRt = RenderTexture.active;
+            var prevEvent = Event.current;
+            RenderTexture.active = rt;
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0, w, h, 0);
+            GL.Clear(true, true, new Color(0.03f, 0.03f, 0.035f, 1f));
+            var onGui = typeof(TitleScreen).GetMethod("OnGUI", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo begin = null, end = null;
+            foreach (var method in typeof(GUIUtility).GetMethods(BindingFlags.Static | BindingFlags.NonPublic))
+            {
+                if (method.Name == "BeginGUI" && method.GetParameters().Length == 3) begin = method;
+                if (method.Name == "EndGUI" && method.GetParameters().Length == 0) end = method;
+            }
+            Assert.IsNotNull(onGui, "TitleScreen.OnGUI");
+            Assert.IsNotNull(begin, "GUIUtility.BeginGUI");
+            Assert.IsNotNull(end, "GUIUtility.EndGUI");
+            var idType = begin.GetParameters()[1].ParameterType;
+            object id = idType == typeof(int) ? (object)1 : System.Activator.CreateInstance(idType);
+            try
+            {
+                foreach (var kind in new[] { EventType.Layout, EventType.Repaint })
+                {
+                    Event.current = new Event { type = kind };
+                    begin.Invoke(null, new[] { (object)0, id, (object)1 });
+                    try { onGui.Invoke(title, null); }
+                    finally { end.Invoke(null, null); }
+                }
+                Save(rt, name);
+            }
+            finally
+            {
+                Event.current = prevEvent;
+                GL.PopMatrix();
+                RenderTexture.active = prevRt;
+                rt.Release();
+                Object.Destroy(rt);
+            }
+        }
+
+        void PaintHud(string name)
+        {
+            int w = 1920, h = 1080;
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+            rt.Create();
+            var camGo = new GameObject("Hud Capture Camera");
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.04f, 0.05f, 0.07f, 1f);
+            cam.orthographic = true;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 200f;
+            cam.targetTexture = rt;
+            var canvas = hudHost.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = 100f;
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            try { Save(rt, name); }
+            finally
+            {
+                RenderTexture.active = prev;
+                rt.Release();
+                Object.Destroy(rt);
+                Object.Destroy(camGo);
+            }
+        }
+
+        void Save(RenderTexture rt, string name)
+        {
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
             File.WriteAllBytes(Path.Combine(dir, name), tex.EncodeToPNG());
             Object.Destroy(tex);
+        }
+
+        static void OpenPlayView(int width, int height)
+        {
+            Assembly editor = null;
+            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
+                if (asm.GetName().Name == "UnityEditor") { editor = asm; break; }
+            if (editor == null) return;
+            var playMode = editor.GetType("UnityEditor.PlayModeView");
+            var gameView = editor.GetType("UnityEditor.GameView");
+            var windowType = editor.GetType("UnityEditor.EditorWindow");
+            if (playMode == null || gameView == null || windowType == null) return;
+            var getMain = playMode.GetMethod("GetMainPlayModeView", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+            var view = getMain != null ? getMain.Invoke(null, null) : null;
+            if (view == null)
+            {
+                MethodInfo getWindow = null;
+                foreach (var method in windowType.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                {
+                    if (method.Name != "GetWindow" || method.IsGenericMethod) continue;
+                    var p = method.GetParameters();
+                    if (p.Length == 4 && p[0].ParameterType == typeof(System.Type)) { getWindow = method; break; }
+                }
+                if (getWindow == null) return;
+                view = getWindow.Invoke(null, new object[] { gameView, false, "Game", false });
+            }
+            var setSize = playMode.GetMethod("SetDisplayViewSize", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (setSize != null) setSize.Invoke(view, new object[] { 0, new Vector2(width, height) });
         }
 
         static RolePortraitTable LoadPortraits()
@@ -130,6 +233,10 @@ namespace StreetEmpire.Tests
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
             var text = go.GetComponent<Text>();
             text.font = font;
             text.fontSize = size;
