@@ -54,10 +54,28 @@ namespace StreetEmpire.Game
                 else DestroyImmediate(old.gameObject);
             }
             model.SetParent(transform, false);
+            model.SetAsFirstSibling();
             model.name = "Model";
             model.gameObject.SetActive(true);
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                var child = transform.GetChild(i);
+                if (child == model) continue;
+                if (child.GetComponentInChildren<SkinnedMeshRenderer>(true) != null)
+                    child.gameObject.SetActive(false);
+            }
+            var keep = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var all = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                bool mine = false;
+                for (int k = 0; k < keep.Length; k++) if (keep[k] == all[i]) mine = true;
+                all[i].enabled = mine;
+                if (mine) all[i].gameObject.SetActive(true);
+            }
             Wire(model.GetComponentInChildren<Animator>(true));
-            DestroyImmediate(inst);
+            if (inst != null && model.parent != inst.transform) DestroyImmediate(inst);
+            LastMiss = "";
             return ActiveRenderer() != null;
         }
 
