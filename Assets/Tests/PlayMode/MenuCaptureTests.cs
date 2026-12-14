@@ -13,6 +13,8 @@ using UnityEngine.UI;
 
 namespace StreetEmpire.Tests
 {
+    // Its own CI job. The gating suite excludes this category so a capture stall cannot hold the APK.
+    [Category("MenuCapture")]
     public class MenuCaptureTests
     {
         string dir;

@@ -72,7 +72,8 @@ jobs:
           testMode: ${{ inputs.tests && 'playmode' || 'all' }}
           # the photo classes are left out of every run (Matt, Nov 28: he plays the build and sends screenshots, and the
           # photo runs were where the time went). They still run when asked for by name with the tests input.
-          customParameters: ${{ inputs.tests && format('-testFilter {0}', inputs.tests) || '-testCategory !Photos' }}
+          # MenuCapture is the same kind of exclusion: the class still runs in the Menu captures job.
+          customParameters: "${{ inputs.tests && format('-testFilter {0}', inputs.tests) || '-testCategory !Photos&!MenuCapture' }}"
           cliVersion: v0.1.76 # pinned: the "latest" lookup can hit a GitHub API 403
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Test results
@@ -81,7 +82,47 @@ jobs:
         with:
           name: test-results
           path: ${{ steps.tests.outputs.artifactsPath }}
-      # Real menu, character step, and job-list pictures from MenuCaptureTests. Not a drawn stand-in.
+
+  # MenuCaptureTests stays in the project. It does not gate the suite or the APK.
+  # continue-on-error plus a short timeout: a stall here cannot cancel or fail the other jobs.
+  menu-capture:
+    name: Menu captures
+    continue-on-error: true
+    timeout-minutes: 15
+    if: ${{ !inputs.tests }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: List LFS objects
+        run: git lfs ls-files -l | cut -d ' ' -f1 | sort > .lfs-assets-id
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: lfs-
+      - name: Git LFS pull (cache misses only)
+        run: git lfs pull && rm .lfs-assets-id
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-menu-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            Library-menu-
+            Library-test-
+      - name: Add swap (large building imports)
+        run: |
+          sudo swapoff -a || true
+          D=/mnt; [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 30 ] || D=/
+          sudo fallocate -l 16G $D/se-swapfile && sudo chmod 600 $D/se-swapfile && sudo mkswap $D/se-swapfile && sudo swapon $D/se-swapfile || echo "no swap added"
+          free -h; df -h /
+      - uses: game-ci/unity-test-runner@v4
+        id: menu
+        with:
+          testMode: playmode
+          customParameters: -testFilter MenuCaptureTests
+          cliVersion: v0.1.76
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Menu captures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
