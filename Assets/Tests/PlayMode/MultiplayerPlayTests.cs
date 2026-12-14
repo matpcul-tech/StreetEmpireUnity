@@ -2,6 +2,7 @@
 using System.Collections;
 using NUnit.Framework;
 using StreetEmpire.Boot;
+using StreetEmpire.Game;
 using StreetEmpire.Multiplayer;
 using Unity.Netcode;
 using UnityEngine;
@@ -16,6 +17,10 @@ namespace StreetEmpire.Tests
         {
             ServerLaunch.ForceDedicated = false;
             DedicatedServerHost.PortOverride = 0;
+            DedicatedServerHost.LoadCityInEditor = false;
+            OnlineLaunch.Starts = 0;
+            OnlineArrival.Clear();
+            CityPopulation.ReleaseServer();
             RoomServer.Stop();
             yield return null;
         }
@@ -25,10 +30,15 @@ namespace StreetEmpire.Tests
         {
             ServerLaunch.ForceDedicated = false;
             DedicatedServerHost.PortOverride = 0;
+            DedicatedServerHost.LoadCityInEditor = false;
+            OnlineArrival.Clear();
+            CityPopulation.ReleaseServer();
+            var online = GameObject.Find("OnlineSession");
+            if (online != null) UnityEngine.Object.Destroy(online);
             RoomServer.Stop();
-            var hosts = Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var hosts = UnityEngine.Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < hosts.Length; i++)
-                if (hosts[i] != null) Object.Destroy(hosts[i].gameObject);
+                if (hosts[i] != null) UnityEngine.Object.Destroy(hosts[i].gameObject);
             yield return null;
         }
 
@@ -42,8 +52,11 @@ namespace StreetEmpire.Tests
             yield return null;
             Assert.IsNotNull(boot.GetComponent<TitleScreen>(), "offline launch still opens the title");
             Assert.IsNull(NetworkManager.Singleton, "offline launch does not start a session");
-            Assert.AreEqual(0, Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length);
-            Object.Destroy(boot);
+            Assert.AreEqual(0, OnlineLaunch.Starts, "offline launch does not start online play");
+            Assert.AreEqual(0, UgsCalls(), "offline launch does not call Unity Gaming Services");
+            Assert.IsFalse(OnlineArrival.Active);
+            Assert.AreEqual(0, UnityEngine.Object.FindObjectsByType<DedicatedServerHost>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length);
+            UnityEngine.Object.Destroy(boot);
         }
 
         [UnityTest]
@@ -81,7 +94,17 @@ namespace StreetEmpire.Tests
             Assert.IsNull(boot.GetComponent<TitleScreen>(), "a dedicated server does not draw the title");
             Assert.IsTrue(NetworkManager.Singleton.IsServer);
             Assert.IsFalse(NetworkManager.Singleton.IsClient);
-            Object.Destroy(boot);
+            Assert.IsTrue(CityPopulation.HoldOpen, "a live room keeps the city running");
+            Assert.IsTrue(CityPopulation.SameCity(1, 16));
+            UnityEngine.Object.Destroy(boot);
+        }
+
+        static int UgsCalls()
+        {
+            var gate = System.Type.GetType("StreetEmpire.Multiplayer.UgsGate, StreetEmpire.Multiplayer.Ugs");
+            if (gate == null) return 0;
+            var field = gate.GetField("Calls");
+            return field != null ? (int)field.GetValue(null) : 0;
         }
 
         static IEnumerator WaitUntilListening()

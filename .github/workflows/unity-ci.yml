@@ -3,6 +3,8 @@
 #   UNITY_EMAIL and UNITY_PASSWORD. GameCI (game-ci/cli based actions) activates a Personal seat with just these.
 #   No .ulf needed. See docs/CI-LICENSE.md.
 # Until they exist this workflow fails at license activation. That is expected.
+# Deploy Edgegap also reads EDGEGAP_API_TOKEN, and when that is set, EDGEGAP_REGISTRY_USERNAME,
+# EDGEGAP_REGISTRY_TOKEN, and EDGEGAP_REGISTRY_PROJECT. If the API token is absent the job prints a notice and stays green.
 name: Unity CI
 
 on:
@@ -231,3 +233,41 @@ jobs:
           path: build/StandaloneLinux64
           retention-days: 14
           if-no-files-found: error
+
+  edgegap:
+    name: Deploy Edgegap
+    needs: linux-server
+    if: ${{ !inputs.tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when the Edgegap secret is absent
+        id: gate
+        env:
+          EDGEGAP_API_TOKEN: ${{ secrets.EDGEGAP_API_TOKEN }}
+          EDGEGAP_REGISTRY_USERNAME: ${{ secrets.EDGEGAP_REGISTRY_USERNAME }}
+          EDGEGAP_REGISTRY_TOKEN: ${{ secrets.EDGEGAP_REGISTRY_TOKEN }}
+          EDGEGAP_REGISTRY_PROJECT: ${{ secrets.EDGEGAP_REGISTRY_PROJECT }}
+        run: |
+          set -euo pipefail
+          # Do not print the environment. The script exits 0 and writes a notice when a secret is missing.
+          if [ -z "${EDGEGAP_API_TOKEN:-}" ] || [ -z "${EDGEGAP_REGISTRY_USERNAME:-}" ] || [ -z "${EDGEGAP_REGISTRY_TOKEN:-}" ] || [ -z "${EDGEGAP_REGISTRY_PROJECT:-}" ]; then
+            bash tools/edgegap/deploy.sh
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          name: StreetEmpire-LinuxServer
+          path: build/StandaloneLinux64
+      - name: Build image and update the Edgegap app
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          EDGEGAP_API_TOKEN: ${{ secrets.EDGEGAP_API_TOKEN }}
+          EDGEGAP_REGISTRY_USERNAME: ${{ secrets.EDGEGAP_REGISTRY_USERNAME }}
+          EDGEGAP_REGISTRY_TOKEN: ${{ secrets.EDGEGAP_REGISTRY_TOKEN }}
+          EDGEGAP_REGISTRY_PROJECT: ${{ secrets.EDGEGAP_REGISTRY_PROJECT }}
+        run: bash tools/edgegap/deploy.sh

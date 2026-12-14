@@ -15,6 +15,7 @@ namespace StreetEmpire.Multiplayer
             Stop();
             var session = new MultiplayerSession(config);
             var root = new GameObject("NetworkManager");
+            Keep(root);
             var nm = root.AddComponent<NetworkManager>();
             var transport = root.AddComponent<UnityTransport>();
             TransportSetup.Apply(transport, config);
@@ -36,6 +37,7 @@ namespace StreetEmpire.Multiplayer
 
             prefab = new GameObject("WorldBridgePrefab");
             prefab.SetActive(false);
+            Keep(prefab);
             var prefabObject = prefab.AddComponent<NetworkObject>();
             prefab.AddComponent<NetworkWorldBridge>();
             Stamp(prefabObject, 0x51EE1701);
@@ -49,6 +51,7 @@ namespace StreetEmpire.Multiplayer
             var bridge = instance.GetComponent<NetworkWorldBridge>();
             bridge.Bind(session);
             instance.SetActive(true);
+            Keep(instance);
             var spawned = instance.GetComponent<NetworkObject>();
             Stamp(spawned, 0x51EE1701);
             spawned.Spawn();
@@ -58,6 +61,34 @@ namespace StreetEmpire.Multiplayer
                 if (bridge != null) bridge.ServerLeave(id);
             };
             return bridge;
+        }
+
+        /// <summary>Joins a room that already published an address. The server spawns the world bridge.</summary>
+        public static bool StartClient(RoomConfig config, string address)
+        {
+            Stop();
+            var root = new GameObject("NetworkManager");
+            Keep(root);
+            var nm = root.AddComponent<NetworkManager>();
+            var transport = root.AddComponent<UnityTransport>();
+            TransportSetup.ApplyRemote(transport, config, address);
+            nm.NetworkConfig = new NetworkConfig
+            {
+                NetworkTransport = transport,
+                ConnectionApproval = false,
+                EnableSceneManagement = false,
+                ForceSamePrefabs = false,
+                TickRate = (uint)config.TickRate,
+            };
+            prefab = new GameObject("WorldBridgePrefab");
+            prefab.SetActive(false);
+            Keep(prefab);
+            var prefabObject = prefab.AddComponent<NetworkObject>();
+            prefab.AddComponent<NetworkWorldBridge>();
+            Stamp(prefabObject, 0x51EE1701);
+            nm.AddNetworkPrefab(prefab);
+            nm.StartClient();
+            return nm.IsClient;
         }
 
         public static void Stop()
@@ -76,6 +107,11 @@ namespace StreetEmpire.Multiplayer
             var leftover = Object.FindObjectsByType<NetworkWorldBridge>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < leftover.Length; i++)
                 if (leftover[i] != null) Object.Destroy(leftover[i].gameObject);
+        }
+
+        static void Keep(GameObject go)
+        {
+            if (go != null) Object.DontDestroyOnLoad(go);
         }
 
         static void Stamp(NetworkObject obj, uint hash)

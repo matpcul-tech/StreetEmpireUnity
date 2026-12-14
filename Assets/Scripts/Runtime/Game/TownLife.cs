@@ -43,6 +43,11 @@ namespace StreetEmpire.Game
 
         void Start()
         {
+            if (CityPopulation.HoldOpen)
+            {
+                var budget = CityPopulation.BudgetFor(Mathf.Max(1, CityPopulation.Seated));
+                if (maxTownies < budget.Townies) maxTownies = budget.Townies;
+            }
             foreach (var s in spots)
             {
                 if (s == null) continue;
@@ -118,6 +123,8 @@ namespace StreetEmpire.Game
             var pp = hasPlayer ? s.player.transform.position : Vector3.zero;
             foreach (var kv in centers)
             {
+                // A dedicated room keeps every block's people awake, including a room of 1 to 3.
+                if (CityPopulation.HoldOpen) { asleep[kv.Key] = false; continue; }
                 bool a = false;
                 if (hasPlayer)
                 {

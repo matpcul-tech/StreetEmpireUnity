@@ -13,6 +13,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using StreetEmpire.Boot;
 using StreetEmpire.Player;
 using UnityEngine;
 using UnityEngine.UI;
@@ -86,7 +87,7 @@ namespace StreetEmpire.Game
         {
             if (standalone) return;
             BuildReplayButton();
-            if (!Allow || !MuggerOpening.AutoStart) return;
+            if (!Allow || !MuggerOpening.AutoStart || OnlineArrival.Active) return;
             var opening = FindFirstObjectByType<MuggerOpening>();
             if (opening != null && opening.Stage != MuggerOpening.Beat.Waiting) return;
             if (InProgress(GameSession.Instance))

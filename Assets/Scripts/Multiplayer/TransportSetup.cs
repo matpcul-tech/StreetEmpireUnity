@@ -19,5 +19,13 @@ namespace StreetEmpire.Multiplayer
             // A connect address of 0.0.0.0 makes StartHost wait on a socket that never completes.
             transport.SetConnectionData("127.0.0.1", config.Port, "0.0.0.0");
         }
+
+        /// <summary>A client joins a published address. The listen address stays unset.</summary>
+        public static void ApplyRemote(UnityTransport transport, RoomConfig config, string address)
+        {
+            bool webGl = Application.platform == RuntimePlatform.WebGLPlayer;
+            transport.UseWebSockets = ShouldUseWebSockets(webGl, config.WebSockets);
+            transport.SetConnectionData(string.IsNullOrWhiteSpace(address) ? "127.0.0.1" : address, config.Port);
+        }
     }
 }

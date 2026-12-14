@@ -1,5 +1,5 @@
 // Compile-time check that the Unity Gaming Services packages resolve.
-// Nothing in the title screen, the offline game, or the tests calls this, and it does not sign in.
+// The offline title never calls into these types. Online play uses UgsOnlineServices after the Online button.
 using Unity.Services.Authentication;
 using Unity.Services.CloudSave;
 using Unity.Services.Core;

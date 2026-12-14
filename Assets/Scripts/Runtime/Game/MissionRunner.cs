@@ -2,6 +2,7 @@
 // missionStep() do in state.js: talk to Unc, the bag drops on the first clear spot 12 m or more from him,
 // pick it up within 4 m, bring it back within 4 m of Unc before the 90 s clock runs out.
 using System.Linq;
+using StreetEmpire.Boot;
 using StreetEmpire.City;
 using StreetEmpire.Player;
 using StreetEmpire.Sim.Data;
@@ -59,7 +60,13 @@ namespace StreetEmpire.Game
         // hookDrop() offsets in source space; x is mirrored into Unity space
         static readonly Vector2[] Spots = { new(18, -6), new(-16, 14), new(22, 10), new(8, -22), new(20, 16), new(-18, -10), new(28, -2), new(-8, 22) };
 
-        void Start() { Show(false); objective = $"Talk to {contact.name}: {JobBoard.Offer(mission)}"; }
+        void Start()
+        {
+            Show(false);
+            // Online play points the beam at the shift. Bag Back stays the offline new game.
+            if (OnlineArrival.Active) { ForcePassed(); return; }
+            objective = $"Talk to {contact.name}: {JobBoard.Offer(mission)}";
+        }
 
         void Update()
         {

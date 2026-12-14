@@ -3,6 +3,7 @@
 // off screen or behind the camera. Unc while his job is on offer, then the bag, then Unc again.
 // v74: the marker never draws over the HUD corners: it is pushed out of the top right stats panel and the top left
 // radar and objective text (whichever way is shorter, down or toward the middle).
+using StreetEmpire.Boot;
 using StreetEmpire.Game;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,12 +25,14 @@ namespace StreetEmpire.UI
         void LateUpdate()
         {
             var s = GameSession.Instance; var cam = Camera.main;
-            bool show = s != null && s.player != null && cam != null && job != null && job.Stage != MissionRunner.State.Passed
-                && (opening == null || opening.Stage == MuggerOpening.Beat.Done || opening.Stage == MuggerOpening.Beat.Waiting && opening.Step < 0);
+            bool onlineBeam = OnlineArrival.Active && OnlineArrival.HasPoint;
+            bool show = s != null && s.player != null && cam != null && (onlineBeam || job != null && job.Stage != MissionRunner.State.Passed
+                && (opening == null || opening.Stage == MuggerOpening.Beat.Done || opening.Stage == MuggerOpening.Beat.Waiting && opening.Step < 0));
             Vector3 at = Vector3.zero; string name = "";
             if (show)
             {
-                if (job.Stage == MissionRunner.State.GetBag) { at = job.Target + Vector3.up * 1.2f; name = job.TargetName; }
+                if (onlineBeam) { at = OnlineArrival.Point + Vector3.up * 1.2f; name = OnlineArrival.Label; }
+                else if (job.Stage == MissionRunner.State.GetBag) { at = job.Target + Vector3.up * 1.2f; name = job.TargetName; }
                 else { at = job.giver.position + Vector3.up * 2.3f; name = job.contact != null ? job.contact.name.ToUpperInvariant() : "UNC"; }
                 float d = Vector2.Distance(new Vector2(at.x, at.z), new Vector2(s.player.transform.position.x, s.player.transform.position.z));
                 show = d > hideWithin;

@@ -2,6 +2,8 @@
     "name": "StreetEmpire.Multiplayer.Ugs",
     "rootNamespace": "StreetEmpire.Multiplayer",
     "references": [
+        "StreetEmpire.Multiplayer",
+        "StreetEmpire.Runtime",
         "Unity.Services.Core",
         "Unity.Services.Authentication",
         "Unity.Services.Lobbies",

@@ -30,6 +30,11 @@ namespace StreetEmpire.Game
         void Update()
         {
             var s = GameSession.Instance; if (!AutoStart || s == null || s.player == null) return;
+            if (CityPopulation.HoldOpen)
+            {
+                var budget = CityPopulation.BudgetFor(Mathf.Max(1, CityPopulation.Seated));
+                if (max < budget.Traffic) max = budget.Traffic;
+            }
             var p = s.player.transform.position;
             for (int i = cars.Count - 1; i >= 0; i--)
             {

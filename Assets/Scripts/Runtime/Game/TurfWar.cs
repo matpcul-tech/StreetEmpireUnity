@@ -325,7 +325,11 @@ namespace StreetEmpire.Game
             foreach (var b in State.blocks)
             {
                 var c = Center(b.id);
-                bool here = NearBlock == b.id, far = Flat(p, c) > 60f;
+                bool here = NearBlock == b.id;
+                // Offline play culls past 60 m. A dedicated room keeps posts out to the staff radius
+                // so 1 to 3 players still have guards on the nearby blocks.
+                float keep = CityPopulation.HoldOpen ? CityPopulation.StaffRadius : 60f;
+                bool far = Flat(p, c) > keep;
                 var mine = bodies.Where(x => x.block == b.id).ToList();
                 // a block that changed hands, or that the player has left behind: its bodies go
                 foreach (var x in mine)
@@ -333,7 +337,15 @@ namespace StreetEmpire.Game
                 if (far) continue;
 
                 var guards = mine.Where(x => !x.raider && !x.gone).ToList();
-                if (here && guards.Count < b.guards)
+                int posted = 0;
+                if (CityPopulation.HoldOpen)
+                {
+                    for (int i = 0; i < bodies.Count; i++)
+                        if (bodies[i].go != null && !bodies[i].gone && !bodies[i].raider) posted++;
+                }
+                bool roomFull = CityPopulation.HoldOpen && posted >= CityPopulation.FullGuards;
+                bool staff = here || (CityPopulation.HoldOpen && b.guards > 0 && !roomFull);
+                if (staff && guards.Count < b.guards)
                 {
                     int free = 0; while (free < Posts.Length - 1 && guards.Any(g => g.slot == free)) free++;   // the first post nobody stands at
                     SpawnGuard(b, c, free);

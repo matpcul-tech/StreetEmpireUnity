@@ -16,7 +16,7 @@ Status: scaffold only. No gameplay yet. See [docs/PLAN.md](docs/PLAN.md) for the
 | Camera | Cinemachine 3.1.7 |
 | Models | glTFast 6.21.0 (GLB) |
 | Multiplayer | Netcode for GameObjects 2.13.3, Unity Transport 2.7.5, Services Core 1.19.1, Authentication 3.9.1, Lobby 1.3.0, Cloud Save 3.4.2 |
-| CI | GameCI (unity-test-runner v4, unity-builder v6), Android, WebGL, and a Linux dedicated server |
+| CI | GameCI (unity-test-runner v4, unity-builder v6), Android, WebGL, a Linux dedicated server, and an Edgegap image job that skips until its secret exists |
 
 ## Layout
 
@@ -66,7 +66,7 @@ This project was scaffolded by hand, without running the Editor, so there are no
 
 ## CI
 
-`.github/workflows/unity-ci.yml` runs EditMode and PlayMode tests, then builds Android (APK), WebGL, and a Linux dedicated server. It needs two repo secrets, UNITY_EMAIL and UNITY_PASSWORD, before it can pass; see [docs/CI-LICENSE.md](docs/CI-LICENSE.md). Until then it fails at license activation, which is expected. How to run the server locally is in [docs/multiplayer-server.md](docs/multiplayer-server.md).
+`.github/workflows/unity-ci.yml` runs EditMode and PlayMode tests, then builds Android (APK), WebGL, and a Linux dedicated server. It needs two repo secrets, UNITY_EMAIL and UNITY_PASSWORD, before those jobs can pass; see [docs/CI-LICENSE.md](docs/CI-LICENSE.md). Until then they fail at license activation, which is expected. The Deploy Edgegap job stays green until `EDGEGAP_API_TOKEN` is added. How to run the server, and the full secret list, is in [docs/multiplayer-server.md](docs/multiplayer-server.md).
 
 ## Git LFS
 

@@ -3,6 +3,7 @@
 // Rules and numbers come from police.json and state.js (addHeat, stars, policeStep, onPlayerDown, respawnPlayer).
 using System.Collections.Generic;
 using System.Linq;
+using StreetEmpire.Boot;
 using StreetEmpire.City;
 using StreetEmpire.Player;
 using StreetEmpire.Sim;
@@ -46,6 +47,14 @@ namespace StreetEmpire.Game
             Instance = this;
             if (playerHealth != null) playerHealth.KnockedOut += _ => OnPlayerDown();
             if (GetComponent<NearMiss>() == null) gameObject.AddComponent<NearMiss>();   // fun audit 3: close passes pay
+            if (OnlineArrival.Active)
+            {
+                cash = OnlineArrival.Cash;
+                OnlineArrival.Place(spawn);
+                var job = FindFirstObjectByType<MissionRunner>();
+                if (job != null) job.ForcePassed();
+                if (!string.IsNullOrEmpty(OnlineArrival.Note)) Say(OnlineArrival.Note, 5f);
+            }
         }
 
         void OnDestroy() { if (Instance == this) Instance = null; }
@@ -63,6 +72,7 @@ namespace StreetEmpire.Game
             float dt = Time.deltaTime;
             if (msgT > 0) { msgT -= dt; if (msgT <= 0) Message = ""; }
             cops.RemoveAll(c => c == null); cruisers.RemoveAll(c => c == null);
+            if (player == null) return;
             if (downT > 0) { downT -= dt; if (downT <= 0) Respawn(); return; }
 
             // heat decays when nobody is chasing you
