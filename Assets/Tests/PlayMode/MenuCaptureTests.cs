@@ -37,9 +37,8 @@ namespace StreetEmpire.Tests
         public IEnumerator CaptureRoleMenuCharacterStepAndHud()
         {
             // -batchmode has no Game view, so CaptureScreenshotAsTexture cannot find a buffer,
-            // and WaitForEndOfFrame is never resumed. The pictures are the real OnGUI and the real HUD,
-            // drawn into a texture the test owns.
-            OpenPlayView(1920, 1080);
+            // and WaitForEndOfFrame is never resumed. Opening a Game view from here stalls the editor.
+            // The pictures are the real OnGUI and the real HUD, drawn into a texture the test owns.
             Screen.SetResolution(1920, 1080, false);
             yield return null;
             host = new GameObject("Menu Capture");
@@ -112,6 +111,7 @@ namespace StreetEmpire.Tests
                     Event.current = new Event { type = kind };
                     begin.Invoke(null, new[] { (object)0, id, (object)1 });
                     try { onGui.Invoke(title, null); }
+                    catch (System.Reflection.TargetInvocationException ex) when (ex.InnerException != null && ex.InnerException.GetType().Name.Contains("ExitGUI")) { }
                     finally { end.Invoke(null, null); }
                 }
                 Save(rt, name);
@@ -164,34 +164,6 @@ namespace StreetEmpire.Tests
             tex.Apply();
             File.WriteAllBytes(Path.Combine(dir, name), tex.EncodeToPNG());
             Object.Destroy(tex);
-        }
-
-        static void OpenPlayView(int width, int height)
-        {
-            Assembly editor = null;
-            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
-                if (asm.GetName().Name == "UnityEditor") { editor = asm; break; }
-            if (editor == null) return;
-            var playMode = editor.GetType("UnityEditor.PlayModeView");
-            var gameView = editor.GetType("UnityEditor.GameView");
-            var windowType = editor.GetType("UnityEditor.EditorWindow");
-            if (playMode == null || gameView == null || windowType == null) return;
-            var getMain = playMode.GetMethod("GetMainPlayModeView", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
-            var view = getMain != null ? getMain.Invoke(null, null) : null;
-            if (view == null)
-            {
-                MethodInfo getWindow = null;
-                foreach (var method in windowType.GetMethods(BindingFlags.Public | BindingFlags.Static))
-                {
-                    if (method.Name != "GetWindow" || method.IsGenericMethod) continue;
-                    var p = method.GetParameters();
-                    if (p.Length == 4 && p[0].ParameterType == typeof(System.Type)) { getWindow = method; break; }
-                }
-                if (getWindow == null) return;
-                view = getWindow.Invoke(null, new object[] { gameView, false, "Game", false });
-            }
-            var setSize = playMode.GetMethod("SetDisplayViewSize", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            if (setSize != null) setSize.Invoke(view, new object[] { 0, new Vector2(width, height) });
         }
 
         static RolePortraitTable LoadPortraits()
