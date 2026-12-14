@@ -595,7 +595,7 @@ namespace StreetEmpire.Boot
                     textX = thumb + 16f * scale;
                 }
                 var nameStyle = new GUIStyle(bodyStyle) { fontSize = Mathf.RoundToInt(28f * scale), alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
-                GUI.Label(new Rect(rect.x + textX, rect.y, rect.width - textX - pad, rect.height), LookNames[i], nameStyle);
+                GUI.Label(new Rect(rect.x + textX, rect.y, rect.width - textX - 16f * scale, rect.height), LookNames[i], nameStyle);
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                 {
                     LookIndex = i;
