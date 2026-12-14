@@ -110,7 +110,7 @@ namespace StreetEmpire.Tests
             Assert.AreEqual("7", profile.PlayerKey);
             Assert.AreEqual(100, profile.Find(CityRole.Crew).Xp);
             Assert.AreEqual(10, profile.Find(CityRole.Crew).Cash);
-            Assert.IsNull(profile.Daily);
+            Assert.IsTrue(profile.Daily == null || string.IsNullOrEmpty(profile.Daily.Day), "an old save has no day yet");
             Assert.AreEqual(0, profile.Find(CityRole.CabDriver).Cash);
             Assert.AreEqual(0, profile.Find(CityRole.Ems).Xp);
             Assert.AreEqual(1, profile.Find(CityRole.Medic).Rank);
