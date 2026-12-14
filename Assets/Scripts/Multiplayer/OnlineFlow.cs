@@ -2,6 +2,7 @@
 // The player reaches the role list only after initialize, anonymous sign-in, a lobby, and a profile load.
 using System;
 using System.Collections.Generic;
+using StreetEmpire.Sim.Jobs;
 
 namespace StreetEmpire.Multiplayer
 {
@@ -96,6 +97,14 @@ namespace StreetEmpire.Multiplayer
             Role = resolved;
             Crew = crew;
             BodyIndex = bodyIndex < 0 ? 0 : bodyIndex;
+            string slug = "";
+            if (resolved != CityRole.Crew)
+            {
+                var looks = RoleLineup.Bodies((int)resolved);
+                if (looks.Length > 0) slug = looks[BodyIndex % looks.Length];
+            }
+            Profile.BodySlug = slug;
+            Profile.LastRole = (int)resolved;
             var slot = Profile.Find(resolved);
             if (slot.Xp == 0 && slot.Cash == 0) slot.Cash = ServerWorldState.StartingCash;
             Normalize(Profile);

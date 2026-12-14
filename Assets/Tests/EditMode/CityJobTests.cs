@@ -1,5 +1,7 @@
 // Job purse, the three daily goals, the phone's role list, and which NPC shifts stay on the street.
 using NUnit.Framework;
+using StreetEmpire.Boot;
+using StreetEmpire.EditorTools;
 using StreetEmpire.Multiplayer;
 using StreetEmpire.Sim.Jobs;
 
@@ -173,6 +175,44 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(1, scaled[ShiftIds.Mechanic]);
             Assert.Greater(NpcRoster.JobWorkers(scaled), 0);
             Assert.AreEqual(NpcRoster.Vendor, 1);
+            var ranks = new int[8];
+            ranks[ShiftIds.Crew] = 2;
+            ranks[ShiftIds.Investigator] = 4;
+            ranks[ShiftIds.Swat] = 4;
+            var cards = RoleMenu.Build(false, ranks);
+            Assert.AreEqual(RoleLineup.Offered.Length, cards.Length);
+            for (int i = 0; i < cards.Length; i++)
+            {
+                Assert.IsFalse(string.IsNullOrEmpty(cards[i].Name));
+                Assert.IsFalse(string.IsNullOrEmpty(cards[i].Blurb));
+                Assert.IsFalse(string.IsNullOrEmpty(cards[i].Pay));
+                StringAssert.StartsWith("Rank ", cards[i].RankLine);
+                Assert.Greater(cards[i].Choices.Length, 0, cards[i].Name);
+            }
+            Assert.AreEqual("Rank 2", cards[0].RankLine);
+            Assert.AreEqual("Investigator", cards[1].Name);
+            CollectionAssert.Contains(RoleMenu.SlugsOf(ShiftIds.Investigator, false), "det-m-1");
+            var hot = RoleMenu.Build(true, ranks);
+            Assert.AreEqual("SWAT", hot[1].Name);
+            CollectionAssert.AreEqual(RoleLineup.Bodies(ShiftIds.Swat), RoleMenu.SlugsOf(ShiftIds.Investigator, true));
+            Assert.AreEqual("Rank 4", hot[1].RankLine);
+
+            var worn = PlayerProfile.Create(9);
+            worn.BodySlug = "det-m-1";
+            worn.LastRole = (int)CityRole.Investigator;
+            var wornCopy = PlayerProfile.FromJson(worn.ToJson());
+            Assert.AreEqual("det-m-1", wornCopy.BodySlug);
+            Assert.AreEqual((int)CityRole.Investigator, wornCopy.LastRole);
+            LookChoice.Set("det-m-1");
+            Assert.AreEqual("det-m-1", LookChoice.AfterRespawn());
+            LookChoice.Clear();
+            Assert.AreEqual(16, RoleLineup.All.Length);
+            Assert.AreEqual("det-m-1", RoleLineup.FromCode(RoleLineup.Code("det-m-1")));
+            for (int i = 0; i < RoleLineup.All.Length; i++)
+            {
+                Assert.IsTrue(GameBuilder.TryLook(RoleLineup.All[i], out var look), RoleLineup.All[i]);
+                Assert.AreEqual(RoleLineup.All[i], look.prefix);
+            }
             Assert.AreEqual(NpcRoster.Office, 1);
             Assert.AreEqual(NpcRoster.Elder, 1);
 

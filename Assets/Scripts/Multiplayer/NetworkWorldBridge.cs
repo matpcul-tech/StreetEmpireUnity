@@ -16,10 +16,12 @@ namespace StreetEmpire.Multiplayer
         public int Rank;
         public int Xp;
         public byte Alive;
+        public int Body;
 
         public bool Equals(SeatNet other) =>
             ClientId == other.ClientId && Role == other.Role && Crew == other.Crew && Cash == other.Cash
-            && Heat == other.Heat && Hp == other.Hp && Rank == other.Rank && Xp == other.Xp && Alive == other.Alive;
+            && Heat == other.Heat && Hp == other.Hp && Rank == other.Rank && Xp == other.Xp && Alive == other.Alive
+            && Body == other.Body;
 
         public override bool Equals(object obj) => obj is SeatNet other && Equals(other);
         public override int GetHashCode() => ClientId.GetHashCode();
@@ -64,15 +66,17 @@ namespace StreetEmpire.Multiplayer
         {
             if (ShiftSync.PublishCity == ServerPostCity) ShiftSync.PublishCity = null;
             ShiftSync.RemoteCity = false;
+            ShiftSync.RemoteCount = 0;
+            ShiftSync.HasLocal = false;
             base.OnNetworkDespawn();
         }
 
         public RoleSwitchResult LastRoleSwitch { get; private set; }
 
-        public JoinResult ServerJoin(ulong clientId, CityRole role, string preferred)
+        public JoinResult ServerJoin(ulong clientId, CityRole role, string preferred, int bodyCode = 0)
         {
             if (Session == null) return JoinResult.Full;
-            var result = Session.Join(clientId, role, preferred);
+            var result = Session.Join(clientId, role, preferred, bodyCode);
             if (result == JoinResult.Joined) CityPopulation.NoteSeated(Session.Roster.Count);
             if (IsSpawned && IsServer) Publish();
             return result;
@@ -177,11 +181,11 @@ namespace StreetEmpire.Multiplayer
         }
 
         [Rpc(SendTo.Server)]
-        public void JoinRpc(int role, string crew, RpcParams rpcParams = default)
+        public void JoinRpc(int role, string crew, int body, RpcParams rpcParams = default)
         {
             var id = rpcParams.Receive.SenderClientId;
             if (!Enum.IsDefined(typeof(CityRole), role)) return;
-            ServerJoin(id, (CityRole)role, crew);
+            ServerJoin(id, (CityRole)role, crew, body);
         }
 
         [Rpc(SendTo.Server)]
@@ -283,6 +287,28 @@ namespace StreetEmpire.Multiplayer
             ShiftSync.WantedCrew = wanted;
             ShiftSync.PlayersOnRole = counts;
             ShiftSync.RemoteCity = !IsServer;
+            var nm = NetworkManager.Singleton;
+            if (nm != null && (nm.IsClient || nm.IsServer))
+            {
+                ShiftSync.HasLocal = nm.IsClient;
+                if (nm.IsClient) ShiftSync.LocalId = nm.LocalClientId;
+            }
+            int remoteN = 0;
+            if (IsServer && Session != null)
+            {
+                var ids = Session.World.PlayerIds();
+                for (int i = 0; i < ids.Length && remoteN < ShiftSync.Remotes.Length; i++)
+                {
+                    if (!Session.World.TryGet(ids[i], out var seat)) continue;
+                    ShiftSync.Remotes[remoteN++] = new RemoteSeat { Id = seat.Id, Code = seat.Body };
+                }
+            }
+            else
+            {
+                for (int i = 0; i < Seats.Count && remoteN < ShiftSync.Remotes.Length; i++)
+                    ShiftSync.Remotes[remoteN++] = new RemoteSeat { Id = Seats[i].ClientId, Code = Seats[i].Body };
+            }
+            ShiftSync.RemoteCount = remoteN;
         }
 
         void CopyJobs()
@@ -333,6 +359,7 @@ namespace StreetEmpire.Multiplayer
                     Rank = progress != null ? progress.Rank : 1,
                     Xp = progress != null ? progress.Xp : 0,
                     Alive = seat.Alive ? (byte)1 : (byte)0,
+                    Body = seat.Body,
                 });
             }
             for (int b = 0; b < Session.World.BlockCount; b++)

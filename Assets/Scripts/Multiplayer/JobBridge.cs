@@ -25,6 +25,7 @@ namespace StreetEmpire.Multiplayer
             installed = true;
             ShiftSync.Submit = Submit;
             ShiftSync.DailyText = Hud;
+            WearFromDisk();
         }
 
         public static void Use(PlayerProfile loaded, Action<string> saveCloud)
@@ -33,6 +34,14 @@ namespace StreetEmpire.Multiplayer
             profile = loaded ?? PlayerProfile.Create(0);
             cloud = saveCloud;
             seenCount = 0;
+            LookChoice.Set(profile.BodySlug);
+        }
+
+        static void WearFromDisk()
+        {
+            LoadIfNeeded();
+            if (profile != null && !string.IsNullOrEmpty(profile.BodySlug))
+                LookChoice.Set(profile.BodySlug);
         }
 
         public static PlayerProfile Current

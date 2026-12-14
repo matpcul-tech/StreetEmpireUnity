@@ -68,6 +68,7 @@ namespace StreetEmpire.Multiplayer
         public int Heat;
         public int Hp;
         public bool Alive;
+        public int Body;
         public PlayerProfile Profile;
     }
 
@@ -88,6 +89,7 @@ namespace StreetEmpire.Multiplayer
             public int Heat;
             public int Hp;
             public bool Alive;
+            public int Body;
             public PlayerProfile Profile;
             public int LastJobToken;
         }
@@ -107,7 +109,7 @@ namespace StreetEmpire.Multiplayer
             owners = new CrewId[blockCount];
         }
 
-        public bool AddPlayer(ulong id, CityRole role, CrewId crew, PlayerProfile profile, int cash, int hp = StartingHp)
+        public bool AddPlayer(ulong id, CityRole role, CrewId crew, PlayerProfile profile, int cash, int hp = StartingHp, int body = 0)
         {
             if (seats.ContainsKey(id) || profile == null) return false;
             if (cash < 0) cash = 0;
@@ -121,6 +123,7 @@ namespace StreetEmpire.Multiplayer
                 Heat = 0,
                 Hp = hp,
                 Alive = true,
+                Body = body < 0 ? 0 : body,
                 Profile = profile,
             };
             seats.Add(id, seat);
@@ -304,6 +307,7 @@ namespace StreetEmpire.Multiplayer
             Heat = seat.Heat,
             Hp = seat.Hp,
             Alive = seat.Alive,
+            Body = seat.Body,
             Profile = seat.Profile,
         };
     }

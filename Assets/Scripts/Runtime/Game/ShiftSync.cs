@@ -3,6 +3,12 @@ using System;
 
 namespace StreetEmpire.Game
 {
+    public struct RemoteSeat
+    {
+        public ulong Id;
+        public int Code;
+    }
+
     public struct ShiftPing
     {
         public ulong Actor;
@@ -25,6 +31,10 @@ namespace StreetEmpire.Game
         public static int Count;
         public static int PendingCash;
         public static int CuffToken;
+        public static bool HasLocal;
+        public static ulong LocalId;
+        public static RemoteSeat[] Remotes = new RemoteSeat[16];
+        public static int RemoteCount;
         public static ulong WantedCrew;
         public static bool RemoteCity;
         public static int[] PlayersOnRole = new int[8];

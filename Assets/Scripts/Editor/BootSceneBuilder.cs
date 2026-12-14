@@ -20,6 +20,7 @@ namespace StreetEmpire.EditorTools
             var cam = new GameObject("Boot Camera").AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.07f, 0.07f, 0.08f);
             new GameObject("Boot").AddComponent<StreetEmpire.Boot.BootScreen>();
+            GameBuilder.BuildLookLibrary();
             Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, BootScene);
             if (additive) { SceneManager.SetActiveScene(prev); EditorSceneManager.CloseScene(scene, true); }

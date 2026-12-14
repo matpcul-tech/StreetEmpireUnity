@@ -142,6 +142,12 @@ namespace StreetEmpire.EditorTools
             cast.cabDriver = CabLooks.Select((look, i) => ParkedBody($"Cab Shift Body {i + 1}", look, -134f - i * 3f)).ToArray();
             cast.ems = new[] { ParkedBody("EMS Body", PedLooks[18], -142f) };
             cast.mechanic = new[] { ParkedBody("Mechanic Body", PedLooks[19], -146f) };
+            cast.crowd = new[]
+            {
+                ParkedBody("Vendor Body", PedLooks[20], -150f),
+                ParkedBody("Office Body", PedLooks[21], -154f),
+                ParkedBody("Elder Body", PedLooks[22], -158f),
+            };
             session.cruiserTemplate = VehicleBuilder.BuildPoliceTemplate(data).gameObject;
 
             // the opening scuffle (state.js openingScuffle): two plain mugger bodies and one with a bat, inactive
@@ -379,6 +385,88 @@ namespace StreetEmpire.EditorTools
             if (role == "Ems") return new[] { PedLooks[18] };
             if (role == "Mechanic") return new[] { PedLooks[19] };
             return null;
+        }
+
+        public static bool TryLook(string slug, out Look look)
+        {
+            look = default;
+            if (string.IsNullOrEmpty(slug)) return false;
+            var all = AllCityLooks();
+            for (int i = 0; i < all.Length; i++)
+                if (all[i].prefix == slug) { look = all[i]; return true; }
+            return false;
+        }
+
+        public static Look[] AllCityLooks()
+        {
+            var list = new System.Collections.Generic.List<Look>();
+            list.AddRange(SwatLooks);
+            list.AddRange(DetectiveLooks);
+            list.AddRange(PatrolLooks);
+            list.AddRange(BusLooks);
+            list.AddRange(CabLooks);
+            list.Add(PedLooks[18]);
+            list.Add(PedLooks[19]);
+            list.Add(PedLooks[20]);
+            list.Add(PedLooks[21]);
+            list.Add(PedLooks[22]);
+            return list.ToArray();
+        }
+
+        public static void BuildLookLibrary()
+        {
+            var root = new GameObject("Look Stage");
+            root.transform.position = new Vector3(80f, -40f, 20f);
+            var stage = root.AddComponent<StreetEmpire.Boot.LookStage>();
+            var anchorGo = new GameObject("Anchor");
+            anchorGo.transform.SetParent(root.transform, false);
+            stage.Anchor = anchorGo.transform;
+            var looks = AllCityLooks();
+            for (int i = 0; i < looks.Length; i++)
+                PreviewModel(anchorGo.transform, looks[i]);
+            var camGo = new GameObject("Preview Camera");
+            camGo.transform.SetParent(root.transform, false);
+            camGo.transform.localPosition = new Vector3(0f, 1.2f, 2.7f);
+            camGo.transform.LookAt(root.transform.position + Vector3.up * 0.95f);
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.12f, 0.12f, 0.14f);
+            cam.fieldOfView = 28f;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 12f;
+            var plate = new RenderTexture(512, 512, 16) { name = "Look Plate" };
+            cam.targetTexture = plate;
+            stage.Plate = plate;
+            var lightGo = new GameObject("Preview Light");
+            lightGo.transform.SetParent(root.transform, false);
+            lightGo.transform.localPosition = new Vector3(0.5f, 2.1f, 1.2f);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.range = 8f;
+            light.intensity = 6f;
+            light.color = new Color(1f, 0.96f, 0.9f);
+        }
+
+        static void PreviewModel(Transform parent, Look look)
+        {
+            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(look.Fbx);
+            if (fbx == null) return;
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            model.name = look.prefix;
+            model.transform.SetParent(parent, false);
+            var anim = model.GetComponent<Animator>() ?? model.AddComponent<Animator>();
+            anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(PlayerBuilder.ControllerPath);
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            var mat = LookMaterial(look);
+            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                r.sharedMaterial = mat;
+                r.updateWhenOffscreen = true;
+            }
+            float h = ModelHeight(model);
+            if (h > 0.1f && Mathf.Abs(h - look.height) > 0.01f * look.height) model.transform.localScale *= look.height / h;
+            model.SetActive(false);
         }
         // The first four are NPC v3. The six after them are wave A (release meshy-chars-wave-a-2026-11-22,
         // docs/sovereign-assets/chars-wave-a). The last eight are Phase 2 streetwear pedestrians.

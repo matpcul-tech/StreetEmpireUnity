@@ -38,6 +38,8 @@ namespace StreetEmpire.Multiplayer
         public string PlayerKey;
         public RoleProgress[] Roles;
         public DailyShiftSave Daily;
+        public string BodySlug = "";
+        public int LastRole;
 
         public static PlayerProfile Create(ulong clientId)
         {

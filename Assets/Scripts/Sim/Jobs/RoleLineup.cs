@@ -20,6 +20,38 @@ namespace StreetEmpire.Sim.Jobs
             return false;
         }
 
+        public static readonly string[] All =
+        {
+            "swat-m-1", "swat-m-2", "swat-f-1",
+            "det-m-1", "det-f-1",
+            "cop-rp-m-1", "cop-rp-f-1",
+            "bus-m-1", "bus-f-1",
+            "cab-m-1", "cab-f-1",
+            "ems-m-1", "mech-m-1",
+            "vendor-m-1", "office-f-1", "elder-f-1",
+        };
+
+        /// <summary>0 means no custom body. 1 and up index All.</summary>
+        public static int Code(string slug)
+        {
+            int i = IndexOf(slug);
+            return i < 0 ? 0 : i + 1;
+        }
+
+        public static string FromCode(int code)
+        {
+            if (code <= 0 || code > All.Length) return "";
+            return All[code - 1];
+        }
+
+        public static int IndexOf(string slug)
+        {
+            if (string.IsNullOrEmpty(slug)) return -1;
+            for (int i = 0; i < All.Length; i++)
+                if (All[i] == slug) return i;
+            return -1;
+        }
+
         public static string[] Bodies(int role)
         {
             switch (role)

@@ -1,8 +1,11 @@
 // Bodies a picked shift wears. The scene build fills the lists. RoleWear copies one onto the player.
+// Wakes before RoleWear so the lists are ready on the first frame.
+using StreetEmpire.Boot;
 using UnityEngine;
 
 namespace StreetEmpire.Game
 {
+    [DefaultExecutionOrder(-400)]
     public class RoleCast : MonoBehaviour
     {
         public static RoleCast Instance { get; private set; }
@@ -13,9 +16,33 @@ namespace StreetEmpire.Game
         public GameObject[] cabDriver = new GameObject[0];
         public GameObject[] ems = new GameObject[0];
         public GameObject[] mechanic = new GameObject[0];
+        public GameObject[] crowd = new GameObject[0];
 
         void Awake() => Instance = this;
         void OnDestroy() { if (Instance == this) Instance = null; }
+
+        public GameObject BodyForSlug(string slug)
+        {
+            if (string.IsNullOrEmpty(slug)) return null;
+            GameObject[][] pools =
+            {
+                swat, investigator, patrol, busDriver, cabDriver, ems, mechanic, crowd,
+            };
+            for (int p = 0; p < pools.Length; p++)
+            {
+                var pool = pools[p];
+                if (pool == null) continue;
+                for (int i = 0; i < pool.Length; i++)
+                {
+                    var body = pool[i];
+                    if (body == null) continue;
+                    var rend = body.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                    var name = rend != null && rend.sharedMaterial != null ? rend.sharedMaterial.name : body.name;
+                    if (LookChoice.Same(name, slug) || body.name == slug) return body;
+                }
+            }
+            return null;
+        }
 
         public GameObject BodyFor(string role) => BodyFor(role, 0);
 
