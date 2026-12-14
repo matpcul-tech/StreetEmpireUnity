@@ -62,15 +62,13 @@ namespace StreetEmpire.Tests
                 };
             }
             title.ShowCards(views, 1, null, null, null);
-            yield return null;
-            PaintMenu(title, "role-menu.png");
+            yield return PaintMenu(title, "role-menu.png");
 
             var slugs = RoleLineup.Bodies(ShiftIds.Investigator);
             var names = new string[slugs.Length];
             for (int i = 0; i < slugs.Length; i++) names[i] = RoleLineup.BodyLabel(slugs[i]);
             title.ShowLooks(names, 0, null, null, null, slugs);
-            yield return null;
-            PaintMenu(title, "character-step.png");
+            yield return PaintMenu(title, "character-step.png");
 
             title.enabled = false;
             BuildHud();
@@ -82,49 +80,50 @@ namespace StreetEmpire.Tests
             Assert.Greater(new FileInfo(Path.Combine(dir, "hud-top-left.png")).Length, 4000, "hud capture");
         }
 
-        void PaintMenu(TitleScreen title, string name)
+        // GUIUtility.EndGUI is null here because this method is not an OnGUI event.
+        // The shot is taken from MenuShot.OnGUI, where IMGUI is already running.
+        IEnumerator PaintMenu(TitleScreen title, string name)
         {
-            int w = Screen.width > 16 ? Screen.width : 1920;
-            int h = Screen.height > 16 ? Screen.height : 1080;
-            var rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32);
-            rt.Create();
-            var prevRt = RenderTexture.active;
-            var prevEvent = Event.current;
-            RenderTexture.active = rt;
-            GL.PushMatrix();
-            GL.LoadPixelMatrix(0, w, h, 0);
-            GL.Clear(true, true, new Color(0.03f, 0.03f, 0.035f, 1f));
-            var onGui = typeof(TitleScreen).GetMethod("OnGUI", BindingFlags.Instance | BindingFlags.NonPublic);
-            MethodInfo begin = null, end = null;
-            foreach (var method in typeof(GUIUtility).GetMethods(BindingFlags.Static | BindingFlags.NonPublic))
+            var shot = host.AddComponent<MenuShot>();
+            shot.title = title;
+            shot.path = Path.Combine(dir, name);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(shot.wrote, name);
+            Object.Destroy(shot);
+        }
+
+        sealed class MenuShot : MonoBehaviour
+        {
+            public TitleScreen title;
+            public string path;
+            public bool wrote;
+            static MethodInfo onGui;
+
+            void OnGUI()
             {
-                if (method.Name == "BeginGUI" && method.GetParameters().Length == 3) begin = method;
-                if (method.Name == "EndGUI" && method.GetParameters().Length == 0) end = method;
-            }
-            Assert.IsNotNull(onGui, "TitleScreen.OnGUI");
-            Assert.IsNotNull(begin, "GUIUtility.BeginGUI");
-            Assert.IsNotNull(end, "GUIUtility.EndGUI");
-            var idType = begin.GetParameters()[1].ParameterType;
-            object id = idType == typeof(int) ? (object)1 : System.Activator.CreateInstance(idType);
-            try
-            {
-                foreach (var kind in new[] { EventType.Layout, EventType.Repaint })
-                {
-                    Event.current = new Event { type = kind };
-                    begin.Invoke(null, new[] { (object)0, id, (object)1 });
-                    try { onGui.Invoke(title, null); }
-                    catch (System.Reflection.TargetInvocationException ex) when (ex.InnerException != null && ex.InnerException.GetType().Name.Contains("ExitGUI")) { }
-                    finally { end.Invoke(null, null); }
-                }
-                Save(rt, name);
-            }
-            finally
-            {
-                Event.current = prevEvent;
+                if (wrote || title == null || Event.current == null || Event.current.type != EventType.Repaint) return;
+                int w = Screen.width > 16 ? Screen.width : 1920;
+                int h = Screen.height > 16 ? Screen.height : 1080;
+                var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+                var prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                GL.PushMatrix();
+                GL.LoadPixelMatrix(0, w, h, 0);
+                GL.Clear(true, true, new Color(0.03f, 0.03f, 0.035f, 1f));
+                if (onGui == null)
+                    onGui = typeof(TitleScreen).GetMethod("OnGUI", BindingFlags.Instance | BindingFlags.NonPublic);
+                try { if (onGui != null) onGui.Invoke(title, null); }
+                catch (TargetInvocationException ex) when (ex.InnerException != null && ex.InnerException.GetType().Name.Contains("ExitGUI")) { }
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                Destroy(tex);
                 GL.PopMatrix();
-                RenderTexture.active = prevRt;
-                rt.Release();
-                Object.Destroy(rt);
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+                wrote = true;
             }
         }
 
