@@ -105,7 +105,7 @@ namespace StreetEmpire.Multiplayer
                     if (slugs[i] == flow.Profile.BodySlug) highlight = i;
             }
             title.Banner = pickingCrew ? "Pick a crew." : "Pick a look.";
-            title.ShowLooks(names, highlight, OnLook, OnPlay, ShowRoles);
+            title.ShowLooks(names, highlight, OnLook, OnPlay, ShowRoles, slugs);
         }
 
         void OnLook(int index) => title.LookIndex = index;

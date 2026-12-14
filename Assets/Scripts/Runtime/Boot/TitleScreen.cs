@@ -49,6 +49,7 @@ namespace StreetEmpire.Boot
         public int CardHighlight = -1;
         public bool PickingLook;
         public string[] LookNames;
+        public string[] LookSlugs;
         public int LookIndex;
         public Action<int> LookChosen;
         public Action PlayChosen;
@@ -135,10 +136,11 @@ namespace StreetEmpire.Boot
             RoleLabels = null;
         }
 
-        public void ShowLooks(string[] names, int highlight, Action<int> chosen, Action play, Action back)
+        public void ShowLooks(string[] names, int highlight, Action<int> chosen, Action play, Action back, string[] slugs = null)
         {
             if (Current != Mode.Online) return;
             LookNames = names;
+            LookSlugs = slugs;
             LookIndex = highlight;
             LookChosen = chosen;
             PlayChosen = play;
@@ -452,26 +454,9 @@ namespace StreetEmpire.Boot
             var previewRect = wide
                 ? new Rect(x, top, preview, preview)
                 : new Rect(x + (bw - preview) / 2f, top, preview, preview);
-            string slug = "";
-            if (LookNames != null && LookIndex >= 0 && LookIndex < LookNames.Length) slug = LookNames[LookIndex];
-            if (LookStage.Instance != null)
-            {
-                LookStage.Instance.Show(SlugOfLabel(slug));
-                if (LookStage.Instance.Plate != null)
-                    GUI.DrawTexture(previewRect, LookStage.Instance.Plate, ScaleMode.ScaleToFit);
-            }
-            else
-            {
-                GUI.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
-                GUI.DrawTexture(previewRect, Texture2D.whiteTexture);
-                GUI.color = Color.white;
-                GUI.Label(previewRect, slug, bodyStyle);
-            }
-            if (Event.current.type == EventType.MouseDrag && previewRect.Contains(Event.current.mousePosition))
-            {
-                if (LookStage.Instance != null) LookStage.Instance.Spin(Event.current.delta.x);
-                Event.current.Use();
-            }
+            string name = "";
+            if (LookNames != null && LookIndex >= 0 && LookIndex < LookNames.Length) name = LookNames[LookIndex];
+            DrawPortrait(previewRect, SlugAt(LookIndex), name);
             float listX = wide ? x + preview + gap : x;
             float listY = wide ? top : top + preview + gap;
             float listW = wide ? bw - preview - gap : bw;
@@ -489,8 +474,17 @@ namespace StreetEmpire.Boot
                 GUI.color = on ? new Color(0.96f, 0.55f, 0.16f, 1f) : new Color(0.10f, 0.10f, 0.12f, 0.94f);
                 GUI.DrawTexture(rect, Texture2D.whiteTexture);
                 GUI.color = Color.white;
+                float pad = 12f * scale;
+                float thumb = rowH - 20f * scale;
+                float textX = pad;
+                var face = Portrait(SlugAt(i));
+                if (face != null && face.texture != null)
+                {
+                    GUI.DrawTexture(new Rect(rect.x + pad, rect.y + (rowH - thumb) / 2f, thumb, thumb), face.texture, ScaleMode.ScaleToFit);
+                    textX = pad + thumb + pad;
+                }
                 var nameStyle = new GUIStyle(bodyStyle) { fontSize = Mathf.RoundToInt(28f * scale), alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
-                GUI.Label(new Rect(rect.x + 16f * scale, rect.y, rect.width - 24f * scale, rect.height), LookNames[i], nameStyle);
+                GUI.Label(new Rect(rect.x + textX, rect.y, rect.width - textX - pad, rect.height), LookNames[i], nameStyle);
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                 {
                     LookIndex = i;
@@ -505,6 +499,42 @@ namespace StreetEmpire.Boot
                 if (BackChosen != null) BackChosen();
                 else CancelOnline();
             }
+        }
+
+        void DrawPortrait(Rect rect, string slug, string name)
+        {
+            var face = Portrait(slug);
+            if (face != null && face.texture != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(rect, face.texture, ScaleMode.ScaleToFit);
+                return;
+            }
+            GUI.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(rect, string.IsNullOrEmpty(name) ? slug : name, bodyStyle);
+        }
+
+        string SlugAt(int i)
+        {
+            if (LookSlugs != null && i >= 0 && i < LookSlugs.Length && !string.IsNullOrEmpty(LookSlugs[i]))
+                return LookSlugs[i];
+            if (LookNames != null && i >= 0 && i < LookNames.Length)
+                return SlugOfLabel(LookNames[i]);
+            return "";
+        }
+
+        RolePortraitTable book;
+
+        Sprite Portrait(string slug)
+        {
+            if (book == null)
+            {
+                var boot = GetComponent<BootScreen>();
+                if (boot != null) book = boot.Portraits;
+            }
+            return book != null ? book.Face(slug) : null;
         }
 
         static string SlugOfLabel(string label)

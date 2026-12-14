@@ -8,6 +8,7 @@ namespace StreetEmpire.Boot
     public class BootScreen : MonoBehaviour
     {
         public const string NextScene = "Eastside";
+        public RolePortraitTable Portraits;
         bool showReport, loading, titleUp;
         string report;
         Vector2 scroll;
