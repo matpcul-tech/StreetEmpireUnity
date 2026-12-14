@@ -22,7 +22,10 @@ namespace StreetEmpire.EditorTools
             var session = go.AddComponent<GameSession>();
             go.AddComponent<ShotDirector>();
             go.AddComponent<TrafficFlow>();
+            go.AddComponent<CityDrivers>();
+            go.AddComponent<RoleCast>();
             go.AddComponent<BlockLife>();
+            if (player.GetComponent<RoleWear>() == null) player.AddComponent<RoleWear>();
             session.police = data.Police;
             session.cash = s.crews["player"].cash;
             session.spawn = player.transform.position; session.spawnYaw = player.transform.eulerAngles.y;
@@ -128,6 +131,13 @@ namespace StreetEmpire.EditorTools
                 cop.SetActive(false);
                 return cop;
             }).ToArray();
+            var drivers = go.GetComponent<CityDrivers>();
+            drivers.bus = BusLooks.Select((look, i) => ParkedBody($"Bus Driver Template {i + 1}", look, -80f - i * 3f)).ToArray();
+            drivers.cab = CabLooks.Select((look, i) => ParkedBody($"Cab Driver Template {i + 1}", look, -90f - i * 3f)).ToArray();
+            var cast = go.GetComponent<RoleCast>();
+            cast.swat = SwatLooks.Select((look, i) => ParkedBody($"SWAT Body {i + 1}", look, -100f - i * 3f)).ToArray();
+            cast.investigator = DetectiveLooks.Select((look, i) => ParkedBody($"Investigator Body {i + 1}", look, -110f - i * 3f)).ToArray();
+            cast.busDriver = BusLooks.Select((look, i) => ParkedBody($"Bus Shift Body {i + 1}", look, -120f - i * 3f)).ToArray();
             session.cruiserTemplate = VehicleBuilder.BuildPoliceTemplate(data).gameObject;
 
             // the opening scuffle (state.js openingScuffle): two plain mugger bodies and one with a bat, inactive
@@ -324,7 +334,45 @@ namespace StreetEmpire.EditorTools
         /// <summary>Matte cloth. 0.3 on URP Lit was a vinyl highlight on cotton, hoodies, and denim.</summary>
         public const float ClothSmoothness = 0.08f, ClothSpec = 0.035f;
         public static readonly Look Unc = new("Unc", "unc", 1.80f);
-        public static readonly Look[] CopLooks = { new("Cops", "cop-m-1", 1.82f), new("Cops", "cop-m-2", 1.76f) };
+        // The first two stay the original officers. The seven after them are the city roles release
+        // (meshy-roles-city-2026-12-13): SWAT, detectives, and patrol cops. All of them are in the
+        // officer pool. SWAT and detective bodies are also what a player wears for those shifts.
+        // Patrol cops are the plain police bodies in that same pool.
+        public static readonly Look[] SwatLooks =
+        {
+            new("Cops", "swat-m-1", 1.82f), new("Cops", "swat-m-2", 1.80f), new("Cops", "swat-f-1", 1.68f),
+        };
+        public static readonly Look[] DetectiveLooks =
+        {
+            new("Cops", "det-m-1", 1.80f), new("Cops", "det-f-1", 1.68f),
+        };
+        public static readonly Look[] PatrolLooks =
+        {
+            new("Cops", "cop-rp-m-1", 1.80f), new("Cops", "cop-rp-f-1", 1.68f),
+        };
+        public static readonly Look[] CopLooks =
+        {
+            new("Cops", "cop-m-1", 1.82f), new("Cops", "cop-m-2", 1.76f),
+            SwatLooks[0], SwatLooks[1], SwatLooks[2],
+            DetectiveLooks[0], DetectiveLooks[1],
+            PatrolLooks[0], PatrolLooks[1],
+        };
+        public static readonly Look[] BusLooks =
+        {
+            new("Drivers", "bus-m-1", 1.80f), new("Drivers", "bus-f-1", 1.68f),
+        };
+        public static readonly Look[] CabLooks =
+        {
+            new("Drivers", "cab-m-1", 1.80f), new("Drivers", "cab-f-1", 1.68f),
+        };
+        /// <summary>Player body for a shift name (CityRole.ToString). Crew keeps the built player. Patrol cops are not a shift.</summary>
+        public static Look[] LooksForRole(string role)
+        {
+            if (role == "Swat") return SwatLooks;
+            if (role == "Investigator") return DetectiveLooks;
+            if (role == "BusDriver") return BusLooks;
+            return null;
+        }
         // The first four are NPC v3. The six after them are wave A (release meshy-chars-wave-a-2026-11-22,
         // docs/sovereign-assets/chars-wave-a). The last eight are Phase 2 streetwear pedestrians.
         // New ones go on the end. The first four are used by index, so they stay put.
@@ -334,6 +382,9 @@ namespace StreetEmpire.EditorTools
             new("Peds", "ped-m-3", 1.72f), new("Peds", "ped-f-3", 1.62f), new("Peds", "ped-m-4", 1.80f), new("Peds", "ped-f-4", 1.60f), new("Peds", "ped-m-5", 1.74f), new("Peds", "ped-f-5", 1.68f),
             new("Peds", "ped-rp-m-1", 1.80f), new("Peds", "ped-rp-f-1", 1.68f), new("Peds", "ped-rp-m-2", 1.80f), new("Peds", "ped-rp-f-2", 1.68f),
             new("Peds", "ped-rp-m-3", 1.80f), new("Peds", "ped-rp-f-3", 1.68f), new("Peds", "ped-rp-m-4", 1.80f), new("Peds", "ped-rp-f-4", 1.68f),
+            // City roles release: street crowd. New ones stay on the end. The first four are used by index.
+            new("Peds", "ems-m-1", 1.80f), new("Peds", "mech-m-1", 1.78f), new("Peds", "vendor-m-1", 1.72f),
+            new("Peds", "office-f-1", 1.68f), new("Peds", "elder-f-1", 1.60f),
         };
         // only the v3 pedestrians get the flank fix; on the wave A files the sides follow the arms far less (13 to 25
         // percent of flank vertices against 49 on ped-m-1)
@@ -375,6 +426,14 @@ namespace StreetEmpire.EditorTools
             new("Crews", "orange-rp-m-1", 1.80f),
             new("Crews", "orange-rp-f-1", 1.68f),
         };
+
+        /// <summary>An inactive body kept under the map. Traffic and the role pick copy it.</summary>
+        static GameObject ParkedBody(string name, Look look, float x)
+        {
+            var body = Character(name, new Vector3(x, -40f, 0f), 0f, look, true);
+            body.SetActive(false);
+            return body;
+        }
 
         public static GameObject Character(string name, Vector3 at, float yaw, Look look, bool body)
         {

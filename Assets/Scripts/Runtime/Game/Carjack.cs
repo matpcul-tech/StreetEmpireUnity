@@ -47,9 +47,21 @@ namespace StreetEmpire.Game
             // one driver in five wants the car back: he does not run, he comes for the thief (45 hp, fists)
             bool angry = Count % Nerve == Nerve - 1; Vector3 door = at - t.right * 2.2f;
             if (s != null) { s.AddHeat(Heat); s.Say(angry ? "You jacked a ride. This one wants it back." : $"You jacked a ride. \"{line}\"", 3f); }
+            var seated = go.GetComponentInChildren<SeatedDriver>(true);
+            if (seated != null) seated.StandUp(door + Vector3.up * 0.1f, yaw);
             var turf = TurfWar.Instance; Health fighter = null;
             if (angry && turf != null) fighter = turf.SpawnHostile(StreetEmpire.Sim.Turf.Locals, door, false, "Angry driver", false);
-            if (fighter != null) { fighter.max = fighter.hp = 45f; }
+            if (fighter != null)
+            {
+                fighter.max = fighter.hp = 45f;
+                if (seated != null) Object.Destroy(seated.gameObject);
+            }
+            else if (seated != null)
+            {
+                seated.name = "Jacked driver";
+                seated.gameObject.AddComponent<JackedDriver>().from = thief;
+                Object.Destroy(seated);
+            }
             else Driver(door, yaw, thief);
             Count++;
             return car;
