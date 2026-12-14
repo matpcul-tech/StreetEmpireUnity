@@ -57,6 +57,9 @@ namespace StreetEmpire.Game
             }
             if (GetComponent<ShiftDirector>() == null) gameObject.AddComponent<ShiftDirector>();
             if (GetComponent<RemoteLooks>() == null) gameObject.AddComponent<RemoteLooks>();
+            var cast = GetComponent<RoleCast>();
+            if (cast != null) cast.Wake();
+            KeepLook();
         }
 
         void KeepLook()

@@ -10,18 +10,20 @@ namespace StreetEmpire.Game
     [DefaultExecutionOrder(-200)]
     public class RoleWear : MonoBehaviour
     {
+        public static string LastMiss = "";
+
         public bool Apply()
         {
             var slug = LookChoice.Slug;
-            if (string.IsNullOrEmpty(slug)) return RestoreCrew();
+            if (string.IsNullOrEmpty(slug)) { LastMiss = "no slug"; return RestoreCrew(); }
             var current = ActiveRenderer();
             if (current != null && LookChoice.Same(current.sharedMaterial != null ? current.sharedMaterial.name : "", slug))
                 return true;
             var cast = RoleCast.Instance;
             if (cast == null) cast = FindFirstObjectByType<RoleCast>(FindObjectsInactive.Include);
-            if (cast == null) return false;
+            if (cast == null) { LastMiss = "no cast"; return false; }
             var tpl = cast.BodyForSlug(slug);
-            if (tpl == null) return false;
+            if (tpl == null) { LastMiss = "no body " + slug; return false; }
             var inst = Instantiate(tpl);
             Transform model = null;
             for (int i = 0; i < inst.transform.childCount; i++)
@@ -31,6 +33,13 @@ namespace StreetEmpire.Game
             }
             if (model == null)
             {
+                var rend = inst.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                model = rend != null ? rend.transform : null;
+                while (model != null && model.parent != null && model.parent != inst.transform) model = model.parent;
+            }
+            if (model == null)
+            {
+                LastMiss = "no model on " + tpl.name + " children " + inst.transform.childCount;
                 DestroyImmediate(inst);
                 return false;
             }
@@ -47,7 +56,7 @@ namespace StreetEmpire.Game
             model.SetParent(transform, false);
             model.name = "Model";
             model.gameObject.SetActive(true);
-            Wire(model.GetComponent<Animator>());
+            Wire(model.GetComponentInChildren<Animator>(true));
             DestroyImmediate(inst);
             return ActiveRenderer() != null;
         }

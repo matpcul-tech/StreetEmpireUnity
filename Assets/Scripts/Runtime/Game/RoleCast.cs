@@ -19,6 +19,8 @@ namespace StreetEmpire.Game
         public GameObject[] crowd = new GameObject[0];
 
         void Awake() => Instance = this;
+
+        public void Wake() => Instance = this;
         void OnDestroy() { if (Instance == this) Instance = null; }
 
         public GameObject BodyForSlug(string slug)
@@ -36,6 +38,8 @@ namespace StreetEmpire.Game
                 {
                     var body = pool[i];
                     if (body == null) continue;
+                    var id = body.GetComponent<LookId>();
+                    if (id != null && id.slug == slug) return body;
                     var rend = body.GetComponentInChildren<SkinnedMeshRenderer>(true);
                     var name = rend != null && rend.sharedMaterial != null ? rend.sharedMaterial.name : body.name;
                     if (LookChoice.Same(name, slug) || body.name == slug) return body;

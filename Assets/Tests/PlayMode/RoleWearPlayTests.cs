@@ -32,7 +32,14 @@ namespace StreetEmpire.Tests
             yield return null;
             var motor = Object.FindFirstObjectByType<PlayerMotor>();
             Assert.IsNotNull(motor, "player");
-            Assert.IsTrue(LookChoice.Same(MatOf(motor.gameObject), "det-m-1"), "worn " + MatOf(motor.gameObject));
+            var wear = motor.GetComponent<RoleWear>();
+            Assert.IsNotNull(wear, "role wear");
+            var cast = Object.FindFirstObjectByType<RoleCast>();
+            Assert.IsNotNull(cast, "cast");
+            Assert.IsNotNull(cast.BodyForSlug("det-m-1"), "detective body missing from the cast");
+            Assert.AreEqual("det-m-1", LookChoice.Slug);
+            Assert.IsTrue(wear.Apply(), RoleWear.LastMiss);
+            Assert.IsTrue(LookChoice.Same(MatOf(motor.gameObject), "det-m-1"), "worn " + MatOf(motor.gameObject) + " " + RoleWear.LastMiss);
             var anim = motor.animator;
             Assert.IsNotNull(anim, "animator");
             Assert.IsNotNull(anim.avatar, "avatar");

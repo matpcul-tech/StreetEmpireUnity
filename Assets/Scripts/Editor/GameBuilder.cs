@@ -526,6 +526,8 @@ namespace StreetEmpire.EditorTools
         static GameObject ParkedBody(string name, Look look, float x)
         {
             var body = Character(name, new Vector3(x, -40f, 0f), 0f, look, true);
+            var id = body.AddComponent<LookId>();
+            id.slug = look.prefix;
             body.SetActive(false);
             return body;
         }
