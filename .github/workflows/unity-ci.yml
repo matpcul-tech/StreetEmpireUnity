@@ -73,7 +73,7 @@ jobs:
           # the photo classes are left out of every run (Matt, Nov 28: he plays the build and sends screenshots, and the
           # photo runs were where the time went). They still run when asked for by name with the tests input.
           # MenuCapture is the same kind of exclusion: the class still runs in the Menu captures job.
-          customParameters: "${{ inputs.tests && format('-testFilter {0}', inputs.tests) || '-testCategory !Photos&!MenuCapture' }}"
+          customParameters: "${{ inputs.tests && format('-testFilter {0}', inputs.tests) || '-testCategory !Photos;!MenuCapture' }}"
           cliVersion: v0.1.76 # pinned: the "latest" lookup can hit a GitHub API 403
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Test results
