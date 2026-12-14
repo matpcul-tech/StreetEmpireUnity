@@ -81,6 +81,14 @@ jobs:
         with:
           name: test-results
           path: ${{ steps.tests.outputs.artifactsPath }}
+      # Real menu, character step, and job-list pictures from MenuCaptureTests. Not a drawn stand-in.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: menu-captures
+          path: docs/playtest-v76z23/captures
+          if-no-files-found: warn
+          retention-days: 14
 
   build:
     name: Build ${{ matrix.targetPlatform }}

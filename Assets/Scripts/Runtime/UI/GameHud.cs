@@ -30,6 +30,7 @@ namespace StreetEmpire.UI
 
         void Update()
         {
+            ApplyLayout();
             var s = GameSession.Instance; if (s == null) return;
             if (cash) cash.text = $"${Mathf.FloorToInt(s.cash)}";
             int st = s.Stars;
@@ -61,8 +62,9 @@ namespace StreetEmpire.UI
                 message.color = s.Message.StartsWith("BUSTED") || s.Message.StartsWith("WASTED") ? new Color(1f, 0.3f, 0.25f) : new Color32(0xff, 0xcc, 0x66, 255);
                 if (messageBox) messageBox.SetActive(!string.IsNullOrEmpty(s.Message));
             }
-            NudgeLeft();
         }
+
+        public void ApplyLayout() => NudgeLeft();
 
         /// <summary>The shift's own goals, drawn under the job line. A prompt for another shift is dropped.</summary>
         public void ShowShift(string goals, string prompt)
