@@ -223,13 +223,16 @@ namespace StreetEmpire.Game
             var cam = Camera.main; var canvas = CombatFx.Instance != null ? CombatFx.Instance.canvas : null;
             if (cam == null || canvas == null) return;
             var box = car.GetComponent<BoxCollider>();
+            // over the roof right where he works, not over the middle of the car: a long car's middle can sit off the edge of the
+            // frame or under the shift panel (photo test, 9ca7f6b: the bar sat on the panel at the top left)
             Vector3 top = box != null ? box.bounds.center + Vector3.up * (box.bounds.extents.y + 0.55f) : car.transform.position + Vector3.up * 2f;
+            if (box != null && working != null) { Vector3 near = box.ClosestPoint(transform.position + Vector3.up * 0.75f); top = new Vector3(Mathf.Lerp(top.x, near.x, 0.8f), top.y, Mathf.Lerp(top.z, near.z, 0.8f)); }
             // pinned by the viewport, not by screen pixels: the same spot over the roof at any screen size or canvas scale,
             // and held inside the frame when the roof is near an edge
             var vp = cam.WorldToViewportPoint(top);
             if (vp.z < 0f) { bar.gameObject.SetActive(false); return; }
             if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
-            var at = new Vector2(Mathf.Clamp(vp.x, 0.12f, 0.88f), Mathf.Clamp(vp.y, 0.1f, 0.86f));
+            var at = new Vector2(Mathf.Clamp(vp.x, 0.22f, 0.78f), Mathf.Clamp(vp.y, 0.12f, 0.8f));
             bar.anchorMin = at; bar.anchorMax = at; bar.anchoredPosition = Vector2.zero;
             float k = working != null ? ShiftDirector.WrenchProgress : 1f;
             BarFill = k;

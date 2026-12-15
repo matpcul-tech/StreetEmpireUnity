@@ -24,9 +24,9 @@ namespace StreetEmpire.City
         /// and 0.22 + 0.035 put the patch at 0.255, the very height the lot concrete is drawn at (PropBuilder.LotTop), so the two
         /// fought for the same pixels and the stall lines (0.261) covered it. 0.052 clears the stall lines too.</summary>
         public const float CarShade = 0.78f, PersonShade = 0.8f, Lift = 0.052f;
-        /// <summary>How far a car's patch reaches past its body, across and along (m). v76z31: 0.8 and 0.8, up from 0.5 and 0.45,
+        /// <summary>How far a car's patch reaches past its body, across and along (m). v76z31: 1.0 and 0.8, up from 0.5 and 0.45,
         /// so the dark shows round the car and is not all hidden under it.</summary>
-        public const float CarMarginX = 0.8f, CarMarginZ = 0.8f;
+        public const float CarMarginX = 1.0f, CarMarginZ = 0.8f;
         /// <summary>A person's patch across (m), at least, and the share of its radius held at full strength before the soft edge.</summary>
         public const float PersonMin = 1.05f, PersonCore = 0.45f;
         /// <summary>How much of a patch is left in full daylight. By day the sun already throws a real shadow to one side,
@@ -88,9 +88,11 @@ namespace StreetEmpire.City
                     float dx = Mathf.Abs((x + 0.5f) / n * 2f - 1f), dy = Mathf.Abs((y + 0.5f) / n * 2f - 1f), a;
                     if (box)
                     {
-                        // distance in from the edge of a box with rounded corners, full strength 40% of the way in
-                        float qx = Mathf.Max(dx - 0.55f, 0f), qy = Mathf.Max(dy - 0.55f, 0f);
-                        a = Mathf.Clamp01((0.45f - Mathf.Sqrt(qx * qx + qy * qy)) / 0.4f);
+                        // distance in from the edge of a box with rounded corners. v76z31: full strength out to 70% of the half width,
+                        // then a quarter to fade (was 55% and 40%): the old fade began under the car body, so beside the doors the night
+                        // ground was only 15% darker
+                        float qx = Mathf.Max(dx - 0.7f, 0f), qy = Mathf.Max(dy - 0.7f, 0f);
+                        a = Mathf.Clamp01((0.3f - Mathf.Sqrt(qx * qx + qy * qy)) / 0.25f);
                     }
                     else a = Mathf.Clamp01((1f - Mathf.Sqrt(dx * dx + dy * dy)) / (1f - PersonCore));   // full in the middle, soft at the rim
                     px[y * n + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
