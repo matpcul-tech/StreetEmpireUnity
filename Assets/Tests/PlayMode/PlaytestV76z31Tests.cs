@@ -7,10 +7,13 @@ using System.Text;
 using NUnit.Framework;
 using StreetEmpire.Boot;
 using StreetEmpire.City;
+using StreetEmpire.Multiplayer;
 using StreetEmpire.Game;
 using StreetEmpire.Player;
+using StreetEmpire.Sim.Jobs;
 using StreetEmpire.Vehicles;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -97,23 +100,78 @@ namespace StreetEmpire.Tests
             return sb.ToString();
         }
 
-        /// <summary>The parked car on a lot nearest the start, as a marker or a car.</summary>
+        /// <summary>A parked car on a lot (its marker stands on the lot pad, 0.255 m up, over the yard), nearest the start.</summary>
         public static Transform LotCar(Vector3 near)
         {
             Transform best = null; float bd = float.MaxValue;
             foreach (var m in Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None))
             {
                 if (m.kind != "parked car" || m.GetComponent<BoxCollider>() == null) continue;
-                if (!GroundAt(m.transform.position).Contains("Lot")) continue;
+                if (Mathf.Abs(m.transform.position.y - 0.255f) > 0.03f) continue;
                 float d = (m.transform.position - near).sqrMagnitude; if (d < bd) { bd = d; best = m.transform; }
             }
-            if (best != null) return best;
-            foreach (var c in Object.FindObjectsByType<CarController>(FindObjectsSortMode.None))
-            {
-                if (c.GetComponent<BoxCollider>() == null || c.bike) continue;
-                float d = (c.transform.position - near).sqrMagnitude; if (d < bd) { bd = d; best = c.transform; }
-            }
             return best;
+        }
+
+        /// <summary>The drawn ground under a point, read off the merged ground meshes themselves (they have no colliders).</summary>
+        public static string Drawn(Vector3 p)
+        {
+            var sb = new StringBuilder(); var temp = new System.Collections.Generic.List<MeshCollider>();
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || !r.name.StartsWith("Markings")) continue;
+                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null || r.GetComponent<Collider>() != null) continue;
+                var mc = r.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; temp.Add(mc);
+            }
+            Physics.SyncTransforms();
+            foreach (var h in Physics.RaycastAll(p + Vector3.up * 2f, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance).Take(6))
+                sb.Append($"{h.collider.name}{(h.collider is MeshCollider ? " (drawn)" : " (collider)")} y {h.point.y:F3}; ");
+            foreach (var mc in temp) Object.DestroyImmediate(mc);
+            Physics.SyncTransforms();
+            return sb.ToString();
+        }
+
+        public class Reading { public float feetOn, feetOff, outOn, outOff, carOn, carOff, carOutOn, carOutOff; public string where = ""; }
+
+        /// <summary>Stand him beside a lot car at night; render with the ground shades on and off and read the ground.</summary>
+        public static IEnumerator ReadShade(Reading res, bool shots)
+        {
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 20.75f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var player = motor.transform;
+            var wear = motor.GetComponent<RoleWear>(); if (wear != null) wear.Apply();
+            var cam = Camera.main;
+            var car = LotCar(player.position); Assert.IsNotNull(car, "a parked car on a lot");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 mid = car.TransformPoint(box.center);
+            Vector3 stand = mid + car.right * (box.size.x * 0.5f + 1.3f); stand.y = 0.6f;
+            motor.Teleport(stand, Quaternion.LookRotation(-car.forward).eulerAngles.y);
+            for (int i = 0; i < 120; i++) yield return null;
+            Vector3 feet = player.position;
+            res.where = $"car {car.name} at {mid}; feet {feet}; under his feet: {Drawn(feet)}";
+            var shades = GroundShades.Instance; Assert.IsNotNull(shades);
+            var rt = new RenderTexture(W, H, 24); var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            float gy = 0.27f;
+            var round = new[] { 0f, 60f, 120f, 180f, 240f, 300f }.Select(a => new Vector3(feet.x, gy, feet.z) + Quaternion.Euler(0, a, 0) * Vector3.forward * 0.32f).ToArray();
+            var away = round.Select(q => q + (q - new Vector3(feet.x, gy, feet.z)).normalized * 1.6f).ToArray();
+            var carSide = Enumerable.Range(0, 5).Select(i => mid + car.right * (box.size.x * 0.5f + 0.15f) + car.forward * (box.size.z * (i / 4f - 0.5f) * 0.7f)).Select(q => new Vector3(q.x, gy, q.z)).ToArray();
+            var carAway = carSide.Select(q => q + car.right * 0.85f).ToArray();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                GroundShades.On = pass == 0;
+                for (int i = 0; i < 3; i++) yield return null;
+                yield return Render(cam, rt); Read(rt, tex);
+                if (pass == 0) { res.feetOn = Luma(tex, cam, rt, round); res.outOn = Luma(tex, cam, rt, away); res.carOn = Luma(tex, cam, rt, carSide); res.carOutOn = Luma(tex, cam, rt, carAway); }
+                else { res.feetOff = Luma(tex, cam, rt, round); res.outOff = Luma(tex, cam, rt, away); res.carOff = Luma(tex, cam, rt, carSide); res.carOutOff = Luma(tex, cam, rt, carAway); }
+                if (shots)
+                {
+                    Shot("lot-" + (pass == 0 ? "shades-on" : "shades-off"), tex, cam, rt, feet, 0, 0);
+                    Shot("feet-" + (pass == 0 ? "shades-on" : "shades-off"), tex, cam, rt, feet + Vector3.up * 0.6f, 420, 300);
+                }
+            }
+            GroundShades.On = true;
+            rt.Release();
         }
     }
 
@@ -122,77 +180,226 @@ namespace StreetEmpire.Tests
     [PrebuildSetup(typeof(SceneSetup))]
     public class PlaytestV76z31Shots
     {
-        [TearDown]
-        public void End() { OnlineArrival.Clear(); LookChoice.Clear(); MuggerOpening.AutoStart = true; GameClock.Frozen = false; GroundShades.On = true; }
+        string prior;
 
-        // the lot at 20:45 like his clip: the frame with the shades on and off, the pixels at his feet and along the car side
+        [SetUp]
+        public void Begin() { prior = PlayerPrefs.GetString(JobBridge.LocalKey, ""); JobBridge.Forget(); }
+
+        [TearDown]
+        public void End()
+        {
+            OnlineArrival.Clear(); LookChoice.Clear(); MuggerOpening.AutoStart = true; GameClock.Frozen = false; GroundShades.On = true;
+            JobBridge.Forget();
+            if (!string.IsNullOrEmpty(prior)) { PlayerPrefs.SetString(JobBridge.LocalKey, prior); PlayerPrefs.Save(); }
+        }
+
+        // the lot at 20:45 like his clip: the frame with the shades on and off, the pixels at his feet and along the car side,
+        // then the lot while he walks across it, with every street lamp near him that switches on or off on the way
         [UnityTest, Timeout(600000)]
         public IEnumerator ShadeOnTheLotAtNight()
         {
             MuggerOpening.AutoStart = false;
             LookChoice.Set("mech-m-1");
-            SceneManager.LoadScene("Eastside");
-            yield return null; yield return null;
-            GameClock.Frozen = true; GameClock.FrozenHour = 20.75f;
-            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var player = motor.transform;
-            var wear = motor.GetComponent<RoleWear>(); if (wear != null) wear.Apply();
-            var cam = Camera.main;
-            var car = Playtest31.LotCar(player.position); Assert.IsNotNull(car, "a parked car on a lot");
-            var box = car.GetComponent<BoxCollider>();
-            Vector3 mid = car.TransformPoint(box.center);
-            Vector3 side = car.right * (box.size.x * 0.5f + 1.3f);
-            Vector3 stand = mid + side; stand.y = mid.y;
-            motor.Teleport(stand + Vector3.up * 0.3f, Quaternion.LookRotation(-car.forward).eulerAngles.y);
-            for (int i = 0; i < 120; i++) yield return null;
-            Vector3 feet = player.position;
-            Debug.Log($"[Shade31] car {car.name} at {mid}; feet {feet}; ground meshes at feet: {Playtest31.GroundAt(feet)} colliders: {Playtest31.RayAt(feet)}");
-            var shades = GroundShades.Instance; Assert.IsNotNull(shades);
-            var sb = new StringBuilder();
-            foreach (Transform s in shades.transform)
-            {
-                if (!s.gameObject.activeSelf) continue;
-                var d = s.position - feet; if (new Vector2(d.x, d.z).magnitude > 6f) continue;
-                var r = s.GetComponent<MeshRenderer>(); var m = r.sharedMaterial;
-                sb.Append($"[{s.position.y:F3} scale {s.localScale.x:F2}x{s.localScale.z:F2} enabled {r.enabled} visible {r.isVisible} layer {s.gameObject.layer} shader {(m ? m.shader.name : "none")} q {(m ? m.renderQueue : 0)} color {(m ? m.GetColor("_BaseColor").ToString() : "")} kw {(m ? string.Join(",", m.shaderKeywords) : "")}] ");
-            }
-            Debug.Log($"[Shade31] patches near him: {sb}; drawn {shades.Drawn}, under cars {shades.UnderCars}, person strength {shades.PersonStrength:F2}, car strength {shades.CarStrength:F2}; cam near {cam.nearClipPlane:F2} far {cam.farClipPlane:F0} mask {cam.cullingMask}");
+            var res = new Playtest31.Reading();
+            yield return Playtest31.ReadShade(res, true);
+            Debug.Log($"[Shade31] {res.where}");
+            Debug.Log($"[Shade31] brightness at his feet {res.feetOn:F4} with shades, {res.feetOff:F4} without (1.6 m out {res.outOn:F4} / {res.outOff:F4}); beside the car {res.carOn:F4} with, {res.carOff:F4} without (0.85 m out {res.carOutOn:F4} / {res.carOutOff:F4})");
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var player = motor.transform; var cam = Camera.main;
             var rt = new RenderTexture(Playtest31.W, Playtest31.H, 24); var tex = new Texture2D(Playtest31.W, Playtest31.H, TextureFormat.RGB24, false);
-            float gy = feet.y + 0.03f;
-            var round = new[] { 0f, 60f, 120f, 180f, 240f, 300f }.Select(a => new Vector3(feet.x, gy, feet.z) + Quaternion.Euler(0, a, 0) * Vector3.forward * 0.32f).ToArray();
-            var away = round.Select(p => p + (p - new Vector3(feet.x, gy, feet.z)).normalized * 1.6f).ToArray();
-            var carSide = Enumerable.Range(0, 5).Select(i => mid + car.right * (box.size.x * 0.5f + 0.12f) + car.forward * (box.size.z * (i / 4f - 0.5f) * 0.7f)).Select(p => new Vector3(p.x, gy, p.z)).ToArray();
-            var carAway = carSide.Select(p => p + car.right * 0.9f).ToArray();
-            float[] on = new float[4], off = new float[4];
-            for (int pass = 0; pass < 2; pass++)
-            {
-                GroundShades.On = pass == 0;
-                for (int i = 0; i < 3; i++) yield return null;
-                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
-                var v = pass == 0 ? on : off;
-                v[0] = Playtest31.Luma(tex, cam, rt, round); v[1] = Playtest31.Luma(tex, cam, rt, away);
-                v[2] = Playtest31.Luma(tex, cam, rt, carSide); v[3] = Playtest31.Luma(tex, cam, rt, carAway);
-                Playtest31.Shot("lot-" + (pass == 0 ? "shades-on" : "shades-off"), tex, cam, rt, feet, 0, 0);
-                Playtest31.Shot("feet-" + (pass == 0 ? "shades-on" : "shades-off"), tex, cam, rt, feet + Vector3.up * 0.6f, 420, 300);
-            }
-            GroundShades.On = true;
-            Debug.Log($"[Shade31] brightness at his feet {on[0]:F4} with shades, {off[0]:F4} without (1.6 m out {on[1]:F4} / {off[1]:F4}); beside the car {on[2]:F4} with, {off[2]:F4} without (0.9 m out {on[3]:F4} / {off[3]:F4})");
-            // the ground while he walks across the lot: six frames a quarter second apart
-            Vector3 from = feet, dir = Vector3.ProjectOnPlane(-car.right, Vector3.up).normalized;
-            dir = Quaternion.Euler(0, 70f, 0) * dir;
-            float t = 0f; int shot = 0;
-            while (shot < 6)
+            var lamps = Object.FindFirstObjectByType<LampLights>();
+            var was = lamps != null ? lamps.lights.Select(l => l != null && l.enabled).ToArray() : new bool[0];
+            Vector3 from = player.position, dir = Quaternion.Euler(0, 200f, 0) * player.forward; dir.y = 0f; dir.Normalize();
+            float t = 0f; int shot = 0, toggles = 0; var sb = new StringBuilder();
+            while (t < 3f)
             {
                 t += Time.deltaTime;
-                motor.Teleport(from + dir * (t * 2.2f), Quaternion.LookRotation(dir).eulerAngles.y);
+                motor.Teleport(from + dir * (t * 1.8f), Quaternion.LookRotation(dir).eulerAngles.y);
                 yield return null;
-                if (t >= shot * 0.25f)
+                if (lamps != null)
+                    for (int i = 0; i < lamps.lights.Length; i++)
+                    {
+                        var l = lamps.lights[i]; if (l == null) continue;
+                        bool on = l.enabled;
+                        if (on != was[i])
+                        {
+                            float d = Vector3.Distance(l.transform.position, player.position);
+                            if (d < 25f) { toggles++; sb.Append($"{t:F2}s lamp {i} {(on ? "on" : "off")} {d:F0} m; "); }
+                            was[i] = on;
+                        }
+                    }
+                if (t >= shot * 0.5f && shot < 6)
                 {
                     yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
                     Playtest31.Shot("walk-" + shot, tex, cam, rt, player.position, 0, 0);
                     shot++;
                 }
             }
+            Debug.Log($"[Lamps31] lamps within 25 m switched {toggles} times while he walked 5.4 m: {sb}");
             rt.Release();
+        }
+
+        // the repair from the game camera at night: before the tap, a quarter, past half, near the end, and done
+        [UnityTest, Timeout(600000)]
+        public IEnumerator RepairFrames()
+        {
+            MuggerOpening.AutoStart = false;
+            LookChoice.Set("mech-m-1");
+            PlayerMotor motor = null; CarController wreck = null;
+            yield return PlaytestV76z31Tests.AtTheWreck((m, w) => { motor = m; wreck = w; }, 1.5f);
+            GameClock.Frozen = true; GameClock.FrozenHour = 20.75f;
+            var wear = motor.GetComponent<RoleWear>(); if (wear != null) wear.Apply();
+            for (int i = 0; i < 30; i++) yield return null;
+            var cam = Camera.main;
+            var rt = new RenderTexture(Playtest31.W, Playtest31.H, 24); var tex = new Texture2D(Playtest31.W, Playtest31.H, TextureFormat.RGB24, false);
+            Vector3 focus = Vector3.Lerp(motor.transform.position, wreck.transform.position, 0.5f) + Vector3.up * 0.9f;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            Playtest31.Shot("repair-0-before-tap-hp" + Mathf.RoundToInt(wreck.hp), tex, cam, rt, focus, 0, 0);
+            var btn = Playtest30.UseButton(); var ev = new PointerEventData(EventSystem.current);
+            btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
+            float[] marks = { 0.25f, 0.55f, 0.85f }; int next = 0; float t = 0f;
+            while (t < 7f && wreck.hp < wreck.stats.hp)
+            {
+                yield return null; t += Time.deltaTime;
+                if (next < marks.Length && ShiftDirector.Wrenching && ShiftDirector.WrenchProgress >= marks[next])
+                {
+                    var work = motor.GetComponent<RepairWork>();
+                    yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                    string tag = $"repair-{next + 1}-at-{Mathf.RoundToInt(ShiftDirector.WrenchProgress * 100f)}p-pose{(work != null ? work.Weight : 0f):F1}-hp{Mathf.RoundToInt(wreck.hp)}";
+                    Playtest31.Shot(tag, tex, cam, rt, focus, 0, 0);
+                    Playtest31.Shot(tag + "-close", tex, cam, rt, motor.transform.position + Vector3.up * 0.8f, 520, 380);
+                    next++;
+                }
+            }
+            for (int i = 0; i < 12; i++) yield return null;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            Playtest31.Shot("repair-4-done-hp" + Mathf.RoundToInt(wreck.hp) + "-of" + Mathf.RoundToInt(wreck.stats.hp), tex, cam, rt, focus, 0, 0);
+            rt.Release();
+        }
+    }
+
+    [PrebuildSetup(typeof(SceneSetup))]
+    public class PlaytestV76z31Tests
+    {
+        string prior;
+
+        [SetUp]
+        public void Begin() { prior = PlayerPrefs.GetString(JobBridge.LocalKey, ""); JobBridge.Forget(); }
+
+        [TearDown]
+        public void End()
+        {
+            OnlineArrival.Clear(); MuggerOpening.AutoStart = true; GameClock.Frozen = false; GroundShades.On = true;
+            JobBridge.Forget();
+            if (!string.IsNullOrEmpty(prior)) { PlayerPrefs.SetString(JobBridge.LocalKey, prior); PlayerPrefs.Save(); }
+        }
+
+        public static IEnumerator AtTheWreck(System.Action<PlayerMotor, CarController> got, float outFromBody)
+        {
+            OnlineArrival.Clear();
+            OnlineArrival.Set("Mechanic", "", "SHIFT", 150, Vector3.zero);
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>();
+            CarController wreck = null;
+            for (int i = 0; i < 600 && wreck == null; i++) { yield return null; wreck = Playtest29.Wreck(); }
+            Assert.IsNotNull(wreck, "a wreck to fix");
+            var box = wreck.GetComponent<BoxCollider>();
+            // beside the car, turned away from it: the repair has to turn him and step him in
+            motor.Teleport(wreck.transform.TransformPoint(box.center) + wreck.transform.right * (box.size.x * 0.5f + outFromBody), wreck.transform.eulerAngles.y + 90f);
+            for (int i = 0; i < 20; i++) yield return null;
+            got(motor, wreck);
+        }
+
+        // his ask: "make it where we can tell we are fixing the car". A tap on USE: he turns to the car, steps in, crouches over it
+        // with a wrench, the bar over the car fills, the car's health climbs so its smoke stops before the end, then REPAIRED
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TapShowsTheMechanicWorkingTheCar()
+        {
+            MuggerOpening.AutoStart = false;
+            PlayerMotor motor = null; CarController wreck = null;
+            yield return AtTheWreck((m, w) => { motor = m; wreck = w; }, 1.7f);
+            Assert.AreEqual("Hold to repair.", ShiftBoard.Prompt, "beside the wreck");
+            var user = motor.GetComponent<VehicleUser>();
+            var hips = motor.animator.GetBoneTransform(HumanBodyBones.Hips);
+            float standHips = hips.position.y - motor.transform.position.y, startHp = wreck.hp;
+            int before = Playtest30.Counted();
+            var btn = Playtest30.UseButton(); var ev = new PointerEventData(EventSystem.current);
+            btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
+            var work = motor.GetComponent<RepairWork>();
+            float t = 0f, maxWeight = 0f, maxDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false;
+            var fx = wreck.GetComponent<CarFx>();
+            while (t < 7f && wreck.hp < wreck.stats.hp)
+            {
+                yield return null; t += Time.deltaTime;
+                Assert.IsNull(user.Car, "Use put him in the car");
+                if (work == null) work = motor.GetComponent<RepairWork>();
+                if (work == null || !ShiftDirector.Wrenching) continue;
+                maxWeight = Mathf.Max(maxWeight, work.Weight);
+                if (work.BarShown && work.BarText.StartsWith("REPAIRING")) sawBar = true;
+                if (work.BarFill + 0.001f < lastFill) fillRose = false; lastFill = work.BarFill;
+                if (work.Wrench != null && work.Wrench.gameObject.activeInHierarchy) sawWrench = true;
+                if (work.Weight > 0.95f)
+                {
+                    maxDrop = Mathf.Max(maxDrop, standHips - (hips.position.y - motor.transform.position.y));
+                    var d = work.WorkPoint - motor.transform.position; d.y = 0f; minGap = Mathf.Min(minGap, d.magnitude);
+                    minAngle = Mathf.Min(minAngle, Vector3.Angle(motor.transform.forward, d));
+                }
+                if (ShiftDirector.WrenchProgress > 0.85f) { hpLate = wreck.hp; if (fx != null && !fx.Smoking) smokeStopped = true; }
+            }
+            Assert.AreEqual(wreck.stats.hp, wreck.hp, 0.01f, "a tap repaired the wreck to full");
+            yield return null; yield return null;
+            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}");
+            Assert.Greater(t, ShiftDirector.WrenchSeconds - 0.3f, "the work takes its time");
+            Assert.Greater(maxWeight, 0.95f, "he went into the work pose");
+            Assert.Greater(maxDrop, 0.12f, "he crouched");
+            Assert.Less(minGap, 0.95f, "he stepped in to the car");
+            Assert.Less(minAngle, 25f, "he faced the car");
+            Assert.IsTrue(sawBar, "the bar over the car showed the percent");
+            Assert.IsTrue(fillRose, "the bar only fills");
+            Assert.IsTrue(sawWrench, "a wrench in his hand");
+            Assert.Greater(hpLate, wreck.stats.hp * 0.75f, "the car's health climbed with the work");
+            if (fx != null) Assert.IsTrue(smokeStopped, "its smoke stopped before the end");
+            Assert.IsTrue(work.BarShown && work.BarText == "REPAIRED", "the bar reads REPAIRED");
+            Assert.Greater(Playtest30.Counted(), before, "the shift counters moved");
+            for (int i = 0; i < 120; i++) yield return null;
+            Assert.Less(work.Weight, 0.05f, "he stands up again");
+        }
+
+        // walking off mid repair: the work stops, the car is a wreck again at the health it had, he stands up, the bar goes
+        [UnityTest, Timeout(300000)]
+        public IEnumerator WalkingOffStopsTheWorkAndPutsTheWreckBack()
+        {
+            MuggerOpening.AutoStart = false;
+            PlayerMotor motor = null; CarController wreck = null;
+            yield return AtTheWreck((m, w) => { motor = m; wreck = w; }, 0.9f);
+            float startHp = wreck.hp;
+            var btn = Playtest30.UseButton(); var ev = new PointerEventData(EventSystem.current);
+            btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
+            float t = 0f;
+            while (t < 2f) { yield return null; t += Time.deltaTime; }
+            float midHp = wreck.hp;
+            motor.Teleport(motor.transform.position + wreck.transform.right * 8f, 0f);
+            for (int i = 0; i < 40; i++) yield return null;
+            var work = motor.GetComponent<RepairWork>();
+            Debug.Log($"[Work31] walked off: hp {startHp:F0}, {midHp:F0} at 2 s, {wreck.hp:F0} after; pose {work?.Weight:F2}, bar {work?.BarShown}, prompt '{ShiftBoard.Prompt}'");
+            Assert.Greater(midHp, startHp, "the work was raising the car's health");
+            Assert.AreEqual(startHp, wreck.hp, 0.01f, "the car is back to where it was");
+            Assert.IsTrue(WreckRule.NeedsWork(wreck.hp, wreck.stats.hp), "still a wreck");
+            Assert.IsNotNull(work); Assert.Less(work.Weight, 0.05f, "he stands up"); Assert.IsFalse(work.BarShown, "no bar");
+            Assert.AreEqual("Reach the wreck.", ShiftBoard.Prompt);
+        }
+        // his clip: no shade to be seen under him or the sedan on the lot at night. Rendered, the patch must darken the ground
+        // beside his feet and along the car side
+        [UnityTest, Timeout(300000)]
+        public IEnumerator ShadesReadOnTheLotAtNight()
+        {
+            MuggerOpening.AutoStart = false;
+            var res = new Playtest31.Reading();
+            yield return Playtest31.ReadShade(res, false);
+            float feet = 1f - res.feetOn / res.feetOff, car = 1f - res.carOn / res.carOff, outFeet = 1f - res.outOn / res.outOff, outCar = 1f - res.carOutOn / res.carOutOff;
+            Debug.Log($"[Shade31] {res.where}; darker by {feet:P0} beside his feet ({outFeet:P0} at 1.6 m), {car:P0} along the car ({outCar:P0} at 0.85 m out)");
+            Assert.Greater(feet, 0.2f, "the patch reads beside his feet");
+            Assert.Greater(car, 0.2f, "the patch reads along the car");
         }
     }
 }

@@ -27,7 +27,21 @@ namespace StreetEmpire.Game
         static int tokens = 1;
         /// <summary>Seconds a tap on Use keeps the wrench going while he stays beside the wreck (phone: a tap is how Use is used).</summary>
         float wrenchLatch;
-        const float WrenchLatch = 3.2f;
+        const float WrenchLatch = 4f;
+        /// <summary>Seconds of work a repair takes. v76z31: 3.5, up from 2.5, so the work on the car is there to see.</summary>
+        public const float WrenchSeconds = 3.5f;
+        /// <summary>The wreck his wrench is on, its health when the work started, and the share done (0 to 1). As the work
+        /// goes on the car's health climbs with it, so its smoke thins and stops and the burnt tint lifts before it is done
+        /// (playtest v76z31: "make it where we can tell we are fixing the car"). Walking off puts it back.</summary>
+        CarController wrenchOn; float wrenchFrom;
+        public static CarController WrenchCar { get; private set; }
+        public static float WrenchProgress { get; private set; }
+        static int wrenchFrame = -10;
+        /// <summary>True on the frames his wrench is working a wreck (RepairWork poses him and puts the bar over the car).</summary>
+        public static bool Wrenching => WrenchCar != null && Time.frameCount - wrenchFrame <= 1;
+        /// <summary>The car last finished, and when (unscaled time): the bar shows REPAIRED over it for a moment.</summary>
+        public static CarController WrenchDoneCar { get; private set; }
+        public static float WrenchDoneAt { get; private set; } = -100f;
         float postT;
         float downT;
         float nextWreckTry;
@@ -233,8 +247,9 @@ namespace StreetEmpire.Game
 
         void TickWrench(float dt, Vector3 pos, bool hold)
         {
-            if (playerWrench == null) playerWrench = new HoldJob(JobVerb.Repair, 2.5f);
+            if (playerWrench == null) playerWrench = new HoldJob(JobVerb.Repair, WrenchSeconds);
             var car = EnsureWreck();
+            if (car != wrenchOn) DropWrench();
             if (car == null)
             {
                 ShiftBoard.Prompt = "Look for a wrecked car.";
@@ -244,17 +259,28 @@ namespace StreetEmpire.Game
             Aim(car.transform.position, "WRECK");
             bool ready = Beside(pos, car);
             ShiftBoard.Prompt = ready ? "Hold to repair." : "Reach the wreck.";
-            if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); return; }
+            if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); DropWrench(); return; }
             ClaimUse();
             // Phone: a tap on USE starts the repair and it runs on while he stays in reach (his clip: "I hit use and it does
             // nothing"). Holding works the same. Walking out of reach stops it.
             if (UseDown()) { wrenchLatch = WrenchLatch; Debug.Log("[Wrench] Use pressed beside the wreck, repair started"); }
             bool working = hold || wrenchLatch > 0f;
             if (wrenchLatch > 0f) wrenchLatch -= dt;
+            if (working && wrenchOn != car) { wrenchOn = car; wrenchFrom = car.hp; }
             var pay = playerWrench.Tick(dt, working, true);
-            if (working && playerWrench.Held > 0f) ShiftBoard.Prompt = "Hold to repair " + Mathf.Clamp(Mathf.RoundToInt(100f * playerWrench.Held / playerWrench.Need), 1, 99) + "%";
+            if (!working) DropWrench();
+            if (working && playerWrench.Held > 0f)
+            {
+                float k = Mathf.Clamp01(playerWrench.Held / playerWrench.Need);
+                ShiftBoard.Prompt = "Repairing " + Mathf.Clamp(Mathf.RoundToInt(100f * k), 1, 99) + "%";
+                if (car.stats != null) car.hp = Mathf.Max(wrenchFrom, Mathf.Lerp(wrenchFrom, car.stats.hp * 0.98f, k));
+                WrenchCar = car; WrenchProgress = k; wrenchFrame = Time.frameCount;
+                RepairWork.On(session.player);
+            }
             if (!pay.Paid) return;
             wrenchLatch = 0f;
+            wrenchOn = null; WrenchCar = null; WrenchProgress = 1f;
+            WrenchDoneCar = car; WrenchDoneAt = Time.unscaledTime;
             if (car.stats != null) car.hp = car.stats.hp;
             repaired.Add(car);
             playerWreck = null;
@@ -713,11 +739,20 @@ namespace StreetEmpire.Game
             return null;
         }
 
+        /// <summary>Work stopped short of done: the car goes back to the health it had when he started on it.</summary>
+        void DropWrench()
+        {
+            if (wrenchOn != null && !repaired.Contains(wrenchOn) && wrenchOn.stats != null && wrenchOn.hp > 0f) wrenchOn.hp = wrenchFrom;
+            wrenchOn = null; WrenchCar = null; WrenchProgress = 0f;
+        }
+
         bool StillWreck(CarController car)
         {
             if (car == null || car.stats == null || car.stats.hp <= 0f || car.hp <= 0f || repaired.Contains(car)) return false;
             var mine = session.player.GetComponent<VehicleUser>();
             if (mine != null && mine.Car == car) return false;
+            // the wreck he is working stays his while its health climbs past the wreck line
+            if (car == wrenchOn) return true;
             return WreckRule.NeedsWork(car.hp, car.stats.hp);
         }
 

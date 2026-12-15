@@ -108,6 +108,13 @@ namespace StreetEmpire.Game
             }
         }
 
+        /// <summary>A few sparks off a wrench on a car body (the Mechanic's repair, RepairWork).</summary>
+        public static void Sparks(Vector3 at, int n)
+        {
+            if (Instance == null) return;
+            Instance.Burst(Instance.sparks, at, n, 1.8f, new Color(1f, 0.78f, 0.4f), Vector3.up, 0.5f);
+        }
+
         /// <summary>Dust where a vehicle hits a solid prop. No blood.</summary>
         public static void Bump(Vector3 at)
         {
