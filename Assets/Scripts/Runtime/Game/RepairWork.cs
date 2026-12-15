@@ -68,8 +68,20 @@ namespace StreetEmpire.Game
             }
         }
 
+        // The worn bodies come with Cull Update Transforms on their Animator, the crew body with Always Animate. Photographed at the
+        // wreck, the crew body showed the crouch and the worn Mechanic stood upright with the same bones moved under him, so while
+        // he works his Animator keeps Always Animate and goes back to what it had after.
+        AnimatorCullingMode heldCull; bool cullHeld;
+        void Cull(bool hold)
+        {
+            if (anim == null) { cullHeld = false; return; }
+            if (hold && !cullHeld) { heldCull = anim.cullingMode; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; cullHeld = true; }
+            else if (!hold && cullHeld) { anim.cullingMode = heldCull; cullHeld = false; }
+        }
+
         void OnDestroy()
         {
+            Cull(false);
             if (bar != null) Destroy(bar.gameObject);
             if (wrench != null) Destroy(wrench.gameObject);
             if (wrenchMat != null) Destroy(wrenchMat);
@@ -111,8 +123,9 @@ namespace StreetEmpire.Game
 
         void LateUpdate()
         {
-            if (motor != null && motor.animator != null && motor.animator != anim) Bones();
+            if (motor != null && motor.animator != null && motor.animator != anim) { Cull(false); Bones(); }
             ShowWrench(false);
+            Cull(Weight > 0.001f);
             if (Weight <= 0.001f || hips == null) { posed = false; return; }
             if (posed && hips.localPosition == posedHips) { ShowWrench(Weight > 0.5f); return; }
             float w = Mathf.SmoothStep(0f, 1f, Weight);

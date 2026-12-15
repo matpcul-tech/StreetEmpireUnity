@@ -323,30 +323,8 @@ namespace StreetEmpire.Tests
             Playtest31.Shot("lamps-nearest-alone", tex, cam, rt, stand, 0, 0);
             lamps.enabled = true;
             for (int i = 0; i < 20; i++) yield return null;
-            // cut the pad near him out of the merged mesh (what PropBuilder now does per cell)
-            int cut = 0;
-            foreach (var r in pad)
-            {
-                var mesh = r.GetComponent<MeshFilter>().sharedMesh; var v = mesh.vertices; var uv = mesh.uv; var t = mesh.triangles; var nrm = mesh.normals;
-                var nv = new System.Collections.Generic.List<Vector3>(); var nuv = new System.Collections.Generic.List<Vector2>(); var nn = new System.Collections.Generic.List<Vector3>(); var nt = new System.Collections.Generic.List<int>();
-                for (int i = 0; i < t.Length; i += 3)
-                {
-                    var c = r.transform.TransformPoint((v[t[i]] + v[t[i + 1]] + v[t[i + 2]]) / 3f);
-                    if (new Vector2(c.x - stand.x, c.z - stand.z).magnitude > 20f) continue;
-                    for (int k = 0; k < 3; k++) { nt.Add(nv.Count); nv.Add(v[t[i + k]]); nuv.Add(uv.Length > 0 ? uv[t[i + k]] : Vector2.zero); nn.Add(nrm.Length > 0 ? nrm[t[i + k]] : Vector3.up); }
-                }
-                if (nt.Count == 0) continue;
-                var m = new Mesh { name = "cut" }; m.SetVertices(nv); m.SetUVs(0, nuv); m.SetNormals(nn); m.SetTriangles(nt, 0); m.RecalculateTangents(); m.RecalculateBounds();
-                var go = new GameObject(r.name + " cut"); go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation); go.transform.localScale = r.transform.lossyScale;
-                go.AddComponent<MeshFilter>().sharedMesh = m; var nr = go.AddComponent<MeshRenderer>(); nr.sharedMaterials = r.sharedMaterials; nr.shadowCastingMode = r.shadowCastingMode; nr.receiveShadows = r.receiveShadows;
-                r.enabled = false; cut += nt.Count / 3;
-            }
-            for (int i = 0; i < 3; i++) yield return null;
-            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
-            float split = Playtest31.Luma(tex, cam, rt, on);
-            Playtest31.Shot("lamps-all-on-pad-cut", tex, cam, rt, stand, 0, 0);
             var padInfo = string.Join(", ", pad.Select(r => r.name + " " + r.bounds.size.ToString("F0")));
-            Debug.Log($"[LotLamps31] pad meshes under him: {padInfo}; nearest lamp {nd:F1} m; {visibleLamps} lamps on; the pad toward the lamp reads {all:F4} with every lamp on, {alone:F4} with that lamp alone, {split:F4} with every lamp on and the pad cut to its own mesh ({cut} triangles)");
+            Debug.Log($"[LotLamps31] pad meshes under him: {padInfo}; nearest lamp {nd:F1} m; {visibleLamps} lamps on; the pad toward the lamp reads {all:F4} with every lamp on and {alone:F4} with that lamp alone (the pads are cut into 40 m cells at build time now)");
             rt.Release();
         }
 
