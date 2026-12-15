@@ -72,6 +72,7 @@ namespace StreetEmpire.Boot
         public static Func<int[]> ReadRanks;
         public static Func<int, int, bool> ShiftSpawn;
         public static Func<string, bool> SpawnSlug;
+        public static Action RestoreLook;
         public bool CastOpen;
         public bool SettingsOpen;
         public bool PreviewOpen;
@@ -81,6 +82,7 @@ namespace StreetEmpire.Boot
         Vector2 lookScroll;
         Vector2 roomScroll;
         Vector2 castScroll;
+        int castTab;
 
         Texture2D backdrop, solidDark, solidLit, solidPanel, solidMid;
         GUIStyle titleStyle, buttonStyle, primaryStyle, yesStyle, bodyStyle, smallStyle, lookStyle, linkStyle, menuStyle, continueStyle, brandWhite, brandOrange, brandSmall, statusStyle;
@@ -125,6 +127,7 @@ namespace StreetEmpire.Boot
             Debug.Log(Tag + "Continue");
             OnlineArrival.Clear();
             ContinueRequested = true;
+            if (RestoreLook != null) RestoreLook();
             Go();
             return true;
         }
@@ -200,6 +203,7 @@ namespace StreetEmpire.Boot
             if (Current != Mode.Menu && Current != Mode.Online) return;
             CastStart = start;
             CastOpen = true;
+            castTab = 0;
             PreviewOpen = false;
             PreviewSlug = "";
             RoleCards = null;
@@ -780,67 +784,64 @@ namespace StreetEmpire.Boot
 
         void DrawCast(Rect sa)
         {
-            var place = MenuShell.Layout(sa.x, sa.y, sa.width, sa.height, MenuShell.TabHome);
-            float top = sa.y + 64f;
-            float viewH = place.Nav.Y - top - 10f;
-            if (viewH < 80f) viewH = 80f;
-            var view = new Rect(sa.x + 8f, top, sa.width - 16f, viewH);
             var slots = CastBoard.Build();
-            int cols = sa.height >= sa.width ? 3 : 6;
-            float gap = 10f;
-            float cell = (view.width - 28f - gap * (cols - 1)) / cols;
-            float cellH = cell * 1.22f;
-            float headerH = MenuTheme.LabelSize(Screen.height) + 16f;
-            float content = CastHeight(slots, cols, cellH, gap, headerH);
-            var inner = new Rect(0f, 0f, view.width - 24f, Mathf.Max(content, viewH));
-            castScroll = GUI.BeginScrollView(view, castScroll, inner);
-            float y = 0f;
-            string group = null;
-            int col = 0;
-            var head = new GUIStyle(bodyStyle) { alignment = TextAnchor.MiddleLeft, fontSize = MenuTheme.LabelSize(Screen.height), fontStyle = FontStyle.Bold };
+            var frame = CastLayout.Place(sa.x, sa.y, sa.width, sa.height, CastLayout.Widest(slots));
+            if (castTab < 0 || castTab >= CastLayout.Tabs.Length) castTab = 0;
+            var tabStyle = new GUIStyle(menuStyle)
+            {
+                fontSize = 30,
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+            };
+            if (display != null) tabStyle.font = display;
+            for (int i = 0; i < CastLayout.Tabs.Length; i++)
+            {
+                int col = i % frame.TabsPerRow;
+                int row = i / frame.TabsPerRow;
+                var tab = new Rect(
+                    frame.Tabs.X + col * (frame.TabW + frame.TabGap),
+                    frame.Tabs.Y + row * (frame.TabH + frame.TabGap),
+                    frame.TabW,
+                    frame.TabH);
+                bool on = i == castTab;
+                tabStyle.normal.textColor = tabStyle.hover.textColor = on ? MenuTheme.Accent : Color.white;
+                if (GUI.Button(tab, CastLayout.TabLabel[i], tabStyle)) castTab = i;
+                if (on)
+                {
+                    GUI.color = MenuTheme.Accent;
+                    GUI.DrawTexture(new Rect(tab.x + 8f, tab.yMax - 4f, tab.width - 16f, 3f), Texture2D.whiteTexture);
+                    GUI.color = Color.white;
+                }
+            }
+            string group = CastLayout.Tabs[castTab];
+            int count = 0;
+            for (int i = 0; i < slots.Length; i++) if (slots[i].Group == group) count++;
+            float gap = 12f;
+            float cardH = frame.Cards.H;
+            float cardW = count <= 1 ? Mathf.Min(frame.Cards.W, cardH * 0.78f) : (frame.Cards.W - gap * (count - 1)) / count;
+            if (cardW > cardH * 0.86f) cardW = cardH * 0.86f;
+            float rowW = count * cardW + Mathf.Max(0, count - 1) * gap;
+            bool scroll = rowW > frame.Cards.W + 1f;
+            var view = new Rect(frame.Cards.X, frame.Cards.Y, frame.Cards.W, frame.Cards.H);
+            var inner = new Rect(0f, 0f, Mathf.Max(rowW, frame.Cards.W), cardH);
+            if (scroll) castScroll = GUI.BeginScrollView(view, castScroll, inner);
+            float x0 = scroll ? 0f : frame.Cards.X;
+            float y0 = scroll ? 0f : frame.Cards.Y;
+            int drawn = 0;
             for (int i = 0; i < slots.Length; i++)
             {
-                var slot = slots[i];
-                if (slot.Group != group)
-                {
-                    if (col != 0) { y += cellH + gap; col = 0; }
-                    group = slot.Group;
-                    head.normal.textColor = slot.Playable ? Rgb(slot.Accent) : MenuTheme.Muted;
-                    GUI.Label(new Rect(0f, y, inner.width, headerH), group, head);
-                    y += headerH;
-                }
-                var rect = new Rect(col * (cell + gap), y, cell, cellH);
-                DrawCastCell(rect, slot);
+                if (slots[i].Group != group) continue;
+                var rect = new Rect(x0 + drawn * (cardW + gap), y0, cardW, cardH);
+                DrawCastCell(rect, slots[i]);
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                 {
-                    PreviewSlug = slot.Slug;
+                    PreviewSlug = slots[i].Slug;
                     PreviewOpen = true;
                 }
-                col++;
-                if (col >= cols) { col = 0; y += cellH + gap; }
+                drawn++;
             }
-            GUI.EndScrollView();
+            if (scroll) GUI.EndScrollView();
             DrawBack(sa, LeaveCast);
-        }
-
-        static float CastHeight(CastSlot[] slots, int cols, float cellH, float gap, float headerH)
-        {
-            float y = 0f;
-            string group = null;
-            int col = 0;
-            for (int i = 0; i < slots.Length; i++)
-            {
-                if (slots[i].Group != group)
-                {
-                    if (col != 0) { y += cellH + gap; col = 0; }
-                    group = slots[i].Group;
-                    y += headerH;
-                }
-                col++;
-                if (col >= cols) { col = 0; y += cellH + gap; }
-            }
-            if (col != 0) y += cellH + gap;
-            return y + 8f;
         }
 
         void DrawCastCell(Rect rect, CastSlot slot)
@@ -888,8 +889,16 @@ namespace StreetEmpire.Boot
 
         void DrawBack(Rect sa, System.Action act)
         {
-            var r = new Rect(sa.x + 18f, sa.y + 6f, 200f, 52f);
-            if (GUI.Button(r, "BACK", linkStyle)) act();
+            var r = new Rect(sa.x + 16f, sa.y + 12f, 240f, 72f);
+            var style = new GUIStyle(buttonStyle)
+            {
+                fontSize = 34,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+            };
+            if (display != null) style.font = display;
+            style.normal.textColor = style.hover.textColor = Color.white;
+            if (GUI.Button(r, "BACK", style)) act();
         }
 
         void DrawFace(Rect rect, string slug, bool crew)

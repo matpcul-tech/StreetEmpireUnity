@@ -1,7 +1,9 @@
 // Menu shell: safe-area layout, real purse text, and the room list empty state.
 using NUnit.Framework;
+using StreetEmpire.Boot;
 using StreetEmpire.Multiplayer;
 using StreetEmpire.Sim.Jobs;
+using UnityEngine;
 
 namespace StreetEmpire.Tests
 {
@@ -113,8 +115,20 @@ namespace StreetEmpire.Tests
         public void TheCastShowsEveryPortraitAndKeepsTheCrowdOffShift()
         {
             var slots = CastBoard.Build();
-            Assert.AreEqual(RoleLineup.All.Length, CastBoard.PortraitCount(slots));
+            Assert.AreEqual(RoleLineup.All.Length + RoleLineup.CrewWear.Length, CastBoard.PortraitCount(slots));
             Assert.AreEqual(16, RoleLineup.All.Length);
+            Assert.IsTrue(CastBoard.TryGet("reds-m-3", out var red));
+            Assert.AreEqual("Crew", red.Group);
+            Assert.AreEqual(ShiftIds.Crew, red.Role);
+            Assert.IsTrue(red.Playable);
+            Assert.IsFalse(CastBoard.TryGet("crew", out _));
+            var land = CastLayout.Place(0f, 0f, 2340f, 1080f, CastLayout.Widest(slots));
+            Assert.AreEqual(7, CastLayout.Tabs.Length);
+            Assert.IsTrue(land.EveryTabOnScreen, "every role tab is on the landscape screen");
+            Assert.IsTrue(land.RowFits, "the widest roster fits one landscape row");
+            Assert.GreaterOrEqual(land.Back.H, 64f);
+            var phone = CastLayout.Place(0f, 0f, 1080f, 2340f, CastLayout.Widest(slots));
+            Assert.IsTrue(phone.EveryTabOnScreen, "portrait still reaches every tab");
             int playable = 0;
             for (int i = 0; i < slots.Length; i++)
             {
@@ -132,6 +146,46 @@ namespace StreetEmpire.Tests
             Assert.IsFalse(CastBoard.TryGet("office-f-1", out var office) && office.Playable);
             Assert.IsFalse(CastBoard.TryGet("elder-f-1", out var elder) && elder.Playable);
             Assert.Greater(playable, 10);
+        }
+
+        [Test]
+        public void EveryPickableFaceWearsItsOwnBodyIncludingCrew()
+        {
+            string prior = PlayerPrefs.GetString(JobBridge.LocalKey, "");
+            var loader = TitleScreen.Loader;
+            TitleScreen.Loader = _ => { };
+            LookChoice.Clear();
+            try
+            {
+                var slots = CastBoard.Build();
+                int worn = 0;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    if (!slots[i].Playable) continue;
+                    Assert.IsTrue(MenuFeed.SpawnFace(slots[i].Slug), slots[i].Slug);
+                    Assert.AreEqual(slots[i].Slug, JobBridge.Peek().BodySlug, slots[i].Slug);
+                    Assert.AreEqual(slots[i].Slug, LookChoice.Slug, slots[i].Slug);
+                    Assert.AreNotEqual("", slots[i].Slug);
+                    LookChoice.Clear();
+                    MenuFeed.RestoreSavedLook();
+                    Assert.AreEqual(slots[i].Slug, LookChoice.AfterRespawn(), slots[i].Slug + " stays after continue");
+                    worn++;
+                }
+                Assert.GreaterOrEqual(worn, 20);
+                Assert.IsTrue(CastBoard.TryGet("mech-m-1", out var mech) && mech.Playable);
+                Assert.IsTrue(CastBoard.TryGet("blue-rp-f-1", out var blue) && blue.Role == ShiftIds.Crew);
+            }
+            finally
+            {
+                TitleScreen.Loader = loader;
+                if (string.IsNullOrEmpty(prior)) JobBridge.Forget();
+                else
+                {
+                    var back = PlayerProfile.FromJson(prior);
+                    if (back != null) JobBridge.Remember(back);
+                    else JobBridge.Forget();
+                }
+            }
         }
     }
 }

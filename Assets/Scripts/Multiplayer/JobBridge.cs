@@ -74,6 +74,15 @@ namespace StreetEmpire.Multiplayer
             LookChoice.Set(profile.BodySlug ?? "");
         }
 
+        /// <summary>Drops the in-memory profile. Tests restore a previous save with this.</summary>
+        public static void Forget()
+        {
+            profile = null;
+            PlayerPrefs.DeleteKey(LocalKey);
+            PlayerPrefs.Save();
+            LookChoice.Clear();
+        }
+
         static int Submit(int verb, int token, int meter, int flags, ulong target)
         {
             var bridge = Find();

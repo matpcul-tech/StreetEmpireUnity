@@ -52,10 +52,21 @@ namespace StreetEmpire.Sim.Jobs
             return -1;
         }
 
+        /// <summary>Streetwear the player can wear on a crew shift. Two bodies for each crew. The default player mesh is not in this list.</summary>
+        public static readonly string[] CrewWear =
+        {
+            "reds-m-3", "reds-f-2",
+            "blue-rp-m-1", "blue-rp-f-1",
+            "orange-rp-m-1", "orange-rp-f-1",
+            "gold-rp-m-1", "gold-rp-f-1",
+        };
+
         public static string[] Bodies(int role)
         {
             switch (role)
             {
+                case ShiftIds.Crew:
+                    return CrewWear;
                 case ShiftIds.Swat:
                     return new[] { "swat-m-1", "swat-m-2", "swat-f-1" };
                 case ShiftIds.Investigator:
@@ -90,6 +101,14 @@ namespace StreetEmpire.Sim.Jobs
                 case "cab-f-1": return "CAB B";
                 case "ems-m-1": return "EMS";
                 case "mech-m-1": return "MECHANIC";
+                case "reds-m-3": return "RED A";
+                case "reds-f-2": return "RED B";
+                case "blue-rp-m-1": return "BLUE A";
+                case "blue-rp-f-1": return "BLUE B";
+                case "orange-rp-m-1": return "ORANGE A";
+                case "orange-rp-f-1": return "ORANGE B";
+                case "gold-rp-m-1": return "GOLD A";
+                case "gold-rp-f-1": return "GOLD B";
                 default: return "SHIFT";
             }
         }

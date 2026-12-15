@@ -21,10 +21,13 @@ namespace StreetEmpire.Sim.Jobs
 
         public static CastSlot[] Build()
         {
-            return new[]
+            var list = new System.Collections.Generic.List<CastSlot>();
+            string[] crew = RoleLineup.CrewWear;
+            for (int i = 0; i < crew.Length; i++)
+                list.Add(Face(crew[i], RoleLineup.BodyLabel(crew[i]), "Crew", ShiftIds.Crew, CrewAccent(crew[i])));
+            list.Add(Face("swat-m-1", "SWAT A", "Investigator", ShiftIds.Swat, 0x3d5a80));
+            CastSlot[] rest = new[]
             {
-                Slot(CrewSlug, "Crew", "Crew", ShiftIds.Crew, true, 0xe07a2f),
-                Face("swat-m-1", "SWAT A", "Investigator", ShiftIds.Swat, 0x3d5a80),
                 Face("swat-m-2", "SWAT B", "Investigator", ShiftIds.Swat, 0x3d5a80),
                 Face("swat-f-1", "SWAT C", "Investigator", ShiftIds.Swat, 0x3d5a80),
                 Face("det-m-1", "Detective A", "Investigator", ShiftIds.Investigator, 0x4c6cb3),
@@ -41,6 +44,16 @@ namespace StreetEmpire.Sim.Jobs
                 Slot("office-f-1", "Office", CrowdGroup, -1, false, 0x888888),
                 Slot("elder-f-1", "Elder", CrowdGroup, -1, false, 0x888888),
             };
+            list.AddRange(rest);
+            return list.ToArray();
+        }
+
+        static int CrewAccent(string slug)
+        {
+            if (slug.StartsWith("reds")) return 0xc23b3b;
+            if (slug.StartsWith("blue")) return 0x3d5a80;
+            if (slug.StartsWith("gold")) return 0xd4a017;
+            return 0xe07a2f;
         }
 
         public static bool TryGet(string slug, out CastSlot slot)

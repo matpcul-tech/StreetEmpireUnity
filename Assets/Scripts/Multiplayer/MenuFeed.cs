@@ -15,6 +15,13 @@ namespace StreetEmpire.Multiplayer
             TitleScreen.ReadRanks = Ranks;
             TitleScreen.ShiftSpawn = SpawnLocal;
             TitleScreen.SpawnSlug = SpawnFace;
+            TitleScreen.RestoreLook = RestoreSavedLook;
+        }
+
+        public static void RestoreSavedLook()
+        {
+            var saved = JobBridge.Peek();
+            LookChoice.Set(saved != null ? saved.BodySlug ?? "" : "");
         }
 
         public static MenuPurse From(PlayerProfile profile)
@@ -75,9 +82,13 @@ namespace StreetEmpire.Multiplayer
             int body = 0;
             if (role == CityRole.Crew)
             {
-                int n = LaunchRoles.Crews.Length;
-                int picked = look < 0 ? 0 : look % n;
-                crew = LaunchRoles.Crews[picked];
+                var looks = RoleLineup.Bodies((int)role);
+                if (looks.Length > 0)
+                {
+                    body = look < 0 ? 0 : look % looks.Length;
+                    profile.BodySlug = looks[body];
+                    crew = CrewOf(looks[body]);
+                }
             }
             else
             {
@@ -107,8 +118,11 @@ namespace StreetEmpire.Multiplayer
             int body = 0;
             if (role == CityRole.Crew)
             {
-                crew = CrewId.Red;
-                profile.BodySlug = "";
+                profile.BodySlug = slot.Slug;
+                crew = CrewOf(slot.Slug);
+                var looks = RoleLineup.Bodies(ShiftIds.Crew);
+                for (int i = 0; i < looks.Length; i++)
+                    if (looks[i] == slot.Slug) body = i;
             }
             else
             {
@@ -125,6 +139,16 @@ namespace StreetEmpire.Multiplayer
             OnlineArrival.Set(role.ToString(), CrewIds.ToId(crew), LaunchRoles.BeamLabel(role, crew), prog.Cash, LaunchRoles.Offset(role), body, profile.ToJson());
             TitleScreen.Loader(TitleScreen.GameScene);
             return true;
+        }
+
+        static CrewId CrewOf(string slug)
+        {
+            if (string.IsNullOrEmpty(slug)) return CrewId.None;
+            if (slug.StartsWith("reds")) return CrewId.Red;
+            if (slug.StartsWith("blue")) return CrewId.Blue;
+            if (slug.StartsWith("orange")) return CrewId.Orange;
+            if (slug.StartsWith("gold")) return CrewId.Gold;
+            return CrewId.None;
         }
     }
 }

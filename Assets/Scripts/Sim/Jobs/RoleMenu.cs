@@ -104,13 +104,14 @@ namespace StreetEmpire.Sim.Jobs
                 case ShiftIds.CabDriver: return "cab-m-1";
                 case ShiftIds.Ems: return "ems-m-1";
                 case ShiftIds.Mechanic: return "mech-m-1";
+                case ShiftIds.Crew: return RoleLineup.CrewWear.Length > 0 ? RoleLineup.CrewWear[0] : "";
                 default: return "";
             }
         }
 
         public static string[] SlugsOf(int role, bool asSwat)
         {
-            if (role == ShiftIds.Crew) return new string[0];
+            if (role == ShiftIds.Crew) return RoleLineup.Bodies(ShiftIds.Crew);
             if (role == ShiftIds.Investigator && asSwat) return RoleLineup.Bodies(ShiftIds.Swat);
             return RoleLineup.Bodies(role);
         }
