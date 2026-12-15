@@ -34,6 +34,9 @@ namespace StreetEmpire.Multiplayer
             purse.Rank = slot.Rank < 1 ? RoleRules.RankFor(slot.Xp) : slot.Rank;
             purse.Xp = slot.Xp < 0 ? 0 : slot.Xp;
             purse.Cash = slot.Cash < 0 ? 0 : slot.Cash;
+            purse.Goal0 = "";
+            purse.Goal1 = "";
+            purse.Goal2 = "";
             var day = profile.Daily;
             if (day != null && day.Role == role && !string.IsNullOrEmpty(day.L0))
             {
