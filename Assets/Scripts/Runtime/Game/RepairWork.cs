@@ -224,11 +224,13 @@ namespace StreetEmpire.Game
             if (cam == null || canvas == null) return;
             var box = car.GetComponent<BoxCollider>();
             Vector3 top = box != null ? box.bounds.center + Vector3.up * (box.bounds.extents.y + 0.55f) : car.transform.position + Vector3.up * 2f;
-            var sp = cam.WorldToScreenPoint(top);
-            if (sp.z < 0f) { bar.gameObject.SetActive(false); return; }
+            // pinned by the viewport, not by screen pixels: the same spot over the roof at any screen size or canvas scale,
+            // and held inside the frame when the roof is near an edge
+            var vp = cam.WorldToViewportPoint(top);
+            if (vp.z < 0f) { bar.gameObject.SetActive(false); return; }
             if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
-            float sx = canvas.rect.width / Screen.width, sy = canvas.rect.height / Screen.height;
-            bar.anchoredPosition = new Vector2(sp.x * sx - canvas.rect.width / 2f, sp.y * sy - canvas.rect.height / 2f);
+            var at = new Vector2(Mathf.Clamp(vp.x, 0.12f, 0.88f), Mathf.Clamp(vp.y, 0.1f, 0.86f));
+            bar.anchorMin = at; bar.anchorMax = at; bar.anchoredPosition = Vector2.zero;
             float k = working != null ? ShiftDirector.WrenchProgress : 1f;
             BarFill = k;
             fill.anchorMax = new Vector2(Mathf.Clamp01(k), 1f);

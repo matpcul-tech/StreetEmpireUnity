@@ -288,7 +288,7 @@ namespace StreetEmpire.Tests
         // nearest few lights only (6 on Ultra, 3 on High), picked for the whole town: the lamp beside a lot could be left
         // off its pad while it still lit the road next to it, and the pick changes as lamps switch near the camera.
         // Read the pad beside the lamp nearest the lot car: with every lamp on, with that lamp alone, and with every lamp
-        // on again after the pad near him is cut out as its own mesh.
+        // (the pads are cut into 40 m cells at build time on this branch).
         [UnityTest, Timeout(600000)]
         public IEnumerator LotPadUnderTheLamps()
         {

@@ -19,8 +19,11 @@ namespace StreetEmpire.City
         public const float Range = 60f;
         public const int Max = 56;
         /// <summary>v76z31: up from 0.62 and 0.5. Rendered at night beside a parked car, the old patches darkened the ground beside his feet
-        /// by 6% and beside a car by 8%: on the phone (937eb19) there was no shade to be seen under him or the sedan at all.</summary>
-        public const float CarShade = 0.78f, PersonShade = 0.8f, Lift = 0.035f;
+        /// by 6% and beside a car by 8%: on the phone (937eb19) there was no shade to be seen under him or the sedan at all.
+        /// Lift: v76z31, up from 0.035. The lot pads have no collider of their own: a body on a lot finds the sidewalk under it at 0.22,
+        /// and 0.22 + 0.035 put the patch at 0.255, the very height the lot concrete is drawn at (PropBuilder.LotTop), so the two
+        /// fought for the same pixels and the stall lines (0.261) covered it. 0.052 clears the stall lines too.</summary>
+        public const float CarShade = 0.78f, PersonShade = 0.8f, Lift = 0.052f;
         /// <summary>How far a car's patch reaches past its body, across and along (m). v76z31: 0.8 and 0.8, up from 0.5 and 0.45,
         /// so the dark shows round the car and is not all hidden under it.</summary>
         public const float CarMarginX = 0.8f, CarMarginZ = 0.8f;
