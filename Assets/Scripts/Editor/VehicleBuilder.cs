@@ -32,12 +32,24 @@ namespace StreetEmpire.EditorTools
         static readonly float[] V2Lengths =
         {
             4.75f, 5.00f, 5.25f, 4.50f, 5.35f, 5.30f, 4.85f, 5.20f, 5.30f, 2.40f, 2.18f, 2.10f,
-            4.05f, 4.85f, 5.25f, 9.40f, 8.80f, 6.70f, 6.70f, 6.80f, 6.90f,
+            4.05f, 4.85f, 5.25f, 6.80f, 8.80f, 6.70f, 6.70f, 6.80f, 6.90f,
             11.80f, 12.20f, 10.00f, 9.80f, 8.60f, 6.50f, 16.15f,
         };
         // wave C: the ones too long for a car's spot at the curb; they take a side of their own
         public static readonly string[] V2Big = { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
         public static readonly string[] V2Bikes = { "cruiser", "dirt-bike", "sport-bike" };
+        // v76z29 (playtest, Dec 15): the limo came in at 9.4 x 2.55 x 2.19 m on 1.04 m wheels, a truck's bulk beside a
+        // 1.78 m body. It is now fitted to 6.8 m long, which brings it to about 1.84 m wide, 1.58 m tall and 0.75 m wheels.
+        // These three came in wider than a road vehicle may be (2.55 m); their width is brought down to that alone.
+        static readonly Dictionary<string, float> V2MaxWidth = new() { ["fire-engine"] = 2.55f, ["dump-truck"] = 2.55f, ["tow-truck"] = 2.55f };
+        /// <summary>Narrows a fitted model to the kind's width cap, if it has one (the model's own X only).</summary>
+        static void CapWidth(GameObject model, string kind)
+        {
+            if (!V2MaxWidth.TryGetValue(kind, out float cap)) return;
+            var b = Bounds(model);
+            if (b.size.x <= cap) return;
+            var s = model.transform.localScale; s.x *= cap / b.size.x; model.transform.localScale = s;
+        }
         public static string V2Glb(string kind, bool far = false) => $"Assets/Art/Models/Cars/V2/{(far ? "LOD1/" : "")}{kind}.glb";
         /// <summary>Puts a v2 vehicle's color maps on its body and wheel materials. The maps are files under
         /// Art/Textures/Cars/V2, not images inside the GLB, so they import as ordinary compressed textures and the
@@ -166,6 +178,7 @@ namespace StreetEmpire.EditorTools
             BindV2(model, kind);
             var bounds = Bounds(model);
             model.transform.localScale *= V2Length(kind) / Mathf.Max(bounds.size.z, 1e-3f);
+            CapWidth(model, kind);
             bounds = Bounds(model);
             model.transform.localPosition += new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
             bounds = Bounds(model);

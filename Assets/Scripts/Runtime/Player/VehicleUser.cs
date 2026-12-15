@@ -54,6 +54,8 @@ namespace StreetEmpire.Player
             if (!use) return;
             // beside a contact with a job to give, Use talks to them
             if (Car == null && !scripted && StreetEmpire.Game.MissionRunner.TalkNear(transform.position)) return;
+            // at a shift job in reach (a wreck to repair, a patient, a cuff or a clue), Use works the job: hold it, no car
+            if (Car == null && !scripted && StreetEmpire.Game.ShiftDirector.UseClaimed) return;
             if (Car != null) Exit(); else TryEnter();
         }
 

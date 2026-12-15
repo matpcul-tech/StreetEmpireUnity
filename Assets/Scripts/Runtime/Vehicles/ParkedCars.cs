@@ -15,6 +15,9 @@ namespace StreetEmpire.Vehicles
         static readonly string[] Bikes = { "cruiser", "dirt-bike", "sport-bike" };
         /// <summary>A motorcycle: ridden in the open, leaning into its turns (BikeLean), not driven from inside.</summary>
         public static bool IsBike(string model) => System.Array.IndexOf(Bikes, model) >= 0;
+        /// <summary>The long ones (VehicleBuilder.V2Big): buses, trucks, the limo. A shift wreck is a plain car when one is near.</summary>
+        static readonly string[] Big = { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
+        public static bool IsBig(string model) => model != null && System.Array.IndexOf(Big, model) >= 0;
 
         public static bool Drivable(PropMarker m) => m != null && m.kind == "parked car" && System.Array.IndexOf(Fixed, m.model) < 0 && m.GetComponent<CarController>() == null;
 

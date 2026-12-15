@@ -27,6 +27,13 @@ namespace StreetEmpire.Game
         float postT;
         float downT;
         float nextWreckTry;
+        /// <summary>The wreck the player is working. It stays his until it is fixed, gone, or he drives off in it.</summary>
+        CarController playerWreck;
+        static int useClaimFrame = -10;
+        /// <summary>True while a shift hold job (repair, revive, cuff, clue, raid) is in reach. Use then works the job
+        /// and VehicleUser does not get in a car or carjack (playtest v76z28: Use put the Mechanic in the wreck).</summary>
+        public static bool UseClaimed => Time.frameCount - useClaimFrame <= 1;
+        static void ClaimUse() { useClaimFrame = Time.frameCount; }
         readonly HashSet<CarController> repaired = new();
         CaseWork playerCase;
         BusRoute playerBus;
@@ -125,6 +132,7 @@ namespace StreetEmpire.Game
             else if (playerCase.Phase == 4) ShiftBoard.Prompt = "Hold to collect a clue.  " + Mathf.CeilToInt(CaseWork.SceneSeconds - playerCase.Timer) + "s";
             else if (playerCase.Phase == 6) ShiftBoard.Prompt = "Hold to raid the block.";
             bool near = Flat(pos, goal) <= Arrive + 1.2f;
+            if (near) ClaimUse();
             var pay = playerCase.Tick(dt, hold && near, swat);
             if (pay.Verb == JobVerb.Arrest)
             {
@@ -204,6 +212,7 @@ namespace StreetEmpire.Game
             Aim(goal, "PATIENT");
             bool ready = Flat(pos, goal) <= Arrive && (who != null || !SpawnBodies);
             ShiftBoard.Prompt = ready ? "Hold to revive." : "Reach the patient.";
+            if (ready) ClaimUse();
             var pay = playerMedic.Tick(dt, hold, ready);
             if (pay.Paid)
             {
@@ -230,10 +239,12 @@ namespace StreetEmpire.Game
             Aim(car.transform.position, "WRECK");
             bool ready = Beside(pos, car);
             ShiftBoard.Prompt = ready ? "Hold to repair." : "Reach the wreck.";
+            if (ready) ClaimUse();
             var pay = playerWrench.Tick(dt, hold, ready);
             if (!pay.Paid) return;
             if (car.stats != null) car.hp = car.stats.hp;
             repaired.Add(car);
+            playerWreck = null;
             Pay(pay);
             session.Say("Repaired.", 2f);
         }
@@ -660,8 +671,11 @@ namespace StreetEmpire.Game
         /// <summary>A real damaged car. If the street has none, take a parked car or mark a healthy one, at 40 percent.</summary>
         CarController EnsureWreck()
         {
+            // keep the one he is on: no new pick while he works it
+            if (StillWreck(playerWreck)) return playerWreck;
+            playerWreck = null;
             var found = NearestWreck();
-            if (found != null) return found;
+            if (found != null) return playerWreck = found;
             if (Time.time < nextWreckTry) return null;
             var mark = NextParked(session.player.transform.position);
             if (mark != null)
@@ -671,32 +685,42 @@ namespace StreetEmpire.Game
                 {
                     taken.hp = WreckRule.PlacedHp(taken.stats.hp);
                     taken.hasDriver = false;
-                    return taken;
+                    return playerWreck = taken;
                 }
             }
             var idle = NearestHealthy();
             if (idle != null && idle.stats != null)
             {
                 idle.hp = WreckRule.PlacedHp(idle.stats.hp);
-                return idle;
+                return playerWreck = idle;
             }
             nextWreckTry = Time.time + 1.5f;
             return null;
         }
 
+        bool StillWreck(CarController car)
+        {
+            if (car == null || car.stats == null || car.stats.hp <= 0f || car.hp <= 0f || repaired.Contains(car)) return false;
+            var mine = session.player.GetComponent<VehicleUser>();
+            if (mine != null && mine.Car == car) return false;
+            return WreckRule.NeedsWork(car.hp, car.stats.hp);
+        }
+
+        /// <summary>The nearest parked car to mark as a wreck: a plain car, and a bus, truck or limo only when no plain car is in reach.</summary>
         PropMarker NextParked(Vector3 from)
         {
-            PropMarker best = null;
-            float bd = 90f * 90f;
+            PropMarker best = null, bestBig = null;
+            float bd = 90f * 90f, bdBig = 90f * 90f;
             var marks = FindObjectsByType<PropMarker>(FindObjectsSortMode.None);
             for (int i = 0; i < marks.Length; i++)
             {
                 var m = marks[i];
                 if (!ParkedCars.Drivable(m) || ParkedCars.IsBike(m.model)) continue;
                 float d = (m.transform.position - from).sqrMagnitude;
-                if (d < bd) { bd = d; best = m; }
+                if (ParkedCars.IsBig(m.model)) { if (d < bdBig) { bdBig = d; bestBig = m; } }
+                else if (d < bd) { bd = d; best = m; }
             }
-            return best;
+            return best != null ? best : bestBig;
         }
 
         CarController NearestWreck() => NearestCar(true);
@@ -705,8 +729,8 @@ namespace StreetEmpire.Game
 
         CarController NearestCar(bool damaged)
         {
-            CarController best = null;
-            float bd = 80f * 80f;
+            CarController best = null, bestBig = null;
+            float bd = 80f * 80f, bdBig = 80f * 80f;
             var cars = FindObjectsByType<CarController>(FindObjectsSortMode.None);
             var mine = session.player.GetComponent<VehicleUser>();
             for (int i = 0; i < cars.Length; i++)
@@ -717,9 +741,10 @@ namespace StreetEmpire.Game
                 bool needs = WreckRule.NeedsWork(car.hp, car.stats.hp);
                 if (needs != damaged) continue;
                 float d = (car.transform.position - session.player.transform.position).sqrMagnitude;
-                if (d < bd) { bd = d; best = car; }
+                if (ParkedCars.IsBig(car.stats.id)) { if (d < bdBig) { bdBig = d; bestBig = car; } }
+                else if (d < bd) { bd = d; best = car; }
             }
-            return best;
+            return best != null ? best : bestBig;
         }
 
         static bool Beside(Vector3 pos, CarController car)

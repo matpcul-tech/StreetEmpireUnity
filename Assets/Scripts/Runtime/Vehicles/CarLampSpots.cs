@@ -31,17 +31,17 @@ namespace StreetEmpire.Vehicles
             ["hatchback"] = new Spot(0.60f, 0.62f, 1.91f, 0.58f, -1.97f),
             ["minivan"] = new Spot(0.57f, 0.74f, 2.24f, 0.70f, -2.29f),
             ["luxury-sedan"] = new Spot(0.58f, 0.64f, 2.43f, 0.60f, -2.55f),
-            ["limo"] = new Spot(0.80f, 1.03f, 4.41f, 0.99f, -4.53f),
-            ["tow-truck"] = new Spot(0.96f, 1.04f, 4.26f, 0.70f, -4.34f),
+            ["limo"] = new Spot(0.58f, 0.75f, 3.19f, 0.72f, -3.28f),   // v76z29: the limo fitted to 6.8 m (0.723 of the mesh)
+            ["tow-truck"] = new Spot(0.84f, 1.04f, 4.26f, 0.70f, -4.34f),   // v76z29: width capped at 2.55 m
             ["ambulance"] = new Spot(0.76f, 0.94f, 3.19f, 0.90f, -3.15f),
             ["ice-cream-truck"] = new Spot(0.84f, 0.91f, 3.23f, 0.87f, -3.25f),
             ["armored-truck"] = new Spot(0.92f, 1.05f, 3.11f, 1.01f, -3.30f),
             ["swat-van"] = new Spot(0.88f, 1.05f, 3.10f, 1.01f, -3.31f),
             ["school-bus"] = new Spot(0.72f, 1.08f, 5.73f, 1.04f, -5.90f),
             ["city-bus"] = new Spot(0.85f, 0.94f, 5.98f, 0.90f, -6.07f),
-            ["fire-engine"] = new Spot(1.10f, 1.22f, 4.81f, 0.70f, -4.94f),
+            ["fire-engine"] = new Spot(0.81f, 1.22f, 4.81f, 0.70f, -4.94f),   // v76z29: width capped at 2.55 m
             ["garbage-truck"] = new Spot(0.76f, 1.12f, 4.85f, 1.08f, -4.84f),
-            ["dump-truck"] = new Spot(1.14f, 1.15f, 4.16f, 0.70f, -4.24f),
+            ["dump-truck"] = new Spot(0.93f, 1.15f, 4.16f, 0.70f, -4.24f),   // v76z29: width capped at 2.55 m
             ["semi-tractor"] = new Spot(0.88f, 0.94f, 3.09f, 0.70f, -3.19f),
         };
 
