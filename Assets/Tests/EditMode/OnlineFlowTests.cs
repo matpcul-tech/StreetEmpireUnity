@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using StreetEmpire.Game;
 using StreetEmpire.Multiplayer;
+using StreetEmpire.Sim.Jobs;
 using UnityEngine;
 
 namespace StreetEmpire.Tests
@@ -124,6 +125,60 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void AnEmptyRoomListStaysOnThePortalUntilQuickJoin()
+        {
+            var services = new MemoryServices();
+            var flow = new OnlineFlow(services);
+            flow.StartPortal();
+            Assert.AreEqual(OnlinePhase.Portal, flow.Phase);
+            Assert.AreEqual(0, flow.Rooms.Length);
+            Assert.AreEqual(MenuShell.EmptyRooms, flow.Notice);
+            CollectionAssert.Contains(services.Calls, "query");
+            Assert.IsFalse(services.Calls.Contains("lobby"));
+            Assert.IsFalse(services.Calls.Contains("create"));
+            Assert.IsTrue(flow.QuickJoin());
+            Assert.AreEqual(OnlinePhase.Role, flow.Phase);
+            CollectionAssert.Contains(services.Calls, "lobby");
+        }
+
+        [Test]
+        public void CreateRoomSkipsQuickJoinAndAFailedListIsNotAnEmptyRoom()
+        {
+            var failed = new MemoryServices { FailQuery = true };
+            var flow = new OnlineFlow(failed);
+            flow.StartPortal();
+            Assert.AreEqual(OnlinePhase.Portal, flow.Phase);
+            Assert.AreEqual("Could not list rooms.", flow.Notice);
+            Assert.AreNotEqual(MenuShell.EmptyRooms, flow.Notice);
+            Assert.IsFalse(flow.Notice.Contains("0/"));
+
+            var services = new MemoryServices();
+            var created = new OnlineFlow(services);
+            created.StartPortal();
+            Assert.IsTrue(created.CreateRoom());
+            CollectionAssert.Contains(services.Calls, "create");
+            Assert.IsFalse(services.Calls.Contains("lobby"));
+            Assert.AreEqual("lobby-new", created.LobbyId);
+            Assert.AreEqual(OnlinePhase.Role, created.Phase);
+        }
+
+        [Test]
+        public void ListedRoomKeepsMeasuredFieldsOnly()
+        {
+            var bare = new MenuRoom { Name = "Street Room", Players = -1, Capacity = -1, PingMs = 0 };
+            Assert.AreEqual("Street Room", MenuShell.RoomText(bare));
+            Assert.IsFalse(MenuShell.RoomText(bare).Contains("ms"));
+            var counted = new MenuRoom { Name = "Street Room", HasPlayers = true, Players = 2, Capacity = 8 };
+            Assert.AreEqual("Street Room  2/8", MenuShell.RoomText(counted));
+            var measured = counted;
+            measured.Region = "east";
+            measured.HasPing = true;
+            measured.PingMs = 40;
+            StringAssert.Contains("east", MenuShell.RoomText(measured));
+            StringAssert.Contains("40 ms", MenuShell.RoomText(measured));
+        }
+
+        [Test]
         public void SmallRoomsUseTheSameCityBudgetAsAFullRoom()
         {
             Assert.AreEqual(0, CityPopulation.BudgetFor(0).Townies);
@@ -212,6 +267,28 @@ namespace StreetEmpire.Tests
                 Assert.AreEqual(DeployAddress, address);
                 Assert.AreEqual(DeployPort, port);
                 done(new ServiceResult { Ok = true });
+            }
+
+            public bool FailQuery;
+            public MenuRoom[] Listed = new MenuRoom[0];
+
+            public void QueryRooms(System.Action<RoomQuery> done)
+            {
+                Calls.Add("query");
+                if (FailQuery) done(new RoomQuery { Ok = false, Message = "Could not list rooms." });
+                else done(new RoomQuery { Ok = true, Rooms = Listed });
+            }
+
+            public void CreateRoom(System.Action<ServiceResult> done)
+            {
+                Calls.Add("create");
+                done(new ServiceResult { Ok = true, LobbyId = "lobby-new", Host = true });
+            }
+
+            public void JoinRoom(string lobbyId, System.Action<ServiceResult> done)
+            {
+                Calls.Add("join");
+                done(new ServiceResult { Ok = true, LobbyId = lobbyId, Host = false });
             }
         }
     }

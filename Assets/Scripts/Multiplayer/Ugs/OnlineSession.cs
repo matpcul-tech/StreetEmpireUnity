@@ -1,5 +1,6 @@
 // Drives the online flow from the title screen. Destroying this object stops the heartbeat.
 // It does not run on Continue, New Game, or Watch Opening.
+using System;
 using System.Collections;
 using StreetEmpire.Boot;
 using StreetEmpire.Sim.Jobs;
@@ -27,7 +28,35 @@ namespace StreetEmpire.Multiplayer
             flow.OnRole = ShowRoles;
             flow.OnFailed = FailToTitle;
             flow.OnCity = EnterCity;
-            flow.Start();
+            flow.OnPortal = ShowPortal;
+            flow.StartPortal();
+        }
+
+        void ShowPortal()
+        {
+            if (closed || title == null || flow == null) return;
+            var rooms = flow.Rooms ?? new MenuRoom[0];
+            var lines = new string[rooms.Length];
+            var ids = new string[rooms.Length];
+            for (int i = 0; i < rooms.Length; i++)
+            {
+                lines[i] = MenuShell.RoomText(rooms[i]);
+                ids[i] = rooms[i].Id ?? "";
+            }
+            string note = rooms.Length == 0 ? (string.IsNullOrEmpty(flow.Notice) ? MenuShell.EmptyRooms : flow.Notice) : flow.Notice;
+            title.QuickJoin = () => BeginRoom(() => flow.QuickJoin(), "Joining...");
+            title.CreateRoom = () => BeginRoom(() => flow.CreateRoom(), "Creating...");
+            title.JoinListed = id => BeginRoom(() => flow.JoinRoom(id), "Joining...");
+            title.Banner = "";
+            title.ShowPortal(lines, ids, note);
+        }
+
+        void BeginRoom(Func<bool> go, string banner)
+        {
+            if (closed || title == null || flow == null || go == null) return;
+            title.Banner = banner;
+            title.PortalReady = false;
+            go();
         }
 
         void OnDestroy()
@@ -63,7 +92,13 @@ namespace StreetEmpire.Multiplayer
                 };
             }
             title.Banner = "Pick a shift.";
+            title.LookAsked = OnLookAsk;
             title.ShowCards(views, HighlightRole(), OnRoleCard, null, null);
+        }
+
+        void OnLookAsk(int index)
+        {
+            OpenLooks(index);
         }
 
         int HighlightRole()
@@ -76,6 +111,28 @@ namespace StreetEmpire.Multiplayer
         }
 
         void OnRoleCard(int index)
+        {
+            if (closed || title == null || flow == null) return;
+            if (index < 0 || index >= LaunchRoles.Offered.Length) return;
+            var role = LaunchRoles.Offered[index];
+            int body = SavedBody(role);
+            var crew = role == CityRole.Crew ? LaunchRoles.Crews[0] : CrewId.None;
+            bool ok = flow.Choose(role, crew, flow.Heat, flow.MajorRaid, body);
+            title.Banner = ok ? "Saving..." : "That shift is not open.";
+        }
+
+        int SavedBody(CityRole role)
+        {
+            if (role == CityRole.Crew || flow == null || flow.Profile == null) return 0;
+            var slugs = RoleLineup.Bodies((int)role);
+            var saved = flow.Profile.BodySlug;
+            if (string.IsNullOrEmpty(saved)) return 0;
+            for (int i = 0; i < slugs.Length; i++)
+                if (slugs[i] == saved) return i;
+            return 0;
+        }
+
+        void OpenLooks(int index)
         {
             if (closed || title == null || flow == null) return;
             if (index < 0 || index >= LaunchRoles.Offered.Length) return;
