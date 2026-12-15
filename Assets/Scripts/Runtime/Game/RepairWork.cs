@@ -33,6 +33,9 @@ namespace StreetEmpire.Game
         public string BarText => label != null ? label.text : "";
         public float BarFill { get; private set; }
         public Transform Wrench => wrench;
+        /// <summary>The bones he is posed on (tests read it against the drawn body).</summary>
+        public Transform Hips => hips;
+        public Animator Rig => anim;
 
         PlayerMotor motor; CharacterController cc; Animator anim;
         Transform hips, spine, chest, head, thL, thR, shL, shR, ftL, ftR, upL, upR, loL, loR, handL, handR;
@@ -46,7 +49,14 @@ namespace StreetEmpire.Game
         void Awake()
         {
             motor = GetComponent<PlayerMotor>(); cc = GetComponent<CharacterController>();
-            anim = motor != null ? motor.animator : GetComponentInChildren<Animator>();
+            Bones();
+        }
+
+        /// <summary>The bones of the body he wears now (RoleWear swaps the body and hands PlayerMotor its Animator).</summary>
+        void Bones()
+        {
+            anim = motor != null && motor.animator != null ? motor.animator : GetComponentInChildren<Animator>();
+            hips = null; posed = false;
             if (anim != null && anim.isHuman)
             {
                 Transform B(HumanBodyBones b) => anim.GetBoneTransform(b);
@@ -101,6 +111,7 @@ namespace StreetEmpire.Game
 
         void LateUpdate()
         {
+            if (motor != null && motor.animator != null && motor.animator != anim) Bones();
             ShowWrench(false);
             if (Weight <= 0.001f || hips == null) { posed = false; return; }
             if (posed && hips.localPosition == posedHips) { ShowWrench(Weight > 0.5f); return; }

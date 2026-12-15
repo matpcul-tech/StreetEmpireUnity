@@ -138,7 +138,7 @@ namespace StreetEmpire.Tests
             var sb = new StringBuilder(); var temp = new System.Collections.Generic.List<MeshCollider>();
             foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             {
-                if (!r.enabled || !r.name.StartsWith("Markings")) continue;
+                if (!r.enabled || !r.name.StartsWith("Markings") || r.isPartOfStaticBatch) continue;   // a static batch hands back the whole combined mesh
                 var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null || r.GetComponent<Collider>() != null) continue;
                 var mc = r.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; temp.Add(mc);
             }
@@ -200,6 +200,14 @@ namespace StreetEmpire.Tests
                 GroundShades.On = pass == 0;
                 for (int i = 0; i < 3; i++) yield return null;
                 yield return Render(cam, rt); Read(rt, tex);
+                if (pass == 0)
+                {
+                    var sb = new StringBuilder($"[ShadeDiag31] drawn {shades.Drawn}, under cars {shades.UnderCars}, car box on {box.enabled} active {car.gameObject.activeInHierarchy} layer {car.gameObject.layer}; patches within 6 m: ");
+                    foreach (Transform q in shades.transform)
+                        if (q.gameObject.activeSelf && (q.position - mid).sqrMagnitude < 36f)
+                            sb.Append($"{q.GetComponent<MeshRenderer>().sharedMaterial.name} at {q.position} scale {q.localScale}; ");
+                    Debug.Log(sb.ToString());
+                }
                 if (pass == 0) { res.feetOn = Luma(tex, cam, rt, round); res.outOn = Luma(tex, cam, rt, away); res.carOn = Luma(tex, cam, rt, carSide); res.carOutOn = Luma(tex, cam, rt, carAway); }
                 else { res.feetOff = Luma(tex, cam, rt, round); res.outOff = Luma(tex, cam, rt, away); res.carOff = Luma(tex, cam, rt, carSide); res.carOutOff = Luma(tex, cam, rt, carAway); }
                 if (shots)
@@ -342,12 +350,14 @@ namespace StreetEmpire.Tests
             rt.Release();
         }
 
+        static string Path(Transform t) { if (t == null) return "none"; var p = t.name; while (t.parent != null && !t.parent.GetComponent<PlayerMotor>()) { t = t.parent; p = t.name + "/" + p; } return p; }
+
         // the repair from the game camera at night: before the tap, a quarter, past half, near the end, and done
         [UnityTest, Timeout(600000)]
-        public IEnumerator RepairFrames()
+        public IEnumerator RepairFrames([Values("mech-m-1", "")] string look)
         {
             MuggerOpening.AutoStart = false;
-            LookChoice.Set("mech-m-1");
+            if (look != "") LookChoice.Set(look); else LookChoice.Clear();
             PlayerMotor motor = null; CarController wreck = null;
             yield return PlaytestV76z31Tests.AtTheWreck((m, w) => { motor = m; wreck = w; }, 1.5f);
             GameClock.Frozen = true; GameClock.FrozenHour = 20.75f;
@@ -357,7 +367,7 @@ namespace StreetEmpire.Tests
             var rt = new RenderTexture(Playtest31.W, Playtest31.H, 24); var tex = new Texture2D(Playtest31.W, Playtest31.H, TextureFormat.RGB24, false);
             Vector3 focus = Vector3.Lerp(motor.transform.position, wreck.transform.position, 0.5f) + Vector3.up * 0.9f;
             yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
-            Playtest31.Shot("repair-0-before-tap-hp" + Mathf.RoundToInt(wreck.hp), tex, cam, rt, focus, 0, 0);
+            Playtest31.Shot((look == "" ? "crew-" : "") + "repair-0-before-tap-hp" + Mathf.RoundToInt(wreck.hp), tex, cam, rt, focus, 0, 0);
             var btn = Playtest30.UseButton(); var ev = new PointerEventData(EventSystem.current);
             btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
             float[] marks = { 0.25f, 0.55f, 0.85f }; int next = 0; float t = 0f;
@@ -368,15 +378,25 @@ namespace StreetEmpire.Tests
                 {
                     var work = motor.GetComponent<RepairWork>();
                     yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
-                    string tag = $"repair-{next + 1}-at-{Mathf.RoundToInt(ShiftDirector.WrenchProgress * 100f)}p-pose{(work != null ? work.Weight : 0f):F1}-hp{Mathf.RoundToInt(wreck.hp)}-bar-{(work != null ? work.BarText.Replace(' ', '_').Replace("%", "p") : "none")}";
+                    string tag = (look == "" ? "crew-" : "") + $"repair-{next + 1}-at-{Mathf.RoundToInt(ShiftDirector.WrenchProgress * 100f)}p-pose{(work != null ? work.Weight : 0f):F1}-hp{Mathf.RoundToInt(wreck.hp)}-bar-{(work != null ? work.BarText.Replace(' ', '_').Replace("%", "p") : "none")}";
                     Playtest31.Shot(tag, tex, cam, rt, focus, 0, 0);
                     Playtest31.Shot(tag + "-close", tex, cam, rt, motor.transform.position + Vector3.up * 0.8f, 520, 380);
+                    if (next == 1 && work != null)
+                    {
+                        var sb = new StringBuilder();
+                        sb.Append($"look '{look}', motor animator {Path(motor.animator ? motor.animator.transform : null)} human {(motor.animator ? motor.animator.isHuman : false)}, work rig {Path(work.Rig ? work.Rig.transform : null)}, hips {Path(work.Hips)} y {(work.Hips ? work.Hips.position.y - motor.transform.position.y : 0f):F2}; ");
+                        foreach (var smr in motor.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                            sb.Append($"skin {Path(smr.transform)} on {smr.enabled && smr.gameObject.activeInHierarchy} root {Path(smr.rootBone)} hips in bones {System.Array.IndexOf(smr.bones, work.Hips) >= 0} bones {smr.bones.Length} bounds y {smr.bounds.min.y:F2}..{smr.bounds.max.y:F2}; ");
+                        foreach (var an in motor.GetComponentsInChildren<Animator>(true))
+                            sb.Append($"animator {Path(an.transform)} on {an.isActiveAndEnabled} human {an.isHuman} cull {an.cullingMode} mode {an.updateMode} optimized {!an.hasTransformHierarchy}; ");
+                        Debug.Log("[Rig31] " + sb);
+                    }
                     next++;
                 }
             }
             for (int i = 0; i < 12; i++) yield return null;
             yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
-            Playtest31.Shot("repair-4-done-hp" + Mathf.RoundToInt(wreck.hp) + "-of" + Mathf.RoundToInt(wreck.stats.hp), tex, cam, rt, focus, 0, 0);
+            Playtest31.Shot((look == "" ? "crew-" : "") + "repair-4-done-hp" + Mathf.RoundToInt(wreck.hp) + "-of" + Mathf.RoundToInt(wreck.stats.hp), tex, cam, rt, focus, 0, 0);
             rt.Release();
         }
     }
