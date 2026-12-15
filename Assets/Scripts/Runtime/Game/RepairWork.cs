@@ -123,6 +123,7 @@ namespace StreetEmpire.Game
 
         void LateUpdate()
         {
+            if (bar != null && bar.gameObject.activeSelf) PlaceBar();
             if (motor != null && motor.animator != null && motor.animator != anim) { Cull(false); Bones(); }
             ShowWrench(false);
             Cull(Weight > 0.001f);
@@ -220,6 +221,23 @@ namespace StreetEmpire.Game
             var car = working != null ? working : showDone ? done : null;
             if (car == null) { if (bar != null && bar.gameObject.activeSelf) bar.gameObject.SetActive(false); return; }
             if (bar == null && !MakeBar()) return;
+            barCar = car; barWorking = working;
+            PlaceBar();
+            float k = working != null ? ShiftDirector.WrenchProgress : 1f;
+            BarFill = k;
+            fill.anchorMax = new Vector2(Mathf.Clamp01(k), 1f);
+            fill.GetComponent<Image>().color = working != null ? new Color(0f, 0.83f, 0.72f, 1f) : new Color(0.83f, 0.66f, 0.26f, 1f);
+            label.text = working != null ? "REPAIRING " + Mathf.Clamp(Mathf.RoundToInt(k * 100f), 1, 99) + "%" : "REPAIRED";
+        }
+
+        CarController barCar, barWorking;
+
+        /// <summary>Puts the bar over the roof as the camera sees it now. Run again in LateUpdate, after the camera has followed
+        /// him this frame, and by a test that renders into a picture of another shape.</summary>
+        public void PlaceBar()
+        {
+            if (bar == null || barCar == null || !bar.gameObject.activeSelf && barWorking == null && ShiftDirector.WrenchDoneCar != barCar) return;
+            var car = barCar; var working = barWorking;
             var cam = Camera.main; var canvas = CombatFx.Instance != null ? CombatFx.Instance.canvas : null;
             if (cam == null || canvas == null) return;
             var box = car.GetComponent<BoxCollider>();
@@ -234,11 +252,6 @@ namespace StreetEmpire.Game
             if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
             var at = new Vector2(Mathf.Clamp(vp.x, 0.22f, 0.78f), Mathf.Clamp(vp.y, 0.12f, 0.8f));
             bar.anchorMin = at; bar.anchorMax = at; bar.anchoredPosition = Vector2.zero;
-            float k = working != null ? ShiftDirector.WrenchProgress : 1f;
-            BarFill = k;
-            fill.anchorMax = new Vector2(Mathf.Clamp01(k), 1f);
-            fill.GetComponent<Image>().color = working != null ? new Color(0f, 0.83f, 0.72f, 1f) : new Color(0.83f, 0.66f, 0.26f, 1f);
-            label.text = working != null ? "REPAIRING " + Mathf.Clamp(Mathf.RoundToInt(k * 100f), 1, 99) + "%" : "REPAIRED";
         }
 
         bool MakeBar()

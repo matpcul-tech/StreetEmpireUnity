@@ -31,7 +31,11 @@ namespace StreetEmpire.Tests
             if (hud != null) hud = hud.rootCanvas;
             var mode = hud != null ? hud.renderMode : RenderMode.ScreenSpaceOverlay; var was = hud != null ? hud.worldCamera : null; float plane = hud != null ? hud.planeDistance : 1f;
             if (hud != null) { hud.renderMode = RenderMode.ScreenSpaceCamera; hud.worldCamera = cam; hud.planeDistance = cam.nearClipPlane + 0.05f; Canvas.ForceUpdateCanvases(); }
-            cam.targetTexture = rt; cam.Render(); cam.targetTexture = null;
+            cam.targetTexture = rt;
+            // the bar is placed for the phone's screen; place it again for this picture's shape
+            foreach (var w in Object.FindObjectsByType<RepairWork>(FindObjectsSortMode.None)) w.PlaceBar();
+            if (hud != null) Canvas.ForceUpdateCanvases();
+            cam.Render(); cam.targetTexture = null;
             if (hud != null) { hud.renderMode = mode; hud.worldCamera = was; hud.planeDistance = plane; }
             done = true;
         }
