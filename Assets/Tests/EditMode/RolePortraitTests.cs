@@ -16,7 +16,7 @@ namespace StreetEmpire.Tests
             int count = 0;
             var roles = new[]
             {
-                ShiftIds.Swat, ShiftIds.Investigator, ShiftIds.BusDriver,
+                ShiftIds.Crew, ShiftIds.Swat, ShiftIds.Investigator, ShiftIds.BusDriver,
                 ShiftIds.CabDriver, ShiftIds.Ems, ShiftIds.Mechanic,
             };
             for (int r = 0; r < roles.Length; r++)
@@ -31,11 +31,11 @@ namespace StreetEmpire.Tests
                     Assert.IsNotNull(importer, slug);
                     Assert.AreEqual(TextureImporterType.Sprite, importer.textureType, slug);
                     Assert.IsFalse(importer.mipmapEnabled, slug);
-                    Assert.LessOrEqual(importer.maxTextureSize, 512, slug);
+                    Assert.AreEqual(1024, importer.maxTextureSize, slug);
                     var android = importer.GetPlatformTextureSettings("Android");
                     Assert.IsTrue(android.overridden, slug);
-                    Assert.LessOrEqual(android.maxTextureSize, 512, slug);
-                    Assert.AreEqual(TextureImporterFormat.ASTC_6x6, android.format, slug);
+                    Assert.AreEqual(1024, android.maxTextureSize, slug);
+                    Assert.AreEqual(TextureImporterFormat.ASTC_4x4, android.format, slug);
                     Assert.IsNotNull(table.Face(slug), slug);
                 }
             }

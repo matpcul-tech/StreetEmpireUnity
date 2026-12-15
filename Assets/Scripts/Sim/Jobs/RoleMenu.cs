@@ -86,7 +86,13 @@ namespace StreetEmpire.Sim.Jobs
 
         public static string[] ChoicesOf(int role, bool asSwat)
         {
-            if (role == ShiftIds.Crew) return new[] { "Red", "Blue", "Orange", "Gold" };
+            if (role == ShiftIds.Crew)
+            {
+                var crew = RoleLineup.Bodies(ShiftIds.Crew);
+                var names = new string[crew.Length];
+                for (int i = 0; i < crew.Length; i++) names[i] = RoleLineup.BodyLabel(crew[i]);
+                return names;
+            }
             if (role == ShiftIds.Investigator && asSwat) return RoleLineup.Bodies(ShiftIds.Swat);
             var bodies = RoleLineup.Bodies(role);
             var labels = new string[bodies.Length];
