@@ -218,7 +218,7 @@ namespace StreetEmpire.Boot
             }
             RoleCards = views;
             CardHighlight = -1;
-            RolePicked = PressShift;
+            RolePicked = index => { PressShift(index); };
             LookAsked = AskLook;
             BackChosen = CloseShifts;
         }
