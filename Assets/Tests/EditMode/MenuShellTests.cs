@@ -101,5 +101,30 @@ namespace StreetEmpire.Tests
             Assert.IsFalse(MenuShell.HasGoals(other));
             Assert.IsFalse(MenuFeed.From(null).Known);
         }
+
+        [Test]
+        public void TheCastShowsEveryPortraitAndKeepsTheCrowdOffShift()
+        {
+            var slots = CastBoard.Build();
+            Assert.AreEqual(RoleLineup.All.Length, CastBoard.PortraitCount(slots));
+            Assert.AreEqual(16, RoleLineup.All.Length);
+            int playable = 0;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                Assert.IsTrue(CastBoard.TryGet(slots[i].Slug, out var again));
+                Assert.AreEqual(slots[i].Playable, again.Playable);
+                if (slots[i].Playable) playable++;
+            }
+            Assert.IsTrue(CastBoard.TryGet("swat-m-1", out var swat));
+            Assert.AreEqual("Investigator", swat.Group);
+            Assert.AreEqual(ShiftIds.Swat, swat.Role);
+            Assert.IsTrue(swat.Playable);
+            Assert.IsTrue(CastBoard.TryGet("vendor-m-1", out var vendor));
+            Assert.AreEqual(CastBoard.CrowdGroup, vendor.Group);
+            Assert.IsFalse(vendor.Playable);
+            Assert.IsFalse(CastBoard.TryGet("office-f-1", out var office) && office.Playable);
+            Assert.IsFalse(CastBoard.TryGet("elder-f-1", out var elder) && elder.Playable);
+            Assert.Greater(playable, 10);
+        }
     }
 }

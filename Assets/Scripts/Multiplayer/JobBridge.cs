@@ -71,7 +71,7 @@ namespace StreetEmpire.Multiplayer
             var json = profile.ToJson();
             PlayerPrefs.SetString(LocalKey, json);
             PlayerPrefs.Save();
-            if (!string.IsNullOrEmpty(profile.BodySlug)) LookChoice.Set(profile.BodySlug);
+            LookChoice.Set(profile.BodySlug ?? "");
         }
 
         static int Submit(int verb, int token, int meter, int flags, ulong target)

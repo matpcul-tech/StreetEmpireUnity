@@ -121,6 +121,8 @@ namespace StreetEmpire.Sim.Jobs
             return ranks[role];
         }
 
+        public static int AccentFor(int role, bool asSwat) => AccentOf(role, asSwat);
+
         static int AccentOf(int role, bool asSwat)
         {
             if (role == ShiftIds.Investigator && asSwat) return 0x3d5a80;

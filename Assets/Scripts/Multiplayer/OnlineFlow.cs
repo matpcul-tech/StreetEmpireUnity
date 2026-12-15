@@ -134,7 +134,7 @@ namespace StreetEmpire.Multiplayer
             return true;
         }
 
-        public bool Choose(CityRole role, CrewId crew, int heat, bool majorRaid, int bodyIndex = 0)
+        public bool Choose(CityRole role, CrewId crew, int heat, bool majorRaid, int bodyIndex = 0, string wearSlug = null)
         {
             if (Phase != OnlinePhase.Role || Profile == null) return false;
             if (!LaunchRoles.IsOffered(role)) return false;
@@ -150,7 +150,8 @@ namespace StreetEmpire.Multiplayer
             Crew = crew;
             BodyIndex = bodyIndex < 0 ? 0 : bodyIndex;
             string slug = "";
-            if (resolved != CityRole.Crew)
+            if (!string.IsNullOrEmpty(wearSlug)) slug = wearSlug;
+            else if (resolved != CityRole.Crew)
             {
                 var looks = RoleLineup.Bodies((int)resolved);
                 if (looks.Length > 0) slug = looks[BodyIndex % looks.Length];
