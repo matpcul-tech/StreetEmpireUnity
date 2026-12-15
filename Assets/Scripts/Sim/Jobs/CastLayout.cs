@@ -5,12 +5,12 @@ namespace StreetEmpire.Sim.Jobs
     {
         public static readonly string[] Tabs =
         {
-            "Crew", "Investigator", "Bus Driver", "Cab Driver", "EMS", "Mechanic", "On the block",
+            "Crew", "Investigator", "Bus Driver", "Cab Driver", "EMS", "Mechanic",
         };
 
         public static readonly string[] TabLabel =
         {
-            "CREW", "INVESTIGATOR", "BUS", "CAB", "EMS", "MECHANIC", "BLOCK",
+            "CREW", "INVESTIGATOR", "BUS", "CAB", "EMS", "MECHANIC",
         };
 
         public struct Frame

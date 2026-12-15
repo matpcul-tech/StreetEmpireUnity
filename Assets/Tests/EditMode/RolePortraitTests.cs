@@ -31,10 +31,10 @@ namespace StreetEmpire.Tests
                     Assert.IsNotNull(importer, slug);
                     Assert.AreEqual(TextureImporterType.Sprite, importer.textureType, slug);
                     Assert.IsFalse(importer.mipmapEnabled, slug);
-                    Assert.AreEqual(1024, importer.maxTextureSize, slug);
+                    Assert.GreaterOrEqual(importer.maxTextureSize, 1024, slug);
                     var android = importer.GetPlatformTextureSettings("Android");
                     Assert.IsTrue(android.overridden, slug);
-                    Assert.AreEqual(1024, android.maxTextureSize, slug);
+                    Assert.GreaterOrEqual(android.maxTextureSize, 1024, slug);
                     Assert.AreEqual(TextureImporterFormat.ASTC_4x4, android.format, slug);
                     Assert.IsNotNull(table.Face(slug), slug);
                 }

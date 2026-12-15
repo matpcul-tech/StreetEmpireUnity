@@ -123,7 +123,9 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(red.Playable);
             Assert.IsFalse(CastBoard.TryGet("crew", out _));
             var land = CastLayout.Place(0f, 0f, 2340f, 1080f, CastLayout.Widest(slots));
-            Assert.AreEqual(7, CastLayout.Tabs.Length);
+            Assert.AreEqual(6, CastLayout.Tabs.Length);
+            for (int i = 0; i < CastLayout.Tabs.Length; i++)
+                Assert.AreNotEqual("On the block", CastLayout.Tabs[i]);
             Assert.IsTrue(land.EveryTabOnScreen, "every role tab is on the landscape screen");
             Assert.IsTrue(land.RowFits, "the widest roster fits one landscape row");
             Assert.GreaterOrEqual(land.Back.H, 64f);
