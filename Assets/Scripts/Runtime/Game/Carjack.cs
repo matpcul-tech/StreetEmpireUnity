@@ -1,6 +1,7 @@
 // Taking a car off somebody in traffic, from the web build (state.js, the 'car' action on an AI car): USE beside a
 // traffic car pulls the driver out and puts you in the seat. It costs 6 heat, the driver lands on the street side
 // shouting and runs, except one in five, who fights to get it back. The traffic car becomes a car that drives like any other you own.
+using StreetEmpire.Sim;
 using StreetEmpire.Sim.Data;
 using StreetEmpire.Vehicles;
 using UnityEngine;
@@ -40,7 +41,7 @@ namespace StreetEmpire.Game
             t.SetParent(null, true); go.name = "Car jacked";
             var car = go.AddComponent<CarController>();
             // the same figures a parked car gets (ParkedCars.Make)
-            car.stats = new VehicleData { id = "jacked", maxSpeed = big ? Mathf.Lerp(23f, 18f, Mathf.InverseLerp(6.2f, 13f, len)) : 28f, accel = big ? 9f : 16f, hp = big ? 220f : 100f, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
+            car.stats = new VehicleData { id = "jacked", maxSpeed = big ? Mathf.Lerp(23f, 18f, Mathf.InverseLerp(6.2f, 13f, len)) : 28f, accel = big ? 9f : 16f, hp = big ? CarPhysics.BigHp : CarPhysics.SedanHp, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
             car.hp = car.stats.hp; car.Place(at, yaw);
 
             var s = GameSession.Instance; string line = Lines[Count % Lines.Length];

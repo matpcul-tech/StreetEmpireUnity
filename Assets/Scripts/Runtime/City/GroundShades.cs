@@ -92,6 +92,8 @@ namespace StreetEmpire.City
                 var c = found[i]; if (c == null) continue;
                 if (c is CharacterController cc)
                 {
+                    var down = c.GetComponent<NpcBody>();
+                    if (down != null && down.IsDown) continue;
                     if (seen.Add(c.transform)) bodies.Add(new Body { t = c.transform, c = c, car = false, center = cc.center, size = new Vector3(cc.radius, cc.height, cc.radius) });
                     continue;
                 }

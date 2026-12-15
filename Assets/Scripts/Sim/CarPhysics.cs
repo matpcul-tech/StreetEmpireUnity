@@ -36,14 +36,41 @@ namespace StreetEmpire.Sim
             c.z += (float)Math.Cos(c.heading) * c.v * dt;
         }
 
-        /// <summary>collideCarBuildings response: (nx, nz) is the wall normal. Returns the damage the JS applies.</summary>
+        /// <summary>Damage scale for a wall hit. Was 1.6, which wrecked a 100 hp sedan in about two hard hits.</summary>
+        public const float ImpactScale = 0.8f;
+        /// <summary>Below this speed a scrape does not mark the body. The bounce still happens.</summary>
+        public const float ScrapeSpeed = 3.5f;
+        /// <summary>Seconds before the same crash can charge the body again. Overlap used to charge every physics step.</summary>
+        public const float HurtGap = 0.4f;
+        public const float SedanHp = 200f, BigHp = 440f, BikeHp = 140f;
+
+        /// <summary>Old catalog health, doubled. A scene saved before this pass still has the old number on the component.</summary>
+        public static float MigratedHp(float hp)
+        {
+            if (hp == 60f) return BikeHp;
+            if (hp == 75f) return 150f;
+            if (hp == 90f) return 180f;
+            if (hp == 100f) return SedanHp;
+            if (hp == 110f) return 220f;
+            if (hp == 115f) return 230f;
+            if (hp == 135f) return 270f;
+            if (hp == 140f) return 280f;
+            if (hp == 150f) return 300f;
+            if (hp == 160f) return 320f;
+            if (hp == 220f) return BigHp;
+            return hp;
+        }
+
+        /// <summary>collideCarBuildings response: (nx, nz) is the wall normal. Returns the damage for this impact.</summary>
         public static float HitWall(CarState c, float nx, float nz)
         {
+            float speed = Math.Abs(c.v);
             float k = Math.Max(0.3f, Math.Abs((float)Math.Sin(c.heading) * nx + (float)Math.Cos(c.heading) * nz));
-            float n = Math.Abs(c.v) * k;
+            float n = speed * k;
             c.v *= n > 10 ? -0.25f : 1 - 0.15f * k;
             c.heading = c.yaw;
-            return n * 1.6f;
+            if (speed < ScrapeSpeed) return 0f;
+            return n * ImpactScale;
         }
 
         public static float AngDiff(float a, float b)

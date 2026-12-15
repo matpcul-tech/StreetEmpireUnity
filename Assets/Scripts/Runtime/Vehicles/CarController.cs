@@ -12,7 +12,7 @@ namespace StreetEmpire.Vehicles
     [RequireComponent(typeof(BoxCollider))]
     public class CarController : MonoBehaviour
     {
-        public VehicleData stats = new VehicleData { id = "sedan", maxSpeed = 28, accel = 16, hp = 100, wheelbase = 2.7f };
+        public VehicleData stats = new VehicleData { id = "sedan", maxSpeed = 28, accel = 16, hp = CarPhysics.SedanHp, wheelbase = 2.7f };
         public Transform cameraTarget;
         public float hp;
         public bool hasDriver;
@@ -26,6 +26,7 @@ namespace StreetEmpire.Vehicles
         public bool aiDriven; public float aiThrottle, aiSteer;
 
         public readonly CarState state = new CarState();
+        float nextHurt;
         public float Speed => state.v;
         /// <summary>Put the car somewhere, stopped (tests, and anything that has to set a car down).</summary>
         public void Place(Vector3 at, float yawDegrees)
@@ -47,6 +48,7 @@ namespace StreetEmpire.Vehicles
         void Awake()
         {
             box = GetComponent<BoxCollider>();
+            if (stats != null) stats.hp = CarPhysics.MigratedHp(stats.hp);
             hp = stats.hp;
             state.x = transform.position.x; state.z = transform.position.z; state.yaw = transform.eulerAngles.y * Mathf.Deg2Rad;
             var all = GetComponentsInChildren<Transform>();
@@ -152,7 +154,7 @@ namespace StreetEmpire.Vehicles
             var nrm = hit.normal; nrm.y = 0f;
             if (nrm.sqrMagnitude < 1e-6f) nrm = -dir; else nrm.Normalize();
             float was = state.v;
-            hp -= CarPhysics.HitWall(state, nrm.x, nrm.z);
+            ApplyImpact(nrm.x, nrm.z);
             if (Mathf.Abs(was) > 2.5f) CombatFx.Bump(hit.point);
             return true;
         }
@@ -170,9 +172,18 @@ namespace StreetEmpire.Vehicles
                     dir.y = 0; if (dir.sqrMagnitude < 1e-6f) continue; dir.Normalize();
                     state.x += dir.x * (dist + 0.02f); state.z += dir.z * (dist + 0.02f);
                     pos = new Vector3(state.x, pos.y, state.z);
-                    if (damage) hp -= CarPhysics.HitWall(state, dir.x, dir.z);
+                    if (damage) ApplyImpact(dir.x, dir.z);
                 }
             }
+        }
+
+        /// <summary>One crash charges the body once. A body left inside a wall used to pay HitWall on every physics step.</summary>
+        void ApplyImpact(float nx, float nz)
+        {
+            float dmg = CarPhysics.HitWall(state, nx, nz);
+            if (dmg <= 0f || Time.fixedTime < nextHurt) return;
+            nextHurt = Time.fixedTime + CarPhysics.HurtGap;
+            hp -= dmg;
         }
 
         float GroundY(Vector3 p)

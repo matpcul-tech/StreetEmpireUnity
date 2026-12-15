@@ -33,6 +33,10 @@ namespace StreetEmpire.Game
         public CharacterController Controller => cc != null ? cc : cc = GetComponent<CharacterController>();
         public float Speed { get; private set; }
         public bool IsDown { get; private set; }
+        Vector3 pin, modelRest;
+        float groundY;
+        bool pinned, cullingSaved;
+        AnimatorCullingMode cullingWas;
         /// <summary>Thrown clear of a vehicle this moment. Move requests are ignored until it lands.</summary>
         public bool InVehicleTumble => tumbleT > 0f;
         float tumbleT, floorY; Vector3 tumbleV; bool vehicleHold;
@@ -61,6 +65,8 @@ namespace StreetEmpire.Game
                 if (p.y < floorY) { p.y = floorY; tumbleV.y = 0f; tumbleV.x *= 0.8f; tumbleV.z *= 0.8f; }
                 transform.position = p;
                 if (tumbleT > 0f) return;
+                pin = transform.position;
+                groundY = pin.y;
                 vehicleHold = true;
             }
             if (!vehicleHold && shove.sqrMagnitude > 0.01f)
@@ -73,7 +79,7 @@ namespace StreetEmpire.Game
             if (!vehicleHold) return;
             if (TouchingVehicle()) return;
             var c = Controller;
-            if (c != null && !c.enabled) c.enabled = true;
+            if (c != null && !c.enabled && !IsDown) c.enabled = true;
             vehicleHold = false;
         }
 
@@ -174,7 +180,13 @@ namespace StreetEmpire.Game
         public const float GaitGap = 6f;
         Quaternion corrected; bool hasCorrected, hasAvg; float avgLean;
 
-        void LateUpdate() { Body(); LegEase.Apply(animator); ArmRest.Apply(animator); }
+        void LateUpdate()
+        {
+            if (IsDown && tumbleT <= 0f) SettleDown();
+            else Body();
+            LegEase.Apply(animator);
+            ArmRest.Apply(animator);
+        }
 
         void Body()
         {
@@ -233,13 +245,89 @@ namespace StreetEmpire.Game
 
         public void Teleport(Vector3 p) { var c = Controller; c.enabled = false; transform.position = p; c.enabled = true; vy = 0; }
 
-        /// <summary>Knocked down: the Death01 fall clip (CharacterAnim Down), stand back up after.</summary>
+        /// <summary>Knocked down: the Death01 fall clip (CharacterAnim Down). The body stays where it fell.
+        /// The capsule is off so it cannot drag the mesh, and the mesh is held on the ground instead of in it.</summary>
         public void SetDown(bool down)
         {
+            if (down == IsDown)
+            {
+                if (down) CharacterAnim.SetDown(animator, true);
+                return;
+            }
             IsDown = down;
             CharacterAnim.SetDown(animator, down);
             if (animator) { animator.SetFloat(SpeedId, 0); animator.speed = 1f; }
             animParam = 0; hasAvg = false;
+            shove = Vector3.zero;
+            if (down) BeginDown();
+            else EndDown();
+        }
+
+        void BeginDown()
+        {
+            pin = transform.position;
+            groundY = pin.y;
+            if (Physics.Raycast(pin + Vector3.up * 1.6f, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)
+                && (hit.collider == null || !hit.collider.transform.IsChildOf(transform)))
+                groundY = hit.point.y;
+            pin.y = groundY;
+            var c = Controller;
+            if (c != null && c.enabled) c.enabled = false;
+            if (animator != null)
+            {
+                animator.applyRootMotion = false;
+                if (!cullingSaved) { cullingWas = animator.cullingMode; cullingSaved = true; }
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
+            if (model != null) modelRest = model.localPosition;
+            pinned = true;
+        }
+
+        void EndDown()
+        {
+            if (model != null && pinned) model.localPosition = modelRest;
+            if (pinned) transform.position = new Vector3(pin.x, groundY, pin.z);
+            pinned = false;
+            var c = Controller;
+            if (c != null && !c.enabled) c.enabled = true;
+            if (animator != null && cullingSaved) { animator.cullingMode = cullingWas; cullingSaved = false; }
+            tumbleT = 0f;
+            vehicleHold = false;
+            vy = 0f;
+        }
+
+        /// <summary>Keep the fallen mesh on the spot and on the surface. The fall clip slides the hips, and a body
+        /// left in the ground reads as the pavement.</summary>
+        void SettleDown()
+        {
+            var p = transform.position;
+            p.x = pin.x;
+            p.z = pin.z;
+            if (p.y < groundY) p.y = groundY;
+            transform.position = p;
+            if (animator == null || model == null || !animator.isHuman) return;
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            if (hips != null)
+            {
+                var d = new Vector3(pin.x - hips.position.x, 0f, pin.z - hips.position.z);
+                if (d.sqrMagnitude > 1e-6f) model.position += d;
+            }
+            float need = groundY + 0.04f - Lowest();
+            if (Mathf.Abs(need) > 0.005f) model.position += Vector3.up * need;
+        }
+
+        float Lowest()
+        {
+            float y = transform.position.y;
+            bool any = false;
+            var rends = model.GetComponentsInChildren<Renderer>();
+            for (int i = 0; i < rends.Length; i++)
+            {
+                var r = rends[i];
+                if (r == null || !r.enabled || r.GetComponent<ParticleSystem>() != null) continue;
+                if (!any || r.bounds.min.y < y) { y = r.bounds.min.y; any = true; }
+            }
+            return any ? y : transform.position.y;
         }
     }
 }

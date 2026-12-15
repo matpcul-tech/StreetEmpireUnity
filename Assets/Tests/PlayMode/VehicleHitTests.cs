@@ -179,5 +179,24 @@ namespace StreetEmpire.Tests
             Assert.Greater(car.transform.position.z, Far + 12f, "the car is not stopped by the body");
             Assert.AreEqual(heat0, session.heat, 0.01f, "a crew fight stays off the heat, same as a punch");
         }
+
+        [UnityTest]
+        public IEnumerator ADownedBodyStaysPutWhenACarPasses()
+        {
+            Root();
+            Session();
+            float x = Far + 3200f;
+            var person = Person(new Vector3(x, 0.05f, Far + 9f));
+            var body = person.GetComponent<NpcBody>();
+            body.SetDown(true);
+            Assert.IsFalse(person.GetComponent<CharacterController>().enabled, "the capsule is off while they are down");
+            Vector3 at = person.transform.position;
+            Car(new Vector3(x, 0f, Far));
+            Physics.SyncTransforms();
+            for (int i = 0; i < 160; i++) yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.IsTrue(body.IsDown, "they stay down");
+            Assert.Less(Vector3.Distance(person.transform.position, at), 0.35f, "a passing car does not drag a body that is already down");
+        }
     }
 }

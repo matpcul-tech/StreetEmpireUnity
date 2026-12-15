@@ -35,7 +35,7 @@ namespace StreetEmpire.Game
                 if (other == null || other.transform.IsChildOf(source.transform)) continue;
                 var body = other.GetComponent<NpcBody>() ?? other.GetComponentInParent<NpcBody>();
                 if (body == null || !seen.Add(body.GetInstanceID())) continue;
-                if (body.InVehicleTumble) continue;
+                if (body.InVehicleTumble || body.IsDown) continue;
                 var to = body.transform.position - center; to.y = 0f;
                 float side = Vector3.Dot(to, right);
                 float sign = Mathf.Abs(side) < 0.08f ? 1f : Mathf.Sign(side);
