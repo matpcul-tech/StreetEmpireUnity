@@ -105,6 +105,11 @@ namespace StreetEmpire.EditorTools
         void OnPreprocessTexture()
         {
             if (!(assetImporter is TextureImporter t)) return;
+            if (assetPath.StartsWith("Assets/Art/UI/RolePortraits/") && assetPath.EndsWith(".png"))
+            {
+                PortraitTexture(t);
+                return;
+            }
             bool art = assetPath.StartsWith("Assets/Art/Models/") || assetPath.StartsWith("Assets/Art/Textures/");
             if (!art) return;
             bool normal = assetPath.Contains("_normal");
@@ -165,6 +170,33 @@ namespace StreetEmpire.EditorTools
                 name = "WebGL", overridden = true, maxTextureSize = max,
                 format = normal || data || frond ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1,
                 compressionQuality = 50,
+            });
+        }
+
+        /// <summary>Menu head shots: one sprite per slug, no mipmaps, capped at 512, ASTC on Android.</summary>
+        static void PortraitTexture(TextureImporter t)
+        {
+            t.textureType = TextureImporterType.Sprite;
+            t.spriteImportMode = SpriteImportMode.Single;
+            t.sRGBTexture = true;
+            t.mipmapEnabled = false;
+            t.alphaSource = TextureImporterAlphaSource.None;
+            t.alphaIsTransparency = false;
+            t.npotScale = TextureImporterNPOTScale.None;
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.filterMode = FilterMode.Bilinear;
+            t.anisoLevel = 1;
+            t.maxTextureSize = 512;
+            t.textureCompression = TextureImporterCompression.Compressed;
+            t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+            {
+                name = "Android", overridden = true, maxTextureSize = 512,
+                format = TextureImporterFormat.ASTC_6x6, compressionQuality = 50,
+            });
+            t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+            {
+                name = "WebGL", overridden = true, maxTextureSize = 512,
+                format = TextureImporterFormat.DXT1, compressionQuality = 50,
             });
         }
 

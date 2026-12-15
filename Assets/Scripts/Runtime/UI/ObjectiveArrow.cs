@@ -25,13 +25,16 @@ namespace StreetEmpire.UI
         void LateUpdate()
         {
             var s = GameSession.Instance; var cam = Camera.main;
-            bool onlineBeam = OnlineArrival.Active && OnlineArrival.HasPoint;
-            bool show = s != null && s.player != null && cam != null && (onlineBeam || job != null && job.Stage != MissionRunner.State.Passed
-                && (opening == null || opening.Stage == MuggerOpening.Beat.Done || opening.Stage == MuggerOpening.Beat.Waiting && opening.Step < 0));
+            bool shiftJob = ShiftBoard.HasJob;
+            bool onlineBeam = !shiftJob && OnlineArrival.Active && OnlineArrival.HasPoint;
+            bool mission = !shiftJob && !onlineBeam && job != null && job.Stage != MissionRunner.State.Passed
+                && (opening == null || opening.Stage == MuggerOpening.Beat.Done || opening.Stage == MuggerOpening.Beat.Waiting && opening.Step < 0);
+            bool show = s != null && s.player != null && cam != null && (shiftJob || onlineBeam || mission);
             Vector3 at = Vector3.zero; string name = "";
             if (show)
             {
-                if (onlineBeam) { at = OnlineArrival.Point + Vector3.up * 1.2f; name = OnlineArrival.Label; }
+                if (shiftJob) { at = ShiftBoard.Point + Vector3.up * 1.2f; name = ShiftBoard.Label; }
+                else if (onlineBeam) { at = OnlineArrival.Point + Vector3.up * 1.2f; name = OnlineArrival.Label; }
                 else if (job.Stage == MissionRunner.State.GetBag) { at = job.Target + Vector3.up * 1.2f; name = job.TargetName; }
                 else { at = job.giver.position + Vector3.up * 2.3f; name = job.contact != null ? job.contact.name.ToUpperInvariant() : "UNC"; }
                 float d = Vector2.Distance(new Vector2(at.x, at.z), new Vector2(s.player.transform.position.x, s.player.transform.position.z));

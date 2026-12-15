@@ -1,0 +1,52 @@
+// Which on-screen lines a shift is allowed to see. Crew keeps the block, the guards, and the stash.
+// Every other shift only sees its own work.
+namespace StreetEmpire.Sim.Jobs
+{
+    public static class ShiftGate
+    {
+        public static bool CrewWorld(int role) => role == ShiftIds.Crew;
+
+        public static bool Allows(int role, string line)
+        {
+            if (string.IsNullOrEmpty(line)) return true;
+            if (IsCrewLine(line)) return role == ShiftIds.Crew;
+            if (IsSwatLine(line)) return role == ShiftIds.Swat;
+            if (IsCaseLine(line)) return role == ShiftIds.Investigator || role == ShiftIds.Swat;
+            if (IsBusLine(line)) return role == ShiftIds.BusDriver;
+            if (IsCabLine(line)) return role == ShiftIds.CabDriver;
+            if (IsEmsLine(line)) return role == ShiftIds.Ems;
+            if (IsMechLine(line)) return role == ShiftIds.Mechanic;
+            return true;
+        }
+
+        public static bool IsCrewLine(string line)
+        {
+            return Has(line, "Hire a guard") || Has(line, "Arm guards") || Has(line, "Build up")
+                || Has(line, "Shoot dice") || Has(line, "still down on point") || Has(line, "Get back to the game")
+                || Has(line, "stash") || Has(line, "Talk to ") || Has(line, "Press Use to talk")
+                || Has(line, "Holding ") || Has(line, "guard") || Has(line, "is yours") || Has(line, "from you")
+                || Has(line, "Stay on the block") || Has(line, "are gathering") || Has(line, "are hitting ")
+                || Has(line, "is built up") || Has(line, "got bats") || Has(line, "The town is yours")
+                || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
+        }
+
+        public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete");
+
+        public static bool IsCaseLine(string line) =>
+            Has(line, "Hold to cuff") || Has(line, "Hold to collect a clue") || Has(line, "Cuffed.") || Has(line, "Clue collected");
+
+        public static bool IsBusLine(string line) =>
+            Has(line, "Waiting at the stop") || Has(line, "Drive or walk to the stop") || Has(line, "Fares paid");
+
+        public static bool IsCabLine(string line) =>
+            Has(line, "Pick up the fare") || Has(line, "Drop the fare") || Has(line, "Fare paid");
+
+        public static bool IsEmsLine(string line) =>
+            Has(line, "Hold to revive") || Has(line, "Reach the patient") || Has(line, "Revived.");
+
+        public static bool IsMechLine(string line) =>
+            Has(line, "Hold to repair") || Has(line, "Reach the wreck") || Has(line, "Repaired.");
+
+        static bool Has(string line, string part) => line.IndexOf(part, System.StringComparison.Ordinal) >= 0;
+    }
+}

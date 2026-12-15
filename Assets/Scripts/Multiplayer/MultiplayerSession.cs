@@ -27,7 +27,7 @@ namespace StreetEmpire.Multiplayer
         public bool TryProfile(ulong clientId, out PlayerProfile profile) => profiles.TryGetValue(clientId, out profile);
 
         /// <summary>Takes a room seat. Crew is assigned only for the Crew shift. An empty crew name auto-balances.</summary>
-        public JoinResult Join(ulong clientId, CityRole role, string preferredCrew)
+        public JoinResult Join(ulong clientId, CityRole role, string preferredCrew, int bodyCode = 0)
         {
             if (Roster.Contains(clientId)) return JoinResult.AlreadyJoined;
             if (!RoleRules.IsPlayable(role)) return JoinResult.NotPlayable;
@@ -52,7 +52,7 @@ namespace StreetEmpire.Multiplayer
                 profile.Find(role).Cash = ServerWorldState.StartingCash;
             }
             int cash = profile.Find(role).Cash;
-            World.AddPlayer(clientId, role, crew, profile, cash);
+            World.AddPlayer(clientId, role, crew, profile, cash, ServerWorldState.StartingHp, bodyCode);
             return JoinResult.Joined;
         }
 

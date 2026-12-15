@@ -2,6 +2,7 @@
 // It does not run on Continue, New Game, or Watch Opening.
 using System.Collections;
 using StreetEmpire.Boot;
+using StreetEmpire.Sim.Jobs;
 using UnityEngine;
 
 namespace StreetEmpire.Multiplayer
@@ -13,6 +14,8 @@ namespace StreetEmpire.Multiplayer
         UgsOnlineServices services;
         bool closed;
         bool pickingCrew;
+        bool pickingBody;
+        int pendingRole;
         Coroutine heartbeat;
 
         public void Open(TitleScreen screen)
@@ -35,42 +38,95 @@ namespace StreetEmpire.Multiplayer
 
         void ShowRoles()
         {
-            if (closed || title == null) return;
+            if (closed || title == null || flow == null || flow.Profile == null) return;
             pickingCrew = false;
+            pickingBody = false;
             if (heartbeat == null && flow.IsHost && !string.IsNullOrEmpty(flow.LobbyId))
                 heartbeat = StartCoroutine(Beat());
-            var labels = new string[LaunchRoles.Offered.Length];
-            for (int i = 0; i < labels.Length; i++)
-                labels[i] = LaunchRoles.Label(LaunchRoles.Offered[i], flow.Heat, flow.MajorRaid);
+            bool swat = LaunchRoles.Resolve(CityRole.Investigator, flow.Heat, flow.MajorRaid) == CityRole.Swat;
+            var ranks = new int[8];
+            var values = (CityRole[])System.Enum.GetValues(typeof(CityRole));
+            for (int i = 0; i < values.Length && (int)values[i] < ranks.Length; i++)
+                ranks[(int)values[i]] = flow.Profile.Find(values[i]).Rank;
+            var built = RoleMenu.Build(swat, ranks);
+            var views = new RoleCardView[built.Length];
+            for (int i = 0; i < built.Length; i++)
+            {
+                views[i] = new RoleCardView
+                {
+                    Title = built[i].Name,
+                    Blurb = built[i].Blurb,
+                    Pay = built[i].Pay,
+                    Rank = built[i].RankLine,
+                    Accent = built[i].Accent,
+                    Portrait = built[i].Portrait,
+                };
+            }
             title.Banner = "Pick a shift.";
-            title.ShowRoles(labels, OnRoleButton);
+            title.ShowCards(views, HighlightRole(), OnRoleCard, null, null);
         }
 
-        void OnRoleButton(int index)
+        int HighlightRole()
+        {
+            int role = flow.Profile.LastRole;
+            if (role == (int)CityRole.Swat) role = (int)CityRole.Investigator;
+            for (int i = 0; i < LaunchRoles.Offered.Length; i++)
+                if ((int)LaunchRoles.Offered[i] == role) return i;
+            return -1;
+        }
+
+        void OnRoleCard(int index)
         {
             if (closed || title == null || flow == null) return;
-            if (pickingCrew)
-            {
-                if (index < 0 || index >= LaunchRoles.Crews.Length) return;
-                if (flow.Choose(CityRole.Crew, LaunchRoles.Crews[index], flow.Heat, flow.MajorRaid))
-                    title.Banner = "Saving...";
-                else title.Banner = "That shift is not open.";
-                return;
-            }
             if (index < 0 || index >= LaunchRoles.Offered.Length) return;
             var role = LaunchRoles.Offered[index];
-            if (role == CityRole.Crew)
+            pendingRole = (int)role;
+            bool swat = LaunchRoles.Resolve(role, flow.Heat, flow.MajorRaid) == CityRole.Swat;
+            pickingCrew = role == CityRole.Crew;
+            pickingBody = true;
+            string[] names;
+            string[] slugs;
+            if (pickingCrew)
             {
-                pickingCrew = true;
-                var labels = new string[LaunchRoles.Crews.Length];
-                for (int i = 0; i < labels.Length; i++) labels[i] = LaunchRoles.CrewLabel(LaunchRoles.Crews[i]);
-                title.Banner = "Pick a crew.";
-                title.ShowRoles(labels, OnRoleButton);
-                return;
+                names = new string[LaunchRoles.Crews.Length];
+                for (int i = 0; i < names.Length; i++) names[i] = LaunchRoles.CrewLabel(LaunchRoles.Crews[i]);
+                slugs = names;
             }
-            if (flow.Choose(role, CrewId.None, flow.Heat, flow.MajorRaid))
-                title.Banner = "Saving...";
-            else title.Banner = "That shift is not open.";
+            else
+            {
+                var resolved = swat ? CityRole.Swat : role;
+                slugs = RoleLineup.Bodies((int)resolved);
+                names = new string[slugs.Length];
+                for (int i = 0; i < slugs.Length; i++) names[i] = RoleLineup.BodyLabel(slugs[i]);
+            }
+            int highlight = 0;
+            if (!pickingCrew && !string.IsNullOrEmpty(flow.Profile.BodySlug))
+            {
+                for (int i = 0; i < slugs.Length; i++)
+                    if (slugs[i] == flow.Profile.BodySlug) highlight = i;
+            }
+            title.Banner = pickingCrew ? "Pick a crew." : "Pick a look.";
+            title.ShowLooks(names, highlight, OnLook, OnPlay, ShowRoles, slugs);
+        }
+
+        void OnLook(int index) => title.LookIndex = index;
+
+        void OnPlay()
+        {
+            if (closed || title == null || flow == null) return;
+            int index = title.LookIndex < 0 ? 0 : title.LookIndex;
+            bool ok;
+            if (pickingCrew)
+            {
+                if (index >= LaunchRoles.Crews.Length) return;
+                ok = flow.Choose(CityRole.Crew, LaunchRoles.Crews[index], flow.Heat, flow.MajorRaid);
+            }
+            else
+            {
+                var role = (CityRole)pendingRole;
+                ok = flow.Choose(role, CrewId.None, flow.Heat, flow.MajorRaid, index);
+            }
+            title.Banner = ok ? "Saving..." : "That shift is not open.";
         }
 
         void FailToTitle()
@@ -87,9 +143,12 @@ namespace StreetEmpire.Multiplayer
             if (closed || title == null || flow == null || flow.Profile == null) return;
             var role = flow.Role;
             var slot = flow.Profile.Find(role);
-            OnlineArrival.Set(role.ToString(), CrewIds.ToId(flow.Crew), LaunchRoles.BeamLabel(role, flow.Crew), slot.Cash, LaunchRoles.Offset(role));
+            JobBridge.Use(flow.Profile, json => services.SaveProfile(json, _ => { }));
+            LookChoice.Set(flow.Profile.BodySlug);
+            OnlineArrival.Set(role.ToString(), CrewIds.ToId(flow.Crew), LaunchRoles.BeamLabel(role, flow.Crew), slot.Cash, LaunchRoles.Offset(role), flow.BodyIndex, flow.Profile.ToJson());
             if (!flow.Endpoint.Ready) OnlineArrival.Note = EdgegapAllocation.NotAssigned;
-            else RoomClient.TryStart(flow.Endpoint.Address, flow.Endpoint.Port);
+            else if (RoomClient.TryStart(flow.Endpoint.Address, flow.Endpoint.Port))
+                LookAnnounce.Begin(role, CrewIds.ToId(flow.Crew), RoleLineup.Code(flow.Profile.BodySlug));
             title.EnterCity();
         }
 

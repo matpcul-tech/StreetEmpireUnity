@@ -30,6 +30,7 @@ namespace StreetEmpire.Game
 
         void Update()
         {
+            if (!PlayingShift.IsCrew()) { Showing = false; if (prompt) prompt.gameObject.SetActive(false); return; }
             var s = GameSession.Instance; int i = -1;
             if (s != null && s.player != null && !s.IsDown && armed != null)
             {

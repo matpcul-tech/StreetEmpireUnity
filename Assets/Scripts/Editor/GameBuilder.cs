@@ -138,6 +138,16 @@ namespace StreetEmpire.EditorTools
             cast.swat = SwatLooks.Select((look, i) => ParkedBody($"SWAT Body {i + 1}", look, -100f - i * 3f)).ToArray();
             cast.investigator = DetectiveLooks.Select((look, i) => ParkedBody($"Investigator Body {i + 1}", look, -110f - i * 3f)).ToArray();
             cast.busDriver = BusLooks.Select((look, i) => ParkedBody($"Bus Shift Body {i + 1}", look, -120f - i * 3f)).ToArray();
+            cast.patrol = PatrolLooks.Select((look, i) => ParkedBody($"Patrol Body {i + 1}", look, -126f - i * 3f)).ToArray();
+            cast.cabDriver = CabLooks.Select((look, i) => ParkedBody($"Cab Shift Body {i + 1}", look, -134f - i * 3f)).ToArray();
+            cast.ems = new[] { ParkedBody("EMS Body", PedLooks[18], -142f) };
+            cast.mechanic = new[] { ParkedBody("Mechanic Body", PedLooks[19], -146f) };
+            cast.crowd = new[]
+            {
+                ParkedBody("Vendor Body", PedLooks[20], -150f),
+                ParkedBody("Office Body", PedLooks[21], -154f),
+                ParkedBody("Elder Body", PedLooks[22], -158f),
+            };
             session.cruiserTemplate = VehicleBuilder.BuildPoliceTemplate(data).gameObject;
 
             // the opening scuffle (state.js openingScuffle): two plain mugger bodies and one with a bat, inactive
@@ -371,8 +381,38 @@ namespace StreetEmpire.EditorTools
             if (role == "Swat") return SwatLooks;
             if (role == "Investigator") return DetectiveLooks;
             if (role == "BusDriver") return BusLooks;
+            if (role == "CabDriver") return CabLooks;
+            if (role == "Ems") return new[] { PedLooks[18] };
+            if (role == "Mechanic") return new[] { PedLooks[19] };
             return null;
         }
+
+        public static bool TryLook(string slug, out Look look)
+        {
+            look = default;
+            if (string.IsNullOrEmpty(slug)) return false;
+            var all = AllCityLooks();
+            for (int i = 0; i < all.Length; i++)
+                if (all[i].prefix == slug) { look = all[i]; return true; }
+            return false;
+        }
+
+        public static Look[] AllCityLooks()
+        {
+            var list = new System.Collections.Generic.List<Look>();
+            list.AddRange(SwatLooks);
+            list.AddRange(DetectiveLooks);
+            list.AddRange(PatrolLooks);
+            list.AddRange(BusLooks);
+            list.AddRange(CabLooks);
+            list.Add(PedLooks[18]);
+            list.Add(PedLooks[19]);
+            list.Add(PedLooks[20]);
+            list.Add(PedLooks[21]);
+            list.Add(PedLooks[22]);
+            return list.ToArray();
+        }
+
         // The first four are NPC v3. The six after them are wave A (release meshy-chars-wave-a-2026-11-22,
         // docs/sovereign-assets/chars-wave-a). The last eight are Phase 2 streetwear pedestrians.
         // New ones go on the end. The first four are used by index, so they stay put.
@@ -431,6 +471,8 @@ namespace StreetEmpire.EditorTools
         static GameObject ParkedBody(string name, Look look, float x)
         {
             var body = Character(name, new Vector3(x, -40f, 0f), 0f, look, true);
+            var id = body.AddComponent<LookId>();
+            id.slug = look.prefix;
             body.SetActive(false);
             return body;
         }
@@ -688,13 +730,18 @@ namespace StreetEmpire.EditorTools
             hud.hpFill = fill.gameObject.AddComponent<Image>(); hud.hpFill.color = new Color32(0xee, 0x33, 0x33, 255); hud.hpFill.raycastTarget = false;
             hud.sub = T("Rep and Turf", right, new Vector2(-30, -194), new Vector2(400, 30), 21, TextAnchor.UpperRight); hud.sub.color = new Color32(0xcc, 0xcc, 0xcc, 255);
 
-            // under the radar: the job objective and the onboarding box (rgba(10,8,6,.62), 3 px #ffcc33 left edge)
-            hud.objective = T("Objective", new Vector2(0, 1), new Vector2(26, -336), new Vector2(760, 44), 27, TextAnchor.UpperLeft);
-            // v75: "Talk to Unc" clipped; it never cuts off now, with a 2 px outline over a bright street
-            hud.objective.horizontalOverflow = HorizontalWrapMode.Overflow; hud.objective.verticalOverflow = VerticalWrapMode.Overflow;
+            // under the radar: the job line, then the shift list under it, then the onboarding box.
+            // The job line wraps inside its own box so it cannot cover the list on a tall phone.
+            hud.objective = T("Objective", new Vector2(0, 1), new Vector2(GameHud.ObjectiveX, GameHud.ObjectiveY), new Vector2(GameHud.ObjectiveW, GameHud.ObjectiveH), 26, TextAnchor.UpperLeft);
+            hud.objective.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hud.objective.verticalOverflow = VerticalWrapMode.Truncate;
             Object.DestroyImmediate(hud.objective.GetComponent<Shadow>());
             var ol = hud.objective.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(0, 0, 0, 0.85f); ol.effectDistance = new Vector2(2f, -2f);
-            var box = PlayerBuilder.Rect("Onboarding", canvas.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -384), new Vector2(560, 50)); box.pivot = new Vector2(0, 1);
+            hud.daily = T("Daily Shift", new Vector2(0, 1), new Vector2(GameHud.ObjectiveX, GameHud.DailyY), new Vector2(GameHud.ObjectiveW, GameHud.DailyH), 22, TextAnchor.UpperLeft);
+            hud.daily.color = new Color(1f, 0.95f, 0.82f);
+            hud.daily.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hud.daily.verticalOverflow = VerticalWrapMode.Overflow;
+            var box = PlayerBuilder.Rect("Onboarding", canvas.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(GameHud.ObjectiveX - 2f, GameHud.OnboardingY), new Vector2(560, 50)); box.pivot = new Vector2(0, 1);
             var bg = box.gameObject.AddComponent<Image>(); bg.color = new Color(10 / 255f, 8 / 255f, 6 / 255f, 0.62f); bg.raycastTarget = false;
             var edge = PlayerBuilder.Rect("Edge", box, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(5, 0)); edge.pivot = Vector2.zero;
             var ei = edge.gameObject.AddComponent<Image>(); ei.color = new Color32(0xff, 0xcc, 0x33, 255); ei.raycastTarget = false;

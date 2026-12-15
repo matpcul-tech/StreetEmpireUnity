@@ -1,0 +1,190 @@
+// Cash and XP for one finished piece of city work. No Unity types: EditMode tests call this directly.
+// Sale is the street stall only. It never pays a player shift.
+namespace StreetEmpire.Sim.Jobs
+{
+    public static class ShiftIds
+    {
+        public const int Crew = 0;
+        public const int Investigator = 1;
+        public const int Swat = 2;
+        public const int BusDriver = 3;
+        public const int Mechanic = 4;
+        public const int Medic = 5;
+        public const int CabDriver = 6;
+        public const int Ems = 7;
+        public const int Count = 8;
+    }
+
+    public static class JobVerb
+    {
+        public const int None = 0;
+        public const int Arrest = 1;
+        public const int Clue = 2;
+        public const int Raid = 3;
+        public const int BusFare = 4;
+        public const int CabDrop = 5;
+        public const int Revive = 6;
+        public const int Repair = 7;
+        public const int Sale = 8;
+        public const int BusStop = 9;
+        public const int CabTip = 10;
+        public const int CabLong = 11;
+        public const int BusFull = 12;
+        public const int Visit = 13;
+    }
+
+    public struct PayLine
+    {
+        public int Cash;
+        public int Xp;
+        public int Verb;
+        public int Also;
+        public int Third;
+        public int Meter;
+        public int Flags;
+
+        public bool Paid => Verb != 0 && (Cash > 0 || Xp > 0);
+    }
+
+    public static class JobPay
+    {
+        public const int ArrestCash = 40;
+        public const int ArrestXp = 25;
+        public const int ClueCash = 15;
+        public const int ClueXp = 10;
+        public const int RaidCash = 80;
+        public const int RaidXp = 40;
+        public const int FareCash = 8;
+        public const int FareXp = 6;
+        public const int CabBase = 12;
+        public const int CabPerTenMeters = 2;
+        public const int CabTipCash = 10;
+        public const int ReviveCash = 35;
+        public const int ReviveXp = 20;
+        public const int RepairCash = 30;
+        public const int RepairXp = 15;
+        public const int SaleCash = 5;
+        public const int SaleXp = 2;
+        public const int VisitCash = 5;
+        public const int VisitXp = 4;
+        public const int FullBusCash = 10;
+        public const int MaxMeterTenths = 40;
+        public const int MaxFares = 6;
+
+        public static bool RoleAllows(int role, int verb)
+        {
+            switch (verb)
+            {
+                case JobVerb.Arrest:
+                case JobVerb.Clue:
+                    return role == ShiftIds.Investigator || role == ShiftIds.Swat;
+                case JobVerb.Raid:
+                    return role == ShiftIds.Swat;
+                case JobVerb.BusFare:
+                case JobVerb.BusStop:
+                case JobVerb.BusFull:
+                    return role == ShiftIds.BusDriver;
+                case JobVerb.CabDrop:
+                case JobVerb.CabTip:
+                case JobVerb.CabLong:
+                    return role == ShiftIds.CabDriver;
+                case JobVerb.Revive:
+                    return role == ShiftIds.Ems;
+                case JobVerb.Repair:
+                    return role == ShiftIds.Mechanic;
+                case JobVerb.Visit:
+                    return role == ShiftIds.Crew;
+                default:
+                    return false;
+            }
+        }
+
+        public static PayLine For(int verb, int count)
+        {
+            if (count < 1) count = 1;
+            switch (verb)
+            {
+                case JobVerb.Arrest: return Line(verb, ArrestCash, ArrestXp);
+                case JobVerb.Clue: return Line(verb, ClueCash, ClueXp);
+                case JobVerb.Raid: return Line(verb, RaidCash, RaidXp);
+                case JobVerb.BusFare:
+                    if (count > MaxFares) count = MaxFares;
+                    var fare = Line(verb, FareCash * count, FareXp * count);
+                    fare.Meter = count;
+                    return fare;
+                case JobVerb.BusStop: return Line(verb, 0, 2);
+                case JobVerb.BusFull: return Line(verb, FullBusCash, 4);
+                case JobVerb.Revive: return Line(verb, ReviveCash, ReviveXp);
+                case JobVerb.Repair: return Line(verb, RepairCash, RepairXp);
+                case JobVerb.Sale: return Line(verb, SaleCash, SaleXp);
+                case JobVerb.Visit: return Line(verb, VisitCash, VisitXp);
+                default: return default;
+            }
+        }
+
+        /// <summary>Meter is tenths of ten meters (one unit per 10 m). Fast and no crashes adds the tip.</summary>
+        public static PayLine Cab(int meterTenths, int crashes, bool fast, bool longFare)
+        {
+            if (meterTenths < 0) meterTenths = 0;
+            if (meterTenths > MaxMeterTenths) meterTenths = MaxMeterTenths;
+            if (crashes < 0) crashes = 0;
+            if (crashes > 20) crashes = 20;
+            var line = Line(JobVerb.CabDrop, CabBase + meterTenths * CabPerTenMeters, 12);
+            line.Meter = meterTenths;
+            int flags = crashes << 8;
+            if (fast && crashes == 0)
+            {
+                line.Cash += CabTipCash;
+                line.Also = JobVerb.CabTip;
+                flags |= 1;
+            }
+            if (longFare)
+            {
+                line.Third = JobVerb.CabLong;
+                flags |= 2;
+            }
+            line.Flags = flags;
+            return line;
+        }
+
+        /// <summary>Rebuilds the same purse the client asked for. The server is the one that pays.</summary>
+        public static PayLine FromRequest(int verb, int meter, int flags)
+        {
+            int crashes = (flags >> 8) & 255;
+            bool fast = (flags & 1) != 0;
+            bool longFare = (flags & 2) != 0;
+            bool full = (flags & 4) != 0;
+            if (verb == JobVerb.CabDrop) return Cab(meter, crashes, fast, longFare);
+            if (verb == JobVerb.BusFare)
+            {
+                int count = meter < 1 ? 1 : meter;
+                var line = For(JobVerb.BusFare, count);
+                line.Also = JobVerb.BusStop;
+                line.Xp += 2;
+                if (full)
+                {
+                    line.Third = JobVerb.BusFull;
+                    line.Cash += FullBusCash;
+                    line.Xp += 4;
+                    line.Flags |= 4;
+                }
+                return line;
+            }
+            if (verb == JobVerb.BusStop)
+            {
+                var stop = For(JobVerb.BusStop, 1);
+                if (full)
+                {
+                    stop.Third = JobVerb.BusFull;
+                    stop.Cash += FullBusCash;
+                    stop.Xp += 4;
+                    stop.Flags |= 4;
+                }
+                return stop;
+            }
+            return For(verb, 1);
+        }
+
+        static PayLine Line(int verb, int cash, int xp) => new PayLine { Verb = verb, Cash = cash, Xp = xp };
+    }
+}

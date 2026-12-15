@@ -216,22 +216,24 @@ namespace StreetEmpire.Game
         bool Tell(GameSession s, TurfEvent e)
         {
             var b = e.block >= 0 ? State.Block(e.block) : null; string hustle = b != null ? b.hustle : "";
+            bool crew = PlayingShift.IsCrew();
+            void Line(string text, float seconds) { if (crew) s.Say(text, seconds); }
             switch (e.type)
             {
-                case "stash": if (e.amount >= 10) s.Say($"Collected ${e.amount} from {hustle}.", 2.5f); return false;
-                case "cleared": if (e.crew != Turf.You) s.Say($"{hustle} is clear. Stay on the block to take it.", 3f); return false;
+                case "stash": if (e.amount >= 10) Line($"Collected ${e.amount} from {hustle}.", 2.5f); return false;
+                case "cleared": if (e.crew != Turf.You) Line($"{hustle} is clear. Stay on the block to take it.", 3f); return false;
                 case "capture":
-                    if (e.crew == Turf.You) { s.Say($"{hustle} is yours." + (e.amount > 0 ? $" +${e.amount} from the stash." : ""), 4f); if (opening != null) opening.TookBlock(); }
-                    else if (e.from == Turf.You) s.Say($"{CrewName(e.crew)} took {hustle} from you.", 4f);
-                    else if (e.block == NearBlock) s.Say($"{CrewName(e.crew)} took {hustle}.", 3f);
+                    if (e.crew == Turf.You) { Line($"{hustle} is yours." + (e.amount > 0 ? $" +${e.amount} from the stash." : ""), 4f); if (crew && opening != null) opening.TookBlock(); }
+                    else if (e.from == Turf.You) Line($"{CrewName(e.crew)} took {hustle} from you.", 4f);
+                    else if (e.block == NearBlock) Line($"{CrewName(e.crew)} took {hustle}.", 3f);
                     return true;
-                case "raid": s.Say($"{CrewName(e.crew)} are gathering to hit {hustle}. {Mathf.RoundToInt(world.raidGather)}s out.", 4f); return false;
-                case "raidGo": s.Say($"{CrewName(e.crew)} are hitting {hustle} now.", 3.5f); return false;
-                case "raidBeaten": if (e.from == Turf.You) s.Say($"{hustle} held. {CrewName(e.crew)} are gone.", 3.5f); return false;
-                case "recruit": s.Say($"A guard is on {hustle}. -${e.amount}", 2.5f); return false;
-                case "arm": s.Say($"Guards on {hustle} got bats and more health. -${e.amount}", 3f); return false;
-                case "build": s.Say($"{hustle} is built up. It earns double. -${e.amount}", 3f); return false;
-                case "win": s.Say("The town is yours. Every block.", 8f); return false;
+                case "raid": Line($"{CrewName(e.crew)} are gathering to hit {hustle}. {Mathf.RoundToInt(world.raidGather)}s out.", 4f); return false;
+                case "raidGo": Line($"{CrewName(e.crew)} are hitting {hustle} now.", 3.5f); return false;
+                case "raidBeaten": if (e.from == Turf.You) Line($"{hustle} held. {CrewName(e.crew)} are gone.", 3.5f); return false;
+                case "recruit": Line($"A guard is on {hustle}. -${e.amount}", 2.5f); return false;
+                case "arm": Line($"Guards on {hustle} got bats and more health. -${e.amount}", 3f); return false;
+                case "build": Line($"{hustle} is built up. It earns double. -${e.amount}", 3f); return false;
+                case "win": Line("The town is yours. Every block.", 8f); return false;
             }
             return false;
         }
@@ -261,9 +263,13 @@ namespace StreetEmpire.Game
                 if (user != null) foreach (var c in FindObjectsByType<StreetEmpire.Vehicles.CarController>(FindObjectsSortMode.None)) if (!c.hasDriver && (c.transform.position - p).sqrMagnitude < user.enterRange * user.enterRange) { nearCar = true; break; }
                 if (nearUnc || nearCar) buy = null;
             }
-            // at the corner dice game the USE press and the prompt line are the game's
-            var dice = StreetDice.Instance;
-            if (dice != null && dice.Near) { buy = null; if (text.Length == 0) text = dice.Prompt; }
+            // Crew keeps the block, the guards, and the dice. Other shifts do not see those lines.
+            if (!PlayingShift.IsCrew()) { text = ""; buy = null; }
+            else
+            {
+                var dice = StreetDice.Instance;
+                if (dice != null && dice.Near) { buy = null; if (text.Length == 0) text = dice.Prompt; }
+            }
             // the pawn shop's counter (fun audit 7, then web parity): at its door the prompt and the USE press sell
             // what this customer most needs: patching up, the bat, armor
             var fists = s.player.GetComponent<PlayerCombat>(); var body = s.playerHealth;

@@ -45,6 +45,17 @@ namespace StreetEmpire.Boot
         public string Banner = "";
         public string[] RoleLabels;
         public Action<int> RolePicked;
+        public RoleCardView[] RoleCards;
+        public int CardHighlight = -1;
+        public bool PickingLook;
+        public string[] LookNames;
+        public string[] LookSlugs;
+        public int LookIndex;
+        public Action<int> LookChosen;
+        public Action PlayChosen;
+        public Action BackChosen;
+        Vector2 cardScroll;
+        Vector2 lookScroll;
 
         Texture2D backdrop, solidDark, solidLit, solidPanel, solidMid;
         GUIStyle titleStyle, buttonStyle, primaryStyle, yesStyle, bodyStyle, smallStyle;
@@ -109,6 +120,40 @@ namespace StreetEmpire.Boot
             if (Current != Mode.Online) return;
             RoleLabels = labels;
             RolePicked = picked;
+            RoleCards = null;
+            PickingLook = false;
+        }
+
+        /// <summary>Opens the shift cards without signing in. The menu capture uses this.</summary>
+        public void PrepareOnline()
+        {
+            Current = Mode.Online;
+            Banner = "";
+            PickingLook = false;
+        }
+
+        public void ShowCards(RoleCardView[] cards, int highlight, Action<int> picked, Action play, Action back)
+        {
+            if (Current != Mode.Online) return;
+            RoleCards = cards;
+            CardHighlight = highlight;
+            RolePicked = picked;
+            PlayChosen = play;
+            BackChosen = back;
+            PickingLook = false;
+            RoleLabels = null;
+        }
+
+        public void ShowLooks(string[] names, int highlight, Action<int> chosen, Action play, Action back, string[] slugs = null)
+        {
+            if (Current != Mode.Online) return;
+            LookNames = names;
+            LookSlugs = slugs;
+            LookIndex = highlight;
+            LookChosen = chosen;
+            PlayChosen = play;
+            BackChosen = back;
+            PickingLook = true;
         }
 
         public void ShowOnlineFailure(string message)
@@ -116,6 +161,8 @@ namespace StreetEmpire.Boot
             OnlineArrival.Clear();
             RoleLabels = null;
             RolePicked = null;
+            RoleCards = null;
+            PickingLook = false;
             Current = Mode.Menu;
             Banner = string.IsNullOrWhiteSpace(message) ? "Online play is unavailable." : message;
         }
@@ -125,6 +172,8 @@ namespace StreetEmpire.Boot
             if (Current != Mode.Online) return;
             RoleLabels = null;
             RolePicked = null;
+            RoleCards = null;
+            PickingLook = false;
             Go();
         }
 
@@ -136,6 +185,8 @@ namespace StreetEmpire.Boot
             OnlineArrival.Clear();
             RoleLabels = null;
             RolePicked = null;
+            RoleCards = null;
+            PickingLook = false;
             Banner = "";
             Current = Mode.Menu;
             return true;
@@ -285,7 +336,8 @@ namespace StreetEmpire.Boot
             float gap = h * 0.02f;
             float room = (h * 0.56f - gap * Mathf.Max(0, rows - 1)) / Mathf.Max(1, rows);
             float bh = Mathf.Min(room, Mathf.Max(48f, h * 0.14f));
-            if (bh < 48f) bh = 48f;
+            if (rows > 5) bh = Mathf.Max(36f, Mathf.Min(bh, room));
+            else if (bh < 48f) bh = 48f;
             float bw = Mathf.Min(sa.width * 0.72f, Screen.height * 1.1f);
             float top = sa.y + h * 0.32f, x = sa.x + (sa.width - bw) / 2f;
             if (!string.IsNullOrEmpty(Banner) && Current != Mode.Confirm)
@@ -295,7 +347,11 @@ namespace StreetEmpire.Boot
             }
             if (Current == Mode.Online)
             {
-                if (RoleLabels != null)
+                if (RoleCards != null && RoleCards.Length > 0 && !PickingLook)
+                    DrawRoleCards(sa);
+                else if (PickingLook)
+                    DrawLooks(sa);
+                else if (RoleLabels != null)
                 {
                     for (int i = 0; i < RoleLabels.Length; i++)
                     {
@@ -304,8 +360,9 @@ namespace StreetEmpire.Boot
                             RolePicked?.Invoke(picked);
                         top += bh + gap;
                     }
+                    if (GUI.Button(new Rect(x, top, bw, bh), "BACK", buttonStyle)) CancelOnline();
                 }
-                if (GUI.Button(new Rect(x, top, bw, bh), "BACK", buttonStyle)) CancelOnline();
+                else if (GUI.Button(new Rect(x, top, bw, bh), "BACK", buttonStyle)) CancelOnline();
                 return;
             }
             if (Current == Mode.Menu)
@@ -334,10 +391,306 @@ namespace StreetEmpire.Boot
             }
         }
 
+        float CardScale()
+        {
+            float scale = Mathf.Min(Screen.width, Screen.height) / 1080f;
+            return scale < 0.55f ? 0.55f : scale;
+        }
+
+        void DrawRoleCards(Rect sa)
+        {
+            float scale = CardScale();
+            float cardH = 200f * scale;
+            float gap = 12f * scale;
+            float bw = Mathf.Min(sa.width * 0.86f, 720f * scale);
+            float x = sa.x + (sa.width - bw) / 2f;
+            float top = sa.y + sa.height * 0.30f;
+            float backH = 96f * scale;
+            float viewH = sa.yMax - top - backH - gap * 2f;
+            var view = new Rect(x, top, bw, Mathf.Max(cardH, viewH));
+            float contentH = RoleCards.Length * (cardH + gap);
+            var inner = new Rect(0f, 0f, bw - 24f, contentH);
+            cardScroll = GUI.BeginScrollView(view, cardScroll, inner);
+            for (int i = 0; i < RoleCards.Length; i++)
+            {
+                var card = RoleCards[i];
+                var rect = new Rect(0f, i * (cardH + gap), inner.width, cardH);
+                bool on = i == CardHighlight;
+                DrawCard(rect, card, on, scale);
+                if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
+                {
+                    CardHighlight = i;
+                    RolePicked?.Invoke(i);
+                }
+            }
+            GUI.EndScrollView();
+            if (GUI.Button(new Rect(x, sa.yMax - backH - 8f, bw, backH), "BACK", buttonStyle))
+            {
+                if (BackChosen != null) BackChosen();
+                else CancelOnline();
+            }
+        }
+
+        void DrawCard(Rect rect, RoleCardView card, bool on, float scale)
+        {
+            var accent = Rgb(card != null ? card.Accent : 0x888888);
+            GUI.color = Color.white;
+            GUI.DrawTexture(rect, Plate(on), ScaleMode.StretchToFill);
+            float bar = (on ? 9f : 5f) * scale;
+            GUI.color = new Color(accent.r, accent.g, accent.b, on ? 1f : 0.8f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, bar, rect.height), Texture2D.whiteTexture);
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.22f);
+            GUI.DrawTexture(new Rect(rect.x + bar, rect.y, bar * 1.4f, rect.height), Texture2D.whiteTexture);
+            float photoW = rect.height * 0.92f;
+            var photo = new Rect(rect.x, rect.y, photoW, rect.height);
+            var face = card != null ? Portrait(card.Portrait) : null;
+            if (face != null && face.texture != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(photo, face.texture, ScaleMode.ScaleAndCrop);
+                GUI.DrawTexture(new Rect(photo.xMax - photoW * 0.34f, photo.y, photoW * 0.34f, photo.height), EdgeFade());
+            }
+            else
+                DrawCrewMark(new Rect(photo.x + 14f * scale, photo.y + 18f * scale, photoW - 28f * scale, photo.height - 36f * scale));
+            float textX = photo.xMax + 16f * scale;
+            float textRight = rect.xMax - 16f * scale;
+            float textW = textRight - textX;
+            var nameStyle = new GUIStyle(bodyStyle) { fontSize = Mathf.RoundToInt(34f * scale), alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Clip };
+            var lineStyle = new GUIStyle(bodyStyle) { fontSize = Mathf.RoundToInt(16f * scale), alignment = TextAnchor.UpperLeft, wordWrap = true, normal = { textColor = new Color(0.78f, 0.76f, 0.72f) } };
+            var chipStyle = new GUIStyle(bodyStyle) { fontSize = Mathf.RoundToInt(14f * scale), alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = true, padding = new RectOffset(8, 8, 2, 2), normal = { textColor = new Color(0.08f, 0.07f, 0.05f) } };
+            var badgeStyle = new GUIStyle(bodyStyle) { fontSize = Mathf.RoundToInt(14f * scale), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = accent } };
+            GUI.color = Color.white;
+            float badgeW = 92f * scale;
+            float badgeH = 28f * scale;
+            var badge = new Rect(textRight - badgeW, rect.y + 14f * scale, badgeW, badgeH);
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.18f);
+            GUI.DrawTexture(badge, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(badge, card != null ? card.Rank : "", badgeStyle);
+            GUI.Label(new Rect(textX, rect.y + 12f * scale, textW - badgeW - 8f * scale, 40f * scale), card != null ? card.Title : "", nameStyle);
+            GUI.Label(new Rect(textX, rect.y + 54f * scale, textW, 62f * scale), card != null ? card.Blurb : "", lineStyle);
+            string pay = card != null ? card.Pay : "";
+            var chip = new Rect(textX, rect.yMax - 14f * scale - 40f * scale, textW, 40f * scale);
+            GUI.color = accent;
+            GUI.DrawTexture(chip, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(chip, pay, chipStyle);
+        }
+
+        static void DrawCrewMark(Rect r)
+        {
+            GUI.color = new Color(0.10f, 0.08f, 0.06f, 1f);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            // Four crews, one band each: red, blue, gold, orange. Not a letter.
+            int[] bands = { 0xc23b3b, 0x3d5a80, 0xd4a017, 0xe07a2f };
+            float gap = r.height * 0.04f;
+            float h = (r.height - gap * 5f) / 4f;
+            float inset = r.width * 0.12f;
+            for (int i = 0; i < bands.Length; i++)
+            {
+                GUI.color = Rgb(bands[i]);
+                float y = r.y + gap + i * (h + gap);
+                float shrink = i == 3 ? inset * 0.35f : 0f;
+                GUI.DrawTexture(new Rect(r.x + inset + shrink, y, r.width - (inset + shrink) * 2f, h), Texture2D.whiteTexture);
+            }
+            GUI.color = Color.white;
+        }
+
+        static Texture2D plate, plateOn, edgeFade;
+
+        static Texture2D Plate(bool on)
+        {
+            if (on)
+            {
+                if (plateOn == null) plateOn = Ramp(new Color(0.10f, 0.09f, 0.08f), new Color(0.16f, 0.12f, 0.08f));
+                return plateOn;
+            }
+            if (plate == null) plate = Ramp(new Color(0.05f, 0.05f, 0.055f), new Color(0.09f, 0.08f, 0.07f));
+            return plate;
+        }
+
+        static Texture2D EdgeFade()
+        {
+            if (edgeFade != null) return edgeFade;
+            edgeFade = new Texture2D(16, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            for (int x = 0; x < 16; x++)
+            {
+                float a = x / 15f;
+                edgeFade.SetPixel(x, 0, new Color(0.07f, 0.06f, 0.055f, a));
+            }
+            edgeFade.Apply();
+            return edgeFade;
+        }
+
+        static Texture2D Ramp(Color top, Color bottom)
+        {
+            var t = new Texture2D(1, 24, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            for (int y = 0; y < 24; y++)
+                t.SetPixel(0, y, Color.Lerp(bottom, top, y / 23f));
+            t.Apply();
+            return t;
+        }
+
+        static void Frame(Rect rect, Color color, float thick)
+        {
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, thick), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.x, rect.yMax - thick, rect.width, thick), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, thick, rect.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.xMax - thick, rect.y, thick, rect.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        void DrawLooks(Rect sa)
+        {
+            float scale = CardScale();
+            float gap = 12f * scale;
+            bool wide = sa.width > sa.height;
+            float bw = Mathf.Min(sa.width * 0.9f, 900f * scale);
+            float x = sa.x + (sa.width - bw) / 2f;
+            float top = sa.y + sa.height * 0.28f;
+            float backH = 88f * scale;
+            float playH = 104f * scale;
+            float preview = Mathf.Min(wide ? bw * 0.42f : bw, 420f * scale);
+            var previewRect = wide
+                ? new Rect(x, top, preview, preview)
+                : new Rect(x + (bw - preview) / 2f, top, preview, preview);
+            string name = "";
+            if (LookNames != null && LookIndex >= 0 && LookIndex < LookNames.Length) name = LookNames[LookIndex];
+            GUI.color = Color.white;
+            GUI.DrawTexture(previewRect, Plate(true), ScaleMode.StretchToFill);
+            GUI.color = new Color(0.96f, 0.72f, 0.38f, 1f);
+            GUI.DrawTexture(new Rect(previewRect.x, previewRect.y, 6f * scale, previewRect.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            float nameH = 40f * scale;
+            var plate = new Rect(previewRect.x + 8f * scale, previewRect.y + 8f * scale, previewRect.width - 16f * scale, previewRect.height - nameH - 16f * scale);
+            DrawPortrait(plate, SlugAt(LookIndex), "");
+            var plateName = new GUIStyle(bodyStyle) { fontSize = Mathf.RoundToInt(22f * scale), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            GUI.Label(new Rect(previewRect.x, previewRect.yMax - nameH - 4f * scale, previewRect.width, nameH), name, plateName);
+            float listX = wide ? x + preview + gap : x;
+            float listY = wide ? top : top + preview + gap;
+            float listW = wide ? bw - preview - gap : bw;
+            float listBottom = sa.yMax - playH - backH - gap * 3f;
+            float listH = Mathf.Max(80f, listBottom - listY);
+            int count = LookNames != null ? LookNames.Length : 0;
+            float rowH = 120f * scale;
+            var view = new Rect(listX, listY, listW, listH);
+            var inner = new Rect(0f, 0f, listW - 24f, count * (rowH + gap));
+            lookScroll = GUI.BeginScrollView(view, lookScroll, inner);
+            for (int i = 0; i < count; i++)
+            {
+                var rect = new Rect(0f, i * (rowH + gap), inner.width, rowH);
+                bool on = i == LookIndex;
+                GUI.color = Color.white;
+                GUI.DrawTexture(rect, Plate(on), ScaleMode.StretchToFill);
+                GUI.color = new Color(0.96f, 0.62f, 0.22f, on ? 1f : 0.35f);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, (on ? 8f : 4f) * scale, rect.height), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                float thumb = rect.height;
+                float textX = 16f * scale;
+                var face = Portrait(SlugAt(i));
+                if (face != null && face.texture != null)
+                {
+                    GUI.DrawTexture(new Rect(rect.x, rect.y, thumb, thumb), face.texture, ScaleMode.ScaleAndCrop);
+                    textX = thumb + 16f * scale;
+                }
+                var nameStyle = new GUIStyle(bodyStyle) { fontSize = Mathf.RoundToInt(28f * scale), alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
+                GUI.Label(new Rect(rect.x + textX, rect.y, rect.width - textX - 16f * scale, rect.height), LookNames[i], nameStyle);
+                if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
+                {
+                    LookIndex = i;
+                    LookChosen?.Invoke(i);
+                }
+            }
+            GUI.EndScrollView();
+            float by = sa.yMax - playH - backH - gap * 2f;
+            if (GUI.Button(new Rect(x, by, bw, playH), "PLAY", primaryStyle)) PlayChosen?.Invoke();
+            if (GUI.Button(new Rect(x, by + playH + gap, bw, backH), "BACK", buttonStyle))
+            {
+                if (BackChosen != null) BackChosen();
+                else CancelOnline();
+            }
+        }
+
+        void DrawPortrait(Rect rect, string slug, string name)
+        {
+            var face = Portrait(slug);
+            if (face != null && face.texture != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(rect, face.texture, ScaleMode.ScaleToFit);
+                return;
+            }
+            GUI.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(rect, string.IsNullOrEmpty(name) ? slug : name, bodyStyle);
+        }
+
+        string SlugAt(int i)
+        {
+            if (LookSlugs != null && i >= 0 && i < LookSlugs.Length && !string.IsNullOrEmpty(LookSlugs[i]))
+                return LookSlugs[i];
+            if (LookNames != null && i >= 0 && i < LookNames.Length)
+                return SlugOfLabel(LookNames[i]);
+            return "";
+        }
+
+        public RolePortraitTable Portraits;
+        RolePortraitTable book;
+
+        Sprite Portrait(string slug)
+        {
+            if (book == null)
+            {
+                if (Portraits != null) book = Portraits;
+                else
+                {
+                    var boot = GetComponent<BootScreen>();
+                    if (boot != null) book = boot.Portraits;
+                }
+            }
+            return book != null ? book.Face(slug) : null;
+        }
+
+        static string SlugOfLabel(string label)
+        {
+            if (string.IsNullOrEmpty(label)) return "";
+            switch (label)
+            {
+                case "SWAT A": return "swat-m-1";
+                case "SWAT B": return "swat-m-2";
+                case "SWAT C": return "swat-f-1";
+                case "DETECTIVE A": return "det-m-1";
+                case "DETECTIVE B": return "det-f-1";
+                case "PATROL A": return "cop-rp-m-1";
+                case "PATROL B": return "cop-rp-f-1";
+                case "BUS A": return "bus-m-1";
+                case "BUS B": return "bus-f-1";
+                case "CAB A": return "cab-m-1";
+                case "CAB B": return "cab-f-1";
+                case "EMS": return "ems-m-1";
+                case "MECHANIC": return "mech-m-1";
+                default: return label;
+            }
+        }
+
+        static Color Rgb(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);
+
         static string BuildLabel()
         {
             var t = Resources.Load<TextAsset>("build-label");
             return t != null ? t.text.Trim() : "dev";
         }
+    }
+
+    public class RoleCardView
+    {
+        public string Title = "";
+        public string Blurb = "";
+        public string Pay = "";
+        public string Rank = "";
+        public int Accent;
+        public string Portrait = "";
     }
 }

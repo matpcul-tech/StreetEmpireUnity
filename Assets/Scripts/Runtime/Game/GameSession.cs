@@ -55,6 +55,36 @@ namespace StreetEmpire.Game
                 if (job != null) job.ForcePassed();
                 if (!string.IsNullOrEmpty(OnlineArrival.Note)) Say(OnlineArrival.Note, 5f);
             }
+            if (GetComponent<ShiftDirector>() == null) gameObject.AddComponent<ShiftDirector>();
+            if (GetComponent<RemoteLooks>() == null) gameObject.AddComponent<RemoteLooks>();
+            var cast = GetComponent<RoleCast>();
+            if (cast != null) cast.Wake();
+            KeepLook();
+        }
+
+        void KeepLook()
+        {
+            if (player == null) return;
+            var wear = player.GetComponent<RoleWear>();
+            if (wear != null) wear.Apply();
+        }
+
+        /// <summary>A cuff sends you home standing. No bail and no knockdown.</summary>
+        public void CuffHome()
+        {
+            if (player == null) return;
+            var user = player.GetComponent<VehicleUser>();
+            if (user != null && user.Car != null) user.Exit();
+            player.Teleport(spawn, spawnYaw);
+            if (playerHealth != null) playerHealth.Restore();
+            player.inputEnabled = true;
+            downT = 0f;
+            heat = 0f;
+            calmT = 0f;
+            KeepLook();
+            Say("You were cuffed. Back on the block.", 3f);
+            foreach (var c in cops) if (c != null) c.leave = true;
+            foreach (var c in cruisers) if (c != null) c.leave = true;
         }
 
         void OnDestroy() { if (Instance == this) Instance = null; }
@@ -162,6 +192,7 @@ namespace StreetEmpire.Game
             playerHealth.Restore();
             player.inputEnabled = true;
             heat = 0; calmT = 0;
+            KeepLook();
             foreach (var c in cops) if (c != null) c.leave = true;
             foreach (var c in cruisers) if (c != null) c.leave = true;
         }

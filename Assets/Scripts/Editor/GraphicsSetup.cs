@@ -1,8 +1,11 @@
 // Two URP quality tiers for the Eastside, both made from code like the rest of the project:
 //   v75 (Matthew: Ultra did not earn its cost, and High had the crisper palm shadow):
 //   Ultra (default): HDR, 4x MSAA, full render scale, medium soft shadows over 120 m in 4 cascades on a 4096 map
-//   (the first cascade only 6 m deep, so the shadows at the player's feet are the sharpest in the game), full
-//   resolution SSAO, up to 6 lamp lights per object, props and building detail held 30% farther (GraphicsQuality).
+//   (the first cascade only 6 m deep, so the shadows at the player's feet are the sharpest in the game), no SSAO,
+//   up to 6 lamp lights per object, props and building detail held 30% farther (GraphicsQuality).
+//   SSAO stayed off after the S25 Ultra playtest. Full resolution SSAO plus 4x MSAA samples an unresolved
+//   depth on Vulkan, and the invalid edge samples come back as blocky blue along silhouettes, palms, and
+//   the worn character. High already had no SSAO. The wide street was also paying for that full screen pass.
 //   High: HDR, 4x MSAA (the palm fronds need it), 70% render scale, low soft shadows over 40 m in 2 cascades on a
 //   2048 map (10 m first cascade: softer, blurrier edges), no SSAO, up to 3 lamp lights per object, props and
 //   building detail drop 20% sooner.
@@ -34,7 +37,7 @@ namespace StreetEmpire.EditorTools
             RenderingLayers();
             var ultra = Pipeline(UltraPath, UltraRendererPath, out var ultraRenderer);
             Tier(ultra, msaa: 4, distance: 120f, cascades: 4, map: 4096, softQuality: 2, scale: 1f, lights: 6);
-            Ssao(ultraRenderer, true);
+            Ssao(ultraRenderer, false);
             var high = Pipeline(HighPath, HighRendererPath, out var highRenderer);
             Tier(high, msaa: 4, distance: 40f, cascades: 2, map: 2048, softQuality: 1, scale: 0.7f, lights: 3);
             Ssao(highRenderer, false);

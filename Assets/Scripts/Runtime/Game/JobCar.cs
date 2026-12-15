@@ -16,6 +16,8 @@ namespace StreetEmpire.Game
 
         /// <summary>Traffic (TrafficFlow) keeps the rules of the road; a job's marked car does not.</summary>
         public bool obeyLights;
+        /// <summary>A shift route moves this car itself. The street wander stays off.</summary>
+        public bool routed;
         /// <summary>Somebody's car, there to be taken (traffic). A job's own car is not.</summary>
         public bool jackable;
         public float Speed => v;
@@ -101,6 +103,7 @@ namespace StreetEmpire.Game
 
         void Update()
         {
+            if (routed) return;
             var s = GameSession.Instance; if (s == null) return;
             float dt = Time.deltaTime; if (slow > 0) slow -= dt;
             float want = stopped ? 0f : speed * (slow > 0 ? 0.3f : 1f);

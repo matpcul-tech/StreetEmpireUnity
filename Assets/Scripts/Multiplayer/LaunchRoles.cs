@@ -1,12 +1,20 @@
-// The three shifts offered on the phone. Mechanic and Medic stay in the enum and are not offered.
-// SWAT is not its own button: the Investigator button deploys as SWAT at 3 stars or during a major turf raid.
+// Shifts on the phone. Medic stays off the list. SWAT is not its own button:
+// the Investigator button deploys as SWAT at 3 stars or during a major turf raid.
 using UnityEngine;
 
 namespace StreetEmpire.Multiplayer
 {
     public static class LaunchRoles
     {
-        public static readonly CityRole[] Offered = { CityRole.Crew, CityRole.Investigator, CityRole.BusDriver };
+        public static readonly CityRole[] Offered =
+        {
+            CityRole.Crew,
+            CityRole.Investigator,
+            CityRole.BusDriver,
+            CityRole.CabDriver,
+            CityRole.Ems,
+            CityRole.Mechanic,
+        };
         public static readonly CrewId[] Crews = { CrewId.Red, CrewId.Blue, CrewId.Orange, CrewId.Gold };
 
         public static bool IsOffered(CityRole role)
@@ -30,6 +38,9 @@ namespace StreetEmpire.Multiplayer
                 case CityRole.Crew: return "CREW";
                 case CityRole.Investigator: return "INVESTIGATOR";
                 case CityRole.BusDriver: return "BUS DRIVER";
+                case CityRole.CabDriver: return "CAB DRIVER";
+                case CityRole.Ems: return "EMS";
+                case CityRole.Mechanic: return "MECHANIC";
                 default: return "SHIFT";
             }
         }
@@ -46,7 +57,7 @@ namespace StreetEmpire.Multiplayer
             }
         }
 
-        /// <summary>Short name under the objective beam. Full role missions come later.</summary>
+        /// <summary>Short name under the objective beam.</summary>
         public static string BeamLabel(CityRole role, CrewId crew)
         {
             switch (role)
@@ -55,6 +66,9 @@ namespace StreetEmpire.Multiplayer
                 case CityRole.Swat: return "CALL";
                 case CityRole.BusDriver: return "STOP";
                 case CityRole.Investigator: return "CASE";
+                case CityRole.CabDriver: return "FARE";
+                case CityRole.Ems: return "PATIENT";
+                case CityRole.Mechanic: return "WRECK";
                 default: return "SHIFT";
             }
         }
@@ -68,6 +82,9 @@ namespace StreetEmpire.Multiplayer
                 case CityRole.Swat: return new Vector3(16f, 0f, 10f);
                 case CityRole.BusDriver: return new Vector3(0f, 0f, 40f);
                 case CityRole.Investigator: return new Vector3(16f, 0f, 10f);
+                case CityRole.CabDriver: return new Vector3(0f, 0f, 32f);
+                case CityRole.Ems: return new Vector3(-16f, 0f, 12f);
+                case CityRole.Mechanic: return new Vector3(12f, 0f, 28f);
                 default: return new Vector3(0f, 0f, 20f);
             }
         }
