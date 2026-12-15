@@ -13,21 +13,21 @@ namespace StreetEmpire.Tests
             var tall = MenuShell.Layout(48f, 120f, 1344f, 2880f, MenuShell.TabHome);
             Assert.IsTrue(tall.Tall);
             Assert.IsTrue(tall.Safe.Holds(tall.Play));
-            Assert.IsTrue(tall.Safe.Holds(tall.Alt));
+            Assert.IsTrue(tall.Safe.Holds(tall.ItemNew));
+            Assert.IsTrue(tall.Safe.Holds(tall.ItemSettings));
             Assert.IsTrue(tall.Safe.Holds(tall.Watch));
-            Assert.IsTrue(tall.Safe.Holds(tall.Nav));
-            Assert.IsTrue(tall.Safe.Holds(tall.Player));
-            Assert.IsTrue(tall.Safe.Holds(tall.Goals));
+            Assert.IsTrue(tall.Safe.Holds(tall.Status));
             Assert.Greater(tall.Play.H, 80f);
-            Assert.Less(tall.Goals.Bottom, tall.Watch.Y);
-            Assert.Less(tall.Play.Bottom, tall.Nav.Y);
+            Assert.Less(tall.Play.X, tall.Safe.X + tall.Safe.W * 0.2f);
+            Assert.Less(tall.ItemNew.Y, tall.ItemSettings.Y);
+            Assert.Less(tall.Play.Bottom, tall.ItemNew.Y);
 
             var wide = MenuShell.Layout(80f, 48f, 2960f, 1344f, MenuShell.TabHome);
             Assert.IsFalse(wide.Tall);
             Assert.IsTrue(wide.Safe.Holds(wide.Play));
-            Assert.IsTrue(wide.Safe.Holds(wide.Nav));
-            Assert.IsTrue(wide.Safe.Holds(wide.Player));
-            Assert.IsTrue(wide.Safe.Holds(wide.Goals));
+            Assert.IsTrue(wide.Safe.Holds(wide.Watch));
+            Assert.IsTrue(wide.Safe.Holds(wide.ItemSettings));
+            Assert.Greater(wide.Watch.X, wide.Safe.X + wide.Safe.W * 0.55f);
             Assert.Less(wide.Play.Bottom, wide.Nav.Y);
         }
 
@@ -59,6 +59,13 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(MenuShell.NoPurse, MenuShell.RoleText(blank));
             Assert.IsFalse(MenuShell.HasGoals(blank));
             Assert.AreEqual(MenuShell.EmptyRooms, "No rooms yet, create one");
+            Assert.AreEqual("", MenuShell.StatusLine(new MenuShell.HomeFacts()));
+            var saved = new MenuShell.HomeFacts { Show = true, HasRank = true, Rank = 3, HasCash = true, Cash = 28115, HasBlocks = true, Blocks = 8 };
+            Assert.AreEqual("RANK 3  .  $28,115  .  8 BLOCKS", MenuShell.StatusLine(saved));
+            var one = new MenuShell.HomeFacts { Show = true, HasBlocks = true, Blocks = 1 };
+            Assert.AreEqual("1 BLOCK", MenuShell.StatusLine(one));
+            var hidden = new MenuShell.HomeFacts { Show = false, HasRank = true, Rank = 12, HasCash = true, Cash = 99 };
+            Assert.AreEqual("", MenuShell.StatusLine(hidden));
         }
 
         [Test]
