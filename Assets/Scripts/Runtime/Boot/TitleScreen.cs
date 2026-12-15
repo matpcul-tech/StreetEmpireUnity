@@ -186,7 +186,7 @@ namespace StreetEmpire.Boot
         public bool OpenShifts()
         {
             if (Current != Mode.Menu) return false;
-            OpenCast(LocalStart);
+            OpenCast(slug => { LocalStart(slug); });
             return true;
         }
 
