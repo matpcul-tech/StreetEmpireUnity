@@ -28,6 +28,8 @@ namespace StreetEmpire.Sim.Jobs
         public string Goal0;
         public string Goal1;
         public string Goal2;
+        public string Slug;
+        public int Accent;
     }
 
     public struct MenuRoom
@@ -77,26 +79,26 @@ namespace StreetEmpire.Sim.Jobs
             place.NavHome = new MenuBox { X = innerX, Y = place.Nav.Y, W = col - 6f, H = navH };
             place.NavShifts = new MenuBox { X = innerX + col, Y = place.Nav.Y, W = col - 6f, H = navH };
             place.NavOnline = new MenuBox { X = innerX + col * 2f, Y = place.Nav.Y, W = col - 6f, H = navH };
-            float barH = Clamp(h * 0.05f, 44f, 84f);
+            float barH = Clamp(h * 0.115f, 108f, 210f);
             place.Bar = new MenuBox { X = innerX, Y = y + gap, W = innerW, H = barH };
 
             if (page == TabOnline)
                 return Portal(place, gap, playH, innerX, innerW);
 
+            float linkH = Clamp(h * 0.034f, 36f, 52f);
             float playW = place.Tall ? innerW : innerW * 0.34f;
             float playX = place.Tall ? innerX : innerX + (innerW - playW) * 0.5f;
-            place.Play = new MenuBox { X = playX, Y = place.Nav.Y - gap - playH, W = playW, H = playH };
-            place.Alt = new MenuBox { X = playX, Y = place.Play.Y - gap - altH, W = playW, H = altH };
-            float watchH = altH * 0.7f;
-            place.Watch = new MenuBox { X = playX, Y = place.Alt.Y - gap - watchH, W = playW, H = watchH };
+            place.Watch = new MenuBox { X = playX, Y = place.Nav.Y - gap - linkH, W = playW, H = linkH };
+            place.Alt = new MenuBox { X = playX, Y = place.Watch.Y - gap * 0.45f - linkH, W = playW, H = linkH };
+            place.Play = new MenuBox { X = playX, Y = place.Alt.Y - gap - playH, W = playW, H = playH };
 
             float top = place.Bar.Bottom + gap;
-            float room = place.Watch.Y - gap - top;
+            float room = place.Play.Y - gap - top;
             if (room < 80f) room = 80f;
             if (place.Tall)
             {
-                float playerH = Clamp(room * 0.34f, 100f, 240f);
-                float goalsH = Clamp(room * 0.28f, 88f, 200f);
+                float playerH = Clamp(room * 0.74f, 180f, 1600f);
+                float goalsH = Clamp(room * 0.2f, 88f, 320f);
                 float used = playerH + goalsH + gap;
                 if (used > room)
                 {
@@ -118,24 +120,17 @@ namespace StreetEmpire.Sim.Jobs
 
         static Place Portal(Place place, float gap, float playH, float innerX, float innerW)
         {
-            float btnW = place.Tall ? (innerW - gap) / 2f : innerW * 0.26f;
-            float btnY = place.Nav.Y - gap - playH;
-            if (place.Tall)
-            {
-                place.Quick = new MenuBox { X = innerX, Y = btnY, W = btnW, H = playH };
-                place.Create = new MenuBox { X = innerX + btnW + gap, Y = btnY, W = btnW, H = playH };
-            }
-            else
-            {
-                place.Quick = new MenuBox { X = innerX + innerW - btnW, Y = place.Bar.Bottom + gap, W = btnW, H = playH };
-                place.Create = new MenuBox { X = place.Quick.X, Y = place.Quick.Bottom + gap, W = btnW, H = playH };
-            }
+            float btnW = place.Tall ? innerW : innerW * 0.28f;
+            float quickH = playH * 0.62f;
+            float btnX = place.Tall ? innerX : innerX + innerW - btnW;
+            place.Quick = new MenuBox { X = btnX, Y = place.Nav.Y - gap - quickH, W = btnW, H = quickH };
+            place.Create = new MenuBox { X = btnX, Y = place.Quick.Y - gap - playH, W = btnW, H = playH };
             float cardH = place.Tall ? Clamp(place.Safe.H * 0.11f, 108f, 180f) : Clamp(place.Safe.H * 0.22f, 96f, 160f);
             place.Player = new MenuBox { X = innerX, Y = place.Bar.Bottom + gap, W = place.Tall ? innerW : innerW * 0.32f, H = cardH };
             float listTop = place.Player.Bottom + gap;
-            float listBottom = place.Tall ? place.Quick.Y - gap : place.Nav.Y - gap;
+            float listBottom = place.Create.Y - gap;
             float listX = place.Tall ? innerX : place.Player.Right + gap;
-            float listRight = place.Tall ? innerX + innerW : place.Quick.X - gap;
+            float listRight = place.Tall ? innerX + innerW : place.Create.X - gap;
             float listW = listRight - listX;
             if (listW < 40f) listW = 40f;
             float listH = listBottom - listTop;

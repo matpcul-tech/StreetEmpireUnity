@@ -72,28 +72,22 @@ namespace StreetEmpire.Multiplayer
             pickingBody = false;
             if (heartbeat == null && flow.IsHost && !string.IsNullOrEmpty(flow.LobbyId))
                 heartbeat = StartCoroutine(Beat());
-            bool swat = LaunchRoles.Resolve(CityRole.Investigator, flow.Heat, flow.MajorRaid) == CityRole.Swat;
-            var ranks = new int[8];
-            var values = (CityRole[])System.Enum.GetValues(typeof(CityRole));
-            for (int i = 0; i < values.Length && (int)values[i] < ranks.Length; i++)
-                ranks[(int)values[i]] = flow.Profile.Find(values[i]).Rank;
-            var built = RoleMenu.Build(swat, ranks);
-            var views = new RoleCardView[built.Length];
-            for (int i = 0; i < built.Length; i++)
-            {
-                views[i] = new RoleCardView
-                {
-                    Title = built[i].Name,
-                    Blurb = built[i].Blurb,
-                    Pay = built[i].Pay,
-                    Rank = built[i].RankLine,
-                    Accent = built[i].Accent,
-                    Portrait = built[i].Portrait,
-                };
-            }
-            title.Banner = "Pick a shift.";
-            title.LookAsked = OnLookAsk;
-            title.ShowCards(views, HighlightRole(), OnRoleCard, null, null);
+            title.Banner = "";
+            title.OpenCast(OnCastStart);
+        }
+
+        void OnCastStart(string slug)
+        {
+            if (closed || title == null || flow == null) return;
+            if (!CastBoard.TryGet(slug, out var slot) || !slot.Playable) return;
+            bool ok;
+            if (slot.Role == (int)CityRole.Crew)
+                ok = flow.Choose(CityRole.Crew, LaunchRoles.Crews[0], flow.Heat, flow.MajorRaid);
+            else if (slot.Role == (int)CityRole.Swat)
+                ok = flow.Choose(CityRole.Investigator, CrewId.None, flow.Heat, flow.MajorRaid, 0, slot.Slug);
+            else
+                ok = flow.Choose((CityRole)slot.Role, CrewId.None, flow.Heat, flow.MajorRaid, 0, slot.Slug);
+            title.Banner = ok ? "Saving..." : "That shift is not open.";
         }
 
         void OnLookAsk(int index)

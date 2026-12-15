@@ -14,6 +14,7 @@ namespace StreetEmpire.Multiplayer
             TitleScreen.ReadPurse = () => From(JobBridge.Peek());
             TitleScreen.ReadRanks = Ranks;
             TitleScreen.ShiftSpawn = SpawnLocal;
+            TitleScreen.SpawnSlug = SpawnFace;
         }
 
         public static MenuPurse From(PlayerProfile profile)
@@ -30,6 +31,8 @@ namespace StreetEmpire.Multiplayer
             }
             if (slot == null) return purse;
             purse.Known = true;
+            purse.Slug = profile.BodySlug ?? "";
+            purse.Accent = RoleMenu.AccentFor(role, role == (int)CityRole.Swat);
             purse.Role = role == (int)CityRole.Swat ? "SWAT" : RoleMenu.NameOf(role, false);
             purse.Rank = slot.Rank < 1 ? RoleRules.RankFor(slot.Xp) : slot.Rank;
             purse.Xp = slot.Xp < 0 ? 0 : slot.Xp;
@@ -91,6 +94,35 @@ namespace StreetEmpire.Multiplayer
             OnlineFlow.Normalize(profile);
             JobBridge.Remember(profile);
             OnlineArrival.Set(role.ToString(), CrewIds.ToId(crew), LaunchRoles.BeamLabel(role, crew), slot.Cash, LaunchRoles.Offset(role), body, profile.ToJson());
+            TitleScreen.Loader(TitleScreen.GameScene);
+            return true;
+        }
+
+        public static bool SpawnFace(string slug)
+        {
+            if (!CastBoard.TryGet(slug, out var slot) || !slot.Playable || slot.Role < 0) return false;
+            var role = (CityRole)slot.Role;
+            var profile = JobBridge.Peek() ?? PlayerProfile.Create(0);
+            var crew = CrewId.None;
+            int body = 0;
+            if (role == CityRole.Crew)
+            {
+                crew = CrewId.Red;
+                profile.BodySlug = "";
+            }
+            else
+            {
+                profile.BodySlug = slot.Slug;
+                var looks = RoleLineup.Bodies(slot.Role);
+                for (int i = 0; i < looks.Length; i++)
+                    if (looks[i] == slot.Slug) body = i;
+            }
+            profile.LastRole = (int)role;
+            var prog = profile.Find(role);
+            if (prog.Xp == 0 && prog.Cash == 0) prog.Cash = ServerWorldState.StartingCash;
+            OnlineFlow.Normalize(profile);
+            JobBridge.Remember(profile);
+            OnlineArrival.Set(role.ToString(), CrewIds.ToId(crew), LaunchRoles.BeamLabel(role, crew), prog.Cash, LaunchRoles.Offset(role), body, profile.ToJson());
             TitleScreen.Loader(TitleScreen.GameScene);
             return true;
         }

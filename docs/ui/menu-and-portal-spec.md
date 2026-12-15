@@ -18,12 +18,11 @@ Checked against public writeups of mobile battle royale lobbies, hero-collector 
 
 ## What this build uses
 
-- Full bleed plate. The boot scene already shows a frame of the opening. The menu draws on top of that. If a mesh is already in front of the boot camera, the JPEG is skipped and the camera shows through. Eastside is not loaded behind the menu. Boot stays light so a crash report can appear before the city, and the phone does not pay for a second copy of the street.
-- The existing shift cards stay: gradient plate, role accent bar, pay chip, rank badge, Crew emblem, and the reposed mid-shot portraits. A card tap spawns that shift. LOOK opens the body or crew list when the player wants a different one. Continue, New Game, and Watch Opening stay on Home.
-- Player card and top cash read the saved profile only: per role rank, XP, and cash. Cloud Save fills that profile after a room join. Until then the local profile is the fallback. No file means the card says "No saved shift yet" and the cash figure is omitted.
-- Daily Shift shows the three saved goals for that role when the saved day matches. Otherwise the panel says "No shift picked yet".
-- Bottom tabs: HOME, SHIFTS, ONLINE.
-- Room list from Unity Lobby after anonymous sign in. Each row is the lobby name plus player count and capacity when the service sent both. QUICK JOIN uses the existing join or create path. CREATE ROOM always creates. A row tap joins that lobby id. The client still does not call Edgegap. `RequestDeployment` stays a stub so the API token never ships in the player.
+- Full bleed plate. The boot scene shows a frame of the opening, and that frame drifts slowly. Eastside is not loaded behind the menu. The wordmark is a generated gold and orange texture at the top.
+- Home with no saved profile shows a showcase portrait and Pick your shift. Rank and cash stay off that card. A saved profile shows that face, the role, rank, and cash, plus Daily Shift only when that role has goals for the day.
+- Continue is the large button when a game save exists. New Game and Watch Opening are text links. SHIFTS is a full screen grid of the imported portraits. A tap previews the face, then START SHIFT wears that slug. Vendor, office, and elder sit under On the block and do not start a shift.
+- Bottom tabs are HOME, SHIFTS, and ONLINE, each with a drawn icon. The active tab uses the accent fill. Type sizes come from MenuTheme.
+- Room list from Unity Lobby after anonymous sign in. Each row is the lobby name plus player count and capacity when the service sent both. CREATE ROOM is the primary button. QUICK JOIN is secondary. An empty query says "No rooms yet, create one" next to a portrait. The client still does not call Edgegap. `RequestDeployment` stays a stub so the API token never ships in the player.
 - Portrait and landscape both place the buttons inside `Screen.safeArea`. Colors live in `MenuTheme`. Positions live in `MenuShell`.
 
 ## What this build skips

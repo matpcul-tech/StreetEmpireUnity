@@ -69,13 +69,18 @@ namespace StreetEmpire.Boot
         public static Func<MenuPurse> ReadPurse = () => default;
         public static Func<int[]> ReadRanks;
         public static Func<int, int, bool> ShiftSpawn;
+        public static Func<string, bool> SpawnSlug;
+        public bool CastOpen;
+        public bool PreviewOpen;
+        public string PreviewSlug = "";
+        public Action<string> CastStart;
         Vector2 cardScroll;
         Vector2 lookScroll;
         Vector2 roomScroll;
-        bool liveCity;
+        Vector2 castScroll;
 
         Texture2D backdrop, solidDark, solidLit, solidPanel, solidMid;
-        GUIStyle titleStyle, buttonStyle, primaryStyle, yesStyle, bodyStyle, smallStyle, lookStyle;
+        GUIStyle titleStyle, buttonStyle, primaryStyle, yesStyle, bodyStyle, smallStyle, lookStyle, linkStyle;
         int styleHeight;
 
         void Start()
@@ -91,7 +96,6 @@ namespace StreetEmpire.Boot
                 if (!backdrop.LoadImage(bytes.bytes, true)) { Destroy(backdrop); backdrop = null; }
             }
             // the Boot scene's camera has no listener, and the clip has sound
-            liveCity = MenuTheme.CityInFrontOfCamera();
             if (FindFirstObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
             // the app got as far as its menu, so the last run counts as started (see BootDiagnostics)
             BootDiagnostics.Mark(BootDiagnostics.OkMarker);
@@ -127,6 +131,8 @@ namespace StreetEmpire.Boot
             if (Current != Mode.Menu) return false;
             Debug.Log(Tag + "Online");
             OnlineArrival.Clear();
+            CastOpen = false;
+            PreviewOpen = false;
             Current = Mode.Online;
             Banner = "Connecting...";
             RoleLabels = null;
@@ -180,9 +186,30 @@ namespace StreetEmpire.Boot
         public bool OpenShifts()
         {
             if (Current != Mode.Menu) return false;
-            Tab = MenuShell.TabShifts;
+            OpenCast(LocalStart);
+            return true;
+        }
+
+        public void OpenCast(Action<string> start)
+        {
+            if (Current != Mode.Menu && Current != Mode.Online) return;
+            CastStart = start;
+            CastOpen = true;
+            PreviewOpen = false;
+            PreviewSlug = "";
+            RoleCards = null;
             PickingLook = false;
-            BuildShiftCards();
+            if (Current == Mode.Menu) Tab = MenuShell.TabShifts;
+        }
+
+        bool LocalStart(string slug)
+        {
+            if (Current != Mode.Menu || Tab != MenuShell.TabShifts) return false;
+            if (SpawnSlug == null || !SpawnSlug(slug)) return false;
+            Banner = "";
+            CastOpen = false;
+            PreviewOpen = false;
+            Current = Mode.Loading;
             return true;
         }
 
@@ -366,8 +393,8 @@ namespace StreetEmpire.Boot
             solidLit ??= MenuTheme.Solid(MenuTheme.Accent);
             solidPanel ??= MenuTheme.Solid(MenuTheme.Panel);
             solidMid ??= MenuTheme.Solid(MenuTheme.Mid);
-            int fs = Mathf.Max(18, Screen.height / 20);
-            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(30, Screen.height / 8), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = MenuTheme.Accent } };
+            int fs = MenuTheme.ButtonSize(Screen.height);
+            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = MenuTheme.LabelSize(Screen.height), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = MenuTheme.Accent } };
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = fs, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             buttonStyle.normal.background = buttonStyle.hover.background = solidDark; buttonStyle.active.background = buttonStyle.focused.background = solidLit;
             buttonStyle.normal.textColor = buttonStyle.hover.textColor = Color.white; buttonStyle.active.textColor = buttonStyle.focused.textColor = Color.black;
@@ -376,9 +403,12 @@ namespace StreetEmpire.Boot
             primaryStyle.normal.textColor = primaryStyle.hover.textColor = Color.black; primaryStyle.active.textColor = primaryStyle.focused.textColor = Color.white;
             yesStyle = new GUIStyle(buttonStyle);
             yesStyle.normal.background = yesStyle.hover.background = solidMid;
-            bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(18, Screen.height / 24), alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white } };
-            smallStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 50), alignment = TextAnchor.LowerLeft, normal = { textColor = new Color(1f, 1f, 1f, 0.6f) } };
-            lookStyle = new GUIStyle(buttonStyle) { fontSize = Mathf.Max(14, Screen.height / 48) };
+            bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = MenuTheme.BodySize(Screen.height), alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white } };
+            smallStyle = new GUIStyle(GUI.skin.label) { fontSize = MenuTheme.LinkSize(Screen.height), alignment = TextAnchor.LowerLeft, normal = { textColor = new Color(1f, 1f, 1f, 0.6f) } };
+            lookStyle = new GUIStyle(buttonStyle) { fontSize = MenuTheme.LinkSize(Screen.height) };
+            linkStyle = new GUIStyle(GUI.skin.label) { fontSize = MenuTheme.LinkSize(Screen.height), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = MenuTheme.Accent } };
+            var clear = MenuTheme.Solid(new Color(0f, 0f, 0f, 0f));
+            linkStyle.normal.background = linkStyle.hover.background = linkStyle.active.background = linkStyle.focused.background = clear;
         }
 
         /// <summary>The safe area in IMGUI coordinates (top left origin), so a notch or the gesture bar never covers a button.</summary>
@@ -388,20 +418,21 @@ namespace StreetEmpire.Boot
         {
             var full = new Rect(0, 0, Screen.width, Screen.height);
             GUI.color = Color.white;
-            if (liveCity)
-            {
-                GUI.color = new Color(0f, 0f, 0f, 0.28f);
-                GUI.DrawTexture(full, Texture2D.whiteTexture);
-                GUI.color = Color.white;
-                return;
-            }
             if (backdrop != null)
             {
-                // fill the screen, cropping the longer side
+                // A slow drift of the crop window. One texture, no extra pass.
                 float screenAspect = (float)Screen.width / Screen.height, texAspect = (float)backdrop.width / backdrop.height;
                 var uv = new Rect(0, 0, 1, 1);
                 if (screenAspect > texAspect) { uv.height = texAspect / screenAspect; uv.y = (1f - uv.height) / 2f; }
                 else { uv.width = screenAspect / texAspect; uv.x = (1f - uv.width) / 2f; }
+                float drift = Mathf.Sin(Time.unscaledTime * 0.18f);
+                float bob = Mathf.Sin(Time.unscaledTime * 0.11f);
+                uv.x += drift * uv.width * 0.04f;
+                uv.y += bob * uv.height * 0.03f;
+                if (uv.x < 0f) uv.x = 0f;
+                if (uv.y < 0f) uv.y = 0f;
+                if (uv.xMax > 1f) uv.x -= uv.xMax - 1f;
+                if (uv.yMax > 1f) uv.y -= uv.yMax - 1f;
                 GUI.DrawTextureWithTexCoords(full, backdrop, uv);
             }
             GUI.color = new Color(0f, 0f, 0f, backdrop != null ? 0.42f : 1f);
@@ -432,31 +463,29 @@ namespace StreetEmpire.Boot
             if (Current == Mode.Online)
             {
                 if (RoleCards != null && RoleCards.Length > 0 && !PickingLook)
-                {
-                    DrawPurseStrip(sa);
                     DrawRoleCards(sa);
-                }
                 else if (PickingLook)
-                {
-                    DrawPurseStrip(sa);
                     DrawLooks(sa);
-                }
                 else if (RoleLabels != null)
                     DrawRoleLabels(sa);
+                else if (CastOpen)
+                {
+                    if (PreviewOpen) DrawPreview(sa);
+                    else DrawCast(sa);
+                }
                 else
                     DrawPortal(sa);
                 return;
             }
             if (PickingLook)
             {
-                DrawPurseStrip(sa);
                 DrawLooks(sa);
                 return;
             }
-            if (Tab == MenuShell.TabShifts && RoleCards != null && RoleCards.Length > 0)
+            if (Tab == MenuShell.TabShifts && CastOpen)
             {
-                DrawPurseStrip(sa);
-                DrawRoleCards(sa);
+                if (PreviewOpen) DrawPreview(sa);
+                else DrawCast(sa);
                 return;
             }
             DrawHome(sa);
@@ -470,72 +499,97 @@ namespace StreetEmpire.Boot
         {
             var place = MenuShell.Layout(sa.x, sa.y, sa.width, sa.height, MenuShell.TabHome);
             var purse = Purse();
-            DrawBar(place, purse);
-            DrawPlayerCard(place, purse);
-            DrawGoals(place, purse);
-            if (place.Tall && place.Watch.Y - place.Goals.Bottom > 70f)
-            {
-                var titleRect = new Rect(place.Safe.X, place.Goals.Bottom, place.Safe.W, place.Watch.Y - place.Goals.Bottom);
-                var shadow = titleRect; shadow.x += 3f; shadow.y += 3f;
-                var keep = titleStyle.normal.textColor;
-                titleStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
-                GUI.Label(shadow, "STREET EMPIRE", titleStyle);
-                titleStyle.normal.textColor = keep;
-                GUI.Label(titleRect, "STREET EMPIRE", titleStyle);
-            }
+            DrawLogo(place.Bar);
+            if (purse.Known) DrawSavedCard(place, purse);
+            else DrawPickCard(place);
             if (!string.IsNullOrEmpty(Banner))
-                GUI.Label(new Rect(place.Play.X, place.Play.Y - 36f, place.Play.W, 32f), Banner, smallStyle);
+                GUI.Label(new Rect(place.Play.X, place.Play.Y - 28f, place.Play.W, 24f), Banner, smallStyle);
             if (HasSave)
             {
                 if (GUI.Button(Box(place.Play), "CONTINUE", primaryStyle)) PressContinue();
-                if (GUI.Button(Box(place.Alt), "NEW GAME", buttonStyle)) PressNewGame();
-                if (GUI.Button(Box(place.Watch), "WATCH OPENING", buttonStyle)) PressWatchOpening();
+                if (GUI.Button(Box(place.Alt), "NEW GAME", linkStyle)) PressNewGame();
+                if (GUI.Button(Box(place.Watch), "WATCH OPENING", linkStyle)) PressWatchOpening();
             }
             else
             {
                 if (GUI.Button(Box(place.Play), "NEW GAME", primaryStyle)) PressNewGame();
-                if (GUI.Button(Box(place.Alt), "WATCH OPENING", buttonStyle)) PressWatchOpening();
+                if (GUI.Button(Box(place.Watch), "WATCH OPENING", linkStyle)) PressWatchOpening();
             }
             DrawNav(place);
         }
 
-        void DrawBar(MenuShell.Place place, MenuPurse purse)
+        void DrawLogo(MenuBox bar)
         {
-            var mark = new GUIStyle(bodyStyle) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, normal = { textColor = MenuTheme.Accent } };
-            var cash = new GUIStyle(bodyStyle) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold };
-            GUI.Label(Box(place.Bar), "STREET EMPIRE", mark);
-            if (purse.Known) GUI.Label(Box(place.Bar), MenuShell.CashText(purse), cash);
+            var mark = MenuTheme.Wordmark();
+            if (mark == null) return;
+            float h = bar.H * 0.92f;
+            float w = h * mark.width / Mathf.Max(1, mark.height);
+            if (w > bar.W * 0.92f) { w = bar.W * 0.92f; h = w * mark.height / Mathf.Max(1, mark.width); }
+            GUI.color = new Color(1f, 0.55f, 0.12f, 0.35f);
+            GUI.DrawTexture(new Rect(bar.X + (bar.W - w) / 2f - 6f, bar.Y + (bar.H - h) / 2f + 8f, w + 12f, h), mark, ScaleMode.ScaleToFit, true);
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(bar.X + (bar.W - w) / 2f, bar.Y + (bar.H - h) / 2f, w, h), mark, ScaleMode.ScaleToFit, true);
         }
 
-        void DrawPlayerCard(MenuShell.Place place, MenuPurse purse)
+        void DrawPickCard(MenuShell.Place place)
+        {
+            float bottom = place.Goals.Bottom > place.Player.Bottom ? place.Goals.Bottom : place.Player.Bottom;
+            var card = new Rect(place.Player.X, place.Player.Y, place.Player.W, bottom - place.Player.Y);
+            if (solidPanel != null) GUI.DrawTexture(card, solidPanel);
+            float photo = Mathf.Min(card.width * 0.86f, card.height * 0.68f);
+            var face = new Rect(card.x + (card.width - photo) / 2f, card.y + 18f, photo, photo);
+            DrawFace(face, CastBoard.Showcase, false);
+            float bh = Mathf.Max(64f, place.Play.H * 0.7f);
+            var cta = new Rect(card.x + 28f, card.yMax - 18f - bh, card.width - 56f, bh);
+            if (GUI.Button(cta, CastBoard.PickShift, primaryStyle)) OpenShifts();
+        }
+
+        void DrawSavedCard(MenuShell.Place place, MenuPurse purse)
         {
             if (solidPanel != null) GUI.DrawTexture(Box(place.Player), solidPanel);
-            var style = new GUIStyle(bodyStyle) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.Max(18, Screen.height / 36) };
-            string body = MenuShell.RoleText(purse);
-            if (purse.Known)
-                body += "\n" + MenuShell.RankText(purse) + "\n" + MenuShell.XpText(purse) + "\n" + MenuShell.CashText(purse);
-            GUI.Label(new Rect(place.Player.X + 16f, place.Player.Y + 12f, place.Player.W - 32f, place.Player.H - 20f), body, style);
-        }
-
-        void DrawGoals(MenuShell.Place place, MenuPurse purse)
-        {
+            float photo = Mathf.Min(place.Player.W * 0.46f, place.Player.H - 24f);
+            var face = new Rect(place.Player.X + 12f, place.Player.Y + 12f, photo, photo);
+            bool crew = string.IsNullOrEmpty(purse.Slug);
+            DrawFace(face, crew ? CastBoard.CrewSlug : purse.Slug, crew);
+            var name = new GUIStyle(bodyStyle) { alignment = TextAnchor.UpperLeft, fontSize = MenuTheme.LabelSize(Screen.height), fontStyle = FontStyle.Bold };
+            name.normal.textColor = purse.Accent == 0 ? MenuTheme.Accent : Rgb(purse.Accent);
+            float textX = face.xMax + 16f;
+            float textW = place.Player.Right - textX - 12f;
+            GUI.Label(new Rect(textX, face.y + 8f, textW, 52f), MenuShell.RoleText(purse), name);
+            var line = new GUIStyle(bodyStyle) { alignment = TextAnchor.UpperLeft, fontSize = MenuTheme.BodySize(Screen.height) };
+            GUI.Label(new Rect(textX, face.y + 64f, textW, 40f), MenuShell.RankText(purse), line);
+            GUI.Label(new Rect(textX, face.y + 108f, textW, 40f), MenuShell.CashText(purse), line);
+            if (!MenuShell.HasGoals(purse)) return;
             if (solidPanel != null) GUI.DrawTexture(Box(place.Goals), solidPanel);
-            var style = new GUIStyle(bodyStyle) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.Max(16, Screen.height / 42) };
-            string body = "DAILY SHIFT\n";
-            body += MenuShell.HasGoals(purse) ? purse.Goal0 + "\n" + purse.Goal1 + "\n" + purse.Goal2 : MenuShell.NoGoals;
-            GUI.Label(new Rect(place.Goals.X + 16f, place.Goals.Y + 12f, place.Goals.W - 32f, place.Goals.H - 20f), body, style);
+            GUI.Label(new Rect(place.Goals.X + 16f, place.Goals.Y + 10f, place.Goals.W - 32f, place.Goals.H - 16f),
+                "DAILY SHIFT\n" + purse.Goal0 + "\n" + purse.Goal1 + "\n" + purse.Goal2, line);
         }
 
         void DrawNav(MenuShell.Place place)
         {
-            if (GUI.Button(Box(place.NavHome), "HOME", Tab == MenuShell.TabHome ? primaryStyle : buttonStyle))
+            TabButton(place.NavHome, "HOME", MenuTheme.IconHome, Tab == MenuShell.TabHome && Current == Mode.Menu, () =>
             {
+                if (Current == Mode.Online) CancelOnline();
                 Tab = MenuShell.TabHome;
+                CastOpen = false;
+                PreviewOpen = false;
                 PickingLook = false;
                 RoleCards = null;
-            }
-            if (GUI.Button(Box(place.NavShifts), "SHIFTS", Tab == MenuShell.TabShifts ? primaryStyle : buttonStyle)) OpenShifts();
-            if (GUI.Button(Box(place.NavOnline), "ONLINE", buttonStyle)) PressOnline();
+            });
+            TabButton(place.NavShifts, "SHIFTS", MenuTheme.IconShifts, Tab == MenuShell.TabShifts || (CastOpen && Current == Mode.Menu), () => OpenShifts());
+            TabButton(place.NavOnline, "ONLINE", MenuTheme.IconOnline, Current == Mode.Online, () => PressOnline());
+        }
+
+        void TabButton(MenuBox box, string label, int icon, bool on, Action act)
+        {
+            if (GUI.Button(Box(box), "", on ? primaryStyle : buttonStyle)) act();
+            float s = Mathf.Min(box.H * 0.42f, 56f);
+            GUI.color = on ? Color.black : Color.white;
+            GUI.DrawTexture(new Rect(box.X + (box.W - s) / 2f, box.Y + box.H * 0.1f, s, s), MenuTheme.TabIcon(icon), ScaleMode.ScaleToFit, true);
+            GUI.color = Color.white;
+            var style = new GUIStyle(linkStyle) { alignment = TextAnchor.LowerCenter, fontSize = MenuTheme.LinkSize(Screen.height) };
+            style.normal.textColor = on ? Color.black : Color.white;
+            GUI.Label(new Rect(box.X, box.Y, box.W, box.H - 8f), label, style);
         }
 
         void DrawPurseStrip(Rect sa)
@@ -551,9 +605,7 @@ namespace StreetEmpire.Boot
         void DrawPortal(Rect sa)
         {
             var place = MenuShell.Layout(sa.x, sa.y, sa.width, sa.height, MenuShell.TabOnline);
-            var purse = Purse();
-            DrawBar(place, purse);
-            DrawPlayerCard(place, purse);
+            DrawLogo(place.Bar);
             if (solidPanel != null) GUI.DrawTexture(Box(place.List), solidPanel);
             if (!PortalReady)
             {
@@ -561,7 +613,11 @@ namespace StreetEmpire.Boot
             }
             else if (PortalLines == null || PortalLines.Length == 0)
             {
-                GUI.Label(Box(place.List), string.IsNullOrEmpty(PortalNote) ? MenuShell.EmptyRooms : PortalNote, bodyStyle);
+                float photo = Mathf.Min(place.List.W * 0.55f, place.List.H * 0.42f);
+                var face = new Rect(place.List.X + (place.List.W - photo) / 2f, place.List.Y + 24f, photo, photo);
+                DrawFace(face, CastBoard.Showcase, false);
+                var note = new Rect(place.List.X + 16f, face.yMax + 12f, place.List.W - 32f, 80f);
+                GUI.Label(note, string.IsNullOrEmpty(PortalNote) ? MenuShell.EmptyRooms : PortalNote, bodyStyle);
             }
             else
             {
@@ -578,8 +634,8 @@ namespace StreetEmpire.Boot
             }
             if (!string.IsNullOrEmpty(Banner) && PortalReady)
                 GUI.Label(new Rect(place.List.X, place.List.Y - 28f, place.List.W, 26f), Banner, smallStyle);
-            if (GUI.Button(Box(place.Quick), "QUICK JOIN", primaryStyle)) QuickJoin?.Invoke();
-            if (GUI.Button(Box(place.Create), "CREATE ROOM", buttonStyle)) CreateRoom?.Invoke();
+            if (GUI.Button(Box(place.Create), "CREATE ROOM", primaryStyle)) CreateRoom?.Invoke();
+            if (GUI.Button(Box(place.Quick), "QUICK JOIN", buttonStyle)) QuickJoin?.Invoke();
             if (GUI.Button(Box(place.Nav), "BACK", buttonStyle)) CancelOnline();
         }
 
@@ -612,6 +668,134 @@ namespace StreetEmpire.Boot
             float by = panel.y + ph * 0.56f, bw2 = (pw - 72f) / 2f, bh2 = Mathf.Max(64f, h * 0.15f);
             if (GUI.Button(new Rect(panel.x + 24f, by, bw2, bh2), "YES", yesStyle)) ConfirmYes();
             if (GUI.Button(new Rect(panel.x + 48f + bw2, by, bw2, bh2), "CANCEL", primaryStyle)) ConfirmCancel();
+        }
+
+        void DrawCast(Rect sa)
+        {
+            var place = MenuShell.Layout(sa.x, sa.y, sa.width, sa.height, MenuShell.TabHome);
+            float top = sa.y + 8f;
+            float viewH = place.Nav.Y - top - 10f;
+            if (viewH < 80f) viewH = 80f;
+            var view = new Rect(sa.x + 8f, top, sa.width - 16f, viewH);
+            var slots = CastBoard.Build();
+            int cols = sa.height >= sa.width ? 3 : 6;
+            float gap = 10f;
+            float cell = (view.width - 28f - gap * (cols - 1)) / cols;
+            float cellH = cell * 1.22f;
+            float headerH = MenuTheme.LabelSize(Screen.height) + 16f;
+            float content = CastHeight(slots, cols, cellH, gap, headerH);
+            var inner = new Rect(0f, 0f, view.width - 24f, Mathf.Max(content, viewH));
+            castScroll = GUI.BeginScrollView(view, castScroll, inner);
+            float y = 0f;
+            string group = null;
+            int col = 0;
+            var head = new GUIStyle(bodyStyle) { alignment = TextAnchor.MiddleLeft, fontSize = MenuTheme.LabelSize(Screen.height), fontStyle = FontStyle.Bold };
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var slot = slots[i];
+                if (slot.Group != group)
+                {
+                    if (col != 0) { y += cellH + gap; col = 0; }
+                    group = slot.Group;
+                    head.normal.textColor = slot.Playable ? Rgb(slot.Accent) : MenuTheme.Muted;
+                    GUI.Label(new Rect(0f, y, inner.width, headerH), group, head);
+                    y += headerH;
+                }
+                var rect = new Rect(col * (cell + gap), y, cell, cellH);
+                DrawCastCell(rect, slot);
+                if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
+                {
+                    PreviewSlug = slot.Slug;
+                    PreviewOpen = true;
+                }
+                col++;
+                if (col >= cols) { col = 0; y += cellH + gap; }
+            }
+            GUI.EndScrollView();
+            DrawNav(place);
+        }
+
+        static float CastHeight(CastSlot[] slots, int cols, float cellH, float gap, float headerH)
+        {
+            float y = 0f;
+            string group = null;
+            int col = 0;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].Group != group)
+                {
+                    if (col != 0) { y += cellH + gap; col = 0; }
+                    group = slots[i].Group;
+                    y += headerH;
+                }
+                col++;
+                if (col >= cols) { col = 0; y += cellH + gap; }
+            }
+            if (col != 0) y += cellH + gap;
+            return y + 8f;
+        }
+
+        void DrawCastCell(Rect rect, CastSlot slot)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(rect, Plate(true), ScaleMode.StretchToFill);
+            var accent = Rgb(slot.Accent);
+            GUI.color = accent;
+            GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            var photo = new Rect(rect.x + 8f, rect.y + 8f, rect.width - 16f, rect.height - 44f);
+            DrawFace(photo, slot.Slug, slot.Slug == CastBoard.CrewSlug);
+            var name = new GUIStyle(smallStyle) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+            GUI.Label(new Rect(rect.x, rect.yMax - 36f, rect.width, 32f), slot.Name, name);
+        }
+
+        void DrawPreview(Rect sa)
+        {
+            var place = MenuShell.Layout(sa.x, sa.y, sa.width, sa.height, MenuShell.TabHome);
+            CastSlot slot = default;
+            CastBoard.TryGet(PreviewSlug, out slot);
+            float top = sa.y + 8f;
+            float bottom = place.Play.Y - 12f;
+            float side = Mathf.Min(sa.width * 0.92f, Mathf.Max(120f, (bottom - top) * 0.62f));
+            var photo = new Rect(sa.x + (sa.width - side) / 2f, top, side, side);
+            if (solidPanel != null) GUI.DrawTexture(photo, solidPanel);
+            DrawFace(new Rect(photo.x + 8f, photo.y + 8f, photo.width - 16f, photo.height - 16f), slot.Slug, slot.Slug == CastBoard.CrewSlug);
+            bool swat = slot.Role == ShiftIds.Swat;
+            string roleName = swat ? "SWAT" : (slot.Role >= 0 ? RoleMenu.NameOf(slot.Role, false) : slot.Name);
+            string pay = slot.Playable ? RoleMenu.PayOf(swat ? ShiftIds.Investigator : slot.Role, swat) : "This face stays on the block.";
+            var title = new GUIStyle(bodyStyle) { fontSize = MenuTheme.LabelSize(Screen.height), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            title.normal.textColor = slot.Accent == 0 ? Color.white : Rgb(slot.Accent);
+            float textY = photo.yMax + 8f;
+            GUI.Label(new Rect(sa.x + 16f, textY, sa.width - 32f, 48f), roleName, title);
+            GUI.Label(new Rect(sa.x + 24f, textY + 48f, sa.width - 48f, 72f), pay, bodyStyle);
+            var purse = Purse();
+            if (purse.Known && slot.Playable && purse.Role == roleName)
+            {
+                GUI.Label(new Rect(sa.x + 24f, textY + 120f, sa.width - 48f, 36f), MenuShell.RankText(purse) + "    " + MenuShell.CashText(purse), bodyStyle);
+            }
+            if (slot.Playable && GUI.Button(Box(place.Play), "START SHIFT", primaryStyle))
+                CastStart?.Invoke(slot.Slug);
+            if (GUI.Button(Box(place.Watch), "BACK", linkStyle)) PreviewOpen = false;
+            DrawNav(place);
+        }
+
+        void DrawFace(Rect rect, string slug, bool crew)
+        {
+            if (crew || slug == CastBoard.CrewSlug)
+            {
+                DrawCrewMark(rect);
+                return;
+            }
+            var face = Portrait(slug);
+            if (face != null && face.texture != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(rect, face.texture, ScaleMode.ScaleAndCrop);
+                return;
+            }
+            GUI.color = new Color(0.12f, 0.12f, 0.14f, 1f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
         }
 
         float CardScale()
