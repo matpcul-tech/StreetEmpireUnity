@@ -816,22 +816,25 @@ namespace StreetEmpire.Boot
             string group = CastLayout.Tabs[castTab];
             int count = 0;
             for (int i = 0; i < slots.Length; i++) if (slots[i].Group == group) count++;
-            float gap = 12f;
-            float cardH = frame.Cards.H;
-            float cardW = count <= 1 ? Mathf.Min(frame.Cards.W, cardH * 0.78f) : (frame.Cards.W - gap * (count - 1)) / count;
-            if (cardW > cardH * 0.86f) cardW = cardH * 0.86f;
-            float rowW = count * cardW + Mathf.Max(0, count - 1) * gap;
-            bool scroll = rowW > frame.Cards.W + 1f;
+            var grid = CastLayout.Cards(frame.Cards, count);
+            float contentW = grid.Columns * grid.CardW + Mathf.Max(0, grid.Columns - 1) * grid.Gap;
+            float contentH = grid.Rows * grid.CardH + Mathf.Max(0, grid.Rows - 1) * grid.Gap;
             var view = new Rect(frame.Cards.X, frame.Cards.Y, frame.Cards.W, frame.Cards.H);
-            var inner = new Rect(0f, 0f, Mathf.Max(rowW, frame.Cards.W), cardH);
-            if (scroll) castScroll = GUI.BeginScrollView(view, castScroll, inner);
-            float x0 = scroll ? 0f : frame.Cards.X;
-            float y0 = scroll ? 0f : frame.Cards.Y;
+            var inner = new Rect(0f, 0f, Mathf.Max(contentW, frame.Cards.W), Mathf.Max(contentH, frame.Cards.H));
+            if (grid.Scrolls) castScroll = GUI.BeginScrollView(view, castScroll, inner);
+            float x0 = grid.Scrolls ? 0f : frame.Cards.X + Mathf.Max(0f, (frame.Cards.W - contentW) * 0.5f);
+            float y0 = grid.Scrolls ? 0f : frame.Cards.Y;
             int drawn = 0;
             for (int i = 0; i < slots.Length; i++)
             {
                 if (slots[i].Group != group) continue;
-                var rect = new Rect(x0 + drawn * (cardW + gap), y0, cardW, cardH);
+                int col = drawn % grid.Columns;
+                int row = drawn / grid.Columns;
+                var rect = new Rect(
+                    x0 + col * (grid.CardW + grid.Gap),
+                    y0 + row * (grid.CardH + grid.Gap),
+                    grid.CardW,
+                    grid.CardH);
                 DrawCastCell(rect, slots[i]);
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                 {
@@ -840,7 +843,7 @@ namespace StreetEmpire.Boot
                 }
                 drawn++;
             }
-            if (scroll) GUI.EndScrollView();
+            if (grid.Scrolls) GUI.EndScrollView();
             DrawBack(sa, LeaveCast);
         }
 
@@ -852,10 +855,12 @@ namespace StreetEmpire.Boot
             GUI.color = accent;
             GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            var photo = new Rect(rect.x + 8f, rect.y + 8f, rect.width - 16f, rect.height - 44f);
+            float side = rect.width;
+            var photo = new Rect(rect.x, rect.y, side, side);
             DrawFace(photo, slot.Slug, slot.Slug == CastBoard.CrewSlug);
             var name = new GUIStyle(smallStyle) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
-            GUI.Label(new Rect(rect.x, rect.yMax - 36f, rect.width, 32f), slot.Name, name);
+            if (display != null) name.font = display;
+            GUI.Label(new Rect(rect.x, rect.y + side, rect.width, rect.height - side), slot.Name, name);
         }
 
         void DrawPreview(Rect sa)
@@ -912,7 +917,7 @@ namespace StreetEmpire.Boot
             if (face != null && face.texture != null)
             {
                 GUI.color = Color.white;
-                GUI.DrawTexture(rect, face.texture, ScaleMode.ScaleAndCrop);
+                GUI.DrawTexture(rect, face.texture, ScaleMode.ScaleToFit);
                 return;
             }
             GUI.color = new Color(0.12f, 0.12f, 0.14f, 1f);

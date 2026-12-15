@@ -127,7 +127,14 @@ namespace StreetEmpire.Tests
             for (int i = 0; i < CastLayout.Tabs.Length; i++)
                 Assert.AreNotEqual("On the block", CastLayout.Tabs[i]);
             Assert.IsTrue(land.EveryTabOnScreen, "every role tab is on the landscape screen");
-            Assert.IsTrue(land.RowFits, "the widest roster fits one landscape row");
+            var crewGrid = CastLayout.Cards(land.Cards, 8);
+            Assert.AreEqual(2, crewGrid.Rows, "crew sits on two rows");
+            Assert.AreEqual(4, crewGrid.Columns);
+            Assert.AreEqual(crewGrid.Photo, crewGrid.CardW, 0.01f, "a square portrait is not stretched");
+            Assert.IsFalse(crewGrid.Scrolls, "eight crew cards fit the landscape");
+            var investigator = CastLayout.Cards(land.Cards, 7);
+            Assert.AreEqual(2, investigator.Rows);
+            Assert.IsFalse(investigator.Scrolls);
             Assert.GreaterOrEqual(land.Back.H, 64f);
             var phone = CastLayout.Place(0f, 0f, 1080f, 2340f, CastLayout.Widest(slots));
             Assert.IsTrue(phone.EveryTabOnScreen, "portrait still reaches every tab");

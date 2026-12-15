@@ -13,6 +13,9 @@ namespace StreetEmpire.Sim.Jobs
             "CREW", "INVESTIGATOR", "BUS", "CAB", "EMS", "MECHANIC",
         };
 
+        public const float NameBand = 40f;
+        public const float CardGap = 16f;
+
         public struct Frame
         {
             public MenuBox Back;
@@ -25,6 +28,43 @@ namespace StreetEmpire.Sim.Jobs
             public MenuBox Cards;
             public bool EveryTabOnScreen;
             public bool RowFits;
+        }
+
+        /// <summary>Two rows of square cards when a role has several faces. One face stays one square card.</summary>
+        public struct Grid
+        {
+            public int Columns;
+            public int Rows;
+            public float CardW;
+            public float CardH;
+            public float Photo;
+            public float Gap;
+            public bool Scrolls;
+        }
+
+        public static Grid Cards(MenuBox area, int count)
+        {
+            if (count < 1) count = 1;
+            int rows = count >= 3 ? 2 : 1;
+            int cols = (count + rows - 1) / rows;
+            float gap = CardGap;
+            float name = NameBand;
+            float byW = (area.W - gap * (cols - 1)) / cols;
+            float byH = (area.H - gap * (rows - 1) - name * rows) / rows;
+            if (byW < 1f) byW = 1f;
+            if (byH < 1f) byH = 1f;
+            float photo = byW < byH ? byW : byH;
+            float needW = cols * photo + (cols - 1) * gap;
+            return new Grid
+            {
+                Columns = cols,
+                Rows = rows,
+                CardW = photo,
+                CardH = photo + name,
+                Photo = photo,
+                Gap = gap,
+                Scrolls = needW > area.W + 1f,
+            };
         }
 
         public static int Widest(CastSlot[] slots)
