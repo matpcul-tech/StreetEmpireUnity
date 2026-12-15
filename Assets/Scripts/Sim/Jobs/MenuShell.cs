@@ -56,7 +56,19 @@ namespace StreetEmpire.Sim.Jobs
         public struct Place
         {
             public MenuBox Safe, Bar, Player, Goals, Play, Alt, Watch, List, Quick, Create, Nav, NavHome, NavShifts, NavOnline;
+            public MenuBox Status, ItemNew, ItemShifts, ItemOnline, ItemSettings;
             public bool Tall;
+        }
+
+        public struct HomeFacts
+        {
+            public bool Show;
+            public bool HasRank;
+            public int Rank;
+            public bool HasCash;
+            public int Cash;
+            public bool HasBlocks;
+            public int Blocks;
         }
 
         public static Place Layout(float x, float y, float w, float h, int page)
@@ -70,7 +82,6 @@ namespace StreetEmpire.Sim.Jobs
             if (pad < 12f) pad = 12f;
             float navH = place.Tall ? Clamp(h * 0.075f, 72f, 128f) : Clamp(h * 0.11f, 64f, 112f);
             float playH = place.Tall ? Clamp(h * 0.085f, 88f, 150f) : Clamp(h * 0.14f, 72f, 112f);
-            float altH = playH * 0.72f;
             float innerX = x + pad;
             float innerW = w - pad * 2f;
             if (innerW < 40f) innerW = 40f;
@@ -85,38 +96,29 @@ namespace StreetEmpire.Sim.Jobs
             if (page == TabOnline)
                 return Portal(place, gap, playH, innerX, innerW);
 
-            float linkH = Clamp(h * 0.034f, 36f, 52f);
-            float playW = place.Tall ? innerW : innerW * 0.34f;
-            float playX = place.Tall ? innerX : innerX + (innerW - playW) * 0.5f;
-            place.Watch = new MenuBox { X = playX, Y = place.Nav.Y - gap - linkH, W = playW, H = linkH };
-            place.Alt = new MenuBox { X = playX, Y = place.Watch.Y - gap * 0.45f - linkH, W = playW, H = linkH };
-            place.Play = new MenuBox { X = playX, Y = place.Alt.Y - gap - playH, W = playW, H = playH };
-
-            float top = place.Bar.Bottom + gap;
-            float room = place.Play.Y - gap - top;
-            if (room < 80f) room = 80f;
-            if (place.Tall)
-            {
-                float playerH = Clamp(room * 0.74f, 180f, 1600f);
-                float goalsH = Clamp(room * 0.2f, 88f, 320f);
-                float used = playerH + goalsH + gap;
-                if (used > room)
-                {
-                    float scale = room / used;
-                    playerH *= scale;
-                    goalsH *= scale;
-                }
-                place.Player = new MenuBox { X = innerX, Y = top, W = innerW, H = playerH };
-                place.Goals = new MenuBox { X = innerX, Y = place.Player.Bottom + gap, W = innerW, H = goalsH };
-            }
-            else
-            {
-                float cardH = Clamp(room * 0.9f, 100f, 260f);
-                place.Player = new MenuBox { X = innerX, Y = top, W = innerW * 0.30f, H = cardH };
-                place.Goals = new MenuBox { X = innerX + innerW * 0.70f, Y = top, W = innerW * 0.30f, H = cardH };
-            }
+            float colW = place.Tall ? innerW * 0.86f : innerW * 0.40f;
+            float logoH = place.Tall ? Clamp(h * 0.14f, 150f, 260f) : Clamp(h * 0.22f, 120f, 220f);
+            place.Bar = new MenuBox { X = innerX, Y = y + gap, W = colW, H = logoH };
+            float playHHome = place.Tall ? Clamp(h * 0.065f, 84f, 120f) : Clamp(h * 0.085f, 72f, 108f);
+            float cursor = place.Bar.Bottom + gap * 0.6f;
+            place.Play = new MenuBox { X = innerX, Y = cursor, W = colW, H = playHHome };
+            cursor = place.Play.Bottom + gap * 0.35f;
+            float statusH = Clamp(h * 0.04f, 28f, 44f);
+            place.Status = new MenuBox { X = innerX, Y = cursor, W = innerW, H = statusH };
+            cursor = place.Status.Bottom + gap * 0.8f;
+            float itemH = place.Tall ? Clamp(h * 0.05f, 52f, 78f) : Clamp(h * 0.065f, 44f, 70f);
+            place.ItemNew = Item(innerX, cursor, colW, itemH); cursor += itemH;
+            place.ItemShifts = Item(innerX, cursor, colW, itemH); cursor += itemH;
+            place.ItemOnline = Item(innerX, cursor, colW, itemH); cursor += itemH;
+            place.ItemSettings = Item(innerX, cursor, colW, itemH);
+            float watchW = place.Tall ? innerW * 0.42f : innerW * 0.24f;
+            float watchH = Clamp(h * 0.045f, 28f, 42f);
+            place.Watch = new MenuBox { X = innerX + innerW - watchW, Y = place.Nav.Y - watchH - gap * 0.2f, W = watchW, H = watchH };
+            place.Alt = place.ItemNew;
             return place;
         }
+
+        static MenuBox Item(float x, float y, float w, float h) => new MenuBox { X = x, Y = y, W = w * 0.72f, H = h };
 
         static Place Portal(Place place, float gap, float playH, float innerX, float innerW)
         {
@@ -156,6 +158,22 @@ namespace StreetEmpire.Sim.Jobs
         public static bool HasGoals(MenuPurse purse)
         {
             return !string.IsNullOrEmpty(purse.Goal0) || !string.IsNullOrEmpty(purse.Goal1) || !string.IsNullOrEmpty(purse.Goal2);
+        }
+
+        public static string StatusLine(HomeFacts facts)
+        {
+            if (!facts.Show) return "";
+            var parts = new System.Collections.Generic.List<string>();
+            if (facts.HasRank && facts.Rank >= 1)
+                parts.Add("RANK " + facts.Rank.ToString(CultureInfo.InvariantCulture));
+            if (facts.HasCash && facts.Cash >= 0)
+                parts.Add("$" + facts.Cash.ToString("N0", CultureInfo.InvariantCulture));
+            if (facts.HasBlocks && facts.Blocks >= 0)
+            {
+                string n = facts.Blocks.ToString(CultureInfo.InvariantCulture);
+                parts.Add(facts.Blocks == 1 ? n + " BLOCK" : n + " BLOCKS");
+            }
+            return string.Join("  .  ", parts.ToArray());
         }
 
         public static string GoalText(string label, int count, int need)

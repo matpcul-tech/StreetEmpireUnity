@@ -18,10 +18,8 @@ Checked against public writeups of mobile battle royale lobbies, hero-collector 
 
 ## What this build uses
 
-- Full bleed plate. The boot scene shows a frame of the opening, and that frame drifts slowly. Eastside is not loaded behind the menu. The wordmark is a generated gold and orange texture at the top.
-- Home with no saved profile shows a showcase portrait and Pick your shift. Rank and cash stay off that card. A saved profile shows that face, the role, rank, and cash, plus Daily Shift only when that role has goals for the day.
-- Continue is the large button when a game save exists. New Game and Watch Opening are text links. SHIFTS is a full screen grid of the imported portraits. A tap previews the face, then START SHIFT wears that slug. Vendor, office, and elder sit under On the block and do not start a shift.
-- Bottom tabs are HOME, SHIFTS, and ONLINE, each with a drawn icon. The active tab uses the accent fill. Type sizes come from MenuTheme.
+- Home matches the landscape title: night city full bleed, dark along the left and the bottom, STREET in white over EMPIRE in orange, then PORT CALDER. CONTINUE is an orange wash when a save exists. The line under it prints only saved rank, cash, and blocks held. District and clock are not stored, so they are left off. With no save, CONTINUE and that line are hidden. NEW GAME, SHIFTS, ONLINE, and SETTINGS are plain text. WATCH OPENING sits at the bottom right over the build stamp. There is no tab bar.
+- SHIFTS is a full screen grid of the imported portraits. A tap previews the face, then START SHIFT wears that slug. Vendor, office, and elder sit under On the block and do not start a shift. ONLINE lists rooms. SETTINGS toggles the existing graphics tier. Each of those screens has BACK.
 - Room list from Unity Lobby after anonymous sign in. Each row is the lobby name plus player count and capacity when the service sent both. CREATE ROOM is the primary button. QUICK JOIN is secondary. An empty query says "No rooms yet, create one" next to a portrait. The client still does not call Edgegap. `RequestDeployment` stays a stub so the API token never ships in the player.
 - Portrait and landscape both place the buttons inside `Screen.safeArea`. Colors live in `MenuTheme`. Positions live in `MenuShell`.
 
