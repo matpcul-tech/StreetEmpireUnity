@@ -19,13 +19,32 @@ using UnityEngine.TestTools;
 
 namespace StreetEmpire.Tests
 {
+    [DefaultExecutionOrder(5000)]
+    public class LastSnap : MonoBehaviour
+    {
+        public Camera cam; public RenderTexture rt; public bool done;
+        void LateUpdate()
+        {
+            if (done) return;
+            // the HUD canvas draws over the screen, not into a camera: hand it to this camera for the one frame
+            Canvas hud = CombatFx.Instance != null && CombatFx.Instance.canvas != null ? CombatFx.Instance.canvas.GetComponentInParent<Canvas>() : null;
+            if (hud != null) hud = hud.rootCanvas;
+            var mode = hud != null ? hud.renderMode : RenderMode.ScreenSpaceOverlay; var was = hud != null ? hud.worldCamera : null; float plane = hud != null ? hud.planeDistance : 1f;
+            if (hud != null) { hud.renderMode = RenderMode.ScreenSpaceCamera; hud.worldCamera = cam; hud.planeDistance = cam.nearClipPlane + 0.05f; Canvas.ForceUpdateCanvases(); }
+            cam.targetTexture = rt; cam.Render(); cam.targetTexture = null;
+            if (hud != null) { hud.renderMode = mode; hud.worldCamera = was; hud.planeDistance = plane; }
+            done = true;
+        }
+    }
+
     static class Playtest31
     {
         public const int W = 1280, H = 591;   // his phone's shape (2340 by 1080)
 
+        /// <summary>Renders after every LateUpdate pose (RepairWork runs at 960), so the frame shows what the phone draws.</summary>
         public static IEnumerator Render(Camera cam, RenderTexture rt)
         {
-            var s = cam.gameObject.AddComponent<LateSnap>(); s.cam = cam; s.rt = rt;
+            var s = cam.gameObject.AddComponent<LastSnap>(); s.cam = cam; s.rt = rt;
             while (!s.done) yield return null;
             Object.Destroy(s);
         }
@@ -124,11 +143,29 @@ namespace StreetEmpire.Tests
                 var mc = r.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; temp.Add(mc);
             }
             Physics.SyncTransforms();
-            foreach (var h in Physics.RaycastAll(p + Vector3.up * 2f, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance).Take(6))
+            foreach (var h in Physics.RaycastAll(p + Vector3.up * 2f, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance).Take(12))
                 sb.Append($"{h.collider.name}{(h.collider is MeshCollider ? " (drawn)" : " (collider)")} y {h.point.y:F3}; ");
             foreach (var mc in temp) Object.DestroyImmediate(mc);
             Physics.SyncTransforms();
             return sb.ToString();
+        }
+
+        /// <summary>A spot beside the car on the side that is over the lot pad (the other side can be the lawn).</summary>
+        public static Vector3 Beside(Transform car, BoxCollider box, float out_)
+        {
+            Vector3 mid = car.TransformPoint(box.center);
+            Vector3 a = mid + car.right * (box.size.x * 0.5f + out_), b = mid - car.right * (box.size.x * 0.5f + out_);
+            // the lot's other car stands across the pad (the stalls are 8 m apart): the side toward it is over the concrete
+            Transform other = null; float od = 12f * 12f;
+            foreach (var m in Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None))
+            {
+                if (m.transform == car || m.kind != "parked car" || Mathf.Abs(m.transform.position.y - 0.255f) > 0.03f) continue;
+                float d = (m.transform.position - car.position).sqrMagnitude; if (d < od) { od = d; other = m.transform; }
+            }
+            bool toA = other != null ? Vector3.Dot(other.position - mid, car.right) >= 0f : true;
+            var p = toA ? a : b; p.y = 0.6f;
+            Debug.Log($"[Shade31] the lot's other car {(other != null ? other.name : "none")}; standing on the {(toA ? "+right" : "-right")} side; drawn there: {Drawn(p)}");
+            return p;
         }
 
         public class Reading { public float feetOn, feetOff, outOn, outOff, carOn, carOff, carOutOn, carOutOff; public string where = ""; }
@@ -145,7 +182,7 @@ namespace StreetEmpire.Tests
             var car = LotCar(player.position); Assert.IsNotNull(car, "a parked car on a lot");
             var box = car.GetComponent<BoxCollider>();
             Vector3 mid = car.TransformPoint(box.center);
-            Vector3 stand = mid + car.right * (box.size.x * 0.5f + 1.3f); stand.y = 0.6f;
+            Vector3 stand = Beside(car, box, 1.3f);
             motor.Teleport(stand, Quaternion.LookRotation(-car.forward).eulerAngles.y);
             for (int i = 0; i < 120; i++) yield return null;
             Vector3 feet = player.position;
@@ -155,8 +192,9 @@ namespace StreetEmpire.Tests
             float gy = 0.27f;
             var round = new[] { 0f, 60f, 120f, 180f, 240f, 300f }.Select(a => new Vector3(feet.x, gy, feet.z) + Quaternion.Euler(0, a, 0) * Vector3.forward * 0.32f).ToArray();
             var away = round.Select(q => q + (q - new Vector3(feet.x, gy, feet.z)).normalized * 1.6f).ToArray();
-            var carSide = Enumerable.Range(0, 5).Select(i => mid + car.right * (box.size.x * 0.5f + 0.15f) + car.forward * (box.size.z * (i / 4f - 0.5f) * 0.7f)).Select(q => new Vector3(q.x, gy, q.z)).ToArray();
-            var carAway = carSide.Select(q => q + car.right * 0.85f).ToArray();
+            Vector3 sideDir = Vector3.Dot(stand - mid, car.right) >= 0f ? car.right : -car.right;
+            var carSide = Enumerable.Range(0, 5).Select(i => mid + sideDir * (box.size.x * 0.5f + 0.15f) + car.forward * (box.size.z * (i / 4f - 0.5f) * 0.7f)).Select(q => new Vector3(q.x, gy, q.z)).ToArray();
+            var carAway = carSide.Select(q => q + sideDir * 0.85f).ToArray();
             for (int pass = 0; pass < 2; pass++)
             {
                 GroundShades.On = pass == 0;
@@ -238,6 +276,72 @@ namespace StreetEmpire.Tests
             rt.Release();
         }
 
+        // the lot concrete under the street lamps. All the lot pads in town were one mesh, and URP lights an object with its
+        // nearest few lights only (6 on Ultra, 3 on High), picked for the whole town: the lamp beside a lot could be left
+        // off its pad while it still lit the road next to it, and the pick changes as lamps switch near the camera.
+        // Read the pad beside the lamp nearest the lot car: with every lamp on, with that lamp alone, and with every lamp
+        // on again after the pad near him is cut out as its own mesh.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator LotPadUnderTheLamps()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 22f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var lamps = Object.FindFirstObjectByType<LampLights>(); Assert.IsNotNull(lamps, "the lamps");
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>(); Vector3 mid = car.TransformPoint(box.center);
+            Vector3 stand = Playtest31.Beside(car, box, 1.3f);
+            motor.Teleport(stand, Quaternion.LookRotation(-car.forward).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            var pad = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.name.StartsWith("Markings Lot") && r.bounds.Contains(new Vector3(stand.x, r.bounds.center.y, stand.z))).ToArray();
+            Light near = null; float nd = float.MaxValue;
+            foreach (var l in lamps.lights) { if (l == null) continue; float d = Vector3.Distance(new Vector3(l.transform.position.x, 0f, l.transform.position.z), new Vector3(stand.x, 0f, stand.z)); if (d < nd) { nd = d; near = l; } }
+            Assert.IsNotNull(near);
+            Vector3 lampFoot = new Vector3(near.transform.position.x, 0.27f, near.transform.position.z);
+            // points on the pad toward the lamp, and the same on the ground just off the pad if there is one
+            var on = Enumerable.Range(0, 5).Select(i => Vector3.Lerp(new Vector3(stand.x, 0.27f, stand.z), lampFoot, i / 8f) + car.forward * 1.2f).ToArray();
+            var rt = new RenderTexture(Playtest31.W, Playtest31.H, 24); var tex = new Texture2D(Playtest31.W, Playtest31.H, TextureFormat.RGB24, false);
+            int visibleLamps = lamps.lights.Count(l => l != null && l.enabled);
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float all = Playtest31.Luma(tex, cam, rt, on);
+            Playtest31.Shot("lamps-all-on", tex, cam, rt, stand, 0, 0);
+            lamps.enabled = false;
+            foreach (var l in lamps.lights) if (l != null) l.enabled = l == near;
+            for (int i = 0; i < 3; i++) yield return null;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float alone = Playtest31.Luma(tex, cam, rt, on);
+            Playtest31.Shot("lamps-nearest-alone", tex, cam, rt, stand, 0, 0);
+            lamps.enabled = true;
+            for (int i = 0; i < 20; i++) yield return null;
+            // cut the pad near him out of the merged mesh (what PropBuilder now does per cell)
+            int cut = 0;
+            foreach (var r in pad)
+            {
+                var mesh = r.GetComponent<MeshFilter>().sharedMesh; var v = mesh.vertices; var uv = mesh.uv; var t = mesh.triangles; var nrm = mesh.normals;
+                var nv = new System.Collections.Generic.List<Vector3>(); var nuv = new System.Collections.Generic.List<Vector2>(); var nn = new System.Collections.Generic.List<Vector3>(); var nt = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    var c = r.transform.TransformPoint((v[t[i]] + v[t[i + 1]] + v[t[i + 2]]) / 3f);
+                    if (new Vector2(c.x - stand.x, c.z - stand.z).magnitude > 20f) continue;
+                    for (int k = 0; k < 3; k++) { nt.Add(nv.Count); nv.Add(v[t[i + k]]); nuv.Add(uv.Length > 0 ? uv[t[i + k]] : Vector2.zero); nn.Add(nrm.Length > 0 ? nrm[t[i + k]] : Vector3.up); }
+                }
+                if (nt.Count == 0) continue;
+                var m = new Mesh { name = "cut" }; m.SetVertices(nv); m.SetUVs(0, nuv); m.SetNormals(nn); m.SetTriangles(nt, 0); m.RecalculateTangents(); m.RecalculateBounds();
+                var go = new GameObject(r.name + " cut"); go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation); go.transform.localScale = r.transform.lossyScale;
+                go.AddComponent<MeshFilter>().sharedMesh = m; var nr = go.AddComponent<MeshRenderer>(); nr.sharedMaterials = r.sharedMaterials; nr.shadowCastingMode = r.shadowCastingMode; nr.receiveShadows = r.receiveShadows;
+                r.enabled = false; cut += nt.Count / 3;
+            }
+            for (int i = 0; i < 3; i++) yield return null;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float split = Playtest31.Luma(tex, cam, rt, on);
+            Playtest31.Shot("lamps-all-on-pad-cut", tex, cam, rt, stand, 0, 0);
+            var padInfo = string.Join(", ", pad.Select(r => r.name + " " + r.bounds.size.ToString("F0")));
+            Debug.Log($"[LotLamps31] pad meshes under him: {padInfo}; nearest lamp {nd:F1} m; {visibleLamps} lamps on; the pad toward the lamp reads {all:F4} with every lamp on, {alone:F4} with that lamp alone, {split:F4} with every lamp on and the pad cut to its own mesh ({cut} triangles)");
+            rt.Release();
+        }
+
         // the repair from the game camera at night: before the tap, a quarter, past half, near the end, and done
         [UnityTest, Timeout(600000)]
         public IEnumerator RepairFrames()
@@ -264,7 +368,7 @@ namespace StreetEmpire.Tests
                 {
                     var work = motor.GetComponent<RepairWork>();
                     yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
-                    string tag = $"repair-{next + 1}-at-{Mathf.RoundToInt(ShiftDirector.WrenchProgress * 100f)}p-pose{(work != null ? work.Weight : 0f):F1}-hp{Mathf.RoundToInt(wreck.hp)}";
+                    string tag = $"repair-{next + 1}-at-{Mathf.RoundToInt(ShiftDirector.WrenchProgress * 100f)}p-pose{(work != null ? work.Weight : 0f):F1}-hp{Mathf.RoundToInt(wreck.hp)}-bar-{(work != null ? work.BarText.Replace(' ', '_').Replace("%", "p") : "none")}";
                     Playtest31.Shot(tag, tex, cam, rt, focus, 0, 0);
                     Playtest31.Shot(tag + "-close", tex, cam, rt, motor.transform.position + Vector3.up * 0.8f, 520, 380);
                     next++;

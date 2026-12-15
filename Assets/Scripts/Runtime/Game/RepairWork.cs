@@ -164,7 +164,7 @@ namespace StreetEmpire.Game
         {
             var fx = CombatFx.Instance; if (fx == null || fx.particleMat == null) return false;
             wrenchMat = new Material(fx.particleMat) { name = "Wrench" };
-            wrenchMat.SetTexture("_BaseMap", Texture2D.whiteTexture); wrenchMat.SetColor("_BaseColor", new Color(0.62f, 0.65f, 0.7f, 1f));
+            wrenchMat.SetTexture("_BaseMap", Texture2D.whiteTexture); wrenchMat.SetColor("_BaseColor", new Color(0.3f, 0.32f, 0.36f, 1f));
             wrenchMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 10;
             var go = new GameObject("Wrench"); wrench = go.transform;
             var mesh = new Mesh { name = "Wrench" };
