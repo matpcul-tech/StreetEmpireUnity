@@ -243,7 +243,7 @@ namespace StreetEmpire.Game
             var box = car.GetComponent<BoxCollider>();
             // over the roof right where he works, not over the middle of the car: a long car's middle can sit off the edge of the
             // frame or under the shift panel (photo test, 9ca7f6b: the bar sat on the panel at the top left)
-            Vector3 top = box != null ? box.bounds.center + Vector3.up * (box.bounds.extents.y + 0.55f) : car.transform.position + Vector3.up * 2f;
+            Vector3 top = box != null ? box.bounds.center + Vector3.up * (box.bounds.extents.y + RoofGap) : car.transform.position + Vector3.up * 1.5f;
             if (box != null && working != null) { Vector3 near = box.ClosestPoint(transform.position + Vector3.up * 0.75f); top = new Vector3(Mathf.Lerp(top.x, near.x, 0.8f), top.y, Mathf.Lerp(top.z, near.z, 0.8f)); }
             // pinned by the viewport, not by screen pixels: the same spot over the roof at any screen size or canvas scale,
             // and held inside the frame when the roof is near an edge
@@ -252,13 +252,21 @@ namespace StreetEmpire.Game
             if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
             var at = new Vector2(Mathf.Clamp(vp.x, 0.22f, 0.78f), Mathf.Clamp(vp.y, 0.12f, 0.8f));
             bar.anchorMin = at; bar.anchorMax = at; bar.anchoredPosition = Vector2.zero;
+            BarAt = at; BarOver = top;
         }
+
+        /// <summary>How far over the top of the car's box the bar's lower edge sits (m). 0.55 to its middle put it a third of the
+        /// screen up over the lot behind (photo test, c9bbaa6); now its lower edge sits just over the roof.</summary>
+        public const float RoofGap = 0.12f;
+        /// <summary>Where the bar was put last, in viewport terms, and the point over the roof it marks (tests read them).</summary>
+        public Vector2 BarAt { get; private set; }
+        public Vector3 BarOver { get; private set; }
 
         bool MakeBar()
         {
             var fx = CombatFx.Instance; if (fx == null || fx.canvas == null || fx.font == null) return false;
             var root = new GameObject("Repair Bar", typeof(RectTransform)); bar = (RectTransform)root.transform;
-            bar.SetParent(fx.canvas, false); bar.sizeDelta = new Vector2(250f, 66f);
+            bar.SetParent(fx.canvas, false); bar.sizeDelta = new Vector2(250f, 66f); bar.pivot = new Vector2(0.5f, 0f);   // its lower edge on the point over the roof
             var frame = new GameObject("Frame", typeof(RectTransform)); var fr = (RectTransform)frame.transform; fr.SetParent(bar, false);
             fr.anchorMin = new Vector2(0f, 0f); fr.anchorMax = new Vector2(1f, 0f); fr.pivot = new Vector2(0.5f, 0f); fr.sizeDelta = new Vector2(0f, 22f); fr.anchoredPosition = Vector2.zero;
             back = frame.AddComponent<Image>(); back.color = new Color(0.03f, 0.06f, 0.12f, 0.85f); back.raycastTarget = false;

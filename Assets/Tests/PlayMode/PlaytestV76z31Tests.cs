@@ -372,6 +372,13 @@ namespace StreetEmpire.Tests
                         foreach (var an in motor.GetComponentsInChildren<Animator>(true))
                             sb.Append($"animator {Path(an.transform)} on {an.isActiveAndEnabled} human {an.isHuman} cull {an.cullingMode} mode {an.updateMode} optimized {!an.hasTransformHierarchy}; ");
                         Debug.Log("[Rig31] " + sb);
+                        var rs = wreck.GetComponentsInChildren<Renderer>().Where(x => x.enabled && x is MeshRenderer || x is SkinnedMeshRenderer).ToArray();
+                        if (rs.Length > 0)
+                        {
+                            var b = rs[0].bounds; foreach (var x in rs) b.Encapsulate(x.bounds);
+                            Vector3 roof = cam.WorldToViewportPoint(new Vector3(work.BarOver.x, b.max.y, work.BarOver.z));
+                            Debug.Log($"[Bar31] bar at viewport {work.BarAt}, over {work.BarOver}; drawn car top {b.max.y:F2}, the roof there in the frame at {roof.x:F2}, {roof.y:F2}; box top {wreck.GetComponent<BoxCollider>().bounds.max.y:F2}");
+                        }
                     }
                     next++;
                 }
