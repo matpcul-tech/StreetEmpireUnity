@@ -1,0 +1,95 @@
+// Fills the menu purse from the local profile. Cloud Save replaces that profile after a room join.
+// A missing file stays blank. This does not invent a rank, an XP total, or a cash figure.
+using StreetEmpire.Boot;
+using StreetEmpire.Sim.Jobs;
+using UnityEngine;
+
+namespace StreetEmpire.Multiplayer
+{
+    public static class MenuFeed
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Install()
+        {
+            TitleScreen.ReadPurse = () => From(JobBridge.Peek());
+            TitleScreen.ReadRanks = Ranks;
+            TitleScreen.ShiftSpawn = SpawnLocal;
+        }
+
+        public static MenuPurse From(PlayerProfile profile)
+        {
+            var purse = new MenuPurse();
+            if (profile == null || profile.Roles == null) return purse;
+            int role = profile.LastRole;
+            if (role < 0 || role >= ShiftIds.Count) role = ShiftIds.Crew;
+            RoleProgress slot = null;
+            for (int i = 0; i < profile.Roles.Length; i++)
+            {
+                var row = profile.Roles[i];
+                if (row != null && (int)row.Role == role) slot = row;
+            }
+            if (slot == null) return purse;
+            purse.Known = true;
+            purse.Role = role == (int)CityRole.Swat ? "SWAT" : RoleMenu.NameOf(role, false);
+            purse.Rank = slot.Rank < 1 ? RoleRules.RankFor(slot.Xp) : slot.Rank;
+            purse.Xp = slot.Xp < 0 ? 0 : slot.Xp;
+            purse.Cash = slot.Cash < 0 ? 0 : slot.Cash;
+            var day = profile.Daily;
+            if (day != null && day.Role == role && !string.IsNullOrEmpty(day.L0))
+            {
+                purse.Goal0 = MenuShell.GoalText(day.L0, day.C0, day.N0);
+                purse.Goal1 = MenuShell.GoalText(day.L1, day.C1, day.N1);
+                purse.Goal2 = MenuShell.GoalText(day.L2, day.C2, day.N2);
+            }
+            return purse;
+        }
+
+        public static int[] Ranks()
+        {
+            var ranks = new int[ShiftIds.Count];
+            var profile = JobBridge.Peek();
+            if (profile == null || profile.Roles == null) return ranks;
+            for (int i = 0; i < profile.Roles.Length; i++)
+            {
+                var slot = profile.Roles[i];
+                if (slot == null) continue;
+                int id = (int)slot.Role;
+                if (id < 0 || id >= ranks.Length) continue;
+                ranks[id] = slot.Rank < 1 ? RoleRules.RankFor(slot.Xp) : slot.Rank;
+            }
+            return ranks;
+        }
+
+        public static bool SpawnLocal(int index, int look)
+        {
+            if (index < 0 || index >= LaunchRoles.Offered.Length) return false;
+            var role = LaunchRoles.Offered[index];
+            var profile = JobBridge.Peek() ?? PlayerProfile.Create(0);
+            var crew = CrewId.None;
+            int body = 0;
+            if (role == CityRole.Crew)
+            {
+                int n = LaunchRoles.Crews.Length;
+                int picked = look < 0 ? 0 : look % n;
+                crew = LaunchRoles.Crews[picked];
+            }
+            else
+            {
+                var looks = RoleLineup.Bodies((int)role);
+                if (looks.Length > 0)
+                {
+                    body = look < 0 ? 0 : look % looks.Length;
+                    profile.BodySlug = looks[body];
+                }
+            }
+            profile.LastRole = (int)role;
+            var slot = profile.Find(role);
+            if (slot.Xp == 0 && slot.Cash == 0) slot.Cash = ServerWorldState.StartingCash;
+            OnlineFlow.Normalize(profile);
+            JobBridge.Remember(profile);
+            OnlineArrival.Set(role.ToString(), CrewIds.ToId(crew), LaunchRoles.BeamLabel(role, crew), slot.Cash, LaunchRoles.Offset(role), body, profile.ToJson());
+            TitleScreen.Loader(TitleScreen.GameScene);
+            return true;
+        }
+    }
+}
