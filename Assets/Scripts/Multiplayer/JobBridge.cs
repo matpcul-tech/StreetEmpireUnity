@@ -53,6 +53,36 @@ namespace StreetEmpire.Multiplayer
             }
         }
 
+        /// <summary>The saved profile, or null when nothing is on disk and nothing is in memory. Does not create one.</summary>
+        public static PlayerProfile Peek()
+        {
+            if (profile != null) return profile;
+            var json = PlayerPrefs.GetString(LocalKey, "");
+            if (string.IsNullOrEmpty(json)) return null;
+            try { return PlayerProfile.FromJson(json); }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>Keeps a profile for the menu and the next launch. Does not call Cloud Save.</summary>
+        public static void Remember(PlayerProfile loaded)
+        {
+            Install();
+            profile = loaded ?? PlayerProfile.Create(0);
+            var json = profile.ToJson();
+            PlayerPrefs.SetString(LocalKey, json);
+            PlayerPrefs.Save();
+            LookChoice.Set(profile.BodySlug ?? "");
+        }
+
+        /// <summary>Drops the in-memory profile. Tests restore a previous save with this.</summary>
+        public static void Forget()
+        {
+            profile = null;
+            PlayerPrefs.DeleteKey(LocalKey);
+            PlayerPrefs.Save();
+            LookChoice.Clear();
+        }
+
         static int Submit(int verb, int token, int meter, int flags, ulong target)
         {
             var bridge = Find();

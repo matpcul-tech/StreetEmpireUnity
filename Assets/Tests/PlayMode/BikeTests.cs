@@ -6,6 +6,7 @@ using NUnit.Framework;
 using StreetEmpire.City;
 using StreetEmpire.Game;
 using StreetEmpire.Player;
+using StreetEmpire.Sim;
 using StreetEmpire.Vehicles;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -103,7 +104,9 @@ namespace StreetEmpire.Tests
             string kind = parked[0].model;
             var bike = ParkedCars.Take(parked[0]); Assert.IsNotNull(bike, "the parked bike becomes one that drives");
             Assert.IsTrue(bike.bike); var lean = bike.GetComponent<BikeLean>(); Assert.IsNotNull(lean, "it leans");
-            Assert.That(bike.stats.maxSpeed, Is.InRange(27f, 34f)); Assert.AreEqual(60f, bike.hp);
+            Assert.That(bike.stats.maxSpeed, Is.InRange(27f, 34f));
+            Assert.Greater(bike.hp, 60f, "a parked bike is tougher than the old 60");
+            Assert.AreEqual(CarPhysics.BikeHp, bike.hp);
 
             // out on a clear stretch of street, the player beside it
             Assert.IsTrue(s.SpawnPoint(out var at, 15f, 90f, 4f), "a clear street");

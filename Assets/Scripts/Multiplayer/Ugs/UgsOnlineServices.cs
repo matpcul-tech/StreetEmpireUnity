@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using StreetEmpire.Sim.Jobs;
 using Unity.Services.Authentication;
 using Unity.Services.CloudSave;
 using Unity.Services.Core;
@@ -65,6 +66,24 @@ namespace StreetEmpire.Multiplayer
             _ = PingAsync(lobbyId);
         }
 
+        public void QueryRooms(Action<RoomQuery> done)
+        {
+            UgsGate.Calls++;
+            RunQuery(QueryAsync(), done);
+        }
+
+        public void CreateRoom(Action<ServiceResult> done)
+        {
+            UgsGate.Calls++;
+            Run(CreateAsync(), done, "Could not create a room. Try again in a moment.");
+        }
+
+        public void JoinRoom(string lobbyId, Action<ServiceResult> done)
+        {
+            UgsGate.Calls++;
+            Run(JoinByIdAsync(lobbyId), done, "Could not join that room. Try again in a moment.");
+        }
+
         static async Task<ServiceResult> InitAsync()
         {
             var options = new InitializationOptions();
@@ -111,6 +130,55 @@ namespace StreetEmpire.Multiplayer
             var playerId = AuthenticationService.Instance.PlayerId ?? "";
             bool host = created || (!string.IsNullOrEmpty(lobby.HostId) && lobby.HostId == playerId);
             return new ServiceResult { Ok = true, LobbyId = lobby.Id, Host = host, LobbyData = Copy(lobby) };
+        }
+
+        static async Task<RoomQuery> QueryAsync()
+        {
+            var filters = new List<QueryFilter>
+            {
+                new QueryFilter(field: QueryFilter.FieldOptions.S1, value: EdgegapAllocation.GameId, op: QueryFilter.OpOptions.EQ),
+            };
+            var response = await LobbyService.Instance.QueryLobbiesAsync(new QueryLobbiesOptions { Count = 25, Filters = filters });
+            var list = new List<MenuRoom>();
+            if (response != null && response.Results != null)
+            {
+                for (int i = 0; i < response.Results.Count; i++)
+                    list.Add(ToRoom(response.Results[i]));
+            }
+            return new RoomQuery { Ok = true, Rooms = list.ToArray() };
+        }
+
+        static MenuRoom ToRoom(Lobby lobby)
+        {
+            var room = new MenuRoom();
+            if (lobby == null) return room;
+            room.Id = lobby.Id ?? "";
+            room.Name = string.IsNullOrEmpty(lobby.Name) ? RoomConfig.DefaultRoomName : lobby.Name;
+            if (lobby.Players != null)
+            {
+                room.HasPlayers = true;
+                room.Players = lobby.Players.Count;
+            }
+            if (lobby.MaxPlayers > 0) room.Capacity = lobby.MaxPlayers;
+            // Region and ping stay unset. This client does not measure them, and it does not copy a guess from lobby data.
+            return room;
+        }
+
+        static async Task<ServiceResult> CreateAsync()
+        {
+            var options = new CreateLobbyOptions { IsPrivate = false, Data = FreshLobbyData() };
+            var lobby = await LobbyService.Instance.CreateLobbyAsync(RoomConfig.DefaultRoomName, RoomConfig.DefaultMaxPlayers, options);
+            var playerId = AuthenticationService.Instance.PlayerId ?? "";
+            bool host = lobby != null && (string.IsNullOrEmpty(lobby.HostId) || lobby.HostId == playerId);
+            return new ServiceResult { Ok = true, LobbyId = lobby != null ? lobby.Id : "", Host = host, LobbyData = Copy(lobby) };
+        }
+
+        static async Task<ServiceResult> JoinByIdAsync(string lobbyId)
+        {
+            var lobby = await LobbyService.Instance.JoinLobbyByIdAsync(lobbyId);
+            var playerId = AuthenticationService.Instance.PlayerId ?? "";
+            bool host = lobby != null && !string.IsNullOrEmpty(lobby.HostId) && lobby.HostId == playerId;
+            return new ServiceResult { Ok = true, LobbyId = lobby != null ? lobby.Id : "", Host = host, LobbyData = Copy(lobby) };
         }
 
         static async Task<ServiceResult> LoadAsync()
@@ -168,6 +236,18 @@ namespace StreetEmpire.Multiplayer
             foreach (var pair in lobby.Data)
                 map[pair.Key] = pair.Value != null ? (pair.Value.Value ?? "") : "";
             return map;
+        }
+
+        static async void RunQuery(Task<RoomQuery> task, Action<RoomQuery> done)
+        {
+            RoomQuery result;
+            try { result = await task; }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Online] room list failed: " + e.GetType().Name);
+                result = new RoomQuery { Ok = false, Message = "Could not list rooms." };
+            }
+            if (done != null) done(result);
         }
 
         static async void Run(Task<ServiceResult> task, Action<ServiceResult> done, string fallback)

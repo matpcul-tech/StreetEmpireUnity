@@ -235,4 +235,15 @@ namespace StreetEmpire.Sim.Jobs
             }
         }
     }
+
+    /// <summary>A mechanic wreck is a car at or under 70 percent, including one placed at 40 percent. A healthy car is not.</summary>
+    public static class WreckRule
+    {
+        public const float Damaged = 0.7f;
+        public const float Placed = 0.4f;
+
+        public static bool NeedsWork(float hp, float max) => max > 0f && hp <= max * Damaged;
+
+        public static float PlacedHp(float max) => max * Placed;
+    }
 }

@@ -86,7 +86,13 @@ namespace StreetEmpire.Sim.Jobs
 
         public static string[] ChoicesOf(int role, bool asSwat)
         {
-            if (role == ShiftIds.Crew) return new[] { "Red", "Blue", "Orange", "Gold" };
+            if (role == ShiftIds.Crew)
+            {
+                var crew = RoleLineup.Bodies(ShiftIds.Crew);
+                var names = new string[crew.Length];
+                for (int i = 0; i < crew.Length; i++) names[i] = RoleLineup.BodyLabel(crew[i]);
+                return names;
+            }
             if (role == ShiftIds.Investigator && asSwat) return RoleLineup.Bodies(ShiftIds.Swat);
             var bodies = RoleLineup.Bodies(role);
             var labels = new string[bodies.Length];
@@ -104,13 +110,14 @@ namespace StreetEmpire.Sim.Jobs
                 case ShiftIds.CabDriver: return "cab-m-1";
                 case ShiftIds.Ems: return "ems-m-1";
                 case ShiftIds.Mechanic: return "mech-m-1";
+                case ShiftIds.Crew: return RoleLineup.CrewWear.Length > 0 ? RoleLineup.CrewWear[0] : "";
                 default: return "";
             }
         }
 
         public static string[] SlugsOf(int role, bool asSwat)
         {
-            if (role == ShiftIds.Crew) return new string[0];
+            if (role == ShiftIds.Crew) return RoleLineup.Bodies(ShiftIds.Crew);
             if (role == ShiftIds.Investigator && asSwat) return RoleLineup.Bodies(ShiftIds.Swat);
             return RoleLineup.Bodies(role);
         }
@@ -120,6 +127,8 @@ namespace StreetEmpire.Sim.Jobs
             if (ranks == null || role < 0 || role >= ranks.Length || ranks[role] < 1) return 1;
             return ranks[role];
         }
+
+        public static int AccentFor(int role, bool asSwat) => AccentOf(role, asSwat);
 
         static int AccentOf(int role, bool asSwat)
         {

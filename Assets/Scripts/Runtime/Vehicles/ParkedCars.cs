@@ -3,6 +3,7 @@
 // and the same mesh and materials go on the parked object with a CarController. Motorcycles are ridden the same
 // way, with the rider in the open; only the semi trailer stays put.
 using StreetEmpire.City;
+using StreetEmpire.Sim;
 using StreetEmpire.Sim.Data;
 using UnityEngine;
 
@@ -14,6 +15,9 @@ namespace StreetEmpire.Vehicles
         static readonly string[] Bikes = { "cruiser", "dirt-bike", "sport-bike" };
         /// <summary>A motorcycle: ridden in the open, leaning into its turns (BikeLean), not driven from inside.</summary>
         public static bool IsBike(string model) => System.Array.IndexOf(Bikes, model) >= 0;
+        /// <summary>The long ones (VehicleBuilder.V2Big): buses, trucks, the limo. A shift wreck is a plain car when one is near.</summary>
+        static readonly string[] Big = { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
+        public static bool IsBig(string model) => model != null && System.Array.IndexOf(Big, model) >= 0;
 
         public static bool Drivable(PropMarker m) => m != null && m.kind == "parked car" && System.Array.IndexOf(Fixed, m.model) < 0 && m.GetComponent<CarController>() == null;
 
@@ -66,12 +70,12 @@ namespace StreetEmpire.Vehicles
             Object.Destroy(m);
             var car = go.AddComponent<CarController>();
             // heavier and slower with length: a sedan near 28 m/s, a bus near 19
-            car.stats = new VehicleData { id = kind, maxSpeed = big ? Mathf.Lerp(23f, 18f, Mathf.InverseLerp(6.2f, 13f, len)) : 28f, accel = big ? 9f : 16f, hp = big ? 220f : 100f, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
+            car.stats = new VehicleData { id = kind, maxSpeed = big ? Mathf.Lerp(23f, 18f, Mathf.InverseLerp(6.2f, 13f, len)) : 28f, accel = big ? 9f : 16f, hp = big ? CarPhysics.BigHp : CarPhysics.SedanHp, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
             if (IsBike(kind))
             {
                 // light and quick off the line; the sport bike is the fastest thing at the curb, the dirt bike the slowest
                 car.bike = true;
-                car.stats = new VehicleData { id = kind, maxSpeed = kind == "sport-bike" ? 34f : kind == "dirt-bike" ? 27f : 30f, accel = 21f, hp = 60f, wheelbase = 2.2f };   // longer than the real 1.4 m: at that the car steering model turns it on the spot
+                car.stats = new VehicleData { id = kind, maxSpeed = kind == "sport-bike" ? 34f : kind == "dirt-bike" ? 27f : 30f, accel = 21f, hp = CarPhysics.BikeHp, wheelbase = 2.2f };   // longer than the real 1.4 m: at that the car steering model turns it on the spot
                 go.AddComponent<BikeLean>();
             }
             car.hp = car.stats.hp;

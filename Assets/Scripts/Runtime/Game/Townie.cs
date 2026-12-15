@@ -70,7 +70,7 @@ namespace StreetEmpire.Game
             {
                 if (State != Mode.Down)
                 {
-                    Release(); Target = null; body.Controller.enabled = true;
+                    Release(); Target = null;
                     State = Mode.Down; downT = 0; body.SetDown(true);
                 }
                 downT += dt;

@@ -2,6 +2,7 @@
 // In the editor the bodies stay off so the play mode tests keep the street they built. Player builds spawn them.
 using System.Collections.Generic;
 using StreetEmpire.Boot;
+using StreetEmpire.City;
 using StreetEmpire.Player;
 using StreetEmpire.Sim.Jobs;
 using StreetEmpire.Vehicles;
@@ -22,10 +23,22 @@ namespace StreetEmpire.Game
         GameSession session;
         readonly List<Worker> workers = new List<Worker>();
         int signature = int.MinValue;
-        int tokens = 1;
+        // job tokens keep climbing across directors: a new shift in the same launch must not reuse a token JobBridge has already seen
+        static int tokens = 1;
+        /// <summary>Seconds a tap on Use keeps the wrench going while he stays beside the wreck (phone: a tap is how Use is used).</summary>
+        float wrenchLatch;
+        const float WrenchLatch = 3.2f;
         float postT;
         float downT;
-        float wreckT;
+        float nextWreckTry;
+        /// <summary>The wreck the player is working. It stays his until it is fixed, gone, or he drives off in it.</summary>
+        CarController playerWreck;
+        static int useClaimFrame = -10;
+        /// <summary>True while a shift hold job (repair, revive, cuff, clue, raid) is in reach. Use then works the job
+        /// and VehicleUser does not get in a car or carjack (playtest v76z28: Use put the Mechanic in the wreck).</summary>
+        public static bool UseClaimed => Time.frameCount - useClaimFrame <= 1;
+        static void ClaimUse() { useClaimFrame = Time.frameCount; }
+        readonly HashSet<CarController> repaired = new();
         CaseWork playerCase;
         BusRoute playerBus;
         CabFare playerCab;
@@ -37,7 +50,6 @@ namespace StreetEmpire.Game
         Worker ride;
         Worker suspect;
         Worker patient;
-        Worker wreckMark;
         StreetEmpire.UI.GameHud hud;
 
         bool Live => SpawnBodies || OnlineArrival.Active;
@@ -124,6 +136,7 @@ namespace StreetEmpire.Game
             else if (playerCase.Phase == 4) ShiftBoard.Prompt = "Hold to collect a clue.  " + Mathf.CeilToInt(CaseWork.SceneSeconds - playerCase.Timer) + "s";
             else if (playerCase.Phase == 6) ShiftBoard.Prompt = "Hold to raid the block.";
             bool near = Flat(pos, goal) <= Arrive + 1.2f;
+            if (near) ClaimUse();
             var pay = playerCase.Tick(dt, hold && near, swat);
             if (pay.Verb == JobVerb.Arrest)
             {
@@ -203,6 +216,7 @@ namespace StreetEmpire.Game
             Aim(goal, "PATIENT");
             bool ready = Flat(pos, goal) <= Arrive && (who != null || !SpawnBodies);
             ShiftBoard.Prompt = ready ? "Hold to revive." : "Reach the patient.";
+            if (ready) ClaimUse();
             var pay = playerMedic.Tick(dt, hold, ready);
             if (pay.Paid)
             {
@@ -220,26 +234,33 @@ namespace StreetEmpire.Game
         void TickWrench(float dt, Vector3 pos, bool hold)
         {
             if (playerWrench == null) playerWrench = new HoldJob(JobVerb.Repair, 2.5f);
-            var car = NearestWreck();
-            Vector3 goal = car != null ? car.transform.position : Point(3, 14f, -10f);
+            var car = EnsureWreck();
             if (car == null)
             {
-                wreckT += dt;
-                if (wreckMark == null) wreckMark = Marker("Shift Wreck", goal);
+                ShiftBoard.Prompt = "Look for a wrecked car.";
+                wrenchLatch = 0f;
+                return;
             }
-            else wreckT = 0f;
-            if (wreckMark != null && wreckMark.Body != null) wreckMark.Body.position = goal;
-            Aim(goal, "WRECK");
-            bool ready = Flat(pos, goal) <= Arrive + 1f;
+            Aim(car.transform.position, "WRECK");
+            bool ready = Beside(pos, car);
             ShiftBoard.Prompt = ready ? "Hold to repair." : "Reach the wreck.";
-            var pay = playerWrench.Tick(dt, hold, ready && (car != null || wreckT >= 0f));
-            if (pay.Paid)
-            {
-                if (car != null && car.stats != null) car.hp = car.stats.hp;
-                Pay(pay);
-                session.Say("Repaired.", 2f);
-                wreckT = 0f;
-            }
+            if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); return; }
+            ClaimUse();
+            // Phone: a tap on USE starts the repair and it runs on while he stays in reach (his clip: "I hit use and it does
+            // nothing"). Holding works the same. Walking out of reach stops it.
+            if (UseDown()) { wrenchLatch = WrenchLatch; Debug.Log("[Wrench] Use pressed beside the wreck, repair started"); }
+            bool working = hold || wrenchLatch > 0f;
+            if (wrenchLatch > 0f) wrenchLatch -= dt;
+            var pay = playerWrench.Tick(dt, working, true);
+            if (working && playerWrench.Held > 0f) ShiftBoard.Prompt = "Hold to repair " + Mathf.Clamp(Mathf.RoundToInt(100f * playerWrench.Held / playerWrench.Need), 1, 99) + "%";
+            if (!pay.Paid) return;
+            wrenchLatch = 0f;
+            if (car.stats != null) car.hp = car.stats.hp;
+            repaired.Add(car);
+            playerWreck = null;
+            Pay(pay);
+            session.Say("Repaired.", 2f);
+            Debug.Log("[Wrench] repaired " + (car.stats != null ? car.stats.id : "car"));
         }
 
         void TickVisit(Vector3 pos)
@@ -343,11 +364,16 @@ namespace StreetEmpire.Game
 
         void TickNpcWrench(Worker w, float dt)
         {
+            if (PlayingShift.Role() == ShiftIds.Mechanic) { MoveTo(w, w.Home, 3f); return; }
             var car = NearestWreck();
-            Vector3 goal = car != null ? car.transform.position : w.Work;
-            bool at = MoveTo(w, goal, 4f);
-            var pay = w.Hold.Tick(dt, at, car != null && at);
-            if (pay.Paid && car != null && car.stats != null) car.hp = car.stats.hp;
+            if (car == null) { MoveTo(w, w.Home, 3f); return; }
+            bool at = MoveTo(w, car.transform.position, 4f);
+            var pay = w.Hold.Tick(dt, at, at);
+            if (pay.Paid && car.stats != null)
+            {
+                car.hp = car.stats.hp;
+                repaired.Add(car);
+            }
         }
 
         void TickAmbient(Worker w, float dt)
@@ -405,6 +431,7 @@ namespace StreetEmpire.Game
             if (line.Verb == 0) return;
             int token = ++tokens;
             int result = ShiftSync.Submit != null ? ShiftSync.Submit(line.Verb, token, line.Meter, line.Flags, target) : -2;
+            Debug.Log("[Shift] job verb " + line.Verb + " token " + token + " paid " + result);
             if (result == -2) session.cash += line.Cash;
             else if (result > 0) session.cash += result;
         }
@@ -656,22 +683,94 @@ namespace StreetEmpire.Game
             return null;
         }
 
-        CarController NearestWreck()
+        /// <summary>A real damaged car. If the street has none, take a parked car or mark a healthy one, at 40 percent.</summary>
+        CarController EnsureWreck()
         {
-            CarController best = null;
-            float bd = 80f * 80f;
+            // keep the one he is on: no new pick while he works it
+            if (StillWreck(playerWreck)) return playerWreck;
+            playerWreck = null;
+            var found = NearestWreck();
+            if (found != null) return playerWreck = found;
+            if (Time.time < nextWreckTry) return null;
+            var mark = NextParked(session.player.transform.position);
+            if (mark != null)
+            {
+                var taken = ParkedCars.Take(mark);
+                if (taken != null && taken.stats != null)
+                {
+                    taken.hp = WreckRule.PlacedHp(taken.stats.hp);
+                    taken.hasDriver = false;
+                    return playerWreck = taken;
+                }
+            }
+            var idle = NearestHealthy();
+            if (idle != null && idle.stats != null)
+            {
+                idle.hp = WreckRule.PlacedHp(idle.stats.hp);
+                return playerWreck = idle;
+            }
+            nextWreckTry = Time.time + 1.5f;
+            return null;
+        }
+
+        bool StillWreck(CarController car)
+        {
+            if (car == null || car.stats == null || car.stats.hp <= 0f || car.hp <= 0f || repaired.Contains(car)) return false;
+            var mine = session.player.GetComponent<VehicleUser>();
+            if (mine != null && mine.Car == car) return false;
+            return WreckRule.NeedsWork(car.hp, car.stats.hp);
+        }
+
+        /// <summary>The nearest parked car to mark as a wreck: a plain car, and a bus, truck or limo only when no plain car is in reach.</summary>
+        PropMarker NextParked(Vector3 from)
+        {
+            PropMarker best = null, bestBig = null;
+            float bd = 90f * 90f, bdBig = 90f * 90f;
+            var marks = FindObjectsByType<PropMarker>(FindObjectsSortMode.None);
+            for (int i = 0; i < marks.Length; i++)
+            {
+                var m = marks[i];
+                if (!ParkedCars.Drivable(m) || ParkedCars.IsBike(m.model)) continue;
+                float d = (m.transform.position - from).sqrMagnitude;
+                if (ParkedCars.IsBig(m.model)) { if (d < bdBig) { bdBig = d; bestBig = m; } }
+                else if (d < bd) { bd = d; best = m; }
+            }
+            return best != null ? best : bestBig;
+        }
+
+        CarController NearestWreck() => NearestCar(true);
+
+        CarController NearestHealthy() => NearestCar(false);
+
+        CarController NearestCar(bool damaged)
+        {
+            CarController best = null, bestBig = null;
+            float bd = 80f * 80f, bdBig = 80f * 80f;
             var cars = FindObjectsByType<CarController>(FindObjectsSortMode.None);
             var mine = session.player.GetComponent<VehicleUser>();
             for (int i = 0; i < cars.Length; i++)
             {
                 var car = cars[i];
-                if (car == null || car.stats == null || car.stats.hp <= 0f) continue;
+                if (car == null || car.stats == null || car.stats.hp <= 0f || repaired.Contains(car)) continue;
                 if (mine != null && mine.Car == car) continue;
-                if (car.hp > car.stats.hp * 0.7f) continue;
+                bool needs = WreckRule.NeedsWork(car.hp, car.stats.hp);
+                if (needs != damaged) continue;
                 float d = (car.transform.position - session.player.transform.position).sqrMagnitude;
-                if (d < bd) { bd = d; best = car; }
+                if (ParkedCars.IsBig(car.stats.id)) { if (d < bdBig) { bdBig = d; bestBig = car; } }
+                else if (d < bd) { bd = d; best = car; }
             }
-            return best;
+            return best != null ? best : bestBig;
+        }
+
+        static bool Beside(Vector3 pos, CarController car)
+        {
+            var box = car.GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                var p = box.ClosestPoint(pos);
+                if ((p - pos).sqrMagnitude <= 2.6f * 2.6f) return true;
+            }
+            return Flat(pos, car.transform.position) <= Arrive + 2.2f;
         }
 
         Health NearestDowned()

@@ -138,7 +138,7 @@ namespace StreetEmpire.Tests
             CollectionAssert.AreEqual(new[] { "cab-m-1", "cab-f-1" }, RoleLineup.Bodies(ShiftIds.CabDriver));
             CollectionAssert.AreEqual(new[] { "ems-m-1" }, RoleLineup.Bodies(ShiftIds.Ems));
             CollectionAssert.AreEqual(new[] { "mech-m-1" }, RoleLineup.Bodies(ShiftIds.Mechanic));
-            Assert.AreEqual(0, RoleLineup.Bodies(ShiftIds.Crew).Length);
+            CollectionAssert.AreEqual(RoleLineup.CrewWear, RoleLineup.Bodies(ShiftIds.Crew));
             Assert.AreEqual("CAB DRIVER", LaunchRoles.Label(CityRole.CabDriver, 0, false));
             Assert.AreEqual("EMS", LaunchRoles.Label(CityRole.Ems, 0, false));
             Assert.AreEqual("MECHANIC", LaunchRoles.Label(CityRole.Mechanic, 0, false));
@@ -192,7 +192,7 @@ namespace StreetEmpire.Tests
             Assert.AreEqual("Rank 2", cards[0].RankLine);
             Assert.AreEqual("Investigator", cards[1].Name);
             Assert.AreEqual("det-m-1", cards[1].Portrait);
-            Assert.AreEqual("", cards[0].Portrait);
+            Assert.AreEqual(RoleLineup.CrewWear[0], cards[0].Portrait);
             CollectionAssert.Contains(RoleMenu.SlugsOf(ShiftIds.Investigator, false), "det-m-1");
             var hot = RoleMenu.Build(true, ranks);
             Assert.AreEqual("SWAT", hot[1].Name);

@@ -4,6 +4,7 @@ using System.IO;
 using NUnit.Framework;
 using StreetEmpire.Sim;
 using StreetEmpire.Sim.Data;
+using StreetEmpire.Sim.Jobs;
 using UnityEngine;
 
 namespace StreetEmpire.Tests
@@ -32,6 +33,7 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(9, data.World.grid);
             Assert.AreEqual(26f, data.Weapon("pistol").damage);
             Assert.AreEqual(36f, data.Vehicle("muscle").maxSpeed);
+            Assert.AreEqual(CarPhysics.SedanHp, data.Vehicle("sedan").hp);
             Assert.AreEqual("Bag Back", data.Jobs.missions[0].title);
         }
 
@@ -44,6 +46,33 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(0f, StreetEmpire.Vehicles.CarController.Throttle(0.8f, false, false, true), "on a phone the stick does not drive");
             Assert.AreEqual(1f, StreetEmpire.Vehicles.CarController.Throttle(-1f, true, false, false), "a pedal beats the stick");
             Assert.AreEqual(0.8f, StreetEmpire.Vehicles.CarController.Throttle(0.8f, false, false, false), "keys and a pad stick still drive");
+        }
+
+        [Test]
+        public void AHardCrashDoesNotWreckTheSedan()
+        {
+            var wall = new CarState { v = 20f, heading = 0f, yaw = 0f };
+            float dmg = CarPhysics.HitWall(wall, 0f, -1f);
+            Assert.That(dmg, Is.InRange(12f, 20f), "20 m/s head-on is one hard hit, not a wreck");
+            float hp = CarPhysics.SedanHp;
+            int hits = 0;
+            while (hp > 0f && hits < 40) { hp -= dmg; hits++; }
+            Assert.GreaterOrEqual(hits, 8, "the sedan takes many hard hits");
+            Assert.AreEqual(0f, CarPhysics.HitWall(new CarState { v = 2f, heading = 0f, yaw = 0f }, 0f, -1f), "a scrape does not mark the body");
+            Assert.AreEqual(CarPhysics.SedanHp, CarPhysics.MigratedHp(100f), "a scene saved at the old sedan health comes up at the new one");
+            Assert.AreEqual(CarPhysics.BigHp, CarPhysics.MigratedHp(220f));
+            Assert.AreEqual(CarPhysics.SedanHp, CarPhysics.MigratedHp(CarPhysics.SedanHp), "the new health is left alone");
+        }
+
+        [Test]
+        public void APlacedWreckNeedsARepairAndAFixedCarDoesNot()
+        {
+            float max = CarPhysics.SedanHp;
+            float placed = WreckRule.PlacedHp(max);
+            Assert.IsTrue(WreckRule.NeedsWork(placed, max), "a car set down at 40 percent is a wreck");
+            Assert.IsTrue(WreckRule.NeedsWork(0f, max), "a dead engine is a wreck");
+            Assert.IsFalse(WreckRule.NeedsWork(max, max), "a repaired car is not a wreck");
+            Assert.Less(placed, max * WreckRule.Damaged);
         }
 
         [Test]

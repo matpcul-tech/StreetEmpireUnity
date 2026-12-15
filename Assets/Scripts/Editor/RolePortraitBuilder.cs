@@ -18,7 +18,9 @@ namespace StreetEmpire.EditorTools
                 table = ScriptableObject.CreateInstance<RolePortraitTable>();
                 AssetDatabase.CreateAsset(table, AssetPath);
             }
-            var slugs = RoleLineup.All;
+            var slugs = new string[RoleLineup.All.Length + RoleLineup.CrewWear.Length];
+            for (int i = 0; i < RoleLineup.All.Length; i++) slugs[i] = RoleLineup.All[i];
+            for (int i = 0; i < RoleLineup.CrewWear.Length; i++) slugs[RoleLineup.All.Length + i] = RoleLineup.CrewWear[i];
             var faces = new Sprite[slugs.Length];
             for (int i = 0; i < slugs.Length; i++)
                 faces[i] = Load(RolePortraitTable.PathFor(slugs[i]));

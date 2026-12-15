@@ -44,6 +44,21 @@ namespace StreetEmpire.Tests
                 worn = player.GetComponentInChildren<SkinnedMeshRenderer>();
                 Assert.IsTrue(LookChoice.Same(worn.sharedMaterial.name, "det-m-1"));
                 Assert.IsNull(cast.BodyForSlug("not-a-slug"));
+                var crewTpl = new GameObject("reds template");
+                var crewModel = new GameObject("Model");
+                crewModel.transform.SetParent(crewTpl.transform, false);
+                var crewRend = crewModel.AddComponent<SkinnedMeshRenderer>();
+                var red = new Material(shader) { name = "reds-m-3" };
+                crewRend.sharedMaterial = red;
+                crewModel.AddComponent<Animator>();
+                cast.crew = new[] { crewTpl };
+                crewTpl.SetActive(false);
+                LookChoice.Set("reds-m-3");
+                Assert.IsTrue(wear.Apply(), "a crew portrait wears that body, not the default mesh");
+                worn = player.GetComponentInChildren<SkinnedMeshRenderer>();
+                Assert.IsTrue(LookChoice.Same(worn.sharedMaterial.name, "reds-m-3"));
+                Object.DestroyImmediate(red);
+                Object.DestroyImmediate(crewTpl);
             }
             finally
             {

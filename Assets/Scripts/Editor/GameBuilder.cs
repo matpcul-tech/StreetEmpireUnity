@@ -148,6 +148,7 @@ namespace StreetEmpire.EditorTools
                 ParkedBody("Office Body", PedLooks[21], -154f),
                 ParkedBody("Elder Body", PedLooks[22], -158f),
             };
+            cast.crew = CrewWearLooks.Select((look, i) => ParkedBody($"Crew Wear {i + 1}", look, -170f - i * 3f)).ToArray();
             session.cruiserTemplate = VehicleBuilder.BuildPoliceTemplate(data).gameObject;
 
             // the opening scuffle (state.js openingScuffle): two plain mugger bodies and one with a bat, inactive
@@ -410,8 +411,22 @@ namespace StreetEmpire.EditorTools
             list.Add(PedLooks[20]);
             list.Add(PedLooks[21]);
             list.Add(PedLooks[22]);
+            list.AddRange(CrewWearLooks);
             return list.ToArray();
         }
+
+        /// <summary>Bodies a crew shift can wear. Not the default player mesh.</summary>
+        public static readonly Look[] CrewWearLooks =
+        {
+            new("Crews", "reds-m-3", 1.80f),
+            new("Crews", "reds-f-2", 1.68f),
+            new("Crews", "blue-rp-m-1", 1.80f),
+            new("Crews", "blue-rp-f-1", 1.68f),
+            new("Crews", "orange-rp-m-1", 1.80f),
+            new("Crews", "orange-rp-f-1", 1.68f),
+            new("Crews", "gold-rp-m-1", 1.80f),
+            new("Crews", "gold-rp-f-1", 1.68f),
+        };
 
         // The first four are NPC v3. The six after them are wave A (release meshy-chars-wave-a-2026-11-22,
         // docs/sovereign-assets/chars-wave-a). The last eight are Phase 2 streetwear pedestrians.

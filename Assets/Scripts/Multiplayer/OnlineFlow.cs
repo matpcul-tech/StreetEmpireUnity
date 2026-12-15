@@ -16,6 +16,7 @@ namespace StreetEmpire.Multiplayer
         Role,
         City,
         Failed,
+        Portal,
     }
 
     public sealed class ServiceResult
@@ -38,6 +39,16 @@ namespace StreetEmpire.Multiplayer
         void SaveProfile(string json, Action<ServiceResult> done);
         void RequestDeployment(string lobbyId, Action<ServiceResult> done);
         void PublishServer(string lobbyId, string address, int port, string deploymentId, Action<ServiceResult> done);
+        void QueryRooms(Action<RoomQuery> done);
+        void CreateRoom(Action<ServiceResult> done);
+        void JoinRoom(string lobbyId, Action<ServiceResult> done);
+    }
+
+    public sealed class RoomQuery
+    {
+        public bool Ok;
+        public string Message = "";
+        public MenuRoom[] Rooms = new MenuRoom[0];
     }
 
     public sealed class OnlineFlow
@@ -61,28 +72,69 @@ namespace StreetEmpire.Multiplayer
         public string ServerNote { get; private set; } = "";
         public bool EnteredCity { get; private set; }
         public bool BackToTitle => Phase == OnlinePhase.Failed;
+        public MenuRoom[] Rooms { get; private set; } = new MenuRoom[0];
 
         public Action OnRole;
         public Action OnFailed;
         public Action OnCity;
+        public Action OnPortal;
 
         readonly IOnlineServices services;
+        bool portal;
 
         public OnlineFlow(IOnlineServices services)
         {
             this.services = services ?? throw new ArgumentNullException(nameof(services));
         }
 
-        public void Start()
+        public void Start() => Begin(false);
+
+        /// <summary>Signs in and lists rooms. It does not join or create until Quick Join or Create Room.</summary>
+        public void StartPortal() => Begin(true);
+
+        void Begin(bool asPortal)
         {
             if (Phase != OnlinePhase.Idle && Phase != OnlinePhase.Failed) return;
+            portal = asPortal;
             EnteredCity = false;
+            IsHost = false;
+            LobbyId = "";
+            Endpoint = new ServerEndpoint();
+            ServerNote = "";
+            Rooms = new MenuRoom[0];
             Notice = "Connecting...";
             Phase = OnlinePhase.Initialize;
             services.Initialize(OnInitialized);
         }
 
-        public bool Choose(CityRole role, CrewId crew, int heat, bool majorRaid, int bodyIndex = 0)
+        public bool QuickJoin()
+        {
+            if (Phase != OnlinePhase.Portal) return false;
+            Notice = "Joining...";
+            Phase = OnlinePhase.Lobby;
+            services.JoinOrCreate(OnLobby);
+            return true;
+        }
+
+        public bool CreateRoom()
+        {
+            if (Phase != OnlinePhase.Portal) return false;
+            Notice = "Creating...";
+            Phase = OnlinePhase.Lobby;
+            services.CreateRoom(OnLobby);
+            return true;
+        }
+
+        public bool JoinRoom(string lobbyId)
+        {
+            if (Phase != OnlinePhase.Portal || string.IsNullOrWhiteSpace(lobbyId)) return false;
+            Notice = "Joining...";
+            Phase = OnlinePhase.Lobby;
+            services.JoinRoom(lobbyId, OnLobby);
+            return true;
+        }
+
+        public bool Choose(CityRole role, CrewId crew, int heat, bool majorRaid, int bodyIndex = 0, string wearSlug = null)
         {
             if (Phase != OnlinePhase.Role || Profile == null) return false;
             if (!LaunchRoles.IsOffered(role)) return false;
@@ -98,7 +150,8 @@ namespace StreetEmpire.Multiplayer
             Crew = crew;
             BodyIndex = bodyIndex < 0 ? 0 : bodyIndex;
             string slug = "";
-            if (resolved != CityRole.Crew)
+            if (!string.IsNullOrEmpty(wearSlug)) slug = wearSlug;
+            else if (resolved != CityRole.Crew)
             {
                 var looks = RoleLineup.Bodies((int)resolved);
                 if (looks.Length > 0) slug = looks[BodyIndex % looks.Length];
@@ -140,8 +193,32 @@ namespace StreetEmpire.Multiplayer
                 return;
             }
             PlayerId = result.PlayerId;
+            if (portal)
+            {
+                Phase = OnlinePhase.Portal;
+                Notice = "Looking for rooms...";
+                services.QueryRooms(OnRooms);
+                return;
+            }
             Phase = OnlinePhase.Lobby;
             services.JoinOrCreate(OnLobby);
+        }
+
+        void OnRooms(RoomQuery query)
+        {
+            if (query == null || !query.Ok)
+            {
+                Rooms = new MenuRoom[0];
+                var message = query != null ? query.Message : "";
+                Notice = string.IsNullOrWhiteSpace(message) ? "Could not list rooms." : message;
+                Phase = OnlinePhase.Portal;
+                OnPortal?.Invoke();
+                return;
+            }
+            Rooms = query.Rooms ?? new MenuRoom[0];
+            Notice = Rooms.Length == 0 ? MenuShell.EmptyRooms : "";
+            Phase = OnlinePhase.Portal;
+            OnPortal?.Invoke();
         }
 
         void OnLobby(ServiceResult result)

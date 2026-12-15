@@ -1,7 +1,7 @@
 // Lights and damage for every car that drives (the player's, the cruisers, any parked vehicle that was taken).
 // Lights: two headlamp glows and a beam at night while the engine runs (someone drives it), two tail glows that
-// brighten under braking. Damage: the car's hp already falls when it hits a wall; under 60% the hood smokes, under
-// 30% the smoke is dark, at zero it burns, the body chars and the engine is dead (CarController.Wrecked).
+// brighten under braking. Damage: the car's hp already falls when it hits a wall; under 75% the body scuffs and
+// the hood smokes, under 40% the smoke is dark, at zero it burns, the body chars and the engine is dead (CarController.Wrecked).
 // Everything is made at run time from CombatFx's soft sprite, so no new assets ship.
 using StreetEmpire.City;
 using StreetEmpire.Game;
@@ -16,7 +16,7 @@ namespace StreetEmpire.Vehicles
         public bool Smoking => smoke != null && smoke.emission.enabled;
 
         CarController car; BoxCollider box; DayCycle day;
-        GameObject[] heads, tails; GameObject pool; Light beam; ParticleSystem smoke, fire; bool charred;
+        GameObject[] heads, tails; GameObject pool; Light beam; ParticleSystem smoke, fire; bool charred, tinted;
         static Material headMat, tailMat, brakeMat, poolMat; static Mesh quad;
 
         void Start()
@@ -237,20 +237,41 @@ namespace StreetEmpire.Vehicles
 
         void Damage()
         {
-            float f = car.stats.hp > 0f ? car.hp / car.stats.hp : 1f;
-            if (f >= 0.6f) { if (smoke != null && smoke.emission.enabled) { var e0 = smoke.emission; e0.enabled = false; } return; }
+            float f = car.stats != null && car.stats.hp > 0f ? car.hp / car.stats.hp : 1f;
+            if (f >= 0.75f)
+            {
+                if (smoke != null && smoke.emission.enabled) { var e0 = smoke.emission; e0.enabled = false; }
+                if (tinted) { ClearTint(); tinted = false; }
+                return;
+            }
+            Tint(f);
             Vector3 c = box.center, s = box.size; var hood = new Vector3(c.x, c.y + s.y * 0.1f, c.z + s.z * 0.32f);
             if (smoke == null) smoke = Puffs("Engine smoke", hood, 1.6f, 0.9f, 1.4f);
-            var e = smoke.emission; e.enabled = true; e.rateOverTime = f <= 0f ? 16f : f < 0.3f ? 11f : 5f;
-            var main = smoke.main; float g = f <= 0f ? 0.05f : f < 0.3f ? 0.16f : 0.55f; main.startColor = new Color(g, g, g, f < 0.3f ? 0.75f : 0.45f);
+            var e = smoke.emission; e.enabled = true; e.rateOverTime = f <= 0f ? 16f : f < 0.4f ? 11f : 5f;
+            var main = smoke.main; float g = f <= 0f ? 0.05f : f < 0.4f ? 0.16f : 0.55f; main.startColor = new Color(g, g, g, f < 0.4f ? 0.75f : 0.45f);
             if (f > 0f || charred) return;
             charred = true;
             fire = Puffs("Engine fire", hood, 0.55f, 0.5f, 1.8f);
             var fm = fire.main; fm.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.45f, 0.08f, 0.9f), new Color(1f, 0.8f, 0.2f, 0.9f));
             var fe = fire.emission; fe.enabled = true; fe.rateOverTime = 14f;
-            // the body chars
-            var block = new MaterialPropertyBlock(); block.SetColor("_BaseColor", new Color(0.22f, 0.2f, 0.19f));
-            foreach (var r in GetComponentsInChildren<MeshRenderer>()) if (r.GetComponent<ParticleSystem>() == null && !r.name.Contains("lamp") && !r.name.Contains("pool")) r.SetPropertyBlock(block);
+        }
+
+        void Tint(float f)
+        {
+            tinted = true;
+            var color = f <= 0f ? new Color(0.22f, 0.2f, 0.19f) : f < 0.4f ? new Color(0.45f, 0.42f, 0.38f) : new Color(0.72f, 0.7f, 0.66f);
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", color);
+            Paint(block);
+        }
+
+        void ClearTint() => Paint(null);
+
+        void Paint(MaterialPropertyBlock block)
+        {
+            foreach (var r in GetComponentsInChildren<MeshRenderer>())
+                if (r.GetComponent<ParticleSystem>() == null && !r.name.Contains("lamp") && !r.name.Contains("pool"))
+                    r.SetPropertyBlock(block);
         }
 
         ParticleSystem Puffs(string name, Vector3 at, float life, float size, float rise)

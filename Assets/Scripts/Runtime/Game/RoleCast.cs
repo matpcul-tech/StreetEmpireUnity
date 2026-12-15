@@ -17,6 +17,7 @@ namespace StreetEmpire.Game
         public GameObject[] ems = new GameObject[0];
         public GameObject[] mechanic = new GameObject[0];
         public GameObject[] crowd = new GameObject[0];
+        public GameObject[] crew = new GameObject[0];
 
         void Awake() => Instance = this;
 
@@ -28,7 +29,7 @@ namespace StreetEmpire.Game
             if (string.IsNullOrEmpty(slug)) return null;
             GameObject[][] pools =
             {
-                swat, investigator, patrol, busDriver, cabDriver, ems, mechanic, crowd,
+                swat, investigator, patrol, busDriver, cabDriver, ems, mechanic, crowd, crew,
             };
             for (int p = 0; p < pools.Length; p++)
             {

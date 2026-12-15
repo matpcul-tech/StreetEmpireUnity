@@ -14,7 +14,7 @@ namespace StreetEmpire.EditorTools
         // (2: cutout coverage, 4x4 ASTC alpha maps, anisotropic building walls)
         // (5: reduced streetwear rigs map Mixamo body bones only. The automatic pass was treating the
         // generic hand chains as fingers.)
-        public override uint GetVersion() => 5;   // 4: character color maps get 4x anisotropic, for faces at the pull-up
+        public override uint GetVersion() => 6;   // 6: roster portraits stay at 1024, no mips, sharp Android blocks
         static bool IsCharacter(string p) => p.StartsWith("Assets/Art/Models/Characters/") && p.EndsWith(".fbx");
         static bool IsClips(string p) => p.StartsWith("Assets/Art/Animations/") && p.EndsWith(".fbx");
 
@@ -173,7 +173,7 @@ namespace StreetEmpire.EditorTools
             });
         }
 
-        /// <summary>Menu head shots: one sprite per slug, no mipmaps, capped at 512, ASTC on Android.</summary>
+        /// <summary>Roster cards: 1024, no mipmaps. Android uses 4x4 blocks so the faces stay sharp. Uncompressed would swell the APK.</summary>
         static void PortraitTexture(TextureImporter t)
         {
             t.textureType = TextureImporterType.Sprite;
@@ -186,17 +186,17 @@ namespace StreetEmpire.EditorTools
             t.wrapMode = TextureWrapMode.Clamp;
             t.filterMode = FilterMode.Bilinear;
             t.anisoLevel = 1;
-            t.maxTextureSize = 512;
+            t.maxTextureSize = 1024;
             t.textureCompression = TextureImporterCompression.Compressed;
             t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
-                name = "Android", overridden = true, maxTextureSize = 512,
-                format = TextureImporterFormat.ASTC_6x6, compressionQuality = 50,
+                name = "Android", overridden = true, maxTextureSize = 1024,
+                format = TextureImporterFormat.ASTC_4x4, compressionQuality = 100,
             });
             t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
-                name = "WebGL", overridden = true, maxTextureSize = 512,
-                format = TextureImporterFormat.DXT1, compressionQuality = 50,
+                name = "WebGL", overridden = true, maxTextureSize = 1024,
+                format = TextureImporterFormat.DXT5, compressionQuality = 100,
             });
         }
 

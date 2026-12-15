@@ -6,7 +6,7 @@
       "kind": "car",
       "maxSpeed": 28,
       "accel": 16,
-      "hp": 100,
+      "hp": 200,
       "wheelbase": 2.7
     },
     {
@@ -14,7 +14,7 @@
       "kind": "car",
       "maxSpeed": 36,
       "accel": 21,
-      "hp": 100,
+      "hp": 200,
       "wheelbase": 2.7
     },
     {
@@ -22,7 +22,7 @@
       "kind": "car",
       "maxSpeed": 26,
       "accel": 15,
-      "hp": 140,
+      "hp": 280,
       "wheelbase": 2.7
     },
     {
@@ -30,7 +30,7 @@
       "kind": "car",
       "maxSpeed": 22,
       "accel": 12,
-      "hp": 160,
+      "hp": 320,
       "wheelbase": 2.7
     },
     {
@@ -38,7 +38,7 @@
       "kind": "car",
       "maxSpeed": 28,
       "accel": 16,
-      "hp": 100,
+      "hp": 200,
       "wheelbase": 2.7
     },
     {
@@ -46,7 +46,7 @@
       "kind": "car",
       "maxSpeed": 34,
       "accel": 20,
-      "hp": 150,
+      "hp": 300,
       "wheelbase": 2.7
     },
     {
@@ -54,7 +54,7 @@
       "kind": "car",
       "maxSpeed": 26,
       "accel": 15,
-      "hp": 110,
+      "hp": 220,
       "wheelbase": 2.7
     },
     {
@@ -62,7 +62,7 @@
       "kind": "car",
       "maxSpeed": 27,
       "accel": 15,
-      "hp": 135,
+      "hp": 270,
       "wheelbase": 2.7
     },
     {
@@ -70,7 +70,7 @@
       "kind": "bike",
       "maxSpeed": 39,
       "accel": 25,
-      "hp": 90,
+      "hp": 180,
       "wheelbase": 2.7
     },
     {
@@ -78,7 +78,7 @@
       "kind": "bikeModel",
       "maxSpeed": 39,
       "accel": 25,
-      "hp": 90,
+      "hp": 180,
       "wheelbase": 2.7
     },
     {
@@ -86,7 +86,7 @@
       "kind": "bikeModel",
       "maxSpeed": 34,
       "accel": 19,
-      "hp": 115,
+      "hp": 230,
       "wheelbase": 2.7
     },
     {
@@ -94,7 +94,7 @@
       "kind": "bikeModel",
       "maxSpeed": 31,
       "accel": 27,
-      "hp": 75,
+      "hp": 150,
       "wheelbase": 1.9
     }
   ],

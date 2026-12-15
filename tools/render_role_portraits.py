@@ -4,6 +4,11 @@ from pathlib import Path
 from mathutils import Vector
 
 ROOT = str(Path(__file__).resolve().parents[1])
+# Dec 15 (v76z29): the roster cards are 1024 and framed wider than the old head shots.
+SIZE = 1024
+FRAME_ZOOM = 1.2
+FRAME_DROP = 0.07
+CLEAR_PLATE = True
 OUT = os.path.join(ROOT, "Assets/Art/UI/RolePortraits")
 THUMB = os.path.join(ROOT, "docs/playtest-v76z23/thumbs")
 CLIP = os.path.join(ROOT, "Assets/Art/Animations/ual-clips.fbx")
@@ -16,6 +21,7 @@ BODIES = [
     ("Drivers", "cab-m-1"), ("Drivers", "cab-f-1"),
     ("Peds", "ems-m-1"), ("Peds", "mech-m-1"),
     ("Peds", "vendor-m-1"), ("Peds", "office-f-1"), ("Peds", "elder-f-1"),
+    ("Crews", "reds-m-3"), ("Crews", "reds-f-2"),
 ]
 
 def fresh():
@@ -143,7 +149,8 @@ def lights_and_camera(mesh, head):
     bg.inputs[0].default_value = (0.62, 0.58, 0.52, 1)
     bg.inputs[1].default_value = 1.1
     if hasattr(scene, "eevee"):
-        scene.eevee.use_gtao = False
+        if hasattr(scene.eevee, "use_gtao"):
+            scene.eevee.use_gtao = False
     arm = mesh.parent if mesh.parent and mesh.parent.type == "ARMATURE" else None
     head_b = arm.pose.bones.get("mixamorig:Head") if arm else None
     hip_b = arm.pose.bones.get("mixamorig:Hips") if arm else None
@@ -162,11 +169,12 @@ def lights_and_camera(mesh, head):
         cx = head.x
         cy = head.y
     span = frame_top - frame_bot
-    cz = (frame_top + frame_bot) * 0.5
+    # Roster framing: hair at the top tenth, down to the chest, like the rp crew cards.
+    cz = (frame_top + frame_bot) * 0.5 - span * FRAME_DROP
     height = span / 0.42
     cam_data = bpy.data.cameras.new("Cam")
     cam_data.type = "ORTHO"
-    cam_data.ortho_scale = span * 1.05
+    cam_data.ortho_scale = span * FRAME_ZOOM
     cam = bpy.data.objects.new("Cam", cam_data)
     scene.collection.objects.link(cam)
     aim = Vector((cx, cy, cz))
@@ -191,6 +199,12 @@ def lights_and_camera(mesh, head):
     lamp("Rim", aim + Vector((0.05 * unit, 1.05 * unit, 0.3 * unit)), 22 * power, (1.0, 0.96, 0.9), 1.2 * unit)
 
 def backdrop(size):
+    # v76z29: a clear plate. The PNG keeps the character alpha, and tools/role_portrait_backdrop.py lays the
+    # role color card behind it, the same gradient the rp crew cards use.
+    if CLEAR_PLATE:
+        img = bpy.data.images.new("RoleBackdrop", size, size, alpha=True, float_buffer=True)
+        img.pixels.foreach_set([0.0] * (size * size * 4))
+        return img
     img = bpy.data.images.new("RoleBackdrop", size, size, alpha=True, float_buffer=True)
     img.colorspace_settings.name = "Linear Rec.709"
     # Linear values. 0.03 is a dark warm gray once the sRGB encode is applied, not a milky mid gray.
@@ -217,7 +231,8 @@ def backdrop(size):
 
 def render_to(path, size):
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE"
+    engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
     scene.use_nodes = True
     nt = scene.node_tree
     for n in list(nt.nodes):
@@ -229,14 +244,14 @@ def render_to(path, size):
     curve = nt.nodes.new("CompositorNodeCurveRGB")
     for channel in curve.mapping.curves:
         channel.points[0].location = (0.0, 0.0)
-        channel.points[1].location = (1.0, 0.66)
-        channel.points.new(0.45, 0.42)
-        channel.points.new(0.7, 0.58)
+        channel.points[1].location = (1.0, 0.74)
+        channel.points.new(0.45, 0.45)
+        channel.points.new(0.7, 0.63)
     curve.mapping.use_clip = True
     curve.mapping.clip_min_x = 0.0
     curve.mapping.clip_min_y = 0.0
     curve.mapping.clip_max_x = 1.0
-    curve.mapping.clip_max_y = 0.66
+    curve.mapping.clip_max_y = 0.74
     curve.mapping.update()
     nt.links.new(layers.outputs[0], curve.inputs[1])
     set_alpha = nt.nodes.new("CompositorNodeSetAlpha")
@@ -277,7 +292,7 @@ def one(folder, slug, swing):
     lights_and_camera(mesh, head)
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(THUMB, exist_ok=True)
-    render_to(os.path.join(OUT, slug + ".png"), 512)
+    render_to(os.path.join(OUT, slug + ".png"), SIZE)
     print("SAVED", slug)
 
 def main():
