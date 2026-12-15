@@ -42,6 +42,7 @@ namespace StreetEmpire.Boot
         public static int BodySize(int screenH) => ClampPx(screenH / 36, 16, 34);
         public static int LinkSize(int screenH) => ClampPx(screenH / 46, 15, 28);
         public static int LabelSize(int screenH) => ClampPx(screenH / 28, 18, 40);
+        public static int TitleSize(int screenH) => ClampPx(screenH / 16, 36, 92);
 
         public const int IconHome = 0;
         public const int IconShifts = 1;
@@ -194,6 +195,42 @@ namespace StreetEmpire.Boot
                 int d = dx * dx + dy * dy;
                 if (d < 200 && d > 90) t.SetPixel(x, y, Color.white);
             }
+            t.Apply();
+            return t;
+        }
+
+        static Texture2D leftFade, bottomFade, continueWash;
+
+        public static Texture2D LeftFade()
+        {
+            if (leftFade == null) leftFade = HFade(new Color(0f, 0f, 0f, 0.92f), new Color(0f, 0f, 0f, 0f));
+            return leftFade;
+        }
+
+        public static Texture2D BottomFade()
+        {
+            if (bottomFade == null) bottomFade = VFade(new Color(0f, 0f, 0f, 0f), new Color(0f, 0f, 0f, 0.9f));
+            return bottomFade;
+        }
+
+        public static Texture2D ContinueWash()
+        {
+            if (continueWash == null) continueWash = HFade(Accent, new Color(Accent.r, Accent.g, Accent.b, 0f));
+            return continueWash;
+        }
+
+        static Texture2D HFade(Color left, Color right)
+        {
+            var t = new Texture2D(64, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            for (int x = 0; x < 64; x++) t.SetPixel(x, 0, Color.Lerp(left, right, x / 63f));
+            t.Apply();
+            return t;
+        }
+
+        static Texture2D VFade(Color top, Color bottom)
+        {
+            var t = new Texture2D(1, 64, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 64; y++) t.SetPixel(0, y, Color.Lerp(bottom, top, y / 63f));
             t.Apply();
             return t;
         }
