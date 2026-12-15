@@ -35,7 +35,11 @@ namespace StreetEmpire.City
         readonly List<Body> bodies = new();
         readonly List<Transform> pool = new(); readonly List<MeshRenderer> poolR = new();
         readonly HashSet<Transform> seen = new();
-        static readonly Collider[] found = new Collider[768];
+        static readonly Collider[] found = new Collider[2048];
+        // the player's own patch is not left to the sweep: the sweep sees every collider within 60 m (trees, fences, props, windows),
+        // fills its 768 slots in an order that changes as the camera moves, and a person who fell outside them lost his patch for half a
+        // second at a time (phone, Dec 15: the shadow blinks while he runs)
+        Body self; bool haveSelf; float selfY; float selfYUntil;
         static readonly RaycastHit[] hits = new RaycastHit[8];
         Material carMat, personMat; Mesh quad; float next; Camera cam; Vector3 lastEye;
 
@@ -87,22 +91,37 @@ namespace StreetEmpire.City
         {
             bodies.Clear(); seen.Clear();
             int n = Physics.OverlapSphereNonAlloc(eye, Range, found, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n && bodies.Count < Max; i++)
+            var near = new List<(float d, Body b)>();
+            for (int i = 0; i < n; i++)
             {
                 var c = found[i]; if (c == null) continue;
                 if (c is CharacterController cc)
                 {
                     var down = c.GetComponent<NpcBody>();
                     if (down != null && down.IsDown) continue;
-                    if (seen.Add(c.transform)) bodies.Add(new Body { t = c.transform, c = c, car = false, center = cc.center, size = new Vector3(cc.radius, cc.height, cc.radius) });
+                    if (seen.Add(c.transform)) near.Add(((c.transform.position - eye).sqrMagnitude, new Body { t = c.transform, c = c, car = false, center = cc.center, size = new Vector3(cc.radius, cc.height, cc.radius) }));
                     continue;
                 }
                 if (c is not BoxCollider b) continue;
                 var t = c.transform;
                 bool car = t.GetComponent<CarController>() != null || t.GetComponent<JobCar>() != null;
                 if (!car) { var mk = t.GetComponent<PropMarker>(); car = mk != null && mk.kind == "parked car"; }
-                if (car && seen.Add(t)) bodies.Add(new Body { t = t, c = c, car = true, center = b.center, size = b.size });
+                if (car && seen.Add(t)) near.Add(((t.position - eye).sqrMagnitude, new Body { t = t, c = c, car = true, center = b.center, size = b.size }));
             }
+            // the nearest Max bodies, not the first Max the physics query happened to list
+            near.Sort((x, z) => x.d.CompareTo(z.d));
+            for (int i = 0; i < near.Count && bodies.Count < Max; i++) bodies.Add(near[i].b);
+        }
+
+        /// <summary>The player's body, found every frame: his patch never depends on the sweep.</summary>
+        bool Self()
+        {
+            var gs = GameSession.Instance; var p = gs != null ? gs.player : null;
+            if (p == null) { haveSelf = false; return false; }
+            var cc = p.GetComponent<CharacterController>();
+            if (cc == null || !cc.enabled || !p.gameObject.activeInHierarchy) { haveSelf = false; return false; }
+            self = new Body { t = p.transform, c = cc, car = false, center = cc.center, size = new Vector3(cc.radius, cc.height, cc.radius) };
+            return haveSelf = true;
         }
 
         /// <summary>The ground under a body: the first thing below its middle that is not the body itself.</summary>
@@ -132,11 +151,21 @@ namespace StreetEmpire.City
             Vector3 eye = cam.transform.position;
             if (Time.unscaledTime >= next || (eye - lastEye).sqrMagnitude > 64f) { next = Time.unscaledTime + 0.5f; lastEye = eye; Gather(eye); }
             int used = 0, cars = 0;
-            foreach (var b in bodies)
+            bool hasSelf = Self();
+            for (int bi = hasSelf ? -1 : 0; bi < bodies.Count; bi++)
             {
+                var b = bi < 0 ? self : bodies[bi];
+                if (bi >= 0 && hasSelf && b.t == self.t) continue;
                 if (b.t == null || b.c == null || !b.c.enabled || !b.t.gameObject.activeInHierarchy) continue;
                 Vector3 mid = b.t.TransformPoint(b.center);
-                if (!Ground(b, mid, out float y)) continue;
+                float y;
+                if (!Ground(b, mid, out y))
+                {
+                    // one missed ray must not drop his patch: keep the last ground for a moment (a step, a kerb, a jump)
+                    if (bi >= 0 || Time.unscaledTime > selfYUntil) continue;
+                    y = selfY;
+                }
+                else if (bi < 0) { selfY = y; selfYUntil = Time.unscaledTime + 0.4f; }
                 var q = Take(used++);
                 if (b.car)
                 {

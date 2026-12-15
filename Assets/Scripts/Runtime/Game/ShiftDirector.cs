@@ -23,7 +23,11 @@ namespace StreetEmpire.Game
         GameSession session;
         readonly List<Worker> workers = new List<Worker>();
         int signature = int.MinValue;
-        int tokens = 1;
+        // job tokens keep climbing across directors: a new shift in the same launch must not reuse a token JobBridge has already seen
+        static int tokens = 1;
+        /// <summary>Seconds a tap on Use keeps the wrench going while he stays beside the wreck (phone: a tap is how Use is used).</summary>
+        float wrenchLatch;
+        const float WrenchLatch = 3.2f;
         float postT;
         float downT;
         float nextWreckTry;
@@ -234,19 +238,29 @@ namespace StreetEmpire.Game
             if (car == null)
             {
                 ShiftBoard.Prompt = "Look for a wrecked car.";
+                wrenchLatch = 0f;
                 return;
             }
             Aim(car.transform.position, "WRECK");
             bool ready = Beside(pos, car);
             ShiftBoard.Prompt = ready ? "Hold to repair." : "Reach the wreck.";
-            if (ready) ClaimUse();
-            var pay = playerWrench.Tick(dt, hold, ready);
+            if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); return; }
+            ClaimUse();
+            // Phone: a tap on USE starts the repair and it runs on while he stays in reach (his clip: "I hit use and it does
+            // nothing"). Holding works the same. Walking out of reach stops it.
+            if (UseDown()) { wrenchLatch = WrenchLatch; Debug.Log("[Wrench] Use pressed beside the wreck, repair started"); }
+            bool working = hold || wrenchLatch > 0f;
+            if (wrenchLatch > 0f) wrenchLatch -= dt;
+            var pay = playerWrench.Tick(dt, working, true);
+            if (working && playerWrench.Held > 0f) ShiftBoard.Prompt = "Hold to repair " + Mathf.Clamp(Mathf.RoundToInt(100f * playerWrench.Held / playerWrench.Need), 1, 99) + "%";
             if (!pay.Paid) return;
+            wrenchLatch = 0f;
             if (car.stats != null) car.hp = car.stats.hp;
             repaired.Add(car);
             playerWreck = null;
             Pay(pay);
             session.Say("Repaired.", 2f);
+            Debug.Log("[Wrench] repaired " + (car.stats != null ? car.stats.id : "car"));
         }
 
         void TickVisit(Vector3 pos)
@@ -417,6 +431,7 @@ namespace StreetEmpire.Game
             if (line.Verb == 0) return;
             int token = ++tokens;
             int result = ShiftSync.Submit != null ? ShiftSync.Submit(line.Verb, token, line.Meter, line.Flags, target) : -2;
+            Debug.Log("[Shift] job verb " + line.Verb + " token " + token + " paid " + result);
             if (result == -2) session.cash += line.Cash;
             else if (result > 0) session.cash += result;
         }
