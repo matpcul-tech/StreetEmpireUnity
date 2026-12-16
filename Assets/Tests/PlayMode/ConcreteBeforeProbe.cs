@@ -380,6 +380,79 @@ namespace StreetEmpire.Tests
         // is (traffic, lamps, storefronts). Run at the Ultra per object limit (6) and at High's (3). Each frame logs the pad
         // reading and how many lights are on inside the camera's view; a phone draws at most 16 or 32 of those (URP's
         // mobile cap) and drops the rest, an editor draws 256. A step is read as over 3% from one frame to the next.
+        // Which lights the lot pad keeps. URP lights each renderer with its own short list of additional lights
+        // (6 on Ultra, 3 on High), chosen by the engine from the lights whose reach touches the renderer's bounds. The
+        // moon is an additional light at night (the Town Fill is the main light). Here, at the clip's spot, extra
+        // lamps like the street lamps (ForcePixel spots, intensity 52) are switched on one at a time 25 to 60 m up the
+        // road, pointing at the sky so they light nothing he can see. Each still touches the bounds of a pad that
+        // covers the whole town. The pad near him is read after each, with the moon on and off.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator PadLightSlots([Values(6, 3)] int perObject)
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 20.9f;
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            int wasLimit = urp != null ? urp.maxAdditionalLightsCount : -1;
+            if (urp != null) urp.maxAdditionalLightsCount = perObject;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var day = Object.FindFirstObjectByType<DayCycle>(); Assert.IsNotNull(day, "the day cycle");
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 at = Playtest31.Beside(car, box, 1.3f) - car.forward * 5f; at.y = motor.transform.position.y;
+            Vector3 face = car.forward; face.y = 0f; face.Normalize(); Vector3 side = Vector3.Cross(Vector3.up, face);
+            motor.Teleport(at, Quaternion.LookRotation(face).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            var pad = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.name.StartsWith("Markings Lot") && r.bounds.Contains(new Vector3(at.x, r.bounds.center.y, at.z) + face * 3f)).ToArray();
+            Bounds pb = pad.Length > 0 ? pad[0].bounds : new Bounds(at, Vector3.one);
+            const int w = Playtest31.W / 2, h = Playtest31.H / 2;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var pts = new[] { -2.2f, 2.2f }.SelectMany(x => new[] { 2f, 3f, 4f }.Select(z => at + car.right * x + face * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+            int Important() => Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l => l.isActiveAndEnabled && l.intensity > 0f && l.type != LightType.Directional && l.renderMode == LightRenderMode.ForcePixel
+                && GeometryUtility.TestPlanesAABB(planes, new Bounds(l.transform.position, Vector3.one * 2f * l.range)) && pb.Intersects(new Bounds(l.transform.position, Vector3.one * 2f * l.range)));
+            int Other() => Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l => l.isActiveAndEnabled && l.intensity > 0f && l.type != LightType.Directional && l.renderMode != LightRenderMode.ForcePixel
+                && GeometryUtility.TestPlanesAABB(planes, new Bounds(l.transform.position, Vector3.one * 2f * l.range)) && pb.Intersects(new Bounds(l.transform.position, Vector3.one * 2f * l.range)));
+            var moon = day.moon; var town = day.townFill;
+            var sb = new StringBuilder();
+            sb.Append($"pad {string.Join(",", pad.Select(r => r.name))} bounds {pb.size}; moon {(moon != null && moon.enabled ? moon.intensity.ToString("F2") : "off")} town fill {(town != null && town.enabled ? town.intensity.ToString("F2") : "off")} sun {(day.sun != null && day.sun.enabled ? "on" : "off")}; ");
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float base0 = Playtest31.Luma(tex, cam, rt, pts);
+            Playtest31.Shot($"slots{perObject}-k0", tex, cam, rt, at, 0, 0);
+            if (moon != null) moon.enabled = false; day.enabled = false;
+            yield return null; yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float noMoon0 = Playtest31.Luma(tex, cam, rt, pts);
+            Playtest31.Shot($"slots{perObject}-k0-nomoon", tex, cam, rt, at, 0, 0);
+            if (moon != null) moon.enabled = true; day.enabled = true;
+            yield return null;
+            sb.Append($"before any extra: {Important()} ForcePixel lights and {Other()} others in view touch the pad bounds; pad {base0:F4}, moon off {noMoon0:F4}; ");
+            var extra = new System.Collections.Generic.List<Light>();
+            for (int k = 1; k <= 12; k++)
+            {
+                var l = new GameObject("Slot Probe " + k).AddComponent<Light>();
+                l.type = LightType.Spot; l.range = 4f; l.spotAngle = 30f; l.intensity = 52f; l.renderMode = LightRenderMode.ForcePixel; l.shadows = LightShadows.None; l.renderingLayerMask = -1;
+                l.transform.position = at + face * (25f + k * 3f) + side * ((k % 2 == 0 ? -1f : 1f) * 4f) + Vector3.up * 2.5f;
+                l.transform.rotation = Quaternion.LookRotation(Vector3.up, face);
+                extra.Add(l);
+                yield return null; yield return null;
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                float v = Playtest31.Luma(tex, cam, rt, pts);
+                sb.Append($"k{k} ({Important()} ForcePixel touching) {v:F4}; ");
+                if (k == 12) Playtest31.Shot($"slots{perObject}-k12", tex, cam, rt, at, 0, 0);
+            }
+            if (moon != null) moon.enabled = false; day.enabled = false;
+            yield return null; yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float noMoon12 = Playtest31.Luma(tex, cam, rt, pts);
+            Playtest31.Shot($"slots{perObject}-k12-nomoon", tex, cam, rt, at, 0, 0);
+            if (moon != null) moon.enabled = true; day.enabled = true;
+            sb.Append($"k12 moon off {noMoon12:F4}");
+            Debug.Log($"[SlotsBefore31] per object {perObject}: {sb}");
+            foreach (var l in extra) Object.Destroy(l.gameObject);
+            if (urp != null) urp.maxAdditionalLightsCount = wasLimit;
+            rt.Release();
+        }
+
         [UnityTest, Timeout(900000)]
         public IEnumerator ConcreteLikeTheClip([Values(6, 3)] int perObject)
         {
