@@ -1189,7 +1189,7 @@ namespace StreetEmpire.Tests
             var btn = Playtest30.UseButton(); var ev = new PointerEventData(EventSystem.current);
             btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
             var work = motor.GetComponent<RepairWork>();
-            float t = 0f, maxWeight = 0f, maxDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false, sawClip = false;
+            float t = 0f, maxWeight = 0f, maxDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f, minClipW = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false, sawClip = false, weighed = false, procedural = false;
             float strokeClock = -1f, earlySum = 0f, lateSum = 0f; int nEarly = 0, nLate = 0, shot = 0;
             var stroke = new List<Vector3>();
             float[] shotAt = { 0.2f, 0.5f, 0.82f };
@@ -1206,6 +1206,12 @@ namespace StreetEmpire.Tests
                 if (work == null || !ShiftDirector.Wrenching) continue;
                 maxWeight = Mathf.Max(maxWeight, work.Weight);
                 if (work.ClipOn) sawClip = true;
+                if (work.Weight > 0.9f)
+                {
+                    if (!weighed || work.ClipWeight < minClipW) minClipW = work.ClipWeight;
+                    weighed = true;
+                    if (work.ProceduralPose) procedural = true;
+                }
                 if (work.BarShown && work.BarText.StartsWith("REPAIRING")) sawBar = true;
                 if (work.BarFill + 0.001f < lastFill) fillRose = false; lastFill = work.BarFill;
                 if (work.Wrench != null && work.Wrench.gameObject.activeInHierarchy) sawWrench = true;
@@ -1244,7 +1250,7 @@ namespace StreetEmpire.Tests
             float rise = nEarly > 0 && nLate > 0 ? lateSum / nLate - earlySum / nEarly : 0f;
             Assert.AreEqual(wreck.stats.hp, wreck.hp, 0.01f, "a tap repaired the wreck to full");
             yield return null; yield return null;
-            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}, clip {sawClip}, hand span {span:F3} m over {stroke.Count} samples, turns {turns}, hand rise {rise:F3} m");
+            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}, clip {sawClip}, clip pose weight {minClipW:F2}, procedural {procedural}, hand span {span:F3} m over {stroke.Count} samples, turns {turns}, hand rise {rise:F3} m");
             Assert.Greater(t, ShiftDirector.WrenchSeconds - 0.3f, "the work takes its time");
             Assert.Greater(maxWeight, 0.95f, "he went into the work pose");
             Assert.Greater(maxDrop, 0.12f, "he crouched");
@@ -1259,6 +1265,9 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(work.BarShown && work.BarText == "REPAIRED", "the bar reads REPAIRED");
             Assert.Greater(Playtest30.Counted(), before, "the shift counters moved");
             Assert.IsTrue(sawClip, "the repair played an animation clip on his animator");
+            Assert.IsTrue(weighed, "the stroke was sampled while he was in the pose");
+            Assert.Greater(minClipW, 0.5f, "the repair clip's pose weight is on");
+            Assert.IsFalse(procedural, "the visible pose is not the procedural fallback");
             Assert.Greater(span, 0.22f, "his hand travels through a wrench stroke");
             Assert.GreaterOrEqual(turns, 2, "the stroke repeats, it is not one pose");
             Assert.Greater(rise, 0.04f, "his hands rise as the job goes on");
