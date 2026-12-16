@@ -12,7 +12,7 @@ namespace StreetEmpire.EditorTools
 {
     public static class RepairClipAuthor
     {
-        public const int Version = 4;
+        public const int Version = 5;
         public const string LowAsset = "Assets/Resources/Repair/RepairLow.anim";
         public const string HighAsset = "Assets/Resources/Repair/RepairHigh.anim";
         const string MechFbx = "Assets/Art/Models/Characters/Peds/mech-m-1.fbx";
@@ -184,9 +184,9 @@ namespace StreetEmpire.EditorTools
                 // Those two poses are what the stroke distance is measured between. A side to side slide at one reach only moved the hand 0.25 m.
                 float s = Mathf.Sin(t * Mathf.PI * 2f);
                 float reach = 0.5f + 0.5f * s;
-                float drop = high ? 0.10f : 0.22f;
-                float lean = high ? 14f : 28f;
-                float nod = high ? 12f : 24f;
+                float drop = high ? 0.14f : 0.30f;
+                float lean = high ? 18f : 36f;
+                float nod = high ? 14f : 28f;
                 Vector3 right = anim.transform.right;
                 var thL = Bone(HumanBodyBones.LeftUpperLeg); var thR = Bone(HumanBodyBones.RightUpperLeg);
                 var shL = Bone(HumanBodyBones.LeftLowerLeg); var shR = Bone(HumanBodyBones.RightLowerLeg);

@@ -1193,6 +1193,7 @@ namespace StreetEmpire.Tests
             float strokeClock = -1f, earlySum = 0f, lateSum = 0f; int nEarly = 0, nLate = 0, shot = 0;
             var stroke = new List<Vector3>();
             float[] shotAt = { 0.2f, 0.5f, 0.82f };
+            bool shotOut = false, shotBack = false;
             var cam = Camera.main;
             var rt = cam != null ? new RenderTexture(Playtest31.W, Playtest31.H, 24) : null;
             var tex = rt != null ? new Texture2D(Playtest31.W, Playtest31.H, TextureFormat.RGB24, false) : null;
@@ -1223,6 +1224,21 @@ namespace StreetEmpire.Tests
                     if (t - strokeClock <= 1.2f) stroke.Add(motor.transform.InverseTransformPoint(hand.position));
                     if (ShiftDirector.WrenchProgress < 0.38f) { earlySum += hand.position.y; nEarly++; }
                     if (ShiftDirector.WrenchProgress > 0.74f) { lateSum += hand.position.y; nLate++; }
+                }
+                if (rt != null && work.Weight > 0.9f && ShiftDirector.WrenchProgress > 0.35f && ShiftDirector.WrenchProgress < 0.7f)
+                {
+                    bool outPhase = !shotOut && work.StrokePhase > 0.15f && work.StrokePhase < 0.35f;
+                    bool backPhase = !shotBack && work.StrokePhase > 0.65f && work.StrokePhase < 0.85f;
+                    if (outPhase || backPhase)
+                    {
+                        float phaseTime = Time.time;
+                        yield return Playtest31.Render(cam, rt);
+                        t += Mathf.Max(0f, Time.time - phaseTime);
+                        Playtest31.Read(rt, tex);
+                        string phaseTag = outPhase ? "repair-clip-stroke-out" : "repair-clip-stroke-back";
+                        Playtest31.Shot(phaseTag, tex, cam, rt, motor.transform.position + Vector3.up * 0.85f, 560, 420);
+                        if (outPhase) shotOut = true; else shotBack = true;
+                    }
                 }
                 if (rt != null && shot < shotAt.Length && work.Weight > 0.8f && ShiftDirector.WrenchProgress >= shotAt[shot])
                 {
