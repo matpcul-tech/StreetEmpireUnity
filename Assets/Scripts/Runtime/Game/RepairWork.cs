@@ -265,23 +265,27 @@ namespace StreetEmpire.Game
             if (!wrench.gameObject.activeSelf) wrench.gameObject.SetActive(true);
             Vector3 along = handR.position - loR.position; if (along.sqrMagnitude < 1e-6f) along = transform.forward;
             along.Normalize();
-            float twist = Mathf.Sin(StrokePhase * Mathf.PI * 2f) * 110f;
-            wrench.SetPositionAndRotation(handR.position + along * 0.05f, Quaternion.LookRotation(along, transform.right) * Quaternion.AngleAxis(twist, Vector3.forward));
+            // the head points at the panel from the hand, so the pull still reads as work on the car
+            Vector3 toWork = WorkPoint - handR.position;
+            if (toWork.sqrMagnitude > 0.04f) along = Vector3.Slerp(along, toWork.normalized, 0.8f).normalized;
+            // a small rock. A 110 degree twist turned the thin head edge-on and it disappeared in the frame.
+            float twist = Mathf.Sin(StrokePhase * Mathf.PI * 2f) * 25f;
+            wrench.SetPositionAndRotation(handR.position + along * 0.02f, Quaternion.LookRotation(along, Vector3.up) * Quaternion.AngleAxis(twist, Vector3.forward));
         }
 
-        /// <summary>A plain steel wrench, a handle and an open head, made here (nothing ships as an asset).</summary>
+        /// <summary>A yellow wrench, a handle and an open head, made here (nothing ships as an asset).</summary>
         bool MakeWrench()
         {
             var fx = CombatFx.Instance; if (fx == null || fx.particleMat == null) return false;
             wrenchMat = new Material(fx.particleMat) { name = "Wrench" };
-            wrenchMat.SetTexture("_BaseMap", Texture2D.whiteTexture); wrenchMat.SetColor("_BaseColor", new Color(0.78f, 0.80f, 0.84f, 1f));
+            wrenchMat.SetTexture("_BaseMap", Texture2D.whiteTexture); wrenchMat.SetColor("_BaseColor", new Color(0.95f, 0.72f, 0.08f, 1f));
             wrenchMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
             var go = new GameObject("Wrench"); wrench = go.transform;
             var mesh = new Mesh { name = "Wrench" };
             var v = new System.Collections.Generic.List<Vector3>(); var t = new System.Collections.Generic.List<int>();
-            Box(v, t, new Vector3(0f, 0f, 0.13f), new Vector3(0.032f, 0.018f, 0.26f));
-            Box(v, t, new Vector3(0f, 0f, 0.29f), new Vector3(0.09f, 0.02f, 0.07f));
-            Box(v, t, new Vector3(0f, 0f, -0.02f), new Vector3(0.05f, 0.018f, 0.045f));
+            Box(v, t, new Vector3(0f, 0f, 0.14f), new Vector3(0.045f, 0.028f, 0.28f));
+            Box(v, t, new Vector3(0f, 0f, 0.32f), new Vector3(0.12f, 0.045f, 0.08f));
+            Box(v, t, new Vector3(0f, 0f, -0.02f), new Vector3(0.06f, 0.03f, 0.05f));
             mesh.SetVertices(v); mesh.SetTriangles(t, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = wrenchMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
