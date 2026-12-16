@@ -32,6 +32,9 @@ namespace StreetEmpire.Tests
             Assert.Less(RepairClipAuthor.MeasuredHandY, 1.0f, "the played hand is not overhead");
             Assert.Greater(RepairClipAuthor.MeasuredHandY, 0.25f, "the played hand is up off the ground");
             Assert.Greater(RepairClipAuthor.MeasuredHandZ, 0.1f, "the played hand is in front of him");
+            Assert.Greater(RepairClipAuthor.MeasuredBackZ, 0.22f, "the short end of the stroke stays out toward the car");
+            Assert.Greater(RepairClipAuthor.MeasuredHighHip, 0.14f, "the later pose stays crouched");
+            Assert.Less(RepairClipAuthor.MeasuredHighHip, 0.36f, "the later pose does not sink him");
             // The reach is mostly the elbow and the arm dropping toward the panel, not Front-Back.
             // Front-Back alone was 0.12 while the played hand still traveled more than 0.28 m.
             string[] arms =

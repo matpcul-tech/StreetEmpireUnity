@@ -274,14 +274,14 @@ namespace StreetEmpire.Game
         {
             var fx = CombatFx.Instance; if (fx == null || fx.particleMat == null) return false;
             wrenchMat = new Material(fx.particleMat) { name = "Wrench" };
-            wrenchMat.SetTexture("_BaseMap", Texture2D.whiteTexture); wrenchMat.SetColor("_BaseColor", new Color(0.3f, 0.32f, 0.36f, 1f));
-            wrenchMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 10;
+            wrenchMat.SetTexture("_BaseMap", Texture2D.whiteTexture); wrenchMat.SetColor("_BaseColor", new Color(0.78f, 0.80f, 0.84f, 1f));
+            wrenchMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
             var go = new GameObject("Wrench"); wrench = go.transform;
             var mesh = new Mesh { name = "Wrench" };
             var v = new System.Collections.Generic.List<Vector3>(); var t = new System.Collections.Generic.List<int>();
-            Box(v, t, new Vector3(0f, 0f, 0.1f), new Vector3(0.022f, 0.012f, 0.22f));
-            Box(v, t, new Vector3(0f, 0f, 0.235f), new Vector3(0.06f, 0.014f, 0.05f));
-            Box(v, t, new Vector3(0f, 0f, -0.02f), new Vector3(0.04f, 0.014f, 0.04f));
+            Box(v, t, new Vector3(0f, 0f, 0.13f), new Vector3(0.032f, 0.018f, 0.26f));
+            Box(v, t, new Vector3(0f, 0f, 0.29f), new Vector3(0.09f, 0.02f, 0.07f));
+            Box(v, t, new Vector3(0f, 0f, -0.02f), new Vector3(0.05f, 0.018f, 0.045f));
             mesh.SetVertices(v); mesh.SetTriangles(t, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = wrenchMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

@@ -1189,7 +1189,7 @@ namespace StreetEmpire.Tests
             var btn = Playtest30.UseButton(); var ev = new PointerEventData(EventSystem.current);
             btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
             var work = motor.GetComponent<RepairWork>();
-            float t = 0f, maxWeight = 0f, maxDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f, minClipW = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false, sawClip = false, weighed = false, procedural = false;
+            float t = 0f, maxWeight = 0f, maxDrop = 0f, lateDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f, minClipW = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false, sawClip = false, weighed = false, procedural = false; int nLateDrop = 0;
             float earlySum = 0f, lateSum = 0f; int nEarly = 0, nLate = 0, shot = 0;
             var stroke = new List<Vector3>();
             float[] shotAt = { 0.2f, 0.5f, 0.82f };
@@ -1256,7 +1256,9 @@ namespace StreetEmpire.Tests
                 }
                 if (work.Weight > 0.95f)
                 {
-                    maxDrop = Mathf.Max(maxDrop, standHips - (hips.position.y - motor.transform.position.y));
+                    float dropNow = standHips - (hips.position.y - motor.transform.position.y);
+                    maxDrop = Mathf.Max(maxDrop, dropNow);
+                    if (ShiftDirector.WrenchProgress > 0.8f) { lateDrop += dropNow; nLateDrop++; }
                     var d = work.WorkPoint - motor.transform.position; d.y = 0f; minGap = Mathf.Min(minGap, d.magnitude);
                     minAngle = Mathf.Min(minAngle, Vector3.Angle(motor.transform.forward, d));
                 }
@@ -1265,13 +1267,15 @@ namespace StreetEmpire.Tests
             if (rt != null) rt.Release();
             int turns; float span = StrokeSpan(stroke, out turns);
             float rise = nEarly > 0 && nLate > 0 ? lateSum / nLate - earlySum / nEarly : 0f;
+            float lateHip = nLateDrop > 0 ? lateDrop / nLateDrop : 0f;
             Assert.AreEqual(wreck.stats.hp, wreck.hp, 0.01f, "a tap repaired the wreck to full");
             yield return null; yield return null;
-            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}, clip {sawClip}, clip pose weight {minClipW:F2}, procedural {procedural}, hand span {span:F3} m over {stroke.Count} samples, turns {turns}, hand rise {rise:F3} m");
+            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, hips still down {lateHip:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}, clip {sawClip}, clip pose weight {minClipW:F2}, procedural {procedural}, hand span {span:F3} m over {stroke.Count} samples, turns {turns}, hand rise {rise:F3} m");
             Assert.Greater(t, ShiftDirector.WrenchSeconds - 0.3f, "the work takes its time");
             Assert.Greater(maxWeight, 0.95f, "he went into the work pose");
             Assert.Greater(maxDrop, 0.12f, "he crouched");
             Assert.Less(maxDrop, 0.4f, "he stayed on the ground");
+            Assert.Greater(lateHip, 0.12f, "he is still crouched at the end of the job");
             Assert.Less(minGap, 0.95f, "he stepped in to the car");
             Assert.Less(minAngle, 25f, "he faced the car");
             Assert.IsTrue(sawBar, "the bar over the car showed the percent");

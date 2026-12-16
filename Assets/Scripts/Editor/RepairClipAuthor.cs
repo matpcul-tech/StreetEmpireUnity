@@ -12,13 +12,13 @@ namespace StreetEmpire.EditorTools
 {
     public static class RepairClipAuthor
     {
-        public const int Version = 5;
+        public const int Version = 6;
         public const string LowAsset = "Assets/Resources/Repair/RepairLow.anim";
         public const string HighAsset = "Assets/Resources/Repair/RepairHigh.anim";
         const string MechFbx = "Assets/Art/Models/Characters/Peds/mech-m-1.fbx";
         const string VersionFile = "Assets/Art/Animations/repair-clip-version.txt";
 
-        public static float MeasuredStroke, MeasuredRise, MeasuredHipDrop, MeasuredHandY, MeasuredHandZ;
+        public static float MeasuredStroke, MeasuredRise, MeasuredHipDrop, MeasuredHandY, MeasuredHandZ, MeasuredBackZ, MeasuredHighHip;
         public static string LastError = "";
 
         static bool busy, done;
@@ -111,7 +111,7 @@ namespace StreetEmpire.EditorTools
                 File.WriteAllText(VersionFile, Version + "\n"
                     + Num(MeasuredStroke) + "\n" + Num(MeasuredRise) + "\n" + Num(MeasuredHipDrop) + "\n"
                     + Num(MeasuredHandY) + "\n" + Num(MeasuredHandZ) + "\n");
-                Debug.Log($"[RepairClip] playback {job.Report} stroke {MeasuredStroke:F3} rise {MeasuredRise:F3} hip {MeasuredHipDrop:F3} hand y {MeasuredHandY:F2} z {MeasuredHandZ:F2}");
+                Debug.Log($"[RepairClip] playback {job.Report} stroke {MeasuredStroke:F3} rise {MeasuredRise:F3} hip {MeasuredHipDrop:F3} highHip {MeasuredHighHip:F3} hand y {MeasuredHandY:F2} z {MeasuredHandZ:F2} backZ {MeasuredBackZ:F2}");
                 return true;
             }
             finally
@@ -177,16 +177,16 @@ namespace StreetEmpire.EditorTools
                 return pose;
             }
 
-            // In front of him: a low crouch at the wheel, a higher crouch at the panel, hand sliding along the work.
+            // Both clips stay crouched and leaned at the car. The high one only lifts the hand up the panel.
+            // The stroke slides along the panel. The short end stays in front of him, so the wrench does not drop to the knee.
             void PoseBody(bool high, float t)
             {
-                // s is +1 at a quarter turn (arm extended into the panel) and -1 at three quarters (wrench pulled back to the chest).
-                // Those two poses are what the stroke distance is measured between. A side to side slide at one reach only moved the hand 0.25 m.
+                // s is +1 at a quarter turn (arm pressed into the panel) and -1 at three quarters (a short pull, still on the panel).
                 float s = Mathf.Sin(t * Mathf.PI * 2f);
                 float reach = 0.5f + 0.5f * s;
-                float drop = high ? 0.14f : 0.30f;
-                float lean = high ? 18f : 36f;
-                float nod = high ? 14f : 28f;
+                float drop = high ? 0.24f : 0.30f;
+                float lean = high ? 30f : 36f;
+                float nod = high ? 22f : 28f;
                 Vector3 right = anim.transform.right;
                 var thL = Bone(HumanBodyBones.LeftUpperLeg); var thR = Bone(HumanBodyBones.RightUpperLeg);
                 var shL = Bone(HumanBodyBones.LeftLowerLeg); var shR = Bone(HumanBodyBones.RightLowerLeg);
@@ -200,11 +200,11 @@ namespace StreetEmpire.EditorTools
                 Turn(spine, lean * 0.6f, right);
                 Turn(chest != null ? chest : spine, lean * 0.4f, right);
                 Turn(head, nod, right);
-                float y = high ? 0.90f : 0.55f;
-                float z = Mathf.Lerp(0.14f, 0.68f, reach);
-                float x = Mathf.Lerp(-0.06f, 0.26f, reach);
+                float y = (high ? 0.72f : 0.52f) + Mathf.Lerp(-0.16f, 0.10f, reach);
+                float z = Mathf.Lerp(0.42f, 0.70f, reach);
+                float x = Mathf.Lerp(-0.10f, 0.28f, reach);
                 var at = anim.transform.TransformPoint(new Vector3(x, y, z));
-                var brace = anim.transform.TransformPoint(new Vector3(-0.18f, y + 0.04f, 0.22f));
+                var brace = anim.transform.TransformPoint(new Vector3(-0.18f, y + 0.04f, 0.34f));
                 Arm(Bone(HumanBodyBones.RightUpperArm), Bone(HumanBodyBones.RightLowerArm), Bone(HumanBodyBones.RightHand), at, right);
                 Arm(Bone(HumanBodyBones.LeftUpperArm), Bone(HumanBodyBones.LeftLowerArm), Bone(HumanBodyBones.LeftHand), brace, -right);
             }
@@ -334,10 +334,20 @@ namespace StreetEmpire.EditorTools
                     HipDrop = atLow.hipDrop;
                     HandY = atLow.local.y;
                     HandZ = atLow.local.z;
-                    note = $"{mode} stroke {Stroke:F3} rise {Rise:F3} hip {HipDrop:F3} root {atLow.rootDrop:F3} hand ({atLow.local.x:F2},{atLow.local.y:F2},{atLow.local.z:F2}) knee {atLow.knee:F0}";
+                    float backZ = atOther.local.z;
+                    float highHip = atHigh.hipDrop;
+                    note = $"{mode} stroke {Stroke:F3} rise {Rise:F3} hip {HipDrop:F3} highHip {highHip:F3} root {atLow.rootDrop:F3} hand ({atLow.local.x:F2},{atLow.local.y:F2},{atLow.local.z:F2}) backZ {backZ:F2} knee {atLow.knee:F0}";
                     bool rootOk = atLow.rootDrop < 0.05f && atLow.rootDrop > -0.05f;
                     bool kneeOk = atLow.knee > 25f;
-                    return rootOk && kneeOk && Good(Stroke, Rise, HipDrop, HandY, HandZ);
+                    bool backOnCar = backZ > 0.22f;
+                    bool stayedDown = highHip > 0.14f && highHip < 0.36f;
+                    if (rootOk && kneeOk && backOnCar && stayedDown && Good(Stroke, Rise, HipDrop, HandY, HandZ))
+                    {
+                        MeasuredBackZ = backZ;
+                        MeasuredHighHip = highHip;
+                        return true;
+                    }
+                    return false;
                 }
                 finally { if (graph.IsValid()) graph.Destroy(); }
             }
