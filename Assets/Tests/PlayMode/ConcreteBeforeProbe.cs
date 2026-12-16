@@ -127,6 +127,48 @@ namespace StreetEmpire.Tests
     {
         [TearDown] public void End() { MuggerOpening.AutoStart = true; GameClock.Frozen = false; }
 
+        // The steps in his clip are one frame long, every quarter second or a multiple of it (LampLights re-sorts the lit
+        // lamps by camera distance four times a second), and both ends of the pad and the wall step together while the
+        // grass holds. Stand him at the lot and do what a camera move does: swap the farthest of the 11 lit lamps for the
+        // next one out and back, every 15 frames, and read the pad around him in every frame.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator LotPadWhenTheLitLampsSwap()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var lamps = Object.FindFirstObjectByType<LampLights>(); Assert.IsNotNull(lamps, "the lamps");
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 stand = Playtest31.Beside(car, box, 1.3f);
+            motor.Teleport(stand, Quaternion.LookRotation(-car.forward).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            lamps.enabled = false;
+            Vector3 eye = cam.transform.position;
+            var order = lamps.lights.Where(l => l != null).OrderBy(l => (l.transform.position - eye).sqrMagnitude).ToArray();
+            int keep = lamps.maxOn;
+            const int w = Playtest31.W / 4, h = Playtest31.H / 4;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var pts = new[] { -3f, 3f }.SelectMany(x => new[] { -3f, 3f }.Select(z => stand + car.right * x + car.forward * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+            var sb = new StringBuilder(); float last = -1f, worst = 0f; int jumps = 0;
+            for (int frame = 0; frame < 150; frame++)
+            {
+                bool swapped = (frame / 15) % 2 == 1;
+                for (int k = 0; k < order.Length; k++) order[k].enabled = swapped ? (k < keep - 1 || k == keep) : k < keep;
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                float v = Playtest31.Luma(tex, cam, rt, pts);
+                if (last > 0f) { float s = Mathf.Abs(v - last) / last; worst = Mathf.Max(worst, s); if (s > 0.03f) { jumps++; sb.Append($"frame {frame} {(swapped ? "swapped" : "normal")} {last:F3} to {v:F3}; "); } }
+                last = v;
+                if (frame == 14 || frame == 16) Playtest31.Shot("before-lamps-swap-" + frame, tex, cam, rt, stand, 0, 0);
+            }
+            float d11 = Vector3.Distance(order[keep - 1].transform.position, eye), d12 = keep < order.Length ? Vector3.Distance(order[keep].transform.position, eye) : 0f;
+            Debug.Log($"[SwapBefore31] the 11th lamp {d11:F0} m from the camera, the 12th {d12:F0} m; worst frame to frame change on the pad {worst:P1}, {jumps} changes over 3%: {sb}");
+            lamps.enabled = true;
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator ConcreteWhileHeWalksAtNight()
         {
