@@ -45,7 +45,7 @@ namespace StreetEmpire.Sim.Jobs
             Has(line, "Hold to revive") || Has(line, "Reach the patient") || Has(line, "Revived.");
 
         public static bool IsMechLine(string line) =>
-            Has(line, "Hold to repair") || Has(line, "Reach the wreck") || Has(line, "Repaired.");
+            Has(line, "Hold to repair") || Has(line, "Repairing") || Has(line, "Reach the wreck") || Has(line, "Repaired.");
 
         static bool Has(string line, string part) => line.IndexOf(part, System.StringComparison.Ordinal) >= 0;
     }

@@ -18,11 +18,22 @@ namespace StreetEmpire.City
         /// <summary>Bodies farther than this from the camera get no patch.</summary>
         public const float Range = 60f;
         public const int Max = 56;
-        public const float CarShade = 0.62f, PersonShade = 0.5f, Lift = 0.035f;
+        /// <summary>v76z31: up from 0.62 and 0.5. Rendered at night beside a parked car, the old patches darkened the ground beside his feet
+        /// by 6% and beside a car by 8%: on the phone (937eb19) there was no shade to be seen under him or the sedan at all.
+        /// Lift: v76z31, up from 0.035. The lot pads have no collider of their own: a body on a lot finds the sidewalk under it at 0.22,
+        /// and 0.22 + 0.035 put the patch at 0.255, the very height the lot concrete is drawn at (PropBuilder.LotTop), so the two
+        /// fought for the same pixels and the stall lines (0.261) covered it. 0.052 clears the stall lines too.</summary>
+        public const float CarShade = 0.78f, PersonShade = 0.8f, Lift = 0.052f;
+        /// <summary>How far a car's patch reaches past its body, across and along (m). v76z31: 1.0 and 0.8, up from 0.5 and 0.45,
+        /// so the dark shows round the car and is not all hidden under it.</summary>
+        public const float CarMarginX = 1.0f, CarMarginZ = 0.8f;
+        /// <summary>A person's patch across (m), at least, and the share of its radius held at full strength before the soft edge.</summary>
+        public const float PersonMin = 1.05f, PersonCore = 0.45f;
         /// <summary>How much of a patch is left in full daylight. By day the sun already throws a real shadow to one side,
         /// and a full dark patch straight under the body as well read as a second, wrong shadow (phone, Nov 28: "why is
         /// the shadow not corrected during the day"). A car keeps the dark under its floor; a person keeps a trace at the feet.</summary>
-        public const float CarByDay = 0.45f, PersonByDay = 0.18f;
+        // v76z31: the night strength went up, so these came down to keep the daytime patch where it was (0.28 and 0.09).
+        public const float CarByDay = 0.36f, PersonByDay = 0.11f;
         /// <summary>The share of full strength the patches are drawn at now, cars and people.</summary>
         public float CarStrength { get; private set; } = 1f;
         public float PersonStrength { get; private set; } = 1f;
@@ -77,11 +88,13 @@ namespace StreetEmpire.City
                     float dx = Mathf.Abs((x + 0.5f) / n * 2f - 1f), dy = Mathf.Abs((y + 0.5f) / n * 2f - 1f), a;
                     if (box)
                     {
-                        // distance in from the edge of a box with rounded corners, full strength 40% of the way in
-                        float qx = Mathf.Max(dx - 0.55f, 0f), qy = Mathf.Max(dy - 0.55f, 0f);
-                        a = Mathf.Clamp01((0.45f - Mathf.Sqrt(qx * qx + qy * qy)) / 0.4f);
+                        // distance in from the edge of a box with rounded corners. v76z31: full strength out to 70% of the half width,
+                        // then a quarter to fade (was 55% and 40%): the old fade began under the car body, so beside the doors the night
+                        // ground was only 15% darker
+                        float qx = Mathf.Max(dx - 0.7f, 0f), qy = Mathf.Max(dy - 0.7f, 0f);
+                        a = Mathf.Clamp01((0.3f - Mathf.Sqrt(qx * qx + qy * qy)) / 0.25f);
                     }
-                    else a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                    else a = Mathf.Clamp01((1f - Mathf.Sqrt(dx * dx + dy * dy)) / (1f - PersonCore));   // full in the middle, soft at the rim
                     px[y * n + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
                 }
             t.SetPixels32(px); t.Apply(true, true); return t;
@@ -173,13 +186,13 @@ namespace StreetEmpire.City
                     float up = Mathf.Max(0f, mid.y - b.size.y * 0.5f - y);
                     q.SetPositionAndRotation(new Vector3(mid.x, y + Lift, mid.z), Quaternion.Euler(0f, b.t.eulerAngles.y, 0f));
                     float grow = 1f + Mathf.Clamp01(up / 2f) * 0.5f;
-                    q.localScale = new Vector3((b.size.x + 0.5f) * grow, 1f, (b.size.z + 0.45f) * grow);
+                    q.localScale = new Vector3((b.size.x + CarMarginX) * grow, 1f, (b.size.z + CarMarginZ) * grow);
                     poolR[used - 1].sharedMaterial = carMat; cars++;
                 }
                 else
                 {
                     q.SetPositionAndRotation(new Vector3(mid.x, y + Lift, mid.z), Quaternion.identity);
-                    float w = Mathf.Max(0.9f, b.size.x * 3.2f);
+                    float w = Mathf.Max(PersonMin, b.size.x * 3.4f);
                     q.localScale = new Vector3(w, 1f, w);
                     poolR[used - 1].sharedMaterial = personMat;
                 }

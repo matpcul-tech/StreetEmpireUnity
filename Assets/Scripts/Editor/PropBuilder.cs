@@ -1577,8 +1577,23 @@ namespace StreetEmpire.EditorTools
             public void Line(Vector3 c, Vector3 a, Vector3 b, float along, float across, float y, string set = "White") => Quad(set, c, a, b, along, across, y, 1f);
             public void Pad(string set, Vector3 c, Vector3 a, Vector3 b, float along, float across, float y) => Quad(set, c, a, b, along, across, y, 0.25f);
 
+            /// <summary>v76z31: the lot pads (concrete and dirt) are cut into cells this wide (m), a mesh each. As one mesh for the
+            /// whole town they were lit by the 6 lights URP picks per object (3 on High) for all of it, so the lamp beside a lot
+            /// could miss its pad while lighting the road beside it, and the pick changed as lamps switched near the camera.</summary>
+            public const float PadCell = 40f;
+            public const string CellMark = "-c";
+
+            static string Cell(string set, Vector3 c)
+            {
+                if (set != "Lot" && set != "Dirt") return set;
+                return set + CellMark + Mathf.FloorToInt(c.x / PadCell) + "x" + Mathf.FloorToInt(c.z / PadCell);
+            }
+
+            static string Kind(string key) { int i = key.IndexOf(CellMark, System.StringComparison.Ordinal); return i > 0 ? key.Substring(0, i) : key; }
+
             void Quad(string set, Vector3 c, Vector3 a, Vector3 b, float along, float across, float y, float uvPerMeter)
             {
+                set = Cell(set, c);
                 if (!sets.TryGetValue(set, out var s)) sets[set] = s = (new List<Vector3>(), new List<Vector2>(), new List<int>());
                 a = a.normalized * (along / 2); b = b.normalized * (across / 2); c.y = y;
                 int i = s.v.Count;
@@ -1631,7 +1646,7 @@ namespace StreetEmpire.EditorTools
                     AssetDatabase.CreateAsset(mesh, path);
                     var go = new GameObject($"Markings {kv.Key}"); go.transform.SetParent(parent, false);
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = look[kv.Key];
+                    var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = look.TryGetValue(kv.Key, out var lm) ? lm : look[Kind(kv.Key)];
                     r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true;
                     GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
                     tris += kv.Value.t.Count / 3;
