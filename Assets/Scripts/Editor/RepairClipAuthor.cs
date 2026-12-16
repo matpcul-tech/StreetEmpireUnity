@@ -12,7 +12,7 @@ namespace StreetEmpire.EditorTools
 {
     public static class RepairClipAuthor
     {
-        public const int Version = 3;
+        public const int Version = 4;
         public const string LowAsset = "Assets/Resources/Repair/RepairLow.anim";
         public const string HighAsset = "Assets/Resources/Repair/RepairHigh.anim";
         const string MechFbx = "Assets/Art/Models/Characters/Peds/mech-m-1.fbx";
@@ -180,8 +180,10 @@ namespace StreetEmpire.EditorTools
             // In front of him: a low crouch at the wheel, a higher crouch at the panel, hand sliding along the work.
             void PoseBody(bool high, float t)
             {
+                // s is +1 at a quarter turn (arm extended into the panel) and -1 at three quarters (wrench pulled back to the chest).
+                // Those two poses are what the stroke distance is measured between. A side to side slide at one reach only moved the hand 0.25 m.
                 float s = Mathf.Sin(t * Mathf.PI * 2f);
-                float push = 0.5f - 0.5f * Mathf.Cos(t * Mathf.PI * 2f);
+                float reach = 0.5f + 0.5f * s;
                 float drop = high ? 0.10f : 0.22f;
                 float lean = high ? 14f : 28f;
                 float nod = high ? 12f : 24f;
@@ -198,10 +200,11 @@ namespace StreetEmpire.EditorTools
                 Turn(spine, lean * 0.6f, right);
                 Turn(chest != null ? chest : spine, lean * 0.4f, right);
                 Turn(head, nod, right);
-                float y = (high ? 0.90f : 0.52f) + push * 0.05f;
-                float z = Mathf.Lerp(0.30f, 0.55f, push);
-                var at = anim.transform.TransformPoint(new Vector3(s * 0.22f, y, z));
-                var brace = anim.transform.TransformPoint(new Vector3(-0.16f + s * 0.04f, y + 0.02f, z * 0.85f));
+                float y = high ? 0.90f : 0.55f;
+                float z = Mathf.Lerp(0.14f, 0.68f, reach);
+                float x = Mathf.Lerp(-0.06f, 0.26f, reach);
+                var at = anim.transform.TransformPoint(new Vector3(x, y, z));
+                var brace = anim.transform.TransformPoint(new Vector3(-0.18f, y + 0.04f, 0.22f));
                 Arm(Bone(HumanBodyBones.RightUpperArm), Bone(HumanBodyBones.RightLowerArm), Bone(HumanBodyBones.RightHand), at, right);
                 Arm(Bone(HumanBodyBones.LeftUpperArm), Bone(HumanBodyBones.LeftLowerArm), Bone(HumanBodyBones.LeftHand), brace, -right);
             }
