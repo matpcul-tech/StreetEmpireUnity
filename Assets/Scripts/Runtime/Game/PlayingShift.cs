@@ -15,6 +15,14 @@ namespace StreetEmpire.Game
 
         public static bool IsCrew() => ShiftGate.CrewWorld(Role());
 
+        /// <summary>An Investigator shift in a patrol uniform works patrol: calls and traffic stops (docs/ROLES.md).</summary>
+        public static bool IsPatrol()
+        {
+            if (Role() != ShiftIds.Investigator) return false;
+            var looks = RoleLineup.Bodies(ShiftIds.Investigator);
+            return looks.Length > 0 && PatrolRule.IsPatrolBody(looks[OnlineArrival.BodyIndex % looks.Length]);
+        }
+
         public static int FromName(string name)
         {
             if (name == "Investigator") return ShiftIds.Investigator;
