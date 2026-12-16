@@ -210,6 +210,76 @@ namespace StreetEmpire.Tests
             rt.Release();
         }
 
+        // A lot with a street lamp close to its pad (the lot in his clip has one at the sidewalk). He walks a 3 m circle on the
+        // pad so the camera swings all the way round, the pad read in every frame; then the lamp alone off; then six car
+        // headlight beams (range 26 m, pointed away from the pad) switched on 20 to 35 m off, the pad read with and without.
+        [UnityTest, Timeout(900000)]
+        public IEnumerator LotPadUnderACloseLamp()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var lamps = Object.FindFirstObjectByType<LampLights>(); Assert.IsNotNull(lamps);
+            Transform bestCar = null; Light bestLamp = null; float bd = float.MaxValue;
+            foreach (var m in Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None))
+            {
+                if (m.kind != "parked car" || m.GetComponent<BoxCollider>() == null || Mathf.Abs(m.transform.position.y - 0.255f) > 0.03f) continue;
+                foreach (var l in lamps.lights) { if (l == null) continue; var d = Vector2.Distance(new Vector2(l.transform.position.x, l.transform.position.z), new Vector2(m.transform.position.x, m.transform.position.z)); if (d < bd) { bd = d; bestCar = m.transform; bestLamp = l; } }
+            }
+            Assert.IsNotNull(bestCar);
+            var box = bestCar.GetComponent<BoxCollider>();
+            Vector3 center = Playtest31.Beside(bestCar, box, 2.5f);
+            Vector3 lampFoot = new Vector3(bestLamp.transform.position.x, center.y, bestLamp.transform.position.z);
+            motor.Teleport(center, 0f);
+            for (int i = 0; i < 90; i++) yield return null;
+            const int w = Playtest31.W / 4, h = Playtest31.H / 4;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var sb = new StringBuilder(); float last = -1f, worst = 0f; int jumps = 0, flips = 0;
+            var was = lamps.lights.Select(l => l != null && l.enabled).ToArray();
+            for (int frame = 0; frame < 240; frame++)
+            {
+                float ang = frame / 240f * Mathf.PI * 2f;
+                Vector3 at = center + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * 3f;
+                Vector3 face = new Vector3(-Mathf.Sin(ang), 0f, Mathf.Cos(ang));
+                motor.Teleport(at, Quaternion.LookRotation(face).eulerAngles.y);
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                int f = 0; for (int i = 0; i < lamps.lights.Length; i++) { var l = lamps.lights[i]; if (l != null && l.enabled != was[i]) { f++; was[i] = l.enabled; } } flips += f;
+                // the pad 2 to 4 m ahead of him, where the camera looks
+                var pts = new[] { -1.5f, 0f, 1.5f }.SelectMany(x => new[] { 2.5f, 4f }.Select(z => at + Vector3.Cross(Vector3.up, face) * x + face * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+                float v = Playtest31.Luma(tex, cam, rt, pts);
+                if (last > 0f && v > 0f) { float s = Mathf.Abs(v - last) / last; worst = Mathf.Max(worst, s); if (s > 0.05f) { jumps++; sb.Append($"frame {frame} {last:F3} to {v:F3} ({f} lamps flipped); "); } }
+                if (v > 0f) last = v;
+                if (frame % 60 == 0) Playtest31.Shot("before-close-circle-" + frame, tex, cam, rt, at, 0, 0);
+            }
+            Debug.Log($"[CloseBefore31] lamp {bd:F1} m from the lot car; circle: worst frame to frame {worst:P1}, {jumps} jumps over 5%, {flips} lamp switches: {sb}");
+            // stand still, look at the pad toward the lamp
+            Vector3 toLamp = (lampFoot - center); toLamp.y = 0f; toLamp.Normalize();
+            motor.Teleport(center - toLamp * 2f, Quaternion.LookRotation(toLamp).eulerAngles.y);
+            for (int i = 0; i < 60; i++) yield return null;
+            lamps.enabled = false;
+            var pad = Enumerable.Range(0, 5).Select(i => Vector3.Lerp(center, lampFoot, 0.2f + i * 0.12f)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); float on = Playtest31.Luma(tex, cam, rt, pad);
+            Playtest31.Shot("before-close-lamp-on", tex, cam, rt, center, 0, 0);
+            bestLamp.enabled = false; yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); float off = Playtest31.Luma(tex, cam, rt, pad);
+            bestLamp.enabled = true;
+            var extra = new System.Collections.Generic.List<Light>();
+            for (int k = 0; k < 6; k++)
+            {
+                float a = k / 6f * Mathf.PI * 2f; Vector3 p = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (20f + k * 3f) + Vector3.up * 0.8f;
+                var go = new GameObject("Test beam " + k); go.transform.position = p; go.transform.rotation = Quaternion.LookRotation(p - center);
+                var l = go.AddComponent<Light>(); l.type = LightType.Spot; l.range = 26f; l.spotAngle = 72f; l.intensity = 9f; l.shadows = LightShadows.None; extra.Add(l);
+            }
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); float beams = Playtest31.Luma(tex, cam, rt, pad);
+            Playtest31.Shot("before-close-lamp-with-6-beams", tex, cam, rt, center, 0, 0);
+            foreach (var l in extra) Object.Destroy(l.gameObject);
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); float back = Playtest31.Luma(tex, cam, rt, pad);
+            Debug.Log($"[CloseBefore31] pad toward the lamp: {on:F4} with it, {off:F4} with it off, {beams:F4} with six beams 20 to 35 m off pointed away, {back:F4} after they go");
+            lamps.enabled = true;
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator ConcreteWhileHeWalksAtNight()
         {
