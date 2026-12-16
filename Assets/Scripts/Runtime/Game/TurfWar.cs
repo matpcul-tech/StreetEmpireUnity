@@ -8,6 +8,7 @@
 // Bodies only exist on the block the player is on. Everything else is the sim's counts.
 using System.Collections.Generic;
 using System.Linq;
+using StreetEmpire.Boot;
 using StreetEmpire.Player;
 using StreetEmpire.Sim;
 using StreetEmpire.Sim.Data;
@@ -41,7 +42,9 @@ namespace StreetEmpire.Game
         // Blue Hand wears blue-rp-m-1 and blue-rp-f-1. Gold Line wears gold-rp-m-1 and gold-rp-f-1. Red Kings stay on the v4 bodies.
         public GameObject[] crewTemplates = new GameObject[0];
         public string[] crewTemplateIds = new string[0];
-        // The player's guards. orange-rp-m-1, orange-rp-f-1, then orange-rp-m-1 again with a bat (GameBuilder).
+        // The player's guards when no crew is picked, or the crew is orange.
+        // orange-rp-m-1, orange-rp-f-1, then orange-rp-m-1 again with a bat (GameBuilder).
+        // Red, blue, and gold reuse that crew's own templates.
         public GameObject[] youTemplates = new GameObject[0];
         // Wave A: each rival crew's boss, in crewTemplateIds order. He stands guard on his crew's last block.
         public GameObject[] crewBossTemplates = new GameObject[0];
@@ -383,27 +386,57 @@ namespace StreetEmpire.Game
             return State.Owned(b.owner) == 1 ? crewBossTemplates[k] : null;
         }
 
+        /// <summary>The body a guard of this crew would wear. Your crew follows the team you picked.</summary>
+        public GameObject TemplateFor(string crew, bool bat) => ChooseBody(crew, bat, null);
+
+        /// <summary>Radar color for a block owner. Your blocks use the team you picked, the player orange when you have not picked one.</summary>
+        public Color Tint(string owner) => owner == Turf.You ? Yours() : CrewColor(owner);
+
+        Color Yours()
+        {
+            string chosen = PlayerCrew.WearId(PlayerCrew.Current());
+            if (!string.IsNullOrEmpty(chosen) && crewIds != null && crewColors != null)
+            {
+                int i = System.Array.IndexOf(crewIds, chosen);
+                if (i >= 0 && i < crewColors.Length) return crewColors[i];
+            }
+            return CrewColor(Turf.You);
+        }
+
+        public void ApplyCrewColors() => Paint();
+
         GameObject Make(Vector3 at, Vector3 face, float hp, bool bat, string name, string crew, GameObject forced = null)
         {
-            // a rival crew wears its own bodies; your guards wear the orange set; anyone else uses the plain ones
-            int k = System.Array.IndexOf(crewTemplateIds, crew);
-            GameObject pick = forced;
-            if (pick == null && k >= 0 && crewTemplates.Length >= (k + 1) * 3) pick = bat ? crewTemplates[k * 3 + 2] : crewTemplates[k * 3 + (look++ % 2)];
-            if (pick == null && crew == Turf.You && youTemplates != null && youTemplates.Length > 0)
-            {
-                int n = youTemplates.Length;
-                pick = bat || n == 1 ? youTemplates[n - 1] : youTemplates[look++ % (n - 1)];
-            }
-            if (pick == null)
-            {
-                if (templates.Length == 0) return null;
-                pick = bat || templates.Length == 1 ? templates[templates.Length - 1] : templates[look++ % (templates.Length - 1)];
-            }
+            var pick = ChooseBody(crew, bat, forced);
+            if (pick == null) return null;
             face.y = 0;
             var go = Instantiate(pick, new Vector3(at.x, 0.3f, at.z), face.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(face) : Quaternion.identity);
             go.name = name;
             var h = go.GetComponent<Health>(); h.max = h.hp = hp;
             return go;
+        }
+
+        // A rival crew wears its own bodies. Your guards wear the crew you picked.
+        // Orange, and a new game that has not picked a crew, keep the orange set. Anyone else uses the plain ones.
+        GameObject ChooseBody(string crew, bool bat, GameObject forced)
+        {
+            if (forced != null) return forced;
+            string wear = crew;
+            if (crew == Turf.You)
+            {
+                string chosen = PlayerCrew.WearId(PlayerCrew.Current());
+                if (!string.IsNullOrEmpty(chosen)) wear = chosen;
+            }
+            int k = crewTemplateIds != null ? System.Array.IndexOf(crewTemplateIds, wear) : -1;
+            if (k >= 0 && crewTemplates != null && crewTemplates.Length >= (k + 1) * 3)
+                return bat ? crewTemplates[k * 3 + 2] : crewTemplates[k * 3 + (look++ % 2)];
+            if (crew == Turf.You && youTemplates != null && youTemplates.Length > 0)
+            {
+                int n = youTemplates.Length;
+                return bat || n == 1 ? youTemplates[n - 1] : youTemplates[look++ % (n - 1)];
+            }
+            if (templates == null || templates.Length == 0) return null;
+            return bat || templates.Length == 1 ? templates[templates.Length - 1] : templates[look++ % (templates.Length - 1)];
         }
 
         static readonly Vector3[] Posts = { new Vector3(2.6f, 0, 2f), new Vector3(-2.8f, 0, -1.6f), new Vector3(-2.8f, 0, 6f) };
@@ -505,12 +538,26 @@ namespace StreetEmpire.Game
 
         // ---- what you see ----
 
+        Color shownTint;
+        bool shown;
+
         /// <summary>Block owners on the radar: a dot in the crew's color on each block.</summary>
         void Paint()
         {
             if (radar == null || State == null) return;
             radar.turfAt = centers;
-            radar.turfColor = blockIds.Select(id => CrewColor(State.Block(id).owner)).ToArray();
+            var mine = Yours();
+            var colors = new Color[blockIds.Length];
+            for (int i = 0; i < blockIds.Length; i++)
+            {
+                string owner = State.Block(blockIds[i]).owner;
+                colors[i] = owner == Turf.You ? mine : CrewColor(owner);
+            }
+            radar.turfColor = colors;
+            if (shown && shownTint == mine) return;
+            shown = true;
+            shownTint = mine;
+            radar.UseTint(mine);
         }
     }
 }

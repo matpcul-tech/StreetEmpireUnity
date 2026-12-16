@@ -1,6 +1,6 @@
 // The round radar from the web game (main.js drawRadar): 80 m out from the player to the rim, turned with the
 // camera so straight ahead is up. Dark green ground (#2a332b), grey streets 14 m wide with dashed yellow center
-// lines, blocks tinted by crew (Locals #aaa at 35%, yours #ff8a1a at 60% with a light edge) and the capture
+// lines, blocks tinted by crew (Locals #aaa at 35%, yours in the chosen crew color at 60% with a light edge) and the capture
 // ring in each; people as crew dots, officers and cruisers flashing red and blue, Unc as a big yellow dot
 // (and his letter at the rim when he is off the map) while his job is on offer, the job marker as a yellow dot
 // held at the rim, the player as a white arrow, and N on the rim.
@@ -27,16 +27,38 @@ namespace StreetEmpire.UI
         readonly List<Image> dots = new(); readonly List<Health> people = new();
         float scanT; int used;
         static readonly Color Ground = new Color32(0x2a, 0x33, 0x2b, 255), Road = new Color32(0x7a, 0x7a, 0x7a, 255),
-            Locals = new Color32(0xaa, 0xaa, 0xaa, 255), You = new Color32(0xff, 0x8a, 0x1a, 255), Edge = new Color32(0xff, 0xc0, 0x78, 255),
+            Locals = new Color32(0xaa, 0xaa, 0xaa, 255),
             Gold = new Color32(0xff, 0xcc, 0x33, 255), CopRed = new Color32(0xff, 0x22, 0x22, 255), CopBlue = new Color32(0x22, 0x66, 0xff, 255),
-            CallOrange = new Color32(0xff, 0x7a, 0x1a, 255), CallDim = new Color32(0xff, 0xff, 0xff, 255);   // orange to white: your own turf is orange too
+            CallOrange = new Color32(0xff, 0x7a, 0x1a, 255), CallDim = new Color32(0xff, 0xff, 0xff, 255);
+        /// <summary>Fill used for blocks you held when the map was drawn. Follows the crew you picked.</summary>
+        public Color PlayerTint = new Color32(0xff, 0x8a, 0x1a, 255);
 
         void Start()
         {
             if (frameImage) frameImage.sprite = HudArt.Circle();
             if (rimImage) rimImage.sprite = HudArt.Circle();
             if (arrow) arrow.sprite = HudArt.Arrow();
-            mapImage.texture = Draw(512);
+            Swap(Draw(512));
+        }
+
+        /// <summary>Owned blocks use this color the next time the ground is drawn.</summary>
+        public void UseTint(Color tint)
+        {
+            PlayerTint = tint;
+            Swap(Draw(512));
+        }
+
+        void Swap(Texture2D next)
+        {
+            if (mapImage == null)
+            {
+                if (next != null) Destroy(next);
+                return;
+            }
+            var old = mapImage.texture;
+            mapImage.texture = next;
+            if (old is Texture2D tex && tex.hideFlags == HideFlags.HideAndDontSave && tex != next)
+                Destroy(tex);
         }
 
         float PxPerMeter => frame.rect.width / 2f / rimMeters;
@@ -45,6 +67,7 @@ namespace StreetEmpire.UI
         {
             var px = new Color32[n * n];
             float mpp = worldSize.x / n;
+            Color edge = Color.Lerp(PlayerTint, Color.white, 0.45f);
             Vector2 W(int x, int y) => worldMin + new Vector2((x + 0.5f) * mpp, (y + 0.5f) * mpp);
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
@@ -55,10 +78,10 @@ namespace StreetEmpire.UI
                         var d = new Vector2(Mathf.Abs(p.x - blocks[i].x), Mathf.Abs(p.y - blocks[i].z)); float h = blockSize / 2f;
                         if (d.x > h || d.y > h) continue;
                         bool mine = yours != null && i < yours.Length && yours[i];
-                        c = Color.Lerp(Ground, mine ? You : Locals, mine ? 0.6f : 0.35f);
-                        if (h - Mathf.Max(d.x, d.y) < 1.6f) c = mine ? Edge : Color.Lerp(c, Color.black, 0.6f);
+                        c = Color.Lerp(Ground, mine ? PlayerTint : Locals, mine ? 0.6f : 0.35f);
+                        if (h - Mathf.Max(d.x, d.y) < 1.6f) c = mine ? edge : Color.Lerp(c, Color.black, 0.6f);
                         float ring = Mathf.Abs(d.magnitude - 5f);
-                        if (ring < 0.9f) c = mine ? You : Locals;
+                        if (ring < 0.9f) c = mine ? PlayerTint : Locals;
                     }
                     bool road = false, line = false;
                     foreach (var sx in streetX) if (Mathf.Abs(p.x - sx) < 7f && p.y > spanZ.x - 7f && p.y < spanZ.y + 7f) { road = true; line |= Mathf.Abs(p.x - sx) < 0.6f && Mathf.Repeat(p.y, 8f) < 4f; }
@@ -66,7 +89,7 @@ namespace StreetEmpire.UI
                     if (road) c = line ? Color.Lerp(Road, new Color(1f, 0.82f, 0.31f), 0.55f) : Road;
                     px[y * n + x] = c;
                 }
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
             t.SetPixels32(px); t.Apply(true, true);
             return t;
         }
