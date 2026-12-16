@@ -130,6 +130,16 @@ namespace StreetEmpire.Sim.Jobs
             else if (Phase == 5) { Phase = 6; Hold = 0f; }
         }
 
+        /// <summary>The scene is worked (every piece bagged, every witness heard). SWAT goes on to the raid.</summary>
+        public void SceneDone(bool raidAllowed)
+        {
+            if (Phase != 4) return;
+            Phase = raidAllowed ? 5 : 0;
+            Timer = 0f;
+            Hold = 0f;
+            Clues = 0;
+        }
+
         public PayLine Tick(float dt, bool holding, bool raidAllowed)
         {
             if (Phase == 2)

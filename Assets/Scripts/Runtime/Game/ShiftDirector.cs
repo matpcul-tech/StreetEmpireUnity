@@ -64,14 +64,23 @@ namespace StreetEmpire.Game
         Worker ride;
         Worker suspect;
         Worker patient;
+        /// <summary>The scene the player's detective or SWAT shift is working (docs/ROLES.md).</summary>
+        CrimeScene scene;
+        float sceneLatch;
+        int sceneKind;
         StreetEmpire.UI.GameHud hud;
 
         bool Live => SpawnBodies || OnlineArrival.Active;
 
-        void Awake() => session = GetComponent<GameSession>();
+        void Awake()
+        {
+            session = GetComponent<GameSession>();
+            IncidentFeed.Reset();
+        }
 
         void OnDestroy()
         {
+            if (scene != null) Destroy(scene.gameObject);
             ShiftBoard.HasJob = false;
             ShiftBoard.Prompt = "";
         }
@@ -137,8 +146,13 @@ namespace StreetEmpire.Game
                 if (session.Stars > 0) playerCase.OpenCall(true);
                 else playerCase.OpenScene();
             }
-            Vector3 goal = playerCase.Phase <= 2 ? Point(0, 18f, 8f) : playerCase.Phase <= 4 ? Point(0, 18f, 24f) : Point(0, -16f, 14f);
-            Aim(goal, playerCase.Phase <= 2 ? "CALL" : playerCase.Phase <= 4 ? "SCENE" : "RAID");
+            if (playerCase.Phase == 3 || playerCase.Phase == 4)
+            {
+                TickScene(dt, pos, hold, swat);
+                return;
+            }
+            Vector3 goal = playerCase.Phase <= 2 ? Point(0, 18f, 8f) : Point(0, -16f, 14f);
+            Aim(goal, playerCase.Phase <= 2 ? "CALL" : "RAID");
             if (playerCase.Phase == 1 || playerCase.Phase == 3 || playerCase.Phase == 5)
             {
                 if (Flat(pos, goal) <= Arrive) playerCase.Arrive();
@@ -147,7 +161,6 @@ namespace StreetEmpire.Game
                 return;
             }
             if (playerCase.Phase == 2) ShiftBoard.Prompt = "Hold to cuff.";
-            else if (playerCase.Phase == 4) ShiftBoard.Prompt = "Hold to collect a clue.  " + Mathf.CeilToInt(CaseWork.SceneSeconds - playerCase.Timer) + "s";
             else if (playerCase.Phase == 6) ShiftBoard.Prompt = "Hold to raid the block.";
             bool near = Flat(pos, goal) <= Arrive + 1.2f;
             if (near) ClaimUse();
@@ -165,6 +178,94 @@ namespace StreetEmpire.Game
                 if (pay.Verb == JobVerb.Clue) session.Say("Clue collected.", 2f);
                 else if (pay.Verb == JobVerb.Raid) session.Say("Raid complete.", 2.5f);
             }
+        }
+
+        /// <summary>Walk to the scene, then bag each piece of evidence and hear each witness. The scene is a real incident
+        /// when the city has one open (a fight, a car taken, a crash), else a break-in or a robbery staged at a parked car
+        /// (playtest Dec 16: the marker led to a blank spot with nobody doing anything).</summary>
+        void TickScene(float dt, Vector3 pos, bool hold, bool swat)
+        {
+            int role = swat ? ShiftIds.Swat : ShiftIds.Investigator;
+            if (scene == null) scene = OpenScene(pos, role);
+            if (scene == null) { ShiftBoard.Prompt = "Walk to the scene."; return; }
+            string kind = IncidentKind.Name(scene.Incident.Kind);
+            if (playerCase.Phase == 3)
+            {
+                Aim(scene.Center, "SCENE");
+                ShiftBoard.Prompt = "Walk to the scene: " + kind + ".";
+                if (Flat(pos, scene.Center) > SceneSetup.TapeRadius + 2.5f) return;
+                playerCase.Arrive();
+                session.Say(scene.Setup.VictimLine, 4f);
+                return;
+            }
+            var work = scene.Work;
+            int near = scene.NearItem(pos, 1.9f);
+            int next = near >= 0 ? near : scene.NextItem(pos);
+            if (next >= 0) Aim(scene.ItemPoint(next), "SCENE");
+            if (near < 0)
+            {
+                sceneLatch = 0f;
+                work.Tick(dt, -1, false);
+                ShiftBoard.Prompt = "Work the scene. " + work.Left + " left.";
+                return;
+            }
+            ClaimUse();
+            var item = scene.Setup.Items[near];
+            bool witness = item.Type == SceneItemType.Witness;
+            // a tap on Use keeps it going while he stays beside it, the same as the wrench
+            if (UseDown()) sceneLatch = (witness ? SceneWork.HoldWitness : SceneWork.HoldEvidence) + 0.4f;
+            bool working = hold || sceneLatch > 0f;
+            if (sceneLatch > 0f) sceneLatch -= dt;
+            ShiftBoard.Prompt = witness ? "Hold to hear the witness." : "Hold to bag the " + item.Name + ".";
+            var pay = work.Tick(dt, near, working);
+            if (!pay.Paid) return;
+            sceneLatch = 0f;
+            scene.MarkDone(work.Finished);
+            Pay(pay);
+            if (witness) session.Say(item.Line, 4.5f);
+            else session.Say("Bagged the " + item.Name + ".", 2f);
+            if (!work.Complete) return;
+            IncidentFeed.Board.Close(scene.Incident, role);
+            session.Say("Scene worked. Witnesses point to the " + scene.Setup.Crew + " crew.", 4.5f);
+            scene.ClearAfter(25f);
+            scene = null;
+            playerCase.SceneDone(swat);
+        }
+
+        /// <summary>The nearest open incident for this role, staged. With none open, one is made at a parked car.</summary>
+        CrimeScene OpenScene(Vector3 pos, int role)
+        {
+            var inc = IncidentFeed.Board.Nearest(role, pos.x, pos.z, Time.time, 160f);
+            if (inc == null)
+            {
+                Vector3 at = ScenePoint(pos);
+                sceneKind = sceneKind == IncidentKind.StolenCar ? IncidentKind.Robbery : IncidentKind.StolenCar;
+                inc = IncidentFeed.Report(sceneKind, at, sceneKind == IncidentKind.Robbery);
+                if (inc == null) return null;
+            }
+            System.Func<string, Vector3, Transform> person = null;
+            if (SpawnBodies) person = (slug, at) => { var w = SpawnNamed(LookPool(slug), "Scene person", at); return w.Body; };
+            var staged = CrimeScene.Stage(inc, transform, person);
+            Debug.Log("[Scene] staged " + IncidentKind.Name(inc.Kind) + " at " + staged.Center + " with " + staged.Setup.Items.Length + " items");
+            return staged;
+        }
+
+        /// <summary>Beside a parked car 25 to 90 m off, on the open side of the lot. Without parked cars, the old spot.</summary>
+        Vector3 ScenePoint(Vector3 from)
+        {
+            PropMarker best = null; float bd = float.MaxValue;
+            var marks = FindObjectsByType<PropMarker>(FindObjectsSortMode.None);
+            for (int i = 0; i < marks.Length; i++)
+            {
+                var m = marks[i];
+                if (!ParkedCars.Drivable(m) || ParkedCars.IsBike(m.model) || ParkedCars.IsBig(m.model)) continue;
+                float d = Flat(m.transform.position, from);
+                if (d < 25f || d > 90f) continue;
+                float score = Mathf.Abs(d - 45f);
+                if (score < bd) { bd = score; best = m; }
+            }
+            if (best == null) return Point(0, 18f, 24f);
+            return best.transform.position + best.transform.right * 2.8f;
         }
 
         void TickBus(float dt, Vector3 pos)

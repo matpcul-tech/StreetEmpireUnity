@@ -22,7 +22,7 @@ namespace StreetEmpire.Game
             if (armor > 0f) { float a = Mathf.Min(armor, through); armor -= a; through -= a; }
             hp = Mathf.Max(0, hp - through);
             Damaged?.Invoke(amount, source);
-            if (hp <= 0) KnockedOut?.Invoke(source);
+            if (hp <= 0) { KnockedOut?.Invoke(source); IncidentFeed.Knockout(this, source); }
             CombatFx.Report(this, amount, source);   // rings, numbers, sparks, dust
         }
 

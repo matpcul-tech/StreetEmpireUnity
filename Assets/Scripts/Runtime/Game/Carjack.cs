@@ -64,6 +64,7 @@ namespace StreetEmpire.Game
                 Object.Destroy(seated);
             }
             else Driver(door, yaw, thief);
+            IncidentFeed.Report(StreetEmpire.Sim.Jobs.IncidentKind.StolenCar, at, false);
             Count++;
             return car;
         }
