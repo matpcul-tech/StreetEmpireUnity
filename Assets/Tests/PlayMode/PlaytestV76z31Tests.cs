@@ -615,6 +615,74 @@ namespace StreetEmpire.Tests
         // lamps like the street lamps (ForcePixel spots, intensity 52) are switched on one at a time 25 to 60 m up the
         // road, pointing at the sky so they light nothing he can see. Each still touches the bounds of a pad that
         // covers the whole town. The pad near him is read after each, with the moon on and off.
+        // Lights near the middle of the pad's bounds. Unity ranks the few lights a renderer gets by how strongly each
+        // reaches the renderer, and for a renderer as wide as the town that is judged from the middle of its bounds,
+        // not from where he stands. Car headlight beams (CarFx: spots, intensity 9, range 26) are on for every driven car
+        // in town. Here he faces the pad's middle so it is in view, as when the camera turns in the clip, and beams like
+        // the cars' are switched on one at a time around that middle, far from the concrete being read.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator PadMiddleBeams()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21.07f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var day = Object.FindFirstObjectByType<DayCycle>(); Assert.IsNotNull(day, "the day cycle");
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 at = Playtest31.Beside(car, box, 1.3f) - car.forward * 3f; at.y = motor.transform.position.y;
+            var pads = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.name.StartsWith("Markings Lot") && r.bounds.Contains(new Vector3(at.x, r.bounds.center.y, at.z))).ToArray();
+            Assert.IsTrue(pads.Length > 0, "the pad under him");
+            var pb = pads[0].bounds;
+            Vector3 mid = new Vector3(pb.center.x, 0.8f, pb.center.z);
+            Vector3 face = mid - at; face.y = 0f;
+            if (face.sqrMagnitude < 4f) face = car.forward;
+            face.Normalize();
+            motor.Teleport(at, Quaternion.LookRotation(face).eulerAngles.y);
+            for (int i = 0; i < 120; i++) yield return null;
+            const int w = Playtest31.W / 2, h = Playtest31.H / 2;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var side = Vector3.Cross(Vector3.up, face);
+            var pts = new[] { -1.8f, 1.8f }.SelectMany(x => new[] { 2.5f, 3.5f, 4.5f }.Select(z => at + side * x + face * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+            var sb = new StringBuilder();
+            var beams = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.isActiveAndEnabled && l.type == LightType.Spot && Mathf.Approximately(l.range, 26f)).ToArray();
+            sb.Append($"pad {pads[0].name} size {pb.size}, middle {Vector3.Distance(mid, at):F0} m off, in view {cam.WorldToViewportPoint(mid)}, far clip {cam.farClipPlane:F0}; traffic beams on now {beams.Length}, nearest the middle {(beams.Length > 0 ? beams.Min(l => Vector3.Distance(l.transform.position, mid)).ToString("F0") : "none")} m; ");
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float v0 = Playtest31.Luma(tex, cam, rt, pts);
+            Playtest31.Shot("middle-beams-k0", tex, cam, rt, at, 0, 0);
+            var moon = day.moon;
+            moon.enabled = false; day.enabled = false; yield return null;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float vNoMoon = Playtest31.Luma(tex, cam, rt, pts);
+            moon.enabled = true; day.enabled = true; yield return null;
+            sb.Append($"pad ahead {v0:F4}, moon off {vNoMoon:F4}; ");
+            var extra = new System.Collections.Generic.List<Light>();
+            for (int k = 1; k <= 8; k++)
+            {
+                var l = new GameObject("Middle Beam " + k).AddComponent<Light>();
+                l.type = LightType.Spot; l.range = 26f; l.spotAngle = 72f; l.innerSpotAngle = 38f; l.intensity = 9f; l.shadows = LightShadows.None;
+                l.color = new Color(1f, 0.93f, 0.8f);
+                l.transform.position = mid + new Vector3(Mathf.Cos(k * 0.785f), 0f, Mathf.Sin(k * 0.785f)) * 3f;
+                l.transform.rotation = Quaternion.LookRotation(new Vector3(Mathf.Cos(k * 0.785f), -0.1f, Mathf.Sin(k * 0.785f)));
+                extra.Add(l);
+                yield return null; yield return null;
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                float v = Playtest31.Luma(tex, cam, rt, pts);
+                sb.Append($"k{k} {v:F4}; ");
+                if (k == 8) Playtest31.Shot("middle-beams-k8", tex, cam, rt, at, 0, 0);
+            }
+            moon.enabled = false; day.enabled = false; yield return null;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float v8NoMoon = Playtest31.Luma(tex, cam, rt, pts);
+            Playtest31.Shot("middle-beams-k8-nomoon", tex, cam, rt, at, 0, 0);
+            moon.enabled = true; day.enabled = true;
+            sb.Append($"k8 moon off {v8NoMoon:F4}");
+            Debug.Log($"[Beams31] {sb}");
+            foreach (var l in extra) Object.Destroy(l.gameObject);
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator PadLightSlots([Values(6, 3)] int perObject)
         {
