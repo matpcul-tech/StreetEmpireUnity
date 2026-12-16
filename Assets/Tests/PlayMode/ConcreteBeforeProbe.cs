@@ -332,6 +332,48 @@ namespace StreetEmpire.Tests
             rt.Release();
         }
 
+        // Is the open lot pad under the moon's shadow? Read the pad ahead as is, with the moon casting no shadows, with the
+        // pad not receiving shadows, and with the pad casting none.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator PadUnderTheMoonShadow()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var lamps = Object.FindFirstObjectByType<LampLights>(); var day = Object.FindFirstObjectByType<DayCycle>();
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 stand = Playtest31.Beside(car, box, 1.3f);
+            motor.Teleport(stand, Quaternion.LookRotation(-car.forward).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            if (lamps != null) lamps.enabled = false;
+            const int w = Playtest31.W / 2, h = Playtest31.H / 2;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            Vector3 fwd = cam.transform.forward; fwd.y = 0f; fwd.Normalize(); Vector3 side = Vector3.Cross(Vector3.up, fwd);
+            var pts = new[] { -1.5f, 1.5f }.SelectMany(x => new[] { 2f, 3.5f, 6f }.Select(z => stand + side * x + fwd * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+            var pad = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.name.StartsWith("Markings Lot") && r.bounds.Contains(new Vector3(stand.x, r.bounds.center.y, stand.z))).ToArray();
+            var main = day != null && day.moon != null && day.moon.enabled ? day.moon : day != null ? day.sun : null;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); float a = Playtest31.Luma(tex, cam, rt, pts);
+            var was = main != null ? main.shadows : LightShadows.None;
+            if (main != null) main.shadows = LightShadows.None;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); float b = Playtest31.Luma(tex, cam, rt, pts);
+            Playtest31.Shot("before-moon-no-shadows", tex, cam, rt, stand, 0, 0);
+            if (main != null) main.shadows = was;
+            foreach (var r in pad) r.receiveShadows = false;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); float c = Playtest31.Luma(tex, cam, rt, pts);
+            foreach (var r in pad) r.receiveShadows = true;
+            var cast = pad.Select(r => r.shadowCastingMode).ToArray();
+            foreach (var r in pad) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); float d = Playtest31.Luma(tex, cam, rt, pts);
+            for (int i = 0; i < pad.Length; i++) pad[i].shadowCastingMode = cast[i];
+            Playtest31.Shot("before-moon-as-is", tex, cam, rt, stand, 0, 0);
+            Debug.Log($"[MoonBefore31] main light {(main != null ? main.name + " " + main.intensity.ToString("F3") + " shadows " + was : "none")}; pad {string.Join(",", pad.Select(r => r.name + " cast " + r.shadowCastingMode + " receive " + r.receiveShadows + " static batch " + r.isPartOfStaticBatch))}; the pad ahead reads {a:F4} as is, {b:F4} with no moon shadows, {c:F4} with the pad not receiving, {d:F4} with the pad casting none");
+            if (lamps != null) lamps.enabled = true;
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator ConcreteWhileHeWalksAtNight()
         {
