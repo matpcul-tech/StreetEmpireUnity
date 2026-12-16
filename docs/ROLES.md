@@ -1,0 +1,48 @@
+# Roles: every job feeds another job
+
+Matt, Dec 16, 2026: StreetEmpire is a GTA-style city where you pick your job: gang (by color), patrol officer, detective, SWAT, EMS, mechanic, bus or cab driver. Each job has to look like real work and still be fun, and it is fun when what one player does becomes another player's work. Full write-up with sources: the "StreetEmpire role design" doc.
+
+Read this before changing a shift. New work for a role should come from an incident, not from a marker at a fixed offset.
+
+## The rule
+
+One thing that happens in the city (a fight, a robbery, a car taken, a crash) is an **incident**. It calls every role it touches. Each role works its own part at the same spot.
+
+| Incident | Calls |
+| --- | --- |
+| Fight or knockout | Detective, SWAT, EMS when someone is down |
+| Robbery | Detective, SWAT, EMS when someone is down |
+| Car taken (carjack) | Detective, SWAT |
+| Crash (a car hit hard enough to be a wreck) | Detective, SWAT, mechanic, EMS when someone is down |
+
+Code: `Sim/Jobs/Incidents.cs` (board, kinds, scene setup, scene work), `Runtime/Game/IncidentFeed.cs` (where the city reports), `Runtime/Game/CrimeScene.cs` (tape, evidence tents, victim, witnesses).
+
+When no player is in a role, AI does it, so a room with one player still works. Calls from real players come before AI calls.
+
+## Each role
+
+| Role | Steady loop (solo cash) | Calls it gets | Work it hands off |
+| --- | --- | --- | --- |
+| Gang | Corner sales, Unc's jobs, turf | Crew backup, rival crews on turf | Stolen cars to the chop shop; fights to EMS; crimes to cops |
+| Patrol officer (new) | Beat, traffic stops | Crimes in progress, crashes | Scenes to detectives; wrecks to mechanics; hurt people to EMS |
+| Detective | Cold cases | Fresh scenes from incidents | Warrants to SWAT |
+| SWAT | Training | Warrants, barricades, stash houses | Arrests; evidence to detectives |
+| EMS | Hospital shift | Downed players and NPCs | Patients to bus or cab |
+| Mechanic | Repairs, resprays | Tow a wreck, roadside, impound, chop shop drop | Parts to the black market |
+| Bus / cab | Routes, fares | Player rides, released prisoners, witnesses | People to the work |
+
+### Mechanic
+
+Two businesses in one garage. Legit: repairs, resprays, tow and roadside calls from crashes, police impounds. Chop shop: a gang player drops a stolen car, the mechanic strips doors, hood, trunk and wheels in a short timed game, parts sell for dirty cash and the gang gets a cut. Contracts ("a blue hatchback by tonight") any gang player can fill. Hot cars raise the garage's heat; high heat brings a raid.
+
+## Build order
+
+1. **Incidents** and the detective and SWAT scene (done in this step: tape, victim, 2 or 3 witnesses with different stories, 3 pieces of evidence, each worked by holding Use).
+2. **Mechanic**: tow and roadside calls from crash incidents, then the chop shop.
+3. **Patrol officer** role.
+4. **Warrants**: a worked scene names a crew, SWAT raids that crew's real spot.
+5. **EMS**: downed players wait for a medic. Medic and EMS become one role.
+6. **Gang colors**: rival crews, timed turf wars.
+7. **Bus and cab**: player fares and rides that end at incidents.
+
+Online: each client keeps its own incident board for now. Sharing incidents through the room server is part of step 3.

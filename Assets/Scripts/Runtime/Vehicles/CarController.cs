@@ -183,7 +183,11 @@ namespace StreetEmpire.Vehicles
             float dmg = CarPhysics.HitWall(state, nx, nz);
             if (dmg <= 0f || Time.fixedTime < nextHurt) return;
             nextHurt = Time.fixedTime + CarPhysics.HurtGap;
+            float was = hp;
             hp -= dmg;
+            // the hit that makes it a wreck is a crash the city hears about (tow, report)
+            if (stats != null && was > stats.hp * StreetEmpire.Sim.Jobs.WreckRule.Damaged && hp <= stats.hp * StreetEmpire.Sim.Jobs.WreckRule.Damaged)
+                IncidentFeed.Report(StreetEmpire.Sim.Jobs.IncidentKind.Crash, transform.position, false);
         }
 
         float GroundY(Vector3 p)

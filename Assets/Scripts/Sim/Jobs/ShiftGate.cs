@@ -33,7 +33,8 @@ namespace StreetEmpire.Sim.Jobs
         public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete");
 
         public static bool IsCaseLine(string line) =>
-            Has(line, "Hold to cuff") || Has(line, "Hold to collect a clue") || Has(line, "Cuffed.") || Has(line, "Clue collected");
+            Has(line, "Hold to cuff") || Has(line, "Hold to collect a clue") || Has(line, "Cuffed.") || Has(line, "Clue collected")
+            || Has(line, "Hold to bag") || Has(line, "Hold to hear") || Has(line, "the scene") || Has(line, "Scene worked");
 
         public static bool IsBusLine(string line) =>
             Has(line, "Waiting at the stop") || Has(line, "Drive or walk to the stop") || Has(line, "Fares paid");
