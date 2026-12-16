@@ -620,6 +620,49 @@ namespace StreetEmpire.Tests
         // not from where he stands. Car headlight beams (CarFx: spots, intensity 9, range 26) are on for every driven car
         // in town. Here he faces the pad's middle so it is in view, as when the camera turns in the clip, and beams like
         // the cars' are switched on one at a time around that middle, far from the concrete being read.
+        // The first frames of the clip walk, where main flipped 0.156 to 0.167 frame to frame (runs 49697566034).
+        // Each frame is drawn twice, as is and with the moon off, and the lamps and storefront lights that are on are
+        // listed, so a flip can be tied to the moon leaving the pad and to which light switched.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ClipFirstFramesMoon()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 20.63f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var day = Object.FindFirstObjectByType<DayCycle>(); var lamps = Object.FindFirstObjectByType<LampLights>();
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 from = Playtest31.Beside(car, box, 1.3f) - car.forward * 5f; from.y = motor.transform.position.y;
+            Vector3 dir = car.forward; dir.y = 0f; dir.Normalize();
+            motor.Teleport(from, Quaternion.LookRotation(dir).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            const int w = Playtest31.W / 4, h = Playtest31.H / 4;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var sb = new StringBuilder(); string lastSet = "";
+            for (int frame = 1; frame <= 24; frame++)
+            {
+                GameClock.FrozenHour = 20.63f + frame / 360f * 0.57f;
+                from += dir * 0.025f; Vector3 at = from;
+                motor.Teleport(at, Quaternion.LookRotation(dir).eulerAngles.y);
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                var pts = new[] { -2.2f, 2.2f }.SelectMany(x => new[] { 2f, 3f, 4f }.Select(z => at + car.right * x + dir * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+                float v = Playtest31.Luma(tex, cam, rt, pts);
+                string set = string.Join(",", lamps.lights.Select((l, i) => l != null && l.enabled ? i.ToString() : null).Where(s => s != null)) + "|" + string.Join(",", day.nightLights.Select((l, i) => l != null && l.enabled ? i.ToString() : null).Where(s => s != null));
+                if (frame <= 6) Playtest31.Shot("first-f" + frame, tex, cam, rt, at, 0, 0);
+                // the same frame with the moon off; DayCycle held so it does not switch it back
+                day.enabled = false; bool lampsWas = lamps.enabled; lamps.enabled = false; day.moon.enabled = false;
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                float nm = Playtest31.Luma(tex, cam, rt, pts);
+                day.moon.enabled = true; day.enabled = true; lamps.enabled = lampsWas;
+                sb.Append($"f{frame} {v:F4} moon off {nm:F4}{(set != lastSet ? " lights now " + set : "")}; ");
+                lastSet = set;
+            }
+            Debug.Log($"[First31] {sb}");
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator PadMiddleBeams()
         {
