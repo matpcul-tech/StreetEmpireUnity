@@ -626,6 +626,141 @@ namespace StreetEmpire.Tests
         // On the lot concrete itself, between the two lot cars (the earlier clip spot stood him on the yard grass
         // beside the lot, so those readings were mostly grass). He walks 2.5 cm a frame and turns, as in the clip;
         // each frame is read as is and with the moon off.
+        // Stand him on the lot concrete itself, the way the 3:41 PM clip shows him (kneeling on the cracked concrete by the
+        // pink building and the blue sedan). The earlier walks backed 5 m off the car beside the lot, onto the yard grass.
+        // The lot pads are static batched, so their MeshFilter hands back the combined batch mesh; the pad's own mesh is the
+        // asset saved at build (Assets/Art/Meshes/Markings-Lot*.asset, vertices in world space, the object at the origin).
+        // A temporary MeshCollider is put on that mesh, the point under and round him is read by a raycast, and he is only
+        // walked where the ray hits the lot concrete and no other ground mesh drawn above it.
+        static Mesh LotMeshOf(MeshRenderer r)
+        {
+            var mf = r.GetComponent<MeshFilter>();
+            if (!r.isPartOfStaticBatch && mf != null) return mf.sharedMesh;
+            var t = System.Type.GetType("UnityEditor.AssetDatabase, UnityEditor");
+            if (t == null) return null;
+            var m = t.GetMethod("LoadAssetAtPath", new[] { typeof(string), typeof(System.Type) });
+            string path = "Assets/Art/Meshes/" + r.name.Replace(' ', '-') + ".asset";
+            return m != null ? m.Invoke(null, new object[] { path, typeof(Mesh) }) as Mesh : null;
+        }
+
+        class GroundProbe
+        {
+            readonly System.Collections.Generic.List<MeshCollider> temp = new();
+            readonly System.Collections.Generic.Dictionary<Collider, string> names = new();
+            public string loaded = "";
+            public GroundProbe()
+            {
+                foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                {
+                    if (!r.enabled || !r.name.StartsWith("Markings") || r.GetComponent<Collider>() != null) continue;
+                    var mesh = LotMeshOf(r); if (mesh == null) { loaded += r.name + " no mesh; "; continue; }
+                    var go = new GameObject("Probe " + r.name);
+                    go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation); go.transform.localScale = r.transform.lossyScale;
+                    var mc = go.AddComponent<MeshCollider>(); mc.sharedMesh = mesh; temp.Add(mc); names[mc] = r.name;
+                    if (r.name.StartsWith("Markings Lot") || r.name.StartsWith("Markings Dirt")) loaded += $"{r.name} batch {r.isPartOfStaticBatch} mesh {mesh.name} verts {mesh.vertexCount} at {r.transform.position}; ";
+                }
+                Physics.SyncTransforms();
+            }
+            /// <summary>The topmost drawn ground at p: its name and height.</summary>
+            public string Top(Vector3 p, out float y)
+            {
+                y = -9f; string best = "none";
+                foreach (var h in Physics.RaycastAll(new Vector3(p.x, 3f, p.z), Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (h.collider.GetComponent<CharacterController>() != null || h.collider.GetComponentInParent<CarController>() != null) continue;
+                    string n = names.TryGetValue(h.collider, out var nm) ? nm : h.collider.name;
+                    if (n.StartsWith("Shade") || n.StartsWith("Probe Shade")) continue;
+                    if (h.point.y > y && h.point.y < 0.5f) { y = h.point.y; best = n; }
+                }
+                return best;
+            }
+            public bool OnLot(Vector3 p) { float y; var n = Top(p, out y); return n.StartsWith("Markings Lot") && y > 0.24f; }
+            /// <summary>On the lot, and so are the points 1.2 m round it.</summary>
+            public bool WellOnLot(Vector3 p)
+            {
+                if (!OnLot(p)) return false;
+                for (int k = 0; k < 8; k++) { float a = k * Mathf.PI / 4f; if (!OnLot(p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.2f)) return false; }
+                return true;
+            }
+            public void Dispose() { foreach (var mc in temp) if (mc != null) Object.DestroyImmediate(mc.gameObject); Physics.SyncTransforms(); }
+        }
+
+        [UnityTest, Timeout(900000)]
+        public IEnumerator LotConcreteWalkMoon()
+        {
+            OnlineArrival.Clear();
+            OnlineArrival.Set("Mechanic", "", "SHIFT", 150, Vector3.zero);
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21.07f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var day = Object.FindFirstObjectByType<DayCycle>(); var lamps = Object.FindFirstObjectByType<LampLights>();
+            CarController wreck = null;
+            for (int i = 0; i < 600 && wreck == null; i++) { yield return null; wreck = Playtest29.Wreck(); }
+            Assert.IsNotNull(wreck, "a wreck to fix");
+            var box = wreck.GetComponent<BoxCollider>();
+            Vector3 wc = wreck.transform.TransformPoint(box.center);
+            var probe = new GroundProbe();
+            var sb = new StringBuilder();
+            sb.Append($"wreck {wreck.name} at {wc}; meshes: {probe.loaded}; ");
+            // candidates beside the wreck, on the lot side, then a grid round it
+            Vector3 stand = Vector3.zero; bool found = false; string cand = "";
+            var tries = new System.Collections.Generic.List<Vector3>();
+            foreach (float o in new[] { 1.5f, 2.2f, 3f }) { tries.Add(wc + wreck.transform.right * (box.size.x * 0.5f + o)); tries.Add(wc - wreck.transform.right * (box.size.x * 0.5f + o)); }
+            for (float x = -7f; x <= 7f; x += 0.7f) for (float z = -7f; z <= 7f; z += 0.7f) tries.Add(wc + new Vector3(x, 0f, z));
+            foreach (var c in tries)
+            {
+                float y; var n = probe.Top(c, out y);
+                if (cand.Length < 600) cand += $"({c.x - wc.x:F1},{c.z - wc.z:F1}) {n}; ";
+                if (!found && probe.WellOnLot(c) && Vector3.Distance(new Vector3(c.x, 0f, c.z), new Vector3(wc.x, 0f, wc.z)) > box.size.x * 0.5f + 0.6f) { stand = c; found = true; }
+            }
+            sb.Append($"under candidates: {cand}; ");
+            Assert.IsTrue(found, "a spot on the lot concrete beside the wreck: " + sb);
+            stand.y = motor.transform.position.y;
+            // face so the camera behind him looks across the lot: toward the wreck's length
+            Vector3 dir = wreck.transform.forward; dir.y = 0f; dir.Normalize();
+            motor.Teleport(stand, Quaternion.LookRotation(dir).eulerAngles.y);
+            for (int i = 0; i < 120; i++) yield return null;
+            float fy; string under = probe.Top(motor.transform.position, out fy);
+            sb.Append($"standing at {motor.transform.position}, under him {under} y {fy:F3}; ");
+            const int w = Playtest31.W, h = Playtest31.H;
+            const int sw = Playtest31.W / 2, sh = Playtest31.H / 2;
+            var rt = new RenderTexture(sw, sh, 24); var tex = new Texture2D(sw, sh, TextureFormat.RGB24, false);
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            Playtest31.Shot("lotwalk-start", tex, cam, rt, stand, 0, 0);
+            int onLot = 0, offLot = 0, gone = 0, flips = 0; float last = -1f;
+            Vector3 from = stand;
+            string path = "";
+            for (int frame = 1; frame <= 120; frame++)
+            {
+                float turn = frame > 60 ? (frame - 60) / 60f * 90f : 0f;
+                var face = Quaternion.Euler(0f, turn, 0f) * dir;
+                Vector3 next = from + face * 0.025f;
+                // stay on the concrete: if the next step would leave it, turn back along the lot
+                if (!probe.OnLot(next + face * 1.5f)) { dir = -dir; face = Quaternion.Euler(0f, turn, 0f) * dir; next = from + face * 0.025f; path += $"f{frame} turned; "; }
+                from = next; Vector3 at = from;
+                motor.Teleport(at, Quaternion.LookRotation(face).eulerAngles.y);
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                bool here = probe.OnLot(at); if (here) onLot++; else offLot++;
+                var side = Vector3.Cross(Vector3.up, face);
+                var pts = new System.Collections.Generic.List<Vector3>();
+                foreach (float x in new[] { -1.5f, 0f, 1.5f }) foreach (float z in new[] { 2f, 3f, 4f }) { var q = at + side * x + face * z; if (probe.OnLot(q)) pts.Add(new Vector3(q.x, 0.26f, q.z)); }
+                float v = pts.Count > 0 ? Playtest31.Luma(tex, cam, rt, pts.ToArray()) : -1f;
+                if (frame % 20 == 1 || frame == 60) Playtest31.Shot("lotwalk-f" + frame, tex, cam, rt, at, 0, 0);
+                day.enabled = false; bool lw = lamps != null && lamps.enabled; if (lamps != null) lamps.enabled = false; day.moon.enabled = false;
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                float nm = pts.Count > 0 ? Playtest31.Luma(tex, cam, rt, pts.ToArray()) : -1f;
+                day.moon.enabled = true; day.enabled = true; if (lamps != null) lamps.enabled = lw;
+                bool moonIn = v - nm > 0.004f; if (v > 0f && !moonIn) gone++;
+                if (last > 0f && v > 0f && Mathf.Abs(v - last) / last > 0.03f) { flips++; path += $"f{frame} step {last:F3} to {v:F3}; "; }
+                if (v > 0f) last = v;
+                if (frame % 5 == 0 || frame <= 4) sb.Append($"f{frame} {(here ? "lot" : "OFF")} {v:F3}/{nm:F3} ({pts.Count} pts){(v > 0f && !moonIn ? " NO MOON" : "")}; ");
+            }
+            Debug.Log($"[LotWalk31] on the lot {onLot} frames, off it {offLot}; moon missing on {gone} frames; {flips} steps over 3%; {path}; {sb}");
+            probe.Dispose();
+            rt.Release();
+        }
+
         [UnityTest, Timeout(900000)]
         public IEnumerator OnThePadWalkMoon()
         {
