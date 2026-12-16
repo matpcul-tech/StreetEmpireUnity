@@ -394,6 +394,57 @@ namespace StreetEmpire.Tests
         // The first frames of the clip walk, where main flipped 0.156 to 0.167 frame to frame (runs 49697566034).
         // Each frame is drawn twice, as is and with the moon off, and the lamps and storefront lights that are on are
         // listed, so a flip can be tied to the moon leaving the pad and to which light switched.
+        // On the lot concrete itself, between the two lot cars (the earlier clip spot stood him on the yard grass
+        // beside the lot, so those readings were mostly grass). He walks 2.5 cm a frame and turns, as in the clip;
+        // each frame is read as is and with the moon off.
+        [UnityTest, Timeout(900000)]
+        public IEnumerator OnThePadWalkMoon()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21.07f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var day = Object.FindFirstObjectByType<DayCycle>(); var lamps = Object.FindFirstObjectByType<LampLights>();
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            Transform other = null; float od = 100f;
+            foreach (var m in Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None))
+            {
+                if (m.kind != "parked car" || m.transform == car || Mathf.Abs(m.transform.position.y - 0.255f) > 0.03f) continue;
+                float d = Vector3.Distance(m.transform.position, car.position); if (d < od) { od = d; other = m.transform; }
+            }
+            Assert.IsNotNull(other, "the other lot car");
+            Vector3 from = (car.position + other.position) * 0.5f; from.y = motor.transform.position.y;
+            Vector3 dir = car.forward; dir.y = 0f; dir.Normalize();
+            motor.Teleport(from, Quaternion.LookRotation(dir).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            const int w = Playtest31.W / 4, h = Playtest31.H / 4;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var sb = new StringBuilder(); int gone = 0, flips = 0; float last = -1f;
+            for (int frame = 1; frame <= 80; frame++)
+            {
+                float turn = frame > 40 ? (frame - 40) / 40f * 120f : 0f;
+                var face = Quaternion.Euler(0f, turn, 0f) * dir;
+                from += face * 0.025f; Vector3 at = from;
+                motor.Teleport(at, Quaternion.LookRotation(face).eulerAngles.y);
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                var side = Vector3.Cross(Vector3.up, face);
+                var pts = new[] { -1.2f, 1.2f }.SelectMany(x => new[] { 1.8f, 2.6f, 3.4f }.Select(z => at + side * x + face * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+                float v = Playtest31.Luma(tex, cam, rt, pts);
+                if (frame % 20 == 1) Playtest31.Shot("onpad-f" + frame, tex, cam, rt, at, 0, 0);
+                day.enabled = false; bool lw = lamps.enabled; lamps.enabled = false; day.moon.enabled = false;
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                float nm = Playtest31.Luma(tex, cam, rt, pts);
+                day.moon.enabled = true; day.enabled = true; lamps.enabled = lw;
+                bool moonIn = v - nm > 0.006f; if (!moonIn) gone++;
+                if (last > 0f && Mathf.Abs(v - last) / last > 0.03f) flips++;
+                last = v;
+                sb.Append($"f{frame} {v:F3}/{nm:F3}{(moonIn ? "" : " NO MOON")}; ");
+            }
+            Debug.Log($"[OnPadBefore31] moon missing on {gone} of 80 frames, {flips} steps over 3%: {sb}");
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator ClipFirstFramesMoon()
         {
