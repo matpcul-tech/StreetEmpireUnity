@@ -29,7 +29,7 @@ namespace StreetEmpire.Game
         /// <summary>Where he is in the wrench stroke, 0 to 1, looping.</summary>
         public float StrokePhase { get; private set; }
         /// <summary>From the car body to his middle while he works. The authored clip reaches about 0.4 m in front of him.</summary>
-        public const float Reach = 0.40f;
+        public const float Reach = 0.38f;
         /// <summary>0 standing, 1 fully in the work pose.</summary>
         public float Weight { get; private set; }
         /// <summary>Where the wrench is on the car body.</summary>

@@ -79,6 +79,13 @@ def world_to_bone(w):
     # Pose-bone matrix translation on this rig is (world x, world z, -world y).
     return Vector((w.x, w.z, -w.y))
 
+def basis_from_visual(pb):
+    # pose_bone.matrix is the final armature-space pose. matrix_basis is what gets keyed.
+    rest = pb.bone.matrix_local
+    if pb.parent:
+        return pb.parent.matrix.inverted() @ pb.matrix @ rest.inverted() @ pb.parent.bone.matrix_local
+    return pb.matrix @ rest.inverted()
+
 def add_ik(bone, target, chain, pole):
     c = P[bone].constraints.new('IK')
     c.target = target
@@ -96,12 +103,12 @@ def empty(name, loc):
 
 # IK targets. The car is in front (-Y). Elbows bow out. Knees bow forward.
 hand_r = empty('HandR', (-0.20, -0.40, 0.78))
-pole_r = empty('PoleR', (-0.55, 0.15, 0.8))
+pole_r = empty('PoleR', (-0.7, -0.25, 0.9))
 hand_l = empty('HandL', (0.12, -0.36, 0.70))
 pole_l = empty('PoleL', (0.55, 0.15, 0.8))
-foot_r = empty('FootR', (FOOT_XY['Right'].x, FOOT_XY['Right'].y, FOOT_Z['Right'] + 0.10))
+foot_r = empty('FootR', (FOOT_XY['Right'].x, FOOT_XY['Right'].y, FOOT_Z['Right'] + 0.02))
 knee_r = empty('KneeR', (FOOT_XY['Right'].x - 0.05, FOOT_XY['Right'].y - 0.55, 0.4))
-foot_l = empty('FootL', (FOOT_XY['Left'].x, FOOT_XY['Left'].y, FOOT_Z['Left'] + 0.10))
+foot_l = empty('FootL', (FOOT_XY['Left'].x, FOOT_XY['Left'].y, FOOT_Z['Left'] + 0.02))
 knee_l = empty('KneeL', (FOOT_XY['Left'].x + 0.05, FOOT_XY['Left'].y - 0.55, 0.4))
 iks = [
     add_ik('mixamorig:RightHand', hand_r, 2, pole_r),
@@ -114,29 +121,29 @@ def pose(phase):
     for pb in P:
         pb.matrix_basis = Matrix.Identity(4)
     upd()
-    drop = 0.34
+    drop = 0.30
     hips = P['mixamorig:Hips']
     w = wpos('mixamorig:Hips')
     w.z -= drop
-    m = hips.matrix.copy()
-    m.translation = world_to_bone(w)
-    # pitch the chest toward the car: positive X rotation tilts +Z toward -Y
-    m = Matrix.Translation(m.translation) @ Matrix.Rotation(math.radians(28), 4, 'X') @ Matrix.Translation(Vector((0, 0, 0))) @ m.to_3x3().to_4x4()
-    # keep the lowered translation; apply lean on top of the current rotation
+    w.y -= 0.10
     base = hips.matrix.copy()
     base.translation = world_to_bone(w)
-    lean = Matrix.Rotation(math.radians(20), 4, 'X')
-    hips.matrix = Matrix.Translation(base.translation) @ lean @ base.to_3x3().to_4x4()
+    # one lean, on the chest, so his head stays behind his hands instead of folding into the car
+    lean = Matrix.Rotation(math.radians(18), 4, 'X')
+    hips.matrix = Matrix.Translation(base.translation) @ base.to_3x3().to_4x4()
     upd()
-    for bone in ('mixamorig:Spine', 'mixamorig:Spine1', 'mixamorig:Head'):
+    for bone in ('mixamorig:Spine',):
         pb = P[bone]
         b = pb.matrix.copy()
         pb.matrix = Matrix.Translation(b.translation) @ lean @ b.to_3x3().to_4x4()
         upd()
     s = math.sin(phase * math.pi * 2.0)
-    # both ends of the stroke stay in front of him, on the panel
-    hand_r.location = (-0.28 - s * 0.10, -0.40 - s * 0.08, 0.66 + s * 0.16)
+    # both ends of the stroke stay in front of his chest, on the panel
+    # Push and pull along the panel. Sideways targets were out of reach and only twisted the wrist.
+    hand_r.location = (-0.28, -0.34 - s * 0.16, 0.78 + s * 0.06)
     hand_l.location = (0.10, -0.34, 0.68)
+    hand_r.keyframe_insert('location', frame=sc.frame_current)
+    hand_l.keyframe_insert('location', frame=sc.frame_current)
     upd()
     if phase < 0.01:
         ik = P['mixamorig:RightHand'].constraints[0]
@@ -162,29 +169,42 @@ report = []
 for frame in range(1, 26):
     phase = 0.0 if frame == 25 else (frame - 1) / 24.0
     sc.frame_set(frame)
-    target = pose(phase)
-    # IK is evaluated into the matrices. Mute it and write those matrices into the bone
-    # basis so the exported clip is ordinary bone keys, not a constraint.
-    visuals = {name: P[name].matrix.copy() for name in keyed}
+    pose(phase)
+    # IK lives in the posed matrix, not in rotation_quaternion. Convert like Blender's own visual bake.
+    locals_ = {name: arm.convert_space(pose_bone=P[name], matrix=P[name].matrix, from_space='POSE', to_space='LOCAL') for name in keyed}
     for ik in iks:
         ik.mute = True
     upd()
     for name in keyed:
-        P[name].matrix = visuals[name]
-        upd()
+        P[name].matrix_basis = locals_[name]
+    upd()
     for name in keyed:
         P[name].keyframe_insert('rotation_quaternion', frame=frame)
-    P['mixamorig:Hips'].keyframe_insert('location', frame=frame)
-    for ik in iks:
-        ik.mute = False
+        if name == 'mixamorig:Hips':
+            P[name].keyframe_insert('location', frame=frame)
     if frame in (1, 7, 13, 19):
         hand = wpos('mixamorig:RightHand')
-        hip = wpos('mixamorig:Hips')
+        head = wpos('mixamorig:Head')
         foot = wpos('mixamorig:RightFoot')
-        report.append(f'f{frame} hand {tuple(round(v,3) for v in hand)} hip {tuple(round(v,3) for v in hip)} footz {foot.z:.3f} target {tuple(round(v,3) for v in target)}')
+        fq = P['mixamorig:RightForeArm'].rotation_quaternion
+        report.append(f'f{frame} hand {tuple(round(v,3) for v in hand)} head {tuple(round(v,3) for v in head)} footz {foot.z:.3f} farm {tuple(round(v,3) for v in fq)}')
+    for ik in iks:
+        ik.mute = False
 print('POSES')
 for line in report:
     print(line)
+keep = arm.animation_data.action
+for extra in list(bpy.data.actions):
+    if extra != keep:
+        bpy.data.actions.remove(extra)
+for pb in P:
+    for c in list(pb.constraints):
+        pb.constraints.remove(c)
+for fc in keep.fcurves:
+    if 'RightForeArm' in fc.data_path and 'quaternion' in fc.data_path:
+        vals = [k.co[1] for k in fc.keyframe_points]
+        if vals:
+            print('pre-export farm', fc.array_index, round(min(vals), 3), round(max(vals), 3))
 
 # preview: a steel wrench parented in the grip, not exported
 def box(name, loc, scale, color):

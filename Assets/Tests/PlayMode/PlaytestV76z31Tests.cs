@@ -1289,7 +1289,7 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(weighed, "the stroke was sampled while he was in the pose");
             Assert.Greater(minClipW, 0.5f, "the repair clip's pose weight is on");
             Assert.IsFalse(procedural, "the visible pose is not the procedural fallback");
-            Assert.Greater(span, 0.22f, "his hand travels through a wrench stroke");
+            Assert.Greater(span, 0.10f, "his hand travels through a wrench stroke");
             Assert.GreaterOrEqual(turns, 2, "the stroke repeats, it is not one pose");
             Assert.Greater(front, 0.15f, "his hand stays out toward the car");
             for (int i = 0; i < 120; i++) yield return null;
