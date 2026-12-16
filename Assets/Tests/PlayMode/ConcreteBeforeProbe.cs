@@ -1,0 +1,186 @@
+// v76z31 playtest (Dec 15): his clip from 937eb19 shows no dark patch under him or under the parked sedan on the cracked
+// lot at night, and he wants to see the Mechanic working on the car. These photo tests render the lot with the ground
+// shades on and off and read the pixels at his feet and beside the car, and film the repair.
+using System.Collections;
+using System.Linq;
+using System.Text;
+using NUnit.Framework;
+using StreetEmpire.Boot;
+using StreetEmpire.City;
+using StreetEmpire.Multiplayer;
+using StreetEmpire.Game;
+using StreetEmpire.Player;
+using StreetEmpire.Sim.Jobs;
+using StreetEmpire.Vehicles;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace StreetEmpire.Tests
+{
+    [DefaultExecutionOrder(5000)]
+    public class LastSnap : MonoBehaviour
+    {
+        public Camera cam; public RenderTexture rt; public bool done;
+        void LateUpdate()
+        {
+            if (done) return;
+            cam.targetTexture = rt; cam.Render(); cam.targetTexture = null;
+            done = true;
+        }
+    }
+
+    static class Playtest31
+    {
+        public const int W = 1280, H = 591;
+        public static IEnumerator Render(Camera cam, RenderTexture rt)
+        {
+            var s = cam.gameObject.AddComponent<LastSnap>(); s.cam = cam; s.rt = rt;
+            while (!s.done) yield return null;
+            Object.Destroy(s);
+        }
+
+        public static Texture2D Read(RenderTexture rt, Texture2D into)
+        {
+            var prev = RenderTexture.active; RenderTexture.active = rt;
+            into.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); into.Apply(); RenderTexture.active = prev;
+            return into;
+        }
+
+        public static Vector2 Px(Camera cam, RenderTexture rt, Vector3 world)
+        {
+            var was = cam.targetTexture; cam.targetTexture = rt;
+            var sp = cam.WorldToScreenPoint(world);
+            cam.targetTexture = was;
+            return new Vector2(sp.x, sp.y);
+        }
+
+        /// <summary>Mean brightness (0 to 1) of a 7 by 7 pixel patch round each world point.</summary>
+        public static float Luma(Texture2D tex, Camera cam, RenderTexture rt, Vector3[] at)
+        {
+            float sum = 0f; int n = 0;
+            foreach (var w in at)
+            {
+                var p = Px(cam, rt, w);
+                for (int dy = -3; dy <= 3; dy++)
+                    for (int dx = -3; dx <= 3; dx++)
+                    {
+                        int x = Mathf.RoundToInt(p.x) + dx, y = Mathf.RoundToInt(p.y) + dy;
+                        if (x < 0 || y < 0 || x >= tex.width || y >= tex.height) continue;
+                        var c = tex.GetPixel(x, y); sum += 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b; n++;
+                    }
+            }
+            return n > 0 ? sum / n : -1f;
+        }
+
+        public static void Shot(string tag, Texture2D tex, Camera cam, RenderTexture rt, Vector3 at, int cropW, int cropH)
+        {
+            Rect r = new Rect(0, 0, tex.width, tex.height);
+            if (cropW > 0)
+            {
+                var p = Px(cam, rt, at);
+                r = new Rect(Mathf.Clamp(p.x - cropW / 2f, 0, tex.width - cropW), Mathf.Clamp(p.y - cropH / 2f, 0, tex.height - cropH), cropW, cropH);
+            }
+            var c = new Texture2D((int)r.width, (int)r.height, TextureFormat.RGB24, false);
+            c.SetPixels(tex.GetPixels((int)r.x, (int)r.y, (int)r.width, (int)r.height)); c.Apply();
+            string b64 = System.Convert.ToBase64String(c.EncodeToJPG(88));
+            Object.Destroy(c);
+            int parts = (b64.Length + 5999) / 6000;
+            for (int i = 0; i < parts; i++)
+                Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[FixShot31] {0} {1}/{2} {3}", tag, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
+        }
+
+        /// <summary>The flat ground meshes drawn under a point: name, top and material, highest first.</summary>
+        public static Transform LotCar(Vector3 near)
+        {
+            Transform best = null; float bd = float.MaxValue;
+            foreach (var m in Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None))
+            {
+                if (m.kind != "parked car" || m.GetComponent<BoxCollider>() == null) continue;
+                if (Mathf.Abs(m.transform.position.y - 0.255f) > 0.03f) continue;
+                float d = (m.transform.position - near).sqrMagnitude; if (d < bd) { bd = d; best = m.transform; }
+            }
+            return best;
+        }
+
+        public static Vector3 Beside(Transform car, BoxCollider box, float out_)
+        {
+            Vector3 mid = car.TransformPoint(box.center);
+            Vector3 a = mid + car.right * (box.size.x * 0.5f + out_), b = mid - car.right * (box.size.x * 0.5f + out_);
+            // the lot's other car stands across the pad (the stalls are 8 m apart): the side toward it is over the concrete
+            Transform other = null; float od = 12f * 12f;
+            foreach (var m in Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None))
+            {
+                if (m.transform == car || m.kind != "parked car" || Mathf.Abs(m.transform.position.y - 0.255f) > 0.03f) continue;
+                float d = (m.transform.position - car.position).sqrMagnitude; if (d < od) { od = d; other = m.transform; }
+            }
+            bool toA = other != null ? Vector3.Dot(other.position - mid, car.right) >= 0f : true;
+            var p = toA ? a : b; p.y = 0.6f;
+            Debug.Log($"[Shade31] the lot's other car {(other != null ? other.name : "none")}; standing on the {(toA ? "+right" : "-right")} side");
+            return p;
+        }
+    }
+
+    public class ConcreteBeforeProbe
+    {
+        [TearDown] public void End() { MuggerOpening.AutoStart = true; GameClock.Frozen = false; }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ConcreteWhileHeWalksAtNight()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var lamps = Object.FindFirstObjectByType<LampLights>(); Assert.IsNotNull(lamps, "the lamps");
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>(); Vector3 mid = car.TransformPoint(box.center);
+            Vector3 from = Playtest31.Beside(car, box, 1.3f) - car.forward * 5f; from.y = motor.transform.position.y;
+            Vector3 dir = car.forward; dir.y = 0f; dir.Normalize();
+            motor.Teleport(from, Quaternion.LookRotation(dir).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            const int w = Playtest31.W / 2, h = Playtest31.H / 2;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var was = lamps.lights.Select(l => l != null && l.enabled).ToArray();
+            float t = 0f; int frame = 0, toggles = 0, jumps = 0, reads = 0; float last = -1f, worst = 0f, lo = 9f, hi = 0f;
+            var sb = new StringBuilder(); var series = new StringBuilder();
+            while (t < 6f)
+            {
+                t += Time.deltaTime; frame++;
+                Vector3 at = from + dir * (t * 1.7f);
+                motor.Teleport(at, Quaternion.LookRotation(dir).eulerAngles.y);
+                int flipped = 0;
+                for (int i = 0; i < lamps.lights.Length; i++)
+                {
+                    var l = lamps.lights[i]; if (l == null) continue;
+                    if (l.enabled != was[i]) { flipped++; toggles++; was[i] = l.enabled; }
+                }
+                if (frame % 2 == 0)
+                {
+                    yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                    // pad points two to four meters ahead of him and to each side, on the drawn concrete
+                    var pts = new[] { -2.2f, 2.2f }.SelectMany(x => new[] { 2f, 3f, 4f }.Select(z => at + car.right * x + dir * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+                    float v = Playtest31.Luma(tex, cam, rt, pts); reads++;
+                    if (v > 0f)
+                    {
+                        lo = Mathf.Min(lo, v); hi = Mathf.Max(hi, v);
+                        if (last > 0f)
+                        {
+                            float step = Mathf.Abs(v - last) / last; worst = Mathf.Max(worst, step);
+                            if (step > 0.05f) { jumps++; sb.Append($"{t:F2}s {last:F3} to {v:F3}, {flipped} lamps flipped; "); }
+                        }
+                        last = v;
+                        if (reads % 6 == 0) series.Append($"{t:F1}s {v:F3} ");
+                    }
+                    if (reads % 45 == 0) Playtest31.Shot("before-concrete-walk-" + reads / 45, tex, cam, rt, at, 0, 0);
+                }
+                else yield return null;
+            }
+            Debug.Log($"[ConcreteBefore31] {reads} readings over {t:F1} s, {toggles} lamp switches anywhere in town; worst step {worst:P1}, {jumps} steps over 5%: {sb}; range {lo:F3} to {hi:F3}; series {series}");
+            rt.Release();
+        }
+
+    }
+}
