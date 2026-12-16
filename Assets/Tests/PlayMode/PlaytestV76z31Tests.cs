@@ -288,6 +288,66 @@ namespace StreetEmpire.Tests
             rt.Release();
         }
 
+        // His Dec 15 3:41 PM clip (937eb19): from 6.7 s to 9.1 s the lot concrete gets about 15% lighter in one frame and
+        // darker again in one frame, seven times, about every half second, while the grass beside it holds steady. Walk
+        // him 10 m across the lot at night, read the same pad points in every other frame, and log every jump of more than
+        // 5% from one reading to the next next to every lamp the camera switched on or off on that frame.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ConcreteWhileHeWalksAtNight()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var lamps = Object.FindFirstObjectByType<LampLights>(); Assert.IsNotNull(lamps, "the lamps");
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>(); Vector3 mid = car.TransformPoint(box.center);
+            Vector3 from = Playtest31.Beside(car, box, 1.3f) - car.forward * 5f; from.y = motor.transform.position.y;
+            Vector3 dir = car.forward; dir.y = 0f; dir.Normalize();
+            motor.Teleport(from, Quaternion.LookRotation(dir).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            const int w = Playtest31.W / 2, h = Playtest31.H / 2;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var was = lamps.lights.Select(l => l != null && l.enabled).ToArray();
+            float t = 0f; int frame = 0, toggles = 0, jumps = 0, reads = 0; float last = -1f, worst = 0f, lo = 9f, hi = 0f;
+            var sb = new StringBuilder(); var series = new StringBuilder();
+            while (t < 6f)
+            {
+                t += Time.deltaTime; frame++;
+                Vector3 at = from + dir * (t * 1.7f);
+                motor.Teleport(at, Quaternion.LookRotation(dir).eulerAngles.y);
+                int flipped = 0;
+                for (int i = 0; i < lamps.lights.Length; i++)
+                {
+                    var l = lamps.lights[i]; if (l == null) continue;
+                    if (l.enabled != was[i]) { flipped++; toggles++; was[i] = l.enabled; }
+                }
+                if (frame % 2 == 0)
+                {
+                    yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                    // pad points two to four meters ahead of him and to each side, on the drawn concrete
+                    var pts = new[] { -2.2f, 2.2f }.SelectMany(x => new[] { 2f, 3f, 4f }.Select(z => at + car.right * x + dir * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+                    float v = Playtest31.Luma(tex, cam, rt, pts); reads++;
+                    if (v > 0f)
+                    {
+                        lo = Mathf.Min(lo, v); hi = Mathf.Max(hi, v);
+                        if (last > 0f)
+                        {
+                            float step = Mathf.Abs(v - last) / last; worst = Mathf.Max(worst, step);
+                            if (step > 0.05f) { jumps++; sb.Append($"{t:F2}s {last:F3} to {v:F3}, {flipped} lamps flipped; "); }
+                        }
+                        last = v;
+                        if (reads % 6 == 0) series.Append($"{t:F1}s {v:F3} ");
+                    }
+                    if (reads % 45 == 0) Playtest31.Shot("concrete-walk-" + reads / 45, tex, cam, rt, at, 0, 0);
+                }
+                else yield return null;
+            }
+            Debug.Log($"[Concrete31] {reads} readings over {t:F1} s, {toggles} lamp switches anywhere in town; worst step {worst:P1}, {jumps} steps over 5%: {sb}; range {lo:F3} to {hi:F3}; series {series}");
+            rt.Release();
+        }
+
         // the lot concrete under the street lamps. All the lot pads in town were one mesh, and URP lights an object with its
         // nearest few lights only (6 on Ultra, 3 on High), picked for the whole town: the lamp beside a lot could be left
         // off its pad while it still lit the road next to it, and the pick changes as lamps switch near the camera.
