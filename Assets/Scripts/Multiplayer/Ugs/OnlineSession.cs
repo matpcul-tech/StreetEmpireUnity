@@ -196,6 +196,7 @@ namespace StreetEmpire.Multiplayer
             var slot = flow.Profile.Find(role);
             JobBridge.Use(flow.Profile, json => services.SaveProfile(json, _ => { }));
             LookChoice.Set(flow.Profile.BodySlug);
+            PlayerCrew.Set(CrewIds.ToId(flow.Crew));
             OnlineArrival.Set(role.ToString(), CrewIds.ToId(flow.Crew), LaunchRoles.BeamLabel(role, flow.Crew), slot.Cash, LaunchRoles.Offset(role), flow.BodyIndex, flow.Profile.ToJson());
             if (!flow.Endpoint.Ready) OnlineArrival.Note = EdgegapAllocation.NotAssigned;
             else if (RoomClient.TryStart(flow.Endpoint.Address, flow.Endpoint.Port))

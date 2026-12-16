@@ -44,12 +44,21 @@ namespace StreetEmpire.Tests
             PlayerPrefs.SetInt(JobBoard.SaveKey, 4);
             PlayerPrefs.SetString(TurfWar.SaveKey, "{}");
             PlayerPrefs.SetInt(SideHustles.StashKey, 3);
+            PlayerPrefs.SetString(SaveGame.ProfileKey, "{\"BodySlug\":\"mech-m-1\"}");
+            LookChoice.Set("mech-m-1");
+            PlayerCrew.Set("reds");
+            OnlineArrival.Set("Mechanic", "reds", "SHIFT", 150, Vector3.zero);
             PlayerPrefs.SetInt("graphics.tier", 0);
             SaveGame.Wipe();
             Assert.IsFalse(SaveGame.Exists());
             Assert.IsFalse(PlayerPrefs.HasKey(JobBoard.SaveKey));
             Assert.IsFalse(PlayerPrefs.HasKey(TurfWar.SaveKey));
             Assert.IsFalse(PlayerPrefs.HasKey(SideHustles.StashKey));
+            Assert.IsFalse(PlayerPrefs.HasKey(SaveGame.ProfileKey));
+            Assert.IsFalse(PlayerPrefs.HasKey(PlayerCrew.Key));
+            Assert.AreEqual("", LookChoice.Slug);
+            Assert.AreEqual("", PlayerCrew.Current());
+            Assert.IsFalse(OnlineArrival.Active);
             Assert.IsTrue(PlayerPrefs.HasKey("graphics.tier"), "a setting is not a save");
             PlayerPrefs.DeleteKey("graphics.tier");
         }

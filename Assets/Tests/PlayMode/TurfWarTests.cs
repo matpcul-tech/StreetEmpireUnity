@@ -3,6 +3,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using StreetEmpire.Boot;
 using StreetEmpire.Game;
 using StreetEmpire.Sim;
 using StreetEmpire.UI;
@@ -15,7 +16,8 @@ namespace StreetEmpire.Tests
     [PrebuildSetup(typeof(SceneSetup))]
     public class TurfWarTests
     {
-        [TearDown] public void Reset() { MuggerOpening.AutoStart = false; Time.timeScale = 1f; TurfWar.AutoStart = true; }
+        [SetUp] public void ClearTeam() { PlayerCrew.Clear(); LookChoice.Clear(); OnlineArrival.Clear(); }
+        [TearDown] public void Reset() { MuggerOpening.AutoStart = false; Time.timeScale = 1f; TurfWar.AutoStart = true; PlayerCrew.Clear(); LookChoice.Clear(); OnlineArrival.Clear(); }
 
         [UnityTest]
         public IEnumerator TakeTheBlockNextDoor()
