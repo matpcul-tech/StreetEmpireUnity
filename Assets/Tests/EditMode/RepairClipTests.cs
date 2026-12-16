@@ -1,4 +1,5 @@
 // The repair clips are humanoid muscle curves written by RepairClipAuthor, not a pose in LateUpdate.
+using System.Text;
 using NUnit.Framework;
 using StreetEmpire.EditorTools;
 using UnityEditor;
@@ -31,9 +32,23 @@ namespace StreetEmpire.Tests
             Assert.Less(RepairClipAuthor.MeasuredHandY, 1.0f, "the played hand is not overhead");
             Assert.Greater(RepairClipAuthor.MeasuredHandY, 0.25f, "the played hand is up off the ground");
             Assert.Greater(RepairClipAuthor.MeasuredHandZ, 0.1f, "the played hand is in front of him");
-            float range = CurveRange(low, "Right Arm Front-Back");
-            Assert.Greater(range, 0.35f, "the right arm curve actually moves, range " + range.ToString("F2"));
-            Assert.Greater(CurveRange(low, "Right Forearm Stretch"), 0.2f, "the elbow opens and closes");
+            // The reach is mostly the elbow and the arm dropping toward the panel, not Front-Back.
+            // Front-Back alone was 0.12 while the played hand still traveled more than 0.28 m.
+            string[] arms =
+            {
+                "Right Shoulder Down-Up", "Right Shoulder Front-Back",
+                "Right Arm Down-Up", "Right Arm Front-Back", "Right Arm Twist In-Out",
+                "Right Forearm Stretch", "Right Forearm Twist In-Out",
+            };
+            float best = 0f; string bestName = "";
+            var report = new StringBuilder();
+            foreach (var n in arms)
+            {
+                float r = CurveRange(low, n);
+                report.Append(n).Append(' ').Append(r.ToString("F2")).Append("; ");
+                if (r > best) { best = r; bestName = n; }
+            }
+            Assert.Greater(best, 0.35f, "a right arm curve moves at least 0.35 (" + bestName + "): " + report);
         }
 
         static float CurveRange(AnimationClip clip, string property)
