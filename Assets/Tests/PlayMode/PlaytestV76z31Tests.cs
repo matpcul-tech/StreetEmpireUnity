@@ -808,6 +808,12 @@ namespace StreetEmpire.Tests
                     string tag = (look == "" ? "crew-" : "") + $"repair-{next + 1}-at-{Mathf.RoundToInt(ShiftDirector.WrenchProgress * 100f)}p-pose{(work != null ? work.Weight : 0f):F1}-hp{Mathf.RoundToInt(wreck.hp)}-bar-{(work != null ? work.BarText.Replace(' ', '_').Replace("%", "p") : "none")}";
                     Playtest31.Shot(tag, tex, cam, rt, focus, 0, 0);
                     Playtest31.Shot(tag + "-close", tex, cam, rt, motor.transform.position + Vector3.up * 0.8f, 520, 380);
+                    if (work != null && work.Hips != null)
+                    {
+                        var an0 = work.Rig; var hr = an0 != null ? an0.GetBoneTransform(HumanBodyBones.RightHand) : null; var hd = an0 != null ? an0.GetBoneTransform(HumanBodyBones.Head) : null;
+                        float gy = motor.transform.position.y;
+                        Debug.Log($"[Pose31] look '{look}' at {ShiftDirector.WrenchProgress:P0}: pose progress {work.PoseProgress:F2}, hips {work.Hips.position.y - gy:F2} m, head {(hd ? hd.position.y - gy : 0f):F2} m, right hand {(hr ? hr.position.y - gy : 0f):F2} m, wrench {(work.Wrench ? work.Wrench.position.y - gy : 0f):F2} m over his feet");
+                    }
                     if (next == 1 && work != null)
                     {
                         var sb = new StringBuilder();

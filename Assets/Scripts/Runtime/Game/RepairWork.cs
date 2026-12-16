@@ -23,6 +23,15 @@ namespace StreetEmpire.Game
 
         /// <summary>How deep he crouches (m) and how far his back bends over the car (degrees) at full pose.</summary>
         public const float Crouch = 0.24f, Lean = 30f;
+        /// <summary>How the pose follows the repair (Matthew, Dec 15: "there is no way to tell how far along it is but with
+        /// the animation it should be fine"). Early he is down low with the wrench at the wheel arch; by the middle his hand is
+        /// on the panel; near the end he rises, his back straightens and the wrench works the top of the body, so the body
+        /// itself shows where the job is. Pose only: nothing here touches lights, shadows or the ground.</summary>
+        public static float HandRise(float k) => Mathf.Lerp(-0.3f, 0.2f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.85f, k)));
+        public static float CrouchShare(float k) => 1f - 0.65f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 1f, k));
+        public static float LeanShare(float k) => 1f - 0.55f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 1f, k));
+        /// <summary>The repair share the pose was last drawn at (0 to 1).</summary>
+        public float PoseProgress { get; private set; }
         /// <summary>From the car body to his middle while he works.</summary>
         public const float Reach = 0.62f;
         /// <summary>0 standing, 1 fully in the work pose.</summary>
@@ -131,18 +140,21 @@ namespace StreetEmpire.Game
             if (posed && hips.localPosition == posedHips) { ShowWrench(Weight > 0.5f); return; }
             float w = Mathf.SmoothStep(0f, 1f, Weight);
             Vector3 right = transform.right, up = Vector3.up;
-            // crouch: knees forward, shins back, feet flat, hips down; bent so the feet stay where they were
-            float drop = Crouch * w;
+            float prog = ShiftDirector.Wrenching ? Mathf.Clamp01(ShiftDirector.WrenchProgress) : 1f;
+            PoseProgress = prog;
+            // crouch: knees forward, shins back, feet flat, hips down; bent so the feet stay where they were. Shallower near the end.
+            float drop = Crouch * CrouchShare(prog) * w;
             float len = (thL != null && shL != null && ftL != null) ? Vector3.Distance(thL.position, shL.position) + Vector3.Distance(shL.position, ftL.position) : 0.85f;
             float a = Mathf.Acos(Mathf.Clamp(1f - drop / Mathf.Max(0.3f, len), 0.2f, 1f)) * Mathf.Rad2Deg;
             Turn(thL, -a, right); Turn(thR, -a, right); Turn(shL, 2f * a, right); Turn(shR, 2f * a, right); Turn(ftL, -a, right); Turn(ftR, -a, right);
             hips.position -= up * drop;
             // the back over the car, the head down at the work
-            Turn(spine, Lean * 0.6f * w, right); Turn(chest != null ? chest : spine, Lean * 0.4f * w, right);
-            Turn(head, 12f * w, right);
+            float lean = Lean * LeanShare(prog);
+            Turn(spine, lean * 0.6f * w, right); Turn(chest != null ? chest : spine, lean * 0.4f * w, right);
+            Turn(head, Mathf.Lerp(18f, 8f, prog) * w, right);
             // hands on the panel: the right one works the wrench in a small circle, the left braces beside it
             float k = workT * Mathf.PI * 2f * 1.6f;
-            Vector3 at = WorkPoint;
+            Vector3 at = WorkPoint + up * HandRise(prog);
             Vector3 workR = at + right * 0.06f + (right * Mathf.Sin(k) * 0.07f + up * Mathf.Cos(k) * 0.06f);
             Vector3 workL = at - right * 0.22f + up * 0.04f;
             Arm(upR, loR, handR, workR, right, w);
