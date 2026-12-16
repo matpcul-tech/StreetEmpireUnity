@@ -82,6 +82,11 @@ namespace StreetEmpire.Game
         HoldJob secure;
         float secureLatch, ticketLatch;
         Incident secureCall;
+        /// <summary>The turf crew a worked scene named: SWAT raids its spot.</summary>
+        string warrant = "";
+        readonly List<Health> raidSuspects = new List<Health>();
+        HoldJob cuff;
+        float cuffLatch;
         StreetEmpire.UI.GameHud hud;
 
         bool Live => SpawnBodies || OnlineArrival.Active;
@@ -173,6 +178,11 @@ namespace StreetEmpire.Game
                 TickScene(dt, pos, hold, swat);
                 return;
             }
+            if ((playerCase.Phase == 5 || playerCase.Phase == 6) && WarrantSpot(pos, out var spot, out var crewName))
+            {
+                TickRaid(dt, pos, hold, spot, crewName);
+                return;
+            }
             Vector3 goal = playerCase.Phase <= 2 ? Point(0, 18f, 8f) : Point(0, -16f, 14f);
             Aim(goal, playerCase.Phase <= 2 ? "CALL" : "RAID");
             if (playerCase.Phase == 1 || playerCase.Phase == 3 || playerCase.Phase == 5)
@@ -248,10 +258,92 @@ namespace StreetEmpire.Game
             else session.Say("Bagged the " + item.Name + ".", 2f);
             if (!work.Complete) return;
             IncidentFeed.Board.Close(scene.Incident, role);
-            session.Say("Scene worked. Witnesses point to the " + scene.Setup.Crew + " crew.", 4.5f);
+            warrant = SceneSetup.TurfId(scene.Setup.Crew);
+            session.Say("Scene worked. Witnesses point to the " + scene.Setup.Crew + " crew." + (swat ? " Warrant signed: raid their spot." : " Warrant sent to SWAT."), 4.5f);
             scene.ClearAfter(25f);
             scene = null;
             playerCase.SceneDone(swat);
+        }
+
+        /// <summary>The spot of the crew on the warrant: the street side of its nearest block. False with no warrant, no turf,
+        /// or a crew that holds nothing (then the old raid marker stands in).</summary>
+        bool WarrantSpot(Vector3 pos, out Vector3 spot, out string crewName)
+        {
+            spot = default; crewName = "";
+            var turf = TurfWar.Instance;
+            if (string.IsNullOrEmpty(warrant) || turf == null || turf.State == null || turf.world == null) return false;
+            int best = -1; float bd = float.MaxValue;
+            foreach (var b in turf.State.blocks)
+            {
+                if (b.owner != warrant) continue;
+                float d = Flat(turf.Center(b.id), pos);
+                if (d < bd) { bd = d; best = b.id; }
+            }
+            if (best < 0) return false;
+            var c = turf.Center(best);
+            var to = pos - c; to.y = 0f;
+            var side = Mathf.Abs(to.x) > Mathf.Abs(to.z) ? new Vector3(Mathf.Sign(to.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(to.z));
+            spot = c + side * (turf.world.block * 0.5f + 3f);
+            crewName = turf.CrewName(warrant);
+            return true;
+        }
+
+        /// <summary>The raid: get to their spot, take down the crew who come out, cuff each one. All cuffed, the raid pays.</summary>
+        void TickRaid(float dt, Vector3 pos, bool hold, Vector3 spot, string crewName)
+        {
+            if (playerCase.Phase == 5)
+            {
+                Aim(spot, "RAID");
+                ShiftBoard.Prompt = "Raid the " + crewName + " spot.";
+                if (Flat(pos, spot) > 6f) return;
+                playerCase.Arrive();
+                raidSuspects.Clear();
+                var turf = TurfWar.Instance;
+                for (int i = 0; i < 2 && turf != null; i++)
+                {
+                    var h = turf.SpawnHostile(warrant, spot + new Vector3(i == 0 ? 2.2f : -2.2f, 0f, 1.5f), false, "Raid suspect", false);
+                    if (h != null) raidSuspects.Add(h);
+                }
+                session.Say("SWAT! On the ground!", 2.5f);
+                return;
+            }
+            for (int i = raidSuspects.Count - 1; i >= 0; i--) if (raidSuspects[i] == null) raidSuspects.RemoveAt(i);
+            if (raidSuspects.Count == 0)
+            {
+                var pay = playerCase.RaidDone();
+                if (pay.Paid) { Pay(pay); session.Say("Raid complete. The " + crewName + " spot is shut down.", 3.5f); }
+                warrant = "";
+                return;
+            }
+            Health downed = null, standing = null; float dd = 2.2f * 2.2f, ds = float.MaxValue;
+            foreach (var h in raidSuspects)
+            {
+                float d = (h.transform.position - pos).sqrMagnitude;
+                if (h.Down) { if (d < dd) { dd = d; downed = h; } }
+                else if (d < ds) { ds = d; standing = h; }
+            }
+            if (cuff == null) cuff = new HoldJob(JobVerb.Arrest, CaseWork.HoldCuff);
+            if (downed == null)
+            {
+                cuffLatch = 0f; cuff.Tick(dt, false, false);
+                var target = standing != null ? standing : raidSuspects[0];
+                Aim(target.transform.position, "RAID");
+                ShiftBoard.Prompt = standing != null ? "Take them down. " + raidSuspects.Count + " left." : "Hold to cuff.";
+                return;
+            }
+            Aim(downed.transform.position, "CUFF");
+            ClaimUse();
+            if (UseDown()) cuffLatch = CaseWork.HoldCuff + 0.4f;
+            bool working = hold || cuffLatch > 0f;
+            if (cuffLatch > 0f) cuffLatch -= dt;
+            ShiftBoard.Prompt = "Hold to cuff.";
+            var cuffed = cuff.Tick(dt, working, true);
+            if (!cuffed.Paid) return;
+            cuffLatch = 0f;
+            Pay(cuffed);
+            raidSuspects.Remove(downed);
+            Destroy(downed.gameObject);
+            session.Say("Cuffed. They are headed in.", 2f);
         }
 
         /// <summary>The nearest open incident for this role, staged. With none open, one is made at a parked car.</summary>

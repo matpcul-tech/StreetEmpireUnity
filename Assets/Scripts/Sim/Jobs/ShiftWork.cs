@@ -140,6 +140,15 @@ namespace StreetEmpire.Sim.Jobs
             Clues = 0;
         }
 
+        /// <summary>Every suspect at the raid is cuffed: the raid pays and the case is closed.</summary>
+        public PayLine RaidDone()
+        {
+            if (Phase != 6) return default;
+            Phase = 0;
+            Hold = 0f;
+            return JobPay.For(JobVerb.Raid, 1);
+        }
+
         public PayLine Tick(float dt, bool holding, bool raidAllowed)
         {
             if (Phase == 2)
