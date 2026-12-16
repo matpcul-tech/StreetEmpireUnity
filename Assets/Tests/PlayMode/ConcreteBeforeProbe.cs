@@ -376,6 +376,66 @@ namespace StreetEmpire.Tests
             rt.Release();
         }
 
+        // the clip on his phone: the clock running through 20:38 to 21:12, him walking the lot and turning, the town as it
+        // is (traffic, lamps, storefronts). Run at the Ultra per object limit (6) and at High's (3). Each frame logs the pad
+        // reading and how many lights are on inside the camera's view; a phone draws at most 16 or 32 of those (URP's
+        // mobile cap) and drops the rest, an editor draws 256. A step is read as over 3% from one frame to the next.
+        [UnityTest, Timeout(900000)]
+        public IEnumerator ConcreteLikeTheClip([Values(6, 3)] int perObject)
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 20.63f;
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            int wasLimit = urp != null ? urp.maxAdditionalLightsCount : -1;
+            if (urp != null) urp.maxAdditionalLightsCount = perObject;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 from = Playtest31.Beside(car, box, 1.3f) - car.forward * 5f; from.y = motor.transform.position.y;
+            Vector3 dir = car.forward; dir.y = 0f; dir.Normalize();
+            motor.Teleport(from, Quaternion.LookRotation(dir).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            const int w = Playtest31.W / 4, h = Playtest31.H / 4;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var planes = new Plane[6];
+            int frame = 0, jumps = 0, reads = 0, most = 0, least = 999; float last = -1f, worst = 0f; int lastCount = -1;
+            var sb = new StringBuilder(); var series = new StringBuilder();
+            while (frame < 360)
+            {
+                frame++;
+                GameClock.FrozenHour = 20.63f + frame / 360f * 0.57f;
+                float turn = frame > 240 ? (frame - 240) / 120f * 90f : 0f;
+                var face = Quaternion.Euler(0f, turn, 0f) * dir;
+                from += face * 0.025f; Vector3 at = from;
+                motor.Teleport(at, Quaternion.LookRotation(face).eulerAngles.y);
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                GeometryUtility.CalculateFrustumPlanes(cam, planes);
+                var lit = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.isActiveAndEnabled && l.intensity > 0f && l.type != LightType.Directional
+                    && GeometryUtility.TestPlanesAABB(planes, new Bounds(l.transform.position, Vector3.one * 2f * l.range))).ToArray();
+                int dirs = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l => l.isActiveAndEnabled && l.intensity > 0f && l.type == LightType.Directional);
+                int count = lit.Length + dirs;
+                most = Mathf.Max(most, count); least = Mathf.Min(least, count);
+                var pts = new[] { -2.2f, 2.2f }.SelectMany(x => new[] { 2f, 3f, 4f }.Select(z => at + car.right * x + face * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+                float v = Playtest31.Luma(tex, cam, rt, pts); reads++;
+                if (v > 0f)
+                {
+                    if (last > 0f)
+                    {
+                        float step = Mathf.Abs(v - last) / last; worst = Mathf.Max(worst, step);
+                        if (step > 0.03f) { jumps++; sb.Append($"f{frame} {last:F3} to {v:F3}, lights in view {lastCount} to {count}; "); }
+                    }
+                    last = v;
+                }
+                if (frame % 30 == 0) series.Append($"f{frame} {v:F3} lights {count} ({string.Join(",", lit.GroupBy(l => l.type).Select(g2 => g2.Key + " " + g2.Count()))}); ");
+                lastCount = count;
+            }
+            Debug.Log($"[ClipBefore31] per object {perObject}: {reads} readings, lights in view {least} to {most} (a phone keeps 16 or 32 besides the main light), worst step {worst:P1}, {jumps} steps over 3%: {sb} series {series}");
+            if (urp != null) urp.maxAdditionalLightsCount = wasLimit;
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator ConcreteWhileHeWalksAtNight()
         {
