@@ -31,6 +31,10 @@ namespace StreetEmpire.Sim.Jobs
         public const int CabLong = 11;
         public const int BusFull = 12;
         public const int Visit = 13;
+        /// <summary>The mechanic strips one part off a hot car at the chop shop.</summary>
+        public const int Chop = 14;
+        /// <summary>A crew player sells a jacked car to the chop shop.</summary>
+        public const int ChopSale = 15;
     }
 
     public struct PayLine
@@ -67,6 +71,10 @@ namespace StreetEmpire.Sim.Jobs
         public const int SaleXp = 2;
         public const int VisitCash = 5;
         public const int VisitXp = 4;
+        public const int ChopCash = 25;
+        public const int ChopXp = 12;
+        public const int ChopSaleCash = 120;
+        public const int ChopSaleXp = 20;
         public const int FullBusCash = 10;
         public const int MaxMeterTenths = 40;
         public const int MaxFares = 6;
@@ -93,7 +101,10 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Repair:
                     return role == ShiftIds.Mechanic;
                 case JobVerb.Visit:
+                case JobVerb.ChopSale:
                     return role == ShiftIds.Crew;
+                case JobVerb.Chop:
+                    return role == ShiftIds.Mechanic;
                 default:
                     return false;
             }
@@ -118,6 +129,8 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Repair: return Line(verb, RepairCash, RepairXp);
                 case JobVerb.Sale: return Line(verb, SaleCash, SaleXp);
                 case JobVerb.Visit: return Line(verb, VisitCash, VisitXp);
+                case JobVerb.Chop: return Line(verb, ChopCash, ChopXp);
+                case JobVerb.ChopSale: return Line(verb, ChopSaleCash, ChopSaleXp);
                 default: return default;
             }
         }
