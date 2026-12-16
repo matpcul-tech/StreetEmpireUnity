@@ -49,6 +49,9 @@ namespace StreetEmpire.Sim.Jobs
         /// <summary>Roles still called, as bits of 1 &lt;&lt; ShiftIds.</summary>
         public int Open;
 
+        /// <summary>A patrol officer got there first and taped it off.</summary>
+        public bool Secured;
+
         public bool OpenFor(int role) => (Open & IncidentKind.Bit(role)) != 0;
     }
 

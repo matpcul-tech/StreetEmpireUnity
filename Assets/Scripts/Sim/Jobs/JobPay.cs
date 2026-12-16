@@ -35,6 +35,10 @@ namespace StreetEmpire.Sim.Jobs
         public const int Chop = 14;
         /// <summary>A crew player sells a jacked car to the chop shop.</summary>
         public const int ChopSale = 15;
+        /// <summary>Patrol writes a ticket at a traffic stop.</summary>
+        public const int Ticket = 16;
+        /// <summary>Patrol is first on scene and secures it for the detectives.</summary>
+        public const int Secure = 17;
     }
 
     public struct PayLine
@@ -75,6 +79,10 @@ namespace StreetEmpire.Sim.Jobs
         public const int ChopXp = 12;
         public const int ChopSaleCash = 120;
         public const int ChopSaleXp = 20;
+        public const int TicketCash = 20;
+        public const int TicketXp = 10;
+        public const int SecureCash = 20;
+        public const int SecureXp = 12;
         public const int FullBusCash = 10;
         public const int MaxMeterTenths = 40;
         public const int MaxFares = 6;
@@ -85,6 +93,8 @@ namespace StreetEmpire.Sim.Jobs
             {
                 case JobVerb.Arrest:
                 case JobVerb.Clue:
+                case JobVerb.Ticket:
+                case JobVerb.Secure:
                     return role == ShiftIds.Investigator || role == ShiftIds.Swat;
                 case JobVerb.Raid:
                     return role == ShiftIds.Swat;
@@ -131,6 +141,8 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Visit: return Line(verb, VisitCash, VisitXp);
                 case JobVerb.Chop: return Line(verb, ChopCash, ChopXp);
                 case JobVerb.ChopSale: return Line(verb, ChopSaleCash, ChopSaleXp);
+                case JobVerb.Ticket: return Line(verb, TicketCash, TicketXp);
+                case JobVerb.Secure: return Line(verb, SecureCash, SecureXp);
                 default: return default;
             }
         }

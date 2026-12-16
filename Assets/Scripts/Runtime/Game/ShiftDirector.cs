@@ -73,6 +73,15 @@ namespace StreetEmpire.Game
         CarController chopCar;
         float chopLatch;
         readonly List<GameObject> partPile = new List<GameObject>();
+        TrafficStop stop;
+        JobCar stopCar;
+        float stopSpeed;
+        int stops;
+        float releaseAt = -1f;
+        JobCar releaseCar;
+        HoldJob secure;
+        float secureLatch, ticketLatch;
+        Incident secureCall;
         StreetEmpire.UI.GameHud hud;
 
         bool Live => SpawnBodies || OnlineArrival.Active;
@@ -136,7 +145,8 @@ namespace StreetEmpire.Game
             bool hold = Holding();
             // a hot car nobody strips (no mechanic on this side) is gone after a while: an NPC crew worked it
             if (role != ShiftIds.Mechanic && ChopShop.Has && Time.time > ChopShop.Since + 60f) { Destroy(ChopShop.Waiting.gameObject); ChopShop.Waiting = null; }
-            if (role == ShiftIds.Investigator || role == ShiftIds.Swat) TickCase(dt, pos, hold, role == ShiftIds.Swat);
+            if (role == ShiftIds.Investigator && PlayingShift.IsPatrol()) TickPatrol(dt, pos, hold);
+            else if (role == ShiftIds.Investigator || role == ShiftIds.Swat) TickCase(dt, pos, hold, role == ShiftIds.Swat);
             else if (role == ShiftIds.BusDriver) TickBus(dt, pos);
             else if (role == ShiftIds.CabDriver) TickCab(dt, pos);
             else if (role == ShiftIds.Ems) TickMedic(dt, pos, hold);
@@ -400,6 +410,115 @@ namespace StreetEmpire.Game
             ChopShop.Since = Time.time;
             session.Say("A crew dropped a hot car at the chop shop.", 3f);
             Debug.Log("[Chop] NPC crew dropped a hot car");
+        }
+
+        /// <summary>Patrol: answer the nearest call first (get there, secure it: the tape goes up for the detectives), and
+        /// between calls pull over traffic. Every fourth driver runs, and then it is a chase.</summary>
+        void TickPatrol(float dt, Vector3 pos, bool hold)
+        {
+            if (releaseCar != null && releaseAt > 0f && Time.time >= releaseAt) { releaseCar.stopped = false; releaseCar = null; releaseAt = -1f; }
+            if (stop != null && stop.Phase > 0 && stop.Phase < 4 && stopCar != null) { TickStop(dt, pos, hold); return; }
+            var call = IncidentFeed.Board.Nearest(ShiftIds.Investigator, pos.x, pos.z, Time.time, 220f);
+            if (call != null && call.Secured) call = UnsecuredCall(pos);
+            if (call != null) { TickSecure(dt, pos, hold, call); return; }
+            var car = TrafficAhead(pos);
+            if (car == null) { ShiftBoard.Prompt = "Patrol the streets."; return; }
+            stopCar = car;
+            stopSpeed = car.speed;
+            stop = new TrafficStop();
+            stop.Begin(stops % PatrolRule.RunEvery == PatrolRule.RunEvery - 1);
+            stops++;
+            TickStop(dt, pos, hold);
+        }
+
+        Incident UnsecuredCall(Vector3 pos)
+        {
+            Incident best = null; float bd = 220f * 220f;
+            var all = IncidentFeed.Board.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var inc = all[i];
+                if (inc.Secured || !inc.OpenFor(ShiftIds.Investigator)) continue;
+                float dx = inc.X - pos.x, dz = inc.Z - pos.z, d = dx * dx + dz * dz;
+                if (d < bd) { bd = d; best = inc; }
+            }
+            return best;
+        }
+
+        void TickSecure(float dt, Vector3 pos, bool hold, Incident call)
+        {
+            var at = new Vector3(call.X, 0f, call.Z);
+            Aim(at, "CALL");
+            if (secure == null) secure = new HoldJob(JobVerb.Secure, PatrolRule.HoldSecure);
+            if (call != secureCall) { secureCall = call; secureLatch = 0f; }
+            if (Flat(pos, at) > 5f) { secureLatch = 0f; secure.Tick(dt, false, false); ShiftBoard.Prompt = "Respond to the call: " + IncidentKind.Name(call.Kind) + "."; return; }
+            ClaimUse();
+            if (UseDown()) secureLatch = PatrolRule.HoldSecure + 0.4f;
+            bool working = hold || secureLatch > 0f;
+            if (secureLatch > 0f) secureLatch -= dt;
+            ShiftBoard.Prompt = "Hold to secure the scene.";
+            var pay = secure.Tick(dt, working, true);
+            if (!pay.Paid) return;
+            secureLatch = 0f;
+            call.Secured = true;
+            Pay(pay);
+            // the tape goes up with the victim and the witnesses; the detectives work it from here
+            System.Func<string, Vector3, Transform> person = null;
+            if (SpawnBodies) person = (slug, p) => { var w = SpawnNamed(LookPool(slug), "Scene person", p); return w.Body; };
+            var taped = CrimeScene.Stage(call, transform, person);
+            taped.ClearAfter(150f);
+            session.Say("Scene secured. Detectives are on the way.", 3f);
+        }
+
+        void TickStop(float dt, Vector3 pos, bool hold)
+        {
+            var car = stopCar;
+            var carPos = car.transform.position;
+            Vector3 window = car.transform.TransformPoint(new Vector3(-1.5f, 0f, 0.4f));
+            float meters = Flat(pos, carPos);
+            bool atWindow = Flat(pos, window) <= 1.9f;
+            if (stop.Phase == 2 && atWindow) { ClaimUse(); if (UseDown()) ticketLatch = PatrolRule.HoldTicket + 0.4f; }
+            bool working = hold || ticketLatch > 0f;
+            if (ticketLatch > 0f) ticketLatch -= dt;
+            var pay = stop.Tick(dt, meters, atWindow, working);
+            switch (stop.Event)
+            {
+                case StopEvent.PulledOver: car.stopped = true; session.Say("They pulled over. Walk up to the driver.", 3f); break;
+                case StopEvent.Ran: car.stopped = false; car.speed = Mathf.Max(stopSpeed * 2f, 15f); session.Say("He took off! Stay on him.", 3f); break;
+                case StopEvent.Ticketed: Pay(pay); session.Say("Ticket written. $" + JobPay.TicketCash + ".", 2.5f); Release(car, 2f); return;
+                case StopEvent.Caught: car.stopped = true; Pay(pay); session.Say("Pulled him out. Cuffed.", 3f); Release(car, 8f); return;
+                case StopEvent.Lost: session.Say("He got away.", 2.5f); Release(car, 0f); return;
+            }
+            if (stop.Phase == 1) { Aim(carPos, "STOP"); ShiftBoard.Prompt = "Pull over the car. Stay behind it."; }
+            else if (stop.Phase == 2) { Aim(window, "DRIVER"); ShiftBoard.Prompt = atWindow ? "Hold to write the ticket." : "Walk up to the driver."; }
+            else if (stop.Phase == 3) { Aim(carPos, "CHASE"); ShiftBoard.Prompt = "Stay on him."; }
+        }
+
+        void Release(JobCar car, float after)
+        {
+            car.speed = stopSpeed > 0f ? stopSpeed : 8f;
+            ticketLatch = 0f;
+            stopCar = null;
+            if (after <= 0f) { car.stopped = false; return; }
+            releaseCar = car;
+            releaseAt = Time.time + after;
+        }
+
+        /// <summary>A moving car in traffic 8 to 50 m off, roughly the way he is facing.</summary>
+        JobCar TrafficAhead(Vector3 pos)
+        {
+            var fwd = session.player.transform.forward; fwd.y = 0f;
+            JobCar best = null; float bd = float.MaxValue;
+            foreach (var c in JobCar.All)
+            {
+                if (c == null || !c.enabled || c.routed || c.stopped || c == releaseCar) continue;
+                var to = c.transform.position - pos; to.y = 0f;
+                float d = to.magnitude;
+                if (d < 8f || d > 50f) continue;
+                float score = d - 15f * Vector3.Dot(to / d, fwd);
+                if (score < bd) { bd = score; best = c; }
+            }
+            return best;
         }
 
         void TickBus(float dt, Vector3 pos)
