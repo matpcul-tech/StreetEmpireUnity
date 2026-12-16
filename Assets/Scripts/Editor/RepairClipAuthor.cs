@@ -13,7 +13,7 @@ namespace StreetEmpire.EditorTools
 {
     public static class RepairClipAuthor
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public const string LowAsset = "Assets/Resources/Repair/RepairLow.anim";
         public const string HighAsset = "Assets/Resources/Repair/RepairHigh.anim";
         const string MechFbx = "Assets/Art/Models/Characters/Peds/mech-m-1.fbx";
@@ -65,7 +65,7 @@ namespace StreetEmpire.EditorTools
             if (!float.TryParse(lines[1], NumberStyles.Float, CultureInfo.InvariantCulture, out MeasuredStroke)) return false;
             if (!float.TryParse(lines[2], NumberStyles.Float, CultureInfo.InvariantCulture, out MeasuredRise)) return false;
             if (!float.TryParse(lines[3], NumberStyles.Float, CultureInfo.InvariantCulture, out MeasuredHipDrop)) return false;
-            return MeasuredStroke > 0.05f;
+            return MeasuredStroke > 0.28f && MeasuredRise > 0.06f && MeasuredHipDrop > 0.14f;
         }
 
         static bool Build()
@@ -100,6 +100,10 @@ namespace StreetEmpire.EditorTools
                 var job = new Job(anim, handler, pose);
                 if (!job.Probe()) { LastError = job.Error; Debug.LogError("[RepairClip] " + LastError); return false; }
                 job.Tune();
+                if (job.Stroke <= 0.28f || job.Rise <= 0.06f || job.HipDrop <= 0.14f)
+                    LastError = "pose too small, stroke " + job.Stroke.ToString("F3", CultureInfo.InvariantCulture)
+                        + " rise " + job.Rise.ToString("F3", CultureInfo.InvariantCulture)
+                        + " hip " + job.HipDrop.ToString("F3", CultureInfo.InvariantCulture);
                 var low = job.Bake("RepairLow", false);
                 var high = job.Bake("RepairHigh", true);
                 Directory.CreateDirectory("Assets/Resources/Repair");
@@ -277,22 +281,25 @@ namespace StreetEmpire.EditorTools
 
             public void Tune()
             {
-                float needStroke = 0.32f * bodyScale, needRise = 0.08f * bodyScale, needHip = 0.16f * bodyScale;
-                for (int pass = 0; pass < 6; pass++)
+                // The first pass aimed both poses overhead, so the hand only moved 0.25 m and the game view showed
+                // arms in the air. Keep the pull down and bent, the push forward and open, and do not lift both.
+                float needStroke = 0.30f, needRise = 0.08f, needHip = 0.16f;
+                for (int pass = 0; pass < 8; pass++)
                 {
                     Sample();
                     var low = Local(false, 0.5f);
                     var high = Local(true, 0.5f);
                     bool ok = Stroke >= needStroke && Rise >= needRise && HipDrop >= needHip
-                        && low.z > 0.12f * bodyScale && low.y > 0.42f * bodyScale && low.y < 1.05f * bodyScale
-                        && high.y > low.y + needRise;
+                        && low.z > 0.08f * bodyScale && low.y > 0.35f * bodyScale && low.y < 0.85f * bodyScale
+                        && high.y > low.y + needRise && high.y < 1.15f * bodyScale;
                     if (ok) break;
-                    if (Stroke < needStroke) { tune.fwdPush += 0.16f; tune.bendPull += 0.12f; tune.twist += 0.08f; }
-                    if (Rise < needRise || high.y < low.y + needRise) tune.upHigh += 0.14f;
-                    if (low.z < 0.12f * bodyScale) { tune.fwdPull += 0.1f; tune.fwdPush += 0.12f; }
-                    if (low.y > 1.05f * bodyScale) tune.upLow = Mathf.Max(0.05f, tune.upLow - 0.1f);
-                    if (low.y < 0.42f * bodyScale) tune.upLow += 0.12f;
-                    if (HipDrop < needHip) { tune.crouchLow += 0.14f; tune.crouchHigh += 0.06f; }
+                    if (Stroke < needStroke) { tune.fwdPush += 0.06f; tune.bendPull += 0.05f; tune.swing += 0.06f; tune.upStroke += 0.04f; }
+                    if (Rise < needRise || high.y < low.y + needRise) { tune.upHigh += 0.06f; tune.upStroke += 0.03f; }
+                    if (low.z < 0.08f * bodyScale) tune.fwdPush += 0.08f;
+                    if (low.y > 0.85f * bodyScale) { tune.upLow -= 0.1f; tune.upHigh -= 0.08f; }
+                    if (low.y < 0.35f * bodyScale) { tune.upLow += 0.06f; tune.upHigh += 0.04f; }
+                    if (high.y > 1.15f * bodyScale) tune.upHigh -= 0.08f;
+                    if (HipDrop < needHip) { tune.crouchLow += 0.1f; tune.crouchHigh += 0.04f; }
                     tune.Clamp();
                 }
                 Sample();
@@ -339,15 +346,19 @@ namespace StreetEmpire.EditorTools
             {
                 var m = (float[])baseline.Clone();
                 float push = Wave(t);
-                float up = (high ? tune.upHigh : tune.upLow) + tune.upStroke * push;
+                // pull is down and bent (the wheel). push is forward and open (into the panel). Neither is overhead.
+                float up = (high ? tune.upHigh : tune.upLow) + tune.upStroke * (push - 0.35f);
                 float lean = (high ? tune.leanHigh : tune.leanLow) + tune.leanStroke * push;
                 float crouch = high ? tune.crouchHigh : tune.crouchLow;
+                float swing = Mathf.Lerp(-tune.swing, tune.swing, push);
                 Add(m, "Right Arm Front-Back", Mathf.Lerp(tune.fwdPull, tune.fwdPush, push) * signs.armFwd);
                 Add(m, "Right Arm Down-Up", up * signs.armUp);
                 Add(m, "Right Forearm Stretch", Mathf.Lerp(tune.bendPull, tune.bendPush, push) * signs.bend);
                 Add(m, "Right Forearm Twist In-Out", Mathf.Lerp(-tune.twist, tune.twist, push));
-                Add(m, "Right Shoulder Down-Up", up * 0.35f * signs.armUp);
-                Add(m, "Right Shoulder Front-Back", Mathf.Lerp(tune.fwdPull, tune.fwdPush, push) * 0.25f * signs.armFwd);
+                Add(m, "Right Shoulder Down-Up", up * 0.25f * signs.armUp);
+                Add(m, "Right Shoulder Front-Back", Mathf.Lerp(tune.fwdPull, tune.fwdPush, push) * 0.2f * signs.armFwd);
+                Add(m, "Spine Twist Left-Right", swing);
+                Add(m, "Chest Twist Left-Right", swing * 0.55f);
                 Add(m, "Right Hand Down-Up", Mathf.Lerp(0.15f, -0.1f, push) * signs.armUp);
                 float brace = 1f - push * 0.25f;
                 Add(m, "Left Arm Front-Back", Mathf.Lerp(tune.fwdPull + 0.15f, tune.fwdPush * 0.55f, brace) * signs.leftFwd);
@@ -357,7 +368,6 @@ namespace StreetEmpire.EditorTools
                 Add(m, "Spine Front-Back", lean * signs.lean);
                 Add(m, "Chest Front-Back", lean * 0.65f * signs.chest);
                 Add(m, "UpperChest Front-Back", lean * 0.4f * signs.upper);
-                Add(m, "Spine Twist Left-Right", Mathf.Lerp(-0.06f, 0.1f, push));
                 Add(m, "Head Nod Down-Up", (0.22f + lean) * signs.nod);
                 Add(m, "Neck Nod Down-Up", lean * 0.35f * signs.neck);
                 Add(m, "Head Turn Left-Right", Mathf.Lerp(0.05f, 0.16f, push));
@@ -417,22 +427,23 @@ namespace StreetEmpire.EditorTools
 
         sealed class Tune
         {
-            public float fwdPull = 0.2f, fwdPush = 0.85f;
-            public float upLow = 0.42f, upHigh = 0.95f, upStroke = 0.12f;
-            public float bendPull = 0.7f, bendPush = 0.12f, twist = 0.55f;
-            public float leanLow = 0.42f, leanHigh = 0.14f, leanStroke = 0.12f;
-            public float crouchLow = 0.62f, crouchHigh = 0.28f;
+            public float fwdPull = 0.02f, fwdPush = 1.3f;
+            public float upLow = -0.35f, upHigh = 0.15f, upStroke = 0.28f;
+            public float bendPull = 1.2f, bendPush = 0.02f, twist = 0.75f, swing = 0.32f;
+            public float leanLow = 0.4f, leanHigh = 0.16f, leanStroke = 0.1f;
+            public float crouchLow = 0.7f, crouchHigh = 0.32f;
 
             public void Clamp()
             {
-                fwdPull = Mathf.Clamp(fwdPull, 0.05f, 1.2f);
-                fwdPush = Mathf.Clamp(fwdPush, fwdPull + 0.2f, 1.45f);
-                upLow = Mathf.Clamp(upLow, 0.05f, 1.2f);
-                upHigh = Mathf.Clamp(upHigh, upLow + 0.15f, 1.45f);
-                upStroke = Mathf.Clamp(upStroke, 0f, 0.35f);
-                bendPull = Mathf.Clamp(bendPull, 0.2f, 1.4f);
-                bendPush = Mathf.Clamp(bendPush, 0f, bendPull);
+                fwdPull = Mathf.Clamp(fwdPull, -0.2f, 0.35f);
+                fwdPush = Mathf.Clamp(fwdPush, 0.9f, 1.45f);
+                upLow = Mathf.Clamp(upLow, -0.85f, 0.2f);
+                upHigh = Mathf.Clamp(upHigh, -0.1f, 0.55f);
+                upStroke = Mathf.Clamp(upStroke, 0.1f, 0.5f);
+                bendPull = Mathf.Clamp(bendPull, 0.6f, 1.4f);
+                bendPush = Mathf.Clamp(bendPush, 0f, 0.25f);
                 twist = Mathf.Clamp(twist, 0.2f, 1.1f);
+                swing = Mathf.Clamp(swing, 0.1f, 0.7f);
                 leanLow = Mathf.Clamp(leanLow, 0.05f, 1f);
                 leanHigh = Mathf.Clamp(leanHigh, 0.02f, leanLow);
                 leanStroke = Mathf.Clamp(leanStroke, 0f, 0.3f);

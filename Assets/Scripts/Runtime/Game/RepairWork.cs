@@ -1,11 +1,9 @@
-// The Mechanic at work (playtest v76z31, Dec 15: "make it where we can tell we are fixing the car", and "if we need to
-// do animations with the actual game charactors maybe we should"). The UAL pack has no repair clip. RepairClipAuthor
-// writes two humanoid clips (a low stroke at the wheel, a higher one at the panel) and this plays them on the worn
-// body's Animator, blended by how far the job has gone, so the same character is visibly working and the motion
-// climbs the car with the bar. His feet are planted on the ground after the clip. If the clips are missing, the
-// older posed crouch still runs. Sparks come off the panel, and a bar over the car fills with the percent, then
-// reads REPAIRED. ShiftDirector raises the car's health with the work, so its smoke thins and stops and the burnt
-// tint lifts as he goes.
+// The Mechanic at work. The UAL pack has no repair clip. RepairClipAuthor writes two humanoid clips and this plays
+// them on the worn Animator for the stroke timing. The raw muscle pose stood him upright with both arms overhead,
+// then a stacked plant sank him through the ground (game view, Dec 16). After the clip, the standing bones are put
+// back and he is placed on the car once: a crouch that cannot stack, a lean over the panel, and a repeating wrench
+// stroke aimed at the bodywork. The stroke climbs from the wheel to the panel with the bar. Sparks come off the
+// panel, and the bar fills, then reads REPAIRED. ShiftDirector raises the car's health with the work.
 using StreetEmpire.Player;
 using StreetEmpire.Vehicles;
 using UnityEngine;
@@ -61,6 +59,11 @@ namespace StreetEmpire.Game
         bool stepping;
         // a culled Animator leaves last frame's posed bones: posing them again would add up
         Vector3 posedHips; bool posed;
+        // standing bones, captured before the clip overwrites them, so the work pose is applied once and cannot sink him
+        bool snapOk;
+        float standAbove;
+        Vector3 snapHipPos;
+        Quaternion snapHip, snapSpine, snapChest, snapHead, snapThL, snapThR, snapShL, snapShR, snapFtL, snapFtR, snapUpL, snapUpR, snapLoL, snapLoR;
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int GroundedId = Animator.StringToHash("Grounded");
         static AnimationClip lowClip, highClip;
@@ -83,7 +86,7 @@ namespace StreetEmpire.Game
         void Bones()
         {
             anim = motor != null && motor.animator != null ? motor.animator : GetComponentInChildren<Animator>();
-            hips = null; posed = false;
+            hips = null; posed = false; snapOk = false;
             if (anim != null && anim.isHuman)
             {
                 Transform B(HumanBodyBones b) => anim.GetBoneTransform(b);
@@ -140,6 +143,9 @@ namespace StreetEmpire.Game
                     gap -= step;
                 }
                 workT += Time.deltaTime;
+                LoadClips();
+                float strokeLen = lowClip != null && lowClip.length > 0.05f ? lowClip.length : 1f;
+                StrokePhase = (workT % strokeLen) / strokeLen;
                 if (Weight > 0.8f && Time.time >= nextSpark)
                 {
                     nextSpark = Time.time + Random.Range(0.25f, 0.5f);
@@ -153,8 +159,8 @@ namespace StreetEmpire.Game
             Bar(car);
         }
 
-        // The clips are the work: a low stroke and a high one, blended by the job. The controller stays underneath
-        // so the walk still plays while he steps up to the car, then gives way as the stroke takes over.
+        // The clips stay in the graph so the stroke has a real length and a clock. Their pose weight stays 0:
+        // that pose stood him up and then sank him. PlaceOnCar draws the crouch and the wrench stroke.
         void DriveClip()
         {
             if (motor != null && motor.animator != null && motor.animator != anim) { StopClip(); Bones(); }
@@ -162,22 +168,22 @@ namespace StreetEmpire.Game
             Cull(want);
             if (want && !ClipOn) StartClip();
             if (!ClipOn) return;
-            float w = Mathf.SmoothStep(0f, 1f, Weight);
-            float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.85f, PoseProgress));
             if (mixer.IsValid())
             {
+                // The muscle clip stays at weight 0. Played on the body it stood him up with both arms overhead,
+                // and the plant that followed sank him. The stroke below is aimed at the car instead.
                 if (ctrlPlay.IsValid())
                 {
-                    mixer.SetInputWeight(0, 1f - w);
-                    mixer.SetInputWeight(1, w * (1f - k));
-                    mixer.SetInputWeight(2, w * k);
+                    mixer.SetInputWeight(0, 1f);
+                    mixer.SetInputWeight(1, 0f);
+                    mixer.SetInputWeight(2, 0f);
                     ctrlPlay.SetFloat(SpeedId, stepping ? 1.7f : (motor != null ? motor.PlanarSpeed : 0f));
                     ctrlPlay.SetBool(GroundedId, motor == null || motor.Grounded);
                 }
                 else
                 {
-                    mixer.SetInputWeight(0, 1f - k);
-                    mixer.SetInputWeight(1, k);
+                    mixer.SetInputWeight(0, 1f);
+                    mixer.SetInputWeight(1, 0f);
                 }
             }
             float len = lowClip != null && lowClip.length > 0.05f ? lowClip.length : 1f;
@@ -185,7 +191,7 @@ namespace StreetEmpire.Game
             StrokePhase = (float)(t / len);
             if (lowPlay.IsValid()) { lowPlay.SetTime(t); lowPlay.SetSpeed(0); }
             if (highPlay.IsValid()) { highPlay.SetTime(t); highPlay.SetSpeed(0); }
-            // the walk still stands him up. Once the stroke has hold of him, leave the clip's back and arms alone.
+            // Once he is into the stroke, stop straightening his back so the lean over the car stays.
             if (upright == null) upright = GetComponent<UprightBody>();
             if (upright != null)
             {
@@ -259,68 +265,74 @@ namespace StreetEmpire.Game
             if (motor != null && motor.animator != null && motor.animator != anim) { StopClip(); Cull(false); Bones(); }
             ShowWrench(false);
             Cull(Weight > 0.001f);
+            // remember how he stands before the clip or the crouch touches the bones
+            if (!ClipOn && Weight <= 0.001f && hips != null) Snapshot();
             if (Weight <= 0.001f || hips == null) { posed = false; return; }
-            if (ClipOn)
-            {
-                // the clip already posed the stroke. Do not write the arms again or the clip disappears.
-                // Plant the feet. If the clip left the legs straight, use the old crouch on the legs only.
-                if (!(posed && hips.localPosition == posedHips))
-                {
-                    if (KneeBend() < 45f) CrouchLegs();
-                    else Plant();
-                }
-                ShowWrench(Weight > 0.5f);
-                return;
-            }
-            if (posed && hips.localPosition == posedHips) { ShowWrench(Weight > 0.5f); return; }
-            float w = Mathf.SmoothStep(0f, 1f, Weight);
-            Vector3 right = transform.right, up = Vector3.up;
-            float prog = ShiftDirector.Wrenching ? Mathf.Clamp01(ShiftDirector.WrenchProgress) : 1f;
-            PoseProgress = prog;
-            CrouchLegs();
-            // the back over the car, the head down at the work. Fallback only: the clip owns this when it is playing.
-            float lean = Lean * LeanShare(prog);
-            Turn(spine, lean * 0.6f * w, right); Turn(chest != null ? chest : spine, lean * 0.4f * w, right);
-            Turn(head, Mathf.Lerp(18f, 8f, prog) * w, right);
-            // hands on the panel: the right one works the wrench in a small circle, the left braces beside it
-            float k = workT * Mathf.PI * 2f * 1.6f;
-            Vector3 at = WorkPoint + up * HandRise(prog);
-            Vector3 workR = at + right * 0.06f + (right * Mathf.Sin(k) * 0.07f + up * Mathf.Cos(k) * 0.06f);
-            Vector3 workL = at - right * 0.22f + up * 0.04f;
-            Arm(upR, loR, handR, workR, right, w);
-            Arm(upL, loL, handL, workL, -right, w);
-            ShowWrench(w > 0.5f);
-            posedHips = hips.localPosition; posed = true;
+            PlaceOnCar();
+            ShowWrench(Weight > 0.5f);
         }
 
-        /// <summary>Knee bend in degrees, 0 when the leg is straight. Used to see if the clip already crouched.</summary>
-        float KneeBend()
+        void Snapshot()
         {
-            if (thR == null || shR == null || ftR == null) return 0f;
-            return Vector3.Angle(shR.position - thR.position, ftR.position - shR.position);
+            snapHipPos = hips.localPosition; snapHip = hips.localRotation;
+            standAbove = hips.position.y - transform.position.y;
+            if (spine != null) snapSpine = spine.localRotation;
+            if (chest != null) snapChest = chest.localRotation;
+            if (head != null) snapHead = head.localRotation;
+            if (thL != null) snapThL = thL.localRotation; if (thR != null) snapThR = thR.localRotation;
+            if (shL != null) snapShL = shL.localRotation; if (shR != null) snapShR = shR.localRotation;
+            if (ftL != null) snapFtL = ftL.localRotation; if (ftR != null) snapFtR = ftR.localRotation;
+            if (upL != null) snapUpL = upL.localRotation; if (upR != null) snapUpR = upR.localRotation;
+            if (loL != null) snapLoL = loL.localRotation; if (loR != null) snapLoR = loR.localRotation;
+            snapOk = true;
         }
 
-        /// <summary>The old crouch, legs only: knees forward, shins back, feet flat, hips down. Shallower near the end of the job.</summary>
-        void CrouchLegs()
+        void Restore()
         {
+            hips.localPosition = snapHipPos; hips.localRotation = snapHip;
+            if (spine != null) spine.localRotation = snapSpine;
+            if (chest != null) chest.localRotation = snapChest;
+            if (head != null) head.localRotation = snapHead;
+            if (thL != null) thL.localRotation = snapThL; if (thR != null) thR.localRotation = snapThR;
+            if (shL != null) shL.localRotation = snapShL; if (shR != null) shR.localRotation = snapShR;
+            if (ftL != null) ftL.localRotation = snapFtL; if (ftR != null) ftR.localRotation = snapFtR;
+            if (upL != null) upL.localRotation = snapUpL; if (upR != null) upR.localRotation = snapUpR;
+            if (loL != null) loL.localRotation = snapLoL; if (loR != null) loR.localRotation = snapLoR;
+        }
+
+        /// <summary>One crouch and one wrench stroke from the standing bones, aimed at the car. Restoring first means a
+        /// second pass cannot sink him or pile the lean up.</summary>
+        void PlaceOnCar()
+        {
+            if (snapOk) Restore();
             float w = Mathf.SmoothStep(0f, 1f, Weight);
-            Vector3 right = transform.right;
-            float drop = Crouch * CrouchShare(PoseProgress) * w;
+            float prog = ShiftDirector.Wrenching ? Mathf.Clamp01(ShiftDirector.WrenchProgress) : PoseProgress;
+            if (ShiftDirector.Wrenching) PoseProgress = prog;
+            Vector3 right = transform.right, up = Vector3.up, fwd = transform.forward;
+            float drop = Crouch * CrouchShare(prog) * w;
             float len = (thL != null && shL != null && ftL != null) ? Vector3.Distance(thL.position, shL.position) + Vector3.Distance(shL.position, ftL.position) : 0.85f;
             float a = Mathf.Acos(Mathf.Clamp(1f - drop / Mathf.Max(0.3f, len), 0.2f, 1f)) * Mathf.Rad2Deg;
             Turn(thL, -a, right); Turn(thR, -a, right); Turn(shL, 2f * a, right); Turn(shR, 2f * a, right); Turn(ftL, -a, right); Turn(ftR, -a, right);
-            hips.position -= Vector3.up * drop;
-            posedHips = hips.localPosition; posed = true;
-        }
-
-        /// <summary>Drops or lifts the hips so the lower foot meets the ground. The clip keeps the leg bend.</summary>
-        void Plant()
-        {
-            float ground = transform.position.y + 0.03f;
-            float foot = ftL != null ? ftL.position.y : ground;
-            if (ftR != null) foot = ftL != null ? Mathf.Min(foot, ftR.position.y) : ftR.position.y;
-            float drop = Mathf.Clamp(foot - ground, -0.2f, 0.5f);
-            if (Mathf.Abs(drop) > 0.005f) hips.position -= Vector3.up * drop;
+            hips.position -= up * drop;
+            if (standAbove > 0.3f)
+            {
+                float above = hips.position.y - transform.position.y;
+                float floor = standAbove - 0.30f;
+                if (above < floor) hips.position += up * (floor - above);
+            }
+            float lean = Lean * LeanShare(prog);
+            float rock = Mathf.Sin(StrokePhase * Mathf.PI * 2f) * 8f;
+            Turn(spine, (lean * 0.6f + rock) * w, right);
+            Turn(chest != null ? chest : spine, lean * 0.4f * w, right);
+            Turn(head, Mathf.Lerp(26f, 14f, prog) * w, right);
+            // the stroke is large on purpose: a few centimeters at the panel did not read as work
+            float s = Mathf.Sin(StrokePhase * Mathf.PI * 2f);
+            float c = Mathf.Cos(StrokePhase * Mathf.PI * 2f);
+            Vector3 at = WorkPoint + up * HandRise(prog);
+            Vector3 workR = at + right * (s * 0.16f) + fwd * (c * 0.08f) + up * (s * 0.06f);
+            Vector3 workL = at - right * 0.22f + up * 0.03f + right * (s * 0.03f);
+            Arm(upR, loR, handR, workR, right, w);
+            Arm(upL, loL, handL, workL, -right, w);
             posedHips = hips.localPosition; posed = true;
         }
 
@@ -354,7 +366,7 @@ namespace StreetEmpire.Game
             if (!wrench.gameObject.activeSelf) wrench.gameObject.SetActive(true);
             Vector3 along = handR.position - loR.position; if (along.sqrMagnitude < 1e-6f) along = transform.forward;
             along.Normalize();
-            float twist = Mathf.Sin(StrokePhase * Mathf.PI * 2f) * 70f;
+            float twist = Mathf.Sin(StrokePhase * Mathf.PI * 2f) * 110f;
             wrench.SetPositionAndRotation(handR.position + along * 0.05f, Quaternion.LookRotation(along, transform.right) * Quaternion.AngleAxis(twist, Vector3.forward));
         }
 

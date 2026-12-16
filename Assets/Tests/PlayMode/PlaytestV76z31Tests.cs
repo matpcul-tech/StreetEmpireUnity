@@ -1220,7 +1220,11 @@ namespace StreetEmpire.Tests
                 }
                 if (rt != null && shot < shotAt.Length && work.Weight > 0.8f && ShiftDirector.WrenchProgress >= shotAt[shot])
                 {
-                    yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                    // the render yields frames the wrench keeps ticking on. Count them or the job looks shorter than it is.
+                    float shotAtTime = Time.time;
+                    yield return Playtest31.Render(cam, rt);
+                    t += Mathf.Max(0f, Time.time - shotAtTime);
+                    Playtest31.Read(rt, tex);
                     string tag = "repair-clip-" + shot + "-p" + Mathf.RoundToInt(ShiftDirector.WrenchProgress * 100f);
                     Vector3 at = motor.transform.position + Vector3.up * 0.85f;
                     if (shot == 1) Playtest31.Shot(tag + "-wide", tex, cam, rt, focus, 0, 0);
@@ -1244,6 +1248,7 @@ namespace StreetEmpire.Tests
             Assert.Greater(t, ShiftDirector.WrenchSeconds - 0.3f, "the work takes its time");
             Assert.Greater(maxWeight, 0.95f, "he went into the work pose");
             Assert.Greater(maxDrop, 0.12f, "he crouched");
+            Assert.Less(maxDrop, 0.4f, "he stayed on the ground");
             Assert.Less(minGap, 0.95f, "he stepped in to the car");
             Assert.Less(minAngle, 25f, "he faced the car");
             Assert.IsTrue(sawBar, "the bar over the car showed the percent");
