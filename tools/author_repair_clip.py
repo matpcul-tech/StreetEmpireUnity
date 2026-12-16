@@ -297,7 +297,7 @@ bpy.ops.export_scene.fbx(
     object_types={'ARMATURE', 'MESH'},
     add_leaf_bones=False,
     bake_anim=True,
-    bake_anim_use_all_actions=False,
+    bake_anim_use_all_actions=True,
     bake_anim_use_nla_strips=False,
     bake_anim_simplify_factor=0.0,
     apply_scale_options='FBX_SCALE_ALL',
