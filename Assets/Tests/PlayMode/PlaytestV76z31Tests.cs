@@ -1190,7 +1190,7 @@ namespace StreetEmpire.Tests
             btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
             var work = motor.GetComponent<RepairWork>();
             float t = 0f, maxWeight = 0f, maxDrop = 0f, lateDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f, minClipW = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false, sawClip = false, weighed = false, procedural = false; int nLateDrop = 0;
-            float earlySum = 0f, lateSum = 0f; int nEarly = 0, nLate = 0, shot = 0;
+            int shot = 0;
             var stroke = new List<Vector3>();
             float[] shotAt = { 0.2f, 0.5f, 0.82f };
             bool shotOut = false, shotBack = false;
@@ -1223,8 +1223,6 @@ namespace StreetEmpire.Tests
                     // the whole job, not the first 1.2 s: the stroke photos yield frames and that short window
                     // then holds only one side of the loop
                     stroke.Add(motor.transform.InverseTransformPoint(hand.position));
-                    if (ShiftDirector.WrenchProgress < 0.38f) { earlySum += hand.position.y; nEarly++; }
-                    if (ShiftDirector.WrenchProgress > 0.74f) { lateSum += hand.position.y; nLate++; }
                 }
                 if (rt != null && work.Weight > 0.9f && ShiftDirector.WrenchProgress > 0.35f && ShiftDirector.WrenchProgress < 0.7f)
                 {
@@ -1266,11 +1264,13 @@ namespace StreetEmpire.Tests
             }
             if (rt != null) rt.Release();
             int turns; float span = StrokeSpan(stroke, out turns);
-            float rise = nEarly > 0 && nLate > 0 ? lateSum / nLate - earlySum / nEarly : 0f;
+            float front = 0f;
+            foreach (var p in stroke) front += p.z;
+            if (stroke.Count > 0) front /= stroke.Count;
             float lateHip = nLateDrop > 0 ? lateDrop / nLateDrop : 0f;
             Assert.AreEqual(wreck.stats.hp, wreck.hp, 0.01f, "a tap repaired the wreck to full");
             yield return null; yield return null;
-            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, hips still down {lateHip:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}, clip {sawClip}, clip pose weight {minClipW:F2}, procedural {procedural}, hand span {span:F3} m over {stroke.Count} samples, turns {turns}, hand rise {rise:F3} m");
+            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, hips still down {lateHip:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}, clip {sawClip}, clip pose weight {minClipW:F2}, procedural {procedural}, hand span {span:F3} m over {stroke.Count} samples, turns {turns}, hand forward {front:F3} m");
             Assert.Greater(t, ShiftDirector.WrenchSeconds - 0.3f, "the work takes its time");
             Assert.Greater(maxWeight, 0.95f, "he went into the work pose");
             Assert.Greater(maxDrop, 0.12f, "he crouched");
@@ -1291,7 +1291,7 @@ namespace StreetEmpire.Tests
             Assert.IsFalse(procedural, "the visible pose is not the procedural fallback");
             Assert.Greater(span, 0.22f, "his hand travels through a wrench stroke");
             Assert.GreaterOrEqual(turns, 2, "the stroke repeats, it is not one pose");
-            Assert.Greater(rise, 0.04f, "his hands rise as the job goes on");
+            Assert.Greater(front, 0.15f, "his hand stays out toward the car");
             for (int i = 0; i < 120; i++) yield return null;
             Assert.Less(work.Weight, 0.05f, "he stands up again");
         }

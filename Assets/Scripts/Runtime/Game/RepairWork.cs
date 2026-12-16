@@ -1,13 +1,10 @@
-// The Mechanic at work. The UAL pack has no repair clip. RepairClipAuthor bakes two humanoid clips from a crouch
-// and a wrench stroke, and this plays them on the worn Animator at a real pose weight. The low clip is the wheel,
-// the high clip is the panel, and the blend follows the repair. Nothing here poses the bones after the Animator.
-// The wrench mesh follows the hand the clip already posed. Sparks come off the panel, and the bar fills, then
-// reads REPAIRED. ShiftDirector raises the car's health with the work.
+// The Mechanic at work. The repair motion is Repair_Loop, authored on the mechanic rig in Blender and imported
+// as a Humanoid clip (tools/author_repair_clip.py, Assets/Art/Animations/repair-loop.fbx). The player controller
+// plays it, the same way it plays the UAL clips. The wrench is parented to the hand bone. Nothing here poses
+// the body after the Animator. Sparks come off the panel, and the bar fills, then reads REPAIRED.
 using StreetEmpire.Player;
 using StreetEmpire.Vehicles;
 using UnityEngine;
-using UnityEngine.Animations;
-using UnityEngine.Playables;
 using UnityEngine.UI;
 
 namespace StreetEmpire.Game
@@ -31,8 +28,7 @@ namespace StreetEmpire.Game
         public bool ProceduralPose => false;
         /// <summary>Where he is in the wrench stroke, 0 to 1, looping.</summary>
         public float StrokePhase { get; private set; }
-        /// <summary>From the car body to his middle while he works. The clip reaches about 0.4 m in front of him,
-        /// so he has to stand in close or the stroke never meets the panel.</summary>
+        /// <summary>From the car body to his middle while he works. The authored clip reaches about 0.4 m in front of him.</summary>
         public const float Reach = 0.40f;
         /// <summary>0 standing, 1 fully in the work pose.</summary>
         public float Weight { get; private set; }
@@ -50,19 +46,12 @@ namespace StreetEmpire.Game
         Transform hips, loR, handR;
         Transform wrench; Material wrenchMat;
         RectTransform bar, fill; Text label; Image back;
-        float nextSpark, workT;
+        float nextSpark;
         bool stepping;
-        static readonly int SpeedId = Animator.StringToHash("Speed");
-        static readonly int GroundedId = Animator.StringToHash("Grounded");
-        static AnimationClip lowClip, highClip;
-        static bool clipsTried;
-        PlayableGraph graph;
-        AnimationMixerPlayable mixer;
-        AnimationClipPlayable lowPlay, highPlay;
-        AnimatorControllerPlayable ctrlPlay;
-        RuntimeAnimatorController savedController;
+        static readonly int RepairId = Animator.StringToHash("Repair");
         UprightBody upright;
         bool uprightWasOn, uprightHeld;
+        bool gripped;
 
         void Awake()
         {
@@ -96,7 +85,8 @@ namespace StreetEmpire.Game
 
         void OnDestroy()
         {
-            StopClip();
+            if (anim != null) anim.SetBool(RepairId, false);
+            if (upright != null && uprightHeld) upright.enabled = uprightWasOn;
             Cull(false);
             if (bar != null) Destroy(bar.gameObject);
             if (wrench != null) Destroy(wrench.gameObject);
@@ -124,13 +114,8 @@ namespace StreetEmpire.Game
                 {
                     float step = Mathf.Min(gap - Reach, 1.7f * Time.deltaTime);
                     cc.Move(d.normalized * step + Vector3.down * 0.5f * Time.deltaTime);
-                    if (anim != null) anim.SetFloat(SpeedId, 1.7f);
                     gap -= step;
                 }
-                workT += Time.deltaTime;
-                LoadClips();
-                float strokeLen = lowClip != null && lowClip.length > 0.05f ? lowClip.length : 1f;
-                StrokePhase = (workT % strokeLen) / strokeLen;
                 if (Weight > 0.8f && Time.time >= nextSpark)
                 {
                     nextSpark = Time.time + Random.Range(0.25f, 0.5f);
@@ -144,141 +129,87 @@ namespace StreetEmpire.Game
             Bar(car);
         }
 
-        // The clip is the body. Weight 1 on the low or high stroke, 0 on the walk, blended by how far the job has gone.
+        // The controller's Repair state is the authored clip. This only turns that state on.
         void DriveClip()
         {
-            if (motor != null && motor.animator != null && motor.animator != anim) { StopClip(); Bones(); }
-            bool want = (ShiftDirector.Wrenching || Weight > 0.02f) && hips != null;
+            if (motor != null && motor.animator != null && motor.animator != anim) { Bones(); gripped = false; }
+            bool want = (ShiftDirector.Wrenching || Weight > 0.02f) && hips != null && anim != null;
             Cull(want);
-            if (want && !ClipOn) StartClip();
-            if (!ClipOn) { ClipWeight = 0f; return; }
-            float w = Mathf.SmoothStep(0f, 1f, Weight);
-            float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.85f, PoseProgress));
-            float lowW = w * (1f - k), highW = w * k;
-            ClipWeight = lowW + highW;
-            if (mixer.IsValid())
+            bool play = want && Weight > 0.2f;
+            if (anim != null) anim.SetBool(RepairId, play);
+            var now = anim != null ? anim.GetCurrentAnimatorStateInfo(0) : default;
+            var next = anim != null && anim.IsInTransition(0) ? anim.GetNextAnimatorStateInfo(0) : default;
+            ClipOn = now.IsName("Repair") || next.IsName("Repair");
+            ClipWeight = 0f;
+            if (anim != null)
             {
-                if (ctrlPlay.IsValid())
-                {
-                    mixer.SetInputWeight(0, 1f - w);
-                    mixer.SetInputWeight(1, lowW);
-                    mixer.SetInputWeight(2, highW);
-                    ctrlPlay.SetFloat(SpeedId, stepping ? 1.7f : (motor != null ? motor.PlanarSpeed : 0f));
-                    ctrlPlay.SetBool(GroundedId, motor == null || motor.Grounded);
-                }
-                else
-                {
-                    float sum = Mathf.Max(0.001f, lowW + highW);
-                    mixer.SetInputWeight(0, lowW / sum);
-                    mixer.SetInputWeight(1, highW / sum);
-                    ClipWeight = w > 0.5f ? 1f : w;
-                }
+                foreach (var info in anim.GetCurrentAnimatorClipInfo(0))
+                    if (info.clip != null && info.clip.name.Contains("Repair")) ClipWeight += info.weight;
+                if (anim.IsInTransition(0))
+                    foreach (var info in anim.GetNextAnimatorClipInfo(0))
+                        if (info.clip != null && info.clip.name.Contains("Repair")) ClipWeight += info.weight;
             }
-            float len = lowClip != null && lowClip.length > 0.05f ? lowClip.length : 1f;
-            double t = workT % len;
-            StrokePhase = (float)(t / len);
-            if (lowPlay.IsValid()) { lowPlay.SetTime(t); lowPlay.SetSpeed(0); }
-            if (highPlay.IsValid()) { highPlay.SetTime(t); highPlay.SetSpeed(0); }
+            StrokePhase = now.IsName("Repair") ? now.normalizedTime % 1f : 0f;
             // The idle correction straightens the back and hangs the arms. Leave it off while the clip is the pose.
             if (upright == null) upright = GetComponent<UprightBody>();
             if (upright != null)
             {
                 if (!uprightHeld) { uprightWasOn = upright.enabled; uprightHeld = true; }
-                upright.enabled = uprightWasOn && ClipWeight < 0.2f;
+                upright.enabled = uprightWasOn && !play;
             }
-            if (!ShiftDirector.Wrenching && Weight <= 0.001f) StopClip();
-        }
-
-        static void LoadClips()
-        {
-            if (clipsTried && lowClip != null && highClip != null) return;
-            clipsTried = true;
-            lowClip = Resources.Load<AnimationClip>("Repair/RepairLow");
-            highClip = Resources.Load<AnimationClip>("Repair/RepairHigh");
-        }
-
-        bool StartClip()
-        {
-            LoadClips();
-            if (anim == null || lowClip == null || highClip == null) return false;
-            StopClip();
-            savedController = anim.runtimeAnimatorController;
-            anim.applyRootMotion = false;
-            graph = PlayableGraph.Create("RepairWork");
-            graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            bool hasBase = savedController != null;
-            mixer = AnimationMixerPlayable.Create(graph, hasBase ? 3 : 2);
-            if (hasBase)
+            if (!play && upright != null && uprightHeld && !ShiftDirector.Wrenching && Weight <= 0.001f)
             {
-                ctrlPlay = AnimatorControllerPlayable.Create(graph, savedController);
-                graph.Connect(ctrlPlay, 0, mixer, 0);
-                mixer.SetInputWeight(0, 1f);
+                upright.enabled = uprightWasOn;
+                uprightHeld = false;
+                gripped = false;
+                ClipOn = false;
+                ClipWeight = 0f;
             }
-            lowPlay = AnimationClipPlayable.Create(graph, lowClip);
-            highPlay = AnimationClipPlayable.Create(graph, highClip);
-            lowPlay.SetApplyFootIK(false);
-            highPlay.SetApplyFootIK(false);
-            lowPlay.SetSpeed(0);
-            highPlay.SetSpeed(0);
-            int at = hasBase ? 1 : 0;
-            graph.Connect(lowPlay, 0, mixer, at);
-            graph.Connect(highPlay, 0, mixer, at + 1);
-            mixer.SetInputWeight(at, 0f);
-            mixer.SetInputWeight(at + 1, 0f);
-            var output = AnimationPlayableOutput.Create(graph, "Repair", anim);
-            output.SetSourcePlayable(mixer);
-            anim.runtimeAnimatorController = null;
-            graph.Play();
-            ClipOn = true;
-            return true;
-        }
-
-        void StopClip()
-        {
-            if (graph.IsValid()) graph.Destroy();
-            if (anim != null && savedController != null) anim.runtimeAnimatorController = savedController;
-            savedController = null;
-            if (upright != null && uprightHeld) upright.enabled = uprightWasOn;
-            uprightHeld = false;
-            upright = null;
-            ClipOn = false;
-            ClipWeight = 0f;
-            ctrlPlay = default;
-            lowPlay = default;
-            highPlay = default;
         }
 
         void LateUpdate()
         {
             if (bar != null && bar.gameObject.activeSelf) PlaceBar();
-            if (motor != null && motor.animator != null && motor.animator != anim) { StopClip(); Cull(false); Bones(); }
-            // the wrench mesh only. The body is whatever the clip posed.
+            if (motor != null && motor.animator != null && motor.animator != anim) { Cull(false); Bones(); gripped = false; }
+            // the wrench mesh only, parented to the hand the clip already posed.
             ShowWrench(Weight > 0.5f);
             Cull(Weight > 0.001f);
         }
 
         void ShowWrench(bool show)
         {
-            if (!show) { if (wrench != null && wrench.gameObject.activeSelf) wrench.gameObject.SetActive(false); return; }
-            if (handR == null || loR == null) return;
+            if (!show)
+            {
+                gripped = false;
+                if (wrench != null)
+                {
+                    if (wrench.parent != null) wrench.SetParent(null, false);
+                    if (wrench.gameObject.activeSelf) wrench.gameObject.SetActive(false);
+                }
+                return;
+            }
+            if (handR == null) return;
             if (wrench == null && !MakeWrench()) return;
             if (!wrench.gameObject.activeSelf) wrench.gameObject.SetActive(true);
-            Vector3 along = handR.position - loR.position; if (along.sqrMagnitude < 1e-6f) along = transform.forward;
-            along.Normalize();
-            // the head points at the panel from the hand, so the pull still reads as work on the car
-            Vector3 toWork = WorkPoint - handR.position;
-            if (toWork.sqrMagnitude > 0.04f) along = Vector3.Slerp(along, toWork.normalized, 0.8f).normalized;
-            // a small rock. A 110 degree twist turned the thin head edge-on and it disappeared in the frame.
-            float twist = Mathf.Sin(StrokePhase * Mathf.PI * 2f) * 25f;
-            wrench.SetPositionAndRotation(handR.position + along * 0.02f, Quaternion.LookRotation(along, Vector3.up) * Quaternion.AngleAxis(twist, Vector3.forward));
+            // Grip it once the repair pose is on, then leave it parented so the clip carries the tool.
+            if (!gripped && ClipWeight > 0.8f)
+            {
+                var finger = anim != null ? anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal) : null;
+                Vector3 along = finger != null ? finger.position - handR.position : handR.position - (loR != null ? loR.position : handR.position);
+                if (along.sqrMagnitude < 1e-6f) along = transform.forward;
+                along.Normalize();
+                wrench.SetPositionAndRotation(handR.position + along * 0.02f, Quaternion.LookRotation(along, transform.up));
+                wrench.SetParent(handR, true);
+                gripped = true;
+            }
         }
 
-        /// <summary>A yellow wrench, a handle and an open head, made here (nothing ships as an asset).</summary>
+        /// <summary>A steel wrench, a handle and an open head, parented to the hand. Nothing ships as an asset.</summary>
         bool MakeWrench()
         {
             var fx = CombatFx.Instance; if (fx == null || fx.particleMat == null) return false;
             wrenchMat = new Material(fx.particleMat) { name = "Wrench" };
-            wrenchMat.SetTexture("_BaseMap", Texture2D.whiteTexture); wrenchMat.SetColor("_BaseColor", new Color(0.95f, 0.72f, 0.08f, 1f));
+            wrenchMat.SetTexture("_BaseMap", Texture2D.whiteTexture); wrenchMat.SetColor("_BaseColor", new Color(0.75f, 0.77f, 0.80f, 1f));
             wrenchMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
             var go = new GameObject("Wrench"); wrench = go.transform;
             var mesh = new Mesh { name = "Wrench" };

@@ -11,8 +11,6 @@ namespace StreetEmpire.EditorTools
     {
         public static void Build()
         {
-            if (!RepairClipAuthor.Ensure())
-                throw new System.Exception("repair clips were not written: " + RepairClipAuthor.LastError);
             ProjectBootstrap.Ensure();
             var target = Enum.TryParse(Arg("-customBuildTarget") ?? "", out BuildTarget t) ? t : EditorUserBuildSettings.activeBuildTarget;
             var path = Arg("-customBuildPath") ?? $"build/{target}/StreetEmpire";

@@ -21,6 +21,7 @@ namespace StreetEmpire.EditorTools
     {
         public const string PlayerFbx = "Assets/Art/Models/Characters/Player/player.fbx";
         const string ClipsFbx = "Assets/Art/Animations/ual-clips.fbx";
+        const string RepairFbx = "Assets/Art/Animations/repair-loop.fbx";
         public const string ControllerPath = "Assets/Art/Animations/Player.controller";
 
         public static GameObject Build(WorldFile w, Block start)
@@ -96,6 +97,7 @@ namespace StreetEmpire.EditorTools
             ac.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
             ac.AddParameter("Down", AnimatorControllerParameterType.Bool);
             ac.AddParameter("Riding", AnimatorControllerParameterType.Bool);
+            ac.AddParameter("Repair", AnimatorControllerParameterType.Bool);
             var sm = ac.layers[0].stateMachine;
             var loco = ac.CreateBlendTreeInController("Locomotion", out var tree, 0);
             tree.blendType = BlendTreeType.Simple1D; tree.blendParameter = "Speed"; tree.useAutomaticThresholds = false;
@@ -130,6 +132,20 @@ namespace StreetEmpire.EditorTools
             var riding = sm.AddState("Riding"); riding.motion = C("Driving_Loop");
             var mount = sm.AddAnyStateTransition(riding); mount.AddCondition(AnimatorConditionMode.If, 0, "Riding"); mount.AddCondition(AnimatorConditionMode.IfNot, 0, "Down"); mount.duration = 0.15f; mount.canTransitionToSelf = false;
             var dismount = riding.AddTransition(loco); dismount.AddCondition(AnimatorConditionMode.IfNot, 0, "Riding"); dismount.duration = 0.15f;
+            // The repair clip is authored on the mechanic rig in Blender (tools/author_repair_clip.py) and imported
+            // like the UAL clips: a Humanoid take, looping, played by this controller. The wrench is parented to the hand.
+            AnimationClip repairClip = null;
+            foreach (var c in AssetDatabase.LoadAllAssetsAtPath(RepairFbx).OfType<AnimationClip>())
+                if (!c.name.StartsWith("__preview__") && c.name.Contains("Repair")) repairClip = c;
+            if (repairClip == null) Debug.LogError("[PlayerBuilder] missing Repair clip in " + RepairFbx);
+            var repair = sm.AddState("Repair"); repair.motion = repairClip; repair.iKOnFeet = false;
+            var intoRepair = sm.AddAnyStateTransition(repair);
+            intoRepair.AddCondition(AnimatorConditionMode.If, 0, "Repair");
+            intoRepair.AddCondition(AnimatorConditionMode.IfNot, 0, "Down");
+            intoRepair.duration = 0.12f; intoRepair.canTransitionToSelf = false;
+            var outRepair = repair.AddTransition(loco);
+            outRepair.AddCondition(AnimatorConditionMode.IfNot, 0, "Repair");
+            outRepair.duration = 0.15f;
             AssetDatabase.SaveAssets();
             return ac;
         }
