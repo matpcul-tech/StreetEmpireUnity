@@ -38,9 +38,11 @@ namespace StreetEmpire.EditorTools
             var ultra = Pipeline(UltraPath, UltraRendererPath, out var ultraRenderer);
             Tier(ultra, msaa: 4, distance: 120f, cascades: 4, map: 4096, softQuality: 2, scale: 1f, lights: 6);
             Ssao(ultraRenderer, false);
+            ForwardPlus(ultraRenderer);
             var high = Pipeline(HighPath, HighRendererPath, out var highRenderer);
             Tier(high, msaa: 4, distance: 40f, cascades: 2, map: 2048, softQuality: 1, scale: 0.7f, lights: 3);
             Ssao(highRenderer, false);
+            ForwardPlus(highRenderer);
             AssetDatabase.SaveAssets();
             return ultra;
         }
@@ -122,6 +124,19 @@ namespace StreetEmpire.EditorTools
                 case int i: if (sp.propertyType == SerializedPropertyType.Enum && i < 16) sp.enumValueIndex = i; else sp.intValue = i; break;
                 case float f: sp.floatValue = f; break;
             }
+        }
+
+        /// <summary>Forward+: each pixel takes the lights that reach it. Plain Forward gave each object its nearest few
+        /// lights (6 on Ultra, 3 on High) for the whole object, and an object here is a whole slab: a block's lot pad, a
+        /// lot's back wall, every parked car in view drawn as one instanced batch. When the camera moved and the lit
+        /// lamps changed (LampLights), the few lights chosen for a slab changed with them and all of it stepped lighter
+        /// or darker in one frame (phone, Dec 15: the lot concrete, the back wall and the shade under the lot cars
+        /// flickering while he walked). Forward+ has no per object list, so a lamp lights only the ground it reaches.</summary>
+        static void ForwardPlus(UniversalRendererData r)
+        {
+            r.renderingMode = RenderingMode.ForwardPlus;
+            EditorUtility.SetDirty(r);
+            if (r.renderingMode != RenderingMode.ForwardPlus) throw new Exception($"[GraphicsSetup] {r.name}: rendering path is {r.renderingMode}, not Forward+");
         }
 
         /// <summary>Adds (or removes) URP's SSAO renderer feature. The type is looked up by name so this keeps
