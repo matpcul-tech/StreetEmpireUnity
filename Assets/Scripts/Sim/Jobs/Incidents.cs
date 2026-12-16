@@ -152,6 +152,19 @@ namespace StreetEmpire.Sim.Jobs
         public string Crew;
         public SceneItem[] Items;
 
+        /// <summary>The turf crew id for a crew color the witnesses name (crews.json).</summary>
+        public static string TurfId(string color)
+        {
+            switch (color)
+            {
+                case "Red": return "reds";
+                case "Blue": return "blues";
+                case "Gold": return "golds";
+                case "Orange": return "player";
+                default: return "";
+            }
+        }
+
         public int Count(int type)
         {
             int n = 0;
