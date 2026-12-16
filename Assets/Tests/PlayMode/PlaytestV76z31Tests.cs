@@ -307,27 +307,31 @@ namespace StreetEmpire.Tests
             Vector3 dir = car.forward; dir.y = 0f; dir.Normalize();
             motor.Teleport(from, Quaternion.LookRotation(dir).eulerAngles.y);
             for (int i = 0; i < 90; i++) yield return null;
-            const int w = Playtest31.W / 2, h = Playtest31.H / 2;
+            const int w = Playtest31.W / 4, h = Playtest31.H / 4;
             var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             var was = lamps.lights.Select(l => l != null && l.enabled).ToArray();
             float t = 0f; int frame = 0, toggles = 0, jumps = 0, reads = 0; float last = -1f, worst = 0f, lo = 9f, hi = 0f;
             var sb = new StringBuilder(); var series = new StringBuilder();
-            while (t < 6f)
+            // a fixed 2.5 cm a frame, not by the clock: the test runner draws few frames a second, and each reading must be
+            // a short step from the last so a jump is the light changing, not the walk; for the last third he turns
+            // through 90 degrees so the camera swings across the lot as it does in the clip
+            while (frame < 360)
             {
-                t += Time.deltaTime; frame++;
-                Vector3 at = from + dir * (t * 1.7f);
-                motor.Teleport(at, Quaternion.LookRotation(dir).eulerAngles.y);
+                frame++; t = frame / 60f;
+                float turn = frame > 240 ? (frame - 240) / 120f * 90f : 0f;
+                var face = Quaternion.Euler(0f, turn, 0f) * dir;
+                from += face * 0.025f; Vector3 at = from;
+                motor.Teleport(at, Quaternion.LookRotation(face).eulerAngles.y);
                 int flipped = 0;
                 for (int i = 0; i < lamps.lights.Length; i++)
                 {
                     var l = lamps.lights[i]; if (l == null) continue;
                     if (l.enabled != was[i]) { flipped++; toggles++; was[i] = l.enabled; }
                 }
-                if (frame % 2 == 0)
                 {
                     yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
                     // pad points two to four meters ahead of him and to each side, on the drawn concrete
-                    var pts = new[] { -2.2f, 2.2f }.SelectMany(x => new[] { 2f, 3f, 4f }.Select(z => at + car.right * x + dir * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+                    var pts = new[] { -2.2f, 2.2f }.SelectMany(x => new[] { 2f, 3f, 4f }.Select(z => at + car.right * x + face * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
                     float v = Playtest31.Luma(tex, cam, rt, pts); reads++;
                     if (v > 0f)
                     {
@@ -338,11 +342,10 @@ namespace StreetEmpire.Tests
                             if (step > 0.05f) { jumps++; sb.Append($"{t:F2}s {last:F3} to {v:F3}, {flipped} lamps flipped; "); }
                         }
                         last = v;
-                        if (reads % 6 == 0) series.Append($"{t:F1}s {v:F3} ");
+                        if (reads % 20 == 0) series.Append($"{t:F1}s {v:F3} ");
                     }
-                    if (reads % 45 == 0) Playtest31.Shot("concrete-walk-" + reads / 45, tex, cam, rt, at, 0, 0);
+                    if (reads % 90 == 0) Playtest31.Shot("concrete-walk-" + reads / 45, tex, cam, rt, at, 0, 0);
                 }
-                else yield return null;
             }
             Debug.Log($"[Concrete31] {reads} readings over {t:F1} s, {toggles} lamp switches anywhere in town; worst step {worst:P1}, {jumps} steps over 5%: {sb}; range {lo:F3} to {hi:F3}; series {series}");
             rt.Release();
