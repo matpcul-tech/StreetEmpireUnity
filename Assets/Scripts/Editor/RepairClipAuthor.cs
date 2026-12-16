@@ -59,10 +59,12 @@ namespace StreetEmpire.EditorTools
         {
             if (!File.Exists(VersionFile) || !File.Exists(LowAsset) || !File.Exists(HighAsset)) return false;
             var lines = File.ReadAllText(VersionFile).Replace("\r", "").Split('\n');
-            if (lines.Length < 6 || lines[0].Trim() != Version.ToString()) return false;
+            if (lines.Length < 8 || lines[0].Trim() != Version.ToString()) return false;
             if (!F(lines[1], out MeasuredStroke) || !F(lines[2], out MeasuredRise) || !F(lines[3], out MeasuredHipDrop)) return false;
             if (!F(lines[4], out MeasuredHandY) || !F(lines[5], out MeasuredHandZ)) return false;
-            return Good(MeasuredStroke, MeasuredRise, MeasuredHipDrop, MeasuredHandY, MeasuredHandZ);
+            if (!F(lines[6], out MeasuredBackZ) || !F(lines[7], out MeasuredHighHip)) return false;
+            return Good(MeasuredStroke, MeasuredRise, MeasuredHipDrop, MeasuredHandY, MeasuredHandZ)
+                && MeasuredBackZ > 0.22f && MeasuredHighHip > 0.14f && MeasuredHighHip < 0.36f;
         }
 
         static bool F(string s, out float v) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
@@ -110,7 +112,8 @@ namespace StreetEmpire.EditorTools
                 MeasuredHandY = job.HandY; MeasuredHandZ = job.HandZ;
                 File.WriteAllText(VersionFile, Version + "\n"
                     + Num(MeasuredStroke) + "\n" + Num(MeasuredRise) + "\n" + Num(MeasuredHipDrop) + "\n"
-                    + Num(MeasuredHandY) + "\n" + Num(MeasuredHandZ) + "\n");
+                    + Num(MeasuredHandY) + "\n" + Num(MeasuredHandZ) + "\n"
+                    + Num(MeasuredBackZ) + "\n" + Num(MeasuredHighHip) + "\n");
                 Debug.Log($"[RepairClip] playback {job.Report} stroke {MeasuredStroke:F3} rise {MeasuredRise:F3} hip {MeasuredHipDrop:F3} highHip {MeasuredHighHip:F3} hand y {MeasuredHandY:F2} z {MeasuredHandZ:F2} backZ {MeasuredBackZ:F2}");
                 return true;
             }
