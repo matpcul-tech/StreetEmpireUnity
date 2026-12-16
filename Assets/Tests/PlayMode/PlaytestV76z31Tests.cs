@@ -334,6 +334,47 @@ namespace StreetEmpire.Tests
             rt.Release();
         }
 
+        // Which light, switched alone, moves the lot pad round him: every light in the scene off for a frame (or on, if it
+        // was off), the pad read before and with it, the ones that move it more than 3% logged with who switches them.
+        [UnityTest, Timeout(900000)]
+        public IEnumerator LotPadPerLight()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var lamps = Object.FindFirstObjectByType<LampLights>(); var day = Object.FindFirstObjectByType<DayCycle>();
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 stand = Playtest31.Beside(car, box, 1.3f);
+            motor.Teleport(stand, Quaternion.LookRotation(-car.forward).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            if (lamps != null) lamps.enabled = false;
+            const int w = Playtest31.W / 4, h = Playtest31.H / 4;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var pts = new[] { -3f, 3f }.SelectMany(x => new[] { -3f, 3f }.Select(z => stand + car.right * x + car.forward * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+            var grass = new[] { stand + car.right * 6f, stand + car.right * 7f }.Select(q => new Vector3(q.x, 0.3f, q.z)).ToArray();
+            var all = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.gameObject.activeInHierarchy).OrderBy(l => (l.transform.position - stand).sqrMagnitude).Take(60).ToArray();
+            var sb = new StringBuilder(); int moved = 0;
+            foreach (var l in all)
+            {
+                bool was = l.enabled;
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                float a = Playtest31.Luma(tex, cam, rt, pts), ga = Playtest31.Luma(tex, cam, rt, grass);
+                l.enabled = !was;
+                yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                float b = Playtest31.Luma(tex, cam, rt, pts), gb = Playtest31.Luma(tex, cam, rt, grass);
+                l.enabled = was;
+                float s = a > 0f ? (b - a) / a : 0f, gs = ga > 0f ? (gb - ga) / ga : 0f;
+                string who = lamps != null && System.Array.IndexOf(lamps.lights, l) >= 0 ? "street lamp" : day != null && System.Array.IndexOf(day.nightLights, l) >= 0 ? "storefront" : day != null && day.nightFill == l ? "night fill" : "other";
+                if (Mathf.Abs(s) > 0.03f) { moved++; sb.Append($"{l.name} ({who}, {l.type}, {(was ? "on" : "off")}, {Vector3.Distance(l.transform.position, stand):F0} m, range {l.range:F0}) pad {s:P0} grass {gs:P0}; "); }
+            }
+            Debug.Log($"[PerLight31] {all.Length} lights tried, {moved} move the pad over 3%: {sb}");
+            if (lamps != null) lamps.enabled = true;
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator ConcreteWhileHeWalksAtNight()
         {
