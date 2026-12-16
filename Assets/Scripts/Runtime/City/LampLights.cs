@@ -24,7 +24,9 @@ namespace StreetEmpire.City
         public float globeIntensity = 2.4f;
         float last = -1f, nextSort;
         Material live;
-        int[] order = new int[0]; float[] dist = new float[0];
+        int[] order = new int[0]; float[] dist = new float[0]; bool[] pick = new bool[0];
+        /// <summary>A lit lamp keeps its light until it is this many times as far as the last of the nearest maxOn.</summary>
+        public const float StickFar = 1.25f;
         public Material LiveGlobe => live;
 
         void Awake()
@@ -55,7 +57,28 @@ namespace StreetEmpire.City
             if (order.Length != lights.Length) { order = new int[lights.Length]; dist = new float[lights.Length]; }
             for (int i = 0; i < lights.Length; i++) { order[i] = i; dist[i] = lights[i] ? (lights[i].transform.position - at).sqrMagnitude : float.MaxValue; }
             System.Array.Sort(dist, order);
-            for (int k = 0; k < order.Length; k++) { var l = lights[order[k]]; if (l) l.enabled = k < maxOn; }
+            // Which lamps are lit only changes when one is clearly out of the running. It was a straight nearest 11,
+            // rechecked four times a second: walking past two lamps at about the same distance swapped them back and
+            // forth, and every swap changed the light on whole slabs of concrete at once (phone, Dec 15: the lot
+            // concrete, its back wall and the shade under the lot cars stepping lighter and darker while he walked).
+            // A lit lamp stays lit until it is more than StickFar times as far as the edge of the nearest maxOn.
+            int keep = Mathf.Min(maxOn, order.Length);
+            if (keep <= 0) return;
+            float edge = dist[keep - 1] * StickFar * StickFar;
+            if (pick.Length != lights.Length) pick = new bool[lights.Length];
+            int count = 0;
+            for (int k = 0; k < order.Length && count < keep; k++)
+            {
+                var l = lights[order[k]];
+                pick[order[k]] = l && l.enabled && dist[k] <= edge;
+                if (pick[order[k]]) count++;
+            }
+            for (int k = 0; k < order.Length; k++)
+            {
+                if (count >= keep) break;
+                if (!pick[order[k]] && lights[order[k]]) { pick[order[k]] = true; count++; }
+            }
+            for (int k = 0; k < order.Length; k++) { var l = lights[order[k]]; if (l) l.enabled = pick[order[k]]; pick[order[k]] = false; }
         }
     }
 }

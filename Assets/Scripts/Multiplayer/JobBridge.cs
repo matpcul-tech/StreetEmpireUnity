@@ -10,9 +10,10 @@ namespace StreetEmpire.Multiplayer
 {
     public static class JobBridge
     {
-        public const string LocalKey = "street-job-profile";
+        public const string LocalKey = SaveGame.ProfileKey;
 
         static PlayerProfile profile;
+        static int boundGen;
         static readonly int[] seenTokens = new int[16];
         static int seenCount;
         static Action<string> cloud;
@@ -35,6 +36,7 @@ namespace StreetEmpire.Multiplayer
             cloud = saveCloud;
             seenCount = 0;
             LookChoice.Set(profile.BodySlug);
+            Bind();
         }
 
         static void WearFromDisk()
@@ -56,6 +58,7 @@ namespace StreetEmpire.Multiplayer
         /// <summary>The saved profile, or null when nothing is on disk and nothing is in memory. Does not create one.</summary>
         public static PlayerProfile Peek()
         {
+            DropIfStale();
             if (profile != null) return profile;
             var json = PlayerPrefs.GetString(LocalKey, "");
             if (string.IsNullOrEmpty(json)) return null;
@@ -72,6 +75,7 @@ namespace StreetEmpire.Multiplayer
             PlayerPrefs.SetString(LocalKey, json);
             PlayerPrefs.Save();
             LookChoice.Set(profile.BodySlug ?? "");
+            Bind();
         }
 
         /// <summary>Drops the in-memory profile. Tests restore a previous save with this.</summary>
@@ -81,6 +85,7 @@ namespace StreetEmpire.Multiplayer
             PlayerPrefs.DeleteKey(LocalKey);
             PlayerPrefs.Save();
             LookChoice.Clear();
+            Bind();
         }
 
         static int Submit(int verb, int token, int meter, int flags, ulong target)
@@ -148,8 +153,19 @@ namespace StreetEmpire.Multiplayer
             return JobWallet.Format(profile, role);
         }
 
+        // A new game bumps SaveGame.Generation and deletes the disk copy. Drop the copy in memory too.
+        static void DropIfStale()
+        {
+            if (boundGen == SaveGame.Generation) return;
+            profile = null;
+            boundGen = SaveGame.Generation;
+        }
+
+        static void Bind() => boundGen = SaveGame.Generation;
+
         static void LoadIfNeeded()
         {
+            DropIfStale();
             if (profile != null) return;
             if (OnlineArrival.Active && !string.IsNullOrEmpty(OnlineArrival.ProfileJson))
             {
@@ -166,6 +182,7 @@ namespace StreetEmpire.Multiplayer
                 }
             }
             if (profile == null) profile = PlayerProfile.Create(0);
+            Bind();
         }
 
         static void Save()

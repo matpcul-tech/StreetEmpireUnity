@@ -104,6 +104,7 @@ namespace StreetEmpire.Multiplayer
             if (slot.Xp == 0 && slot.Cash == 0) slot.Cash = ServerWorldState.StartingCash;
             OnlineFlow.Normalize(profile);
             JobBridge.Remember(profile);
+            PlayerCrew.Set(CrewIds.ToId(crew));
             OnlineArrival.Set(role.ToString(), CrewIds.ToId(crew), LaunchRoles.BeamLabel(role, crew), slot.Cash, LaunchRoles.Offset(role), body, profile.ToJson());
             TitleScreen.Loader(TitleScreen.GameScene);
             return true;
@@ -136,6 +137,7 @@ namespace StreetEmpire.Multiplayer
             if (prog.Xp == 0 && prog.Cash == 0) prog.Cash = ServerWorldState.StartingCash;
             OnlineFlow.Normalize(profile);
             JobBridge.Remember(profile);
+            PlayerCrew.Set(CrewIds.ToId(crew));
             OnlineArrival.Set(role.ToString(), CrewIds.ToId(crew), LaunchRoles.BeamLabel(role, crew), prog.Cash, LaunchRoles.Offset(role), body, profile.ToJson());
             TitleScreen.Loader(TitleScreen.GameScene);
             return true;
