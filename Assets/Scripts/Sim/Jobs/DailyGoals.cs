@@ -85,7 +85,7 @@ namespace StreetEmpire.Sim.Jobs
                     {
                         G("repair", "Repair cars", 2, JobVerb.Repair),
                         G("wreck", "Fix a wreck", 1, JobVerb.Repair),
-                        G("extra", "One more repair", 1, JobVerb.Repair),
+                        G("chop", "Strip a hot car", 4, JobVerb.Chop),
                     };
                 default:
                     return new[]

@@ -27,7 +27,7 @@ namespace StreetEmpire.Sim.Jobs
                 || Has(line, "Holding ") || Has(line, "guard") || Has(line, "is yours") || Has(line, "from you")
                 || Has(line, "Stay on the block") || Has(line, "are gathering") || Has(line, "are hitting ")
                 || Has(line, "is built up") || Has(line, "got bats") || Has(line, "The town is yours")
-                || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
+                || Has(line, "chop shop pays") || Has(line, "Sold to the chop shop") || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
         }
 
         public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete");
@@ -46,7 +46,7 @@ namespace StreetEmpire.Sim.Jobs
             Has(line, "Hold to revive") || Has(line, "Reach the patient") || Has(line, "Revived.");
 
         public static bool IsMechLine(string line) =>
-            Has(line, "Hold to repair") || Has(line, "Repairing") || Has(line, "Reach the wreck") || Has(line, "Repaired.");
+            Has(line, "Hold to repair") || Has(line, "Hold to strip") || Has(line, "Strip the hot car") || Has(line, "Stripped") || Has(line, "Repairing") || Has(line, "Reach the wreck") || Has(line, "Repaired.");
 
         static bool Has(string line, string part) => line.IndexOf(part, System.StringComparison.Ordinal) >= 0;
     }

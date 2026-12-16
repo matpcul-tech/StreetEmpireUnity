@@ -68,6 +68,11 @@ namespace StreetEmpire.Game
         CrimeScene scene;
         float sceneLatch;
         int sceneKind;
+        float sellT;
+        ChopWork chop;
+        CarController chopCar;
+        float chopLatch;
+        readonly List<GameObject> partPile = new List<GameObject>();
         StreetEmpire.UI.GameHud hud;
 
         bool Live => SpawnBodies || OnlineArrival.Active;
@@ -76,6 +81,7 @@ namespace StreetEmpire.Game
         {
             session = GetComponent<GameSession>();
             IncidentFeed.Reset();
+            ChopShop.Reset();
         }
 
         void OnDestroy()
@@ -128,12 +134,18 @@ namespace StreetEmpire.Game
             int role = PlayingShift.Role();
             var pos = session.player.transform.position;
             bool hold = Holding();
+            // a hot car nobody strips (no mechanic on this side) is gone after a while: an NPC crew worked it
+            if (role != ShiftIds.Mechanic && ChopShop.Has && Time.time > ChopShop.Since + 60f) { Destroy(ChopShop.Waiting.gameObject); ChopShop.Waiting = null; }
             if (role == ShiftIds.Investigator || role == ShiftIds.Swat) TickCase(dt, pos, hold, role == ShiftIds.Swat);
             else if (role == ShiftIds.BusDriver) TickBus(dt, pos);
             else if (role == ShiftIds.CabDriver) TickCab(dt, pos);
             else if (role == ShiftIds.Ems) TickMedic(dt, pos, hold);
-            else if (role == ShiftIds.Mechanic) TickWrench(dt, pos, hold);
-            else TickVisit(pos);
+            else if (role == ShiftIds.Mechanic) { if (!TickChop(dt, pos, hold)) TickWrench(dt, pos, hold); }
+            else
+            {
+                TickVisit(pos);
+                if (role == ShiftIds.Crew) TickChopSale(dt, pos);
+            }
             if (riding && ride != null && ride.Body != null && !ride.Bus.Waiting)
                 StepOff();
         }
@@ -268,6 +280,128 @@ namespace StreetEmpire.Game
             return best.transform.position + best.transform.right * 2.8f;
         }
 
+        /// <summary>Crew: a jacked car parked still in the chop bay is sold. The car stays for the mechanic to strip.</summary>
+        void TickChopSale(float dt, Vector3 pos)
+        {
+            var user = session.player.GetComponent<VehicleUser>();
+            var car = user != null ? user.Car : null;
+            if (car == null || car.stats == null || car.stats.id != "jacked" || !ChopShop.Spot(out var bay)) { sellT = 0f; return; }
+            Aim(bay, "CHOP");
+            float d = Flat(car.transform.position, bay);
+            if (d > WeaponShop.BayReach) { sellT = 0f; ShiftBoard.Prompt = d < 60f ? "Stop in the bay. The chop shop pays $" + JobPay.ChopSaleCash + "." : ""; return; }
+            if (Mathf.Abs(car.Speed) > 0.6f) { sellT = 0f; ShiftBoard.Prompt = "Stop in the bay. The chop shop pays $" + JobPay.ChopSaleCash + "."; return; }
+            sellT += dt;
+            ShiftBoard.Prompt = "Stop in the bay. The chop shop pays $" + JobPay.ChopSaleCash + ".";
+            if (sellT < ChopRule.SellSeconds) return;
+            sellT = 0f;
+            user.Exit();
+            car.hasDriver = false;
+            car.name = "Hot car";
+            ChopShop.Waiting = car;
+            ChopShop.Since = Time.time;
+            Pay(JobPay.For(JobVerb.ChopSale, 1));
+            session.Say("Sold to the chop shop. $" + JobPay.ChopSaleCash + ".", 3f);
+            Debug.Log("[Chop] crew sold a jacked car");
+        }
+
+        /// <summary>Mechanic: a hot car in the chop bay comes first. Strip the doors, the hood and the wheels; each part pays.
+        /// With no crew player bringing cars, an NPC crew drops one off now and then. False when there is no hot car.</summary>
+        bool TickChop(float dt, Vector3 pos, bool hold)
+        {
+            if (!ChopShop.Has && SpawnBodies && Time.time >= ChopShop.NextCrewDrop) CrewDrop();
+            if (!ChopShop.Has) { chop = null; chopCar = null; return false; }
+            var car = ChopShop.Waiting;
+            if (car != chopCar) { chopCar = car; chop = new ChopWork(); }
+            var box = car.GetComponent<BoxCollider>();
+            float len = box != null ? box.size.z : 4.4f, wid = box != null ? box.size.x : 1.9f;
+            int near = -1, next = -1; float bn = 1.6f * 1.6f, bx = float.MaxValue;
+            for (int i = 0; i < ChopWork.Parts.Length; i++)
+            {
+                if (chop.Done[i]) continue;
+                var p = PartPoint(car, i, len, wid);
+                float dx = p.x - pos.x, dz = p.z - pos.z, d = dx * dx + dz * dz;
+                if (d < bn) { bn = d; near = i; }
+                if (d < bx) { bx = d; next = i; }
+            }
+            if (next >= 0) Aim(PartPoint(car, next, len, wid), "CHOP");
+            if (near < 0)
+            {
+                chopLatch = 0f;
+                chop.Tick(dt, -1, false);
+                ShiftBoard.Prompt = "Strip the hot car. " + chop.Left + " parts left.";
+                return true;
+            }
+            ClaimUse();
+            if (UseDown()) chopLatch = ChopWork.HoldPart + 0.4f;
+            bool working = hold || chopLatch > 0f;
+            if (chopLatch > 0f) chopLatch -= dt;
+            ShiftBoard.Prompt = working && chop.Hold > 0f ? "Hold to strip the " + ChopWork.Parts[near] + ". " + Mathf.RoundToInt(100f * chop.Hold / ChopWork.HoldPart) + "%" : "Hold to strip the " + ChopWork.Parts[near] + ".";
+            if (working) RepairWork.On(session.player);
+            var pay = chop.Tick(dt, near, working);
+            if (!pay.Paid) return true;
+            chopLatch = 0f;
+            Pay(pay);
+            Pile(car, chop.Finished);
+            if (car.stats != null) car.hp = Mathf.Max(1f, car.hp - car.stats.hp * 0.2f);
+            if (!chop.Complete) { session.Say("Stripped the " + ChopWork.Parts[chop.Finished] + ".", 1.5f); return true; }
+            session.Say("Stripped. That car is parts now.", 3f);
+            Destroy(car.gameObject);
+            ChopShop.Waiting = null;
+            ChopShop.NextCrewDrop = Time.time + ChopRule.CrewDropEvery;
+            ChopShop.Hot++;
+            if (ChopShop.Hot >= ChopRule.CarsPerRaid)
+            {
+                ChopShop.Hot = 0;
+                session.AddHeat(3f);
+                session.Say("Word is out about the chop shop. The police are coming.", 4f);
+            }
+            return true;
+        }
+
+        static Vector3 PartPoint(CarController car, int part, float len, float wid)
+        {
+            ChopWork.Spot(part, len, wid, out float x, out float z);
+            var p = car.transform.TransformPoint(new Vector3(x, 0f, z));
+            p.y = car.transform.position.y;
+            return p;
+        }
+
+        /// <summary>Each part comes off as a box on the stack beside the bay, gone a while after.</summary>
+        void Pile(CarController car, int part)
+        {
+            for (int i = partPile.Count - 1; i >= 0; i--) if (partPile[i] == null) partPile.RemoveAt(i);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "Stripped " + ChopWork.Parts[part];
+            Destroy(go.GetComponent<Collider>());
+            var side = -car.transform.right * 3.2f - car.transform.forward * 1.2f;
+            go.transform.position = car.transform.position + side + new Vector3(0.3f * (partPile.Count % 2), 0.18f + 0.3f * (partPile.Count / 2 % 3), 0f);
+            go.transform.rotation = Quaternion.Euler(0f, car.transform.eulerAngles.y + 12f * partPile.Count, 0f);
+            go.transform.localScale = part == 3 ? new Vector3(0.7f, 0.28f, 0.7f) : new Vector3(1.1f, 0.12f, 0.8f);
+            var r = go.GetComponent<MeshRenderer>();
+            var src = car.GetComponentInChildren<MeshRenderer>();
+            if (r != null && src != null) r.sharedMaterial = src.sharedMaterial;
+            partPile.Add(go);
+            Destroy(go, 60f);
+        }
+
+        /// <summary>No crew player brought a car: an NPC crew leaves a parked car from near the garage in the bay.</summary>
+        void CrewDrop()
+        {
+            ChopShop.NextCrewDrop = Time.time + 20f;
+            if (!ChopShop.Spot(out var bay)) return;
+            var mark = NextParked(bay);
+            if (mark == null) return;
+            var car = ParkedCars.Take(mark);
+            if (car == null) return;
+            car.hasDriver = false;
+            car.name = "Hot car";
+            car.Place(bay, car.transform.eulerAngles.y);
+            ChopShop.Waiting = car;
+            ChopShop.Since = Time.time;
+            session.Say("A crew dropped a hot car at the chop shop.", 3f);
+            Debug.Log("[Chop] NPC crew dropped a hot car");
+        }
+
         void TickBus(float dt, Vector3 pos)
         {
             if (playerBus == null) playerBus = new BusRoute();
@@ -359,7 +493,8 @@ namespace StreetEmpire.Game
             }
             Aim(car.transform.position, "WRECK");
             bool ready = Beside(pos, car);
-            ShiftBoard.Prompt = ready ? "Hold to repair." : "Reach the wreck.";
+            var call = IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, Time.time, 20f);
+            ShiftBoard.Prompt = ready ? "Hold to repair." : call != null ? "Reach the wreck. Crash call." : "Reach the wreck.";
             if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); DropWrench(); return; }
             ClaimUse();
             // Phone: a tap on USE starts the repair and it runs on while he stays in reach (his clip: "I hit use and it does
@@ -385,6 +520,7 @@ namespace StreetEmpire.Game
             if (car.stats != null) car.hp = car.stats.hp;
             repaired.Add(car);
             playerWreck = null;
+            IncidentFeed.Board.Close(IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, Time.time, 20f), ShiftIds.Mechanic);
             Pay(pay);
             session.Say("Repaired.", 2f);
             Debug.Log("[Wrench] repaired " + (car.stats != null ? car.stats.id : "car"));
