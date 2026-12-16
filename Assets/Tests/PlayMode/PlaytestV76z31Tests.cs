@@ -445,6 +445,58 @@ namespace StreetEmpire.Tests
             rt.Release();
         }
 
+        // His clip: the whole pad steps about 16% at once (R, G and B up by 5, 5 and 7 of 255, a cool white like the Town
+        // Fill's color) while the wall and the grass hold. The Town Fill is a directional light, so on flat ground it adds the
+        // same amount everywhere, and at night it is an additional light (the moon is the main one), so it takes one of the
+        // per object light slots (6 on Ultra). Fill the pad's slots with small lights far from the points read, in view,
+        // and see whether the pad drops by what the Town Fill alone gives it.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator PadKeepsTheTownFill()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            GameClock.Frozen = true; GameClock.FrozenHour = 21f;
+            var motor = Object.FindFirstObjectByType<PlayerMotor>(); var cam = Camera.main;
+            var lamps = Object.FindFirstObjectByType<LampLights>(); var day = Object.FindFirstObjectByType<DayCycle>();
+            var car = Playtest31.LotCar(motor.transform.position); Assert.IsNotNull(car, "a lot car");
+            var box = car.GetComponent<BoxCollider>();
+            Vector3 stand = Playtest31.Beside(car, box, 1.3f);
+            motor.Teleport(stand, Quaternion.LookRotation(-car.forward).eulerAngles.y);
+            for (int i = 0; i < 90; i++) yield return null;
+            if (lamps != null) lamps.enabled = false;
+            const int w = Playtest31.W / 2, h = Playtest31.H / 2;
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            Vector3 fwd = cam.transform.forward; fwd.y = 0f; fwd.Normalize(); Vector3 side = Vector3.Cross(Vector3.up, fwd);
+            var pts = new[] { -1.5f, 1.5f }.SelectMany(x => new[] { 2f, 3.5f }.Select(z => stand + side * x + fwd * z)).Select(q => new Vector3(q.x, 0.26f, q.z)).ToArray();
+            var pad = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.name.StartsWith("Markings Lot") && r.bounds.Contains(new Vector3(stand.x, r.bounds.center.y, stand.z))).ToArray();
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float a = Playtest31.Luma(tex, cam, rt, pts);
+            Playtest31.Shot("fill-normal", tex, cam, rt, stand, 0, 0);
+            float b = -1f; bool fillOn = day != null && day.townFill != null && day.townFill.enabled;
+            if (fillOn) { day.townFill.enabled = false; yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); b = Playtest31.Luma(tex, cam, rt, pts); Playtest31.Shot("fill-off", tex, cam, rt, stand, 0, 0); day.townFill.enabled = true; }
+            // eight small dim lights 9 to 16 m ahead and to the sides, on the same pad, too small to reach the points read
+            var extra = new System.Collections.Generic.List<Light>();
+            for (int k = 0; k < 8; k++)
+            {
+                Vector3 p = stand + fwd * (9f + (k % 4) * 2.2f) + side * ((k < 4 ? -1f : 1f) * (3f + k % 3)); p.y = 0.6f;
+                var go = new GameObject("Test light " + k); go.transform.position = p;
+                var l = go.AddComponent<Light>(); l.type = LightType.Point; l.range = 2.5f; l.intensity = 1.5f; l.shadows = LightShadows.None; extra.Add(l);
+            }
+            yield return null;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float c = Playtest31.Luma(tex, cam, rt, pts);
+            Playtest31.Shot("fill-eight-small-lights", tex, cam, rt, stand, 0, 0);
+            foreach (var l in extra) Object.Destroy(l.gameObject);
+            yield return null;
+            yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+            float d = Playtest31.Luma(tex, cam, rt, pts);
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            Debug.Log($"[Fill31] pad {string.Join(",", pad.Select(r => r.name + " " + r.bounds.size.ToString("F0")))}; per object limit {(urp != null ? urp.maxAdditionalLightsCount : -1)}; town fill {(fillOn ? "on " + day.townFill.intensity.ToString("F3") : "off")}, moon {(day != null && day.moon != null ? day.moon.enabled + " " + day.moon.intensity.ToString("F3") : "none")}; the pad ahead reads {a:F4} as is, {b:F4} with the town fill off, {c:F4} with eight small lights further up the pad, {d:F4} after they go");
+            if (lamps != null) lamps.enabled = true;
+            rt.Release();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator ConcreteWhileHeWalksAtNight()
         {
