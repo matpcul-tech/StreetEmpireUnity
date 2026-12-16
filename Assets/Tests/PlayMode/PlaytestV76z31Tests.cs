@@ -2,6 +2,7 @@
 // lot at night, and he wants to see the Mechanic working on the car. These photo tests render the lot with the ground
 // shades on and off and read the pixels at his feet and beside the car, and film the repair.
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using NUnit.Framework;
@@ -1149,7 +1150,7 @@ namespace StreetEmpire.Tests
         [TearDown]
         public void End()
         {
-            OnlineArrival.Clear(); MuggerOpening.AutoStart = true; GameClock.Frozen = false; GroundShades.On = true;
+            OnlineArrival.Clear(); MuggerOpening.AutoStart = true; GameClock.Frozen = false; GroundShades.On = true; LookChoice.Clear();
             JobBridge.Forget();
             if (!string.IsNullOrEmpty(prior)) { PlayerPrefs.SetString(JobBridge.LocalKey, prior); PlayerPrefs.Save(); }
         }
@@ -1177,6 +1178,7 @@ namespace StreetEmpire.Tests
         public IEnumerator TapShowsTheMechanicWorkingTheCar()
         {
             MuggerOpening.AutoStart = false;
+            LookChoice.Set("mech-m-1");
             PlayerMotor motor = null; CarController wreck = null;
             yield return AtTheWreck((m, w) => { motor = m; wreck = w; }, 1.7f);
             Assert.AreEqual("Hold to repair.", ShiftBoard.Prompt, "beside the wreck");
@@ -1187,7 +1189,14 @@ namespace StreetEmpire.Tests
             var btn = Playtest30.UseButton(); var ev = new PointerEventData(EventSystem.current);
             btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
             var work = motor.GetComponent<RepairWork>();
-            float t = 0f, maxWeight = 0f, maxDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false;
+            float t = 0f, maxWeight = 0f, maxDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false, sawClip = false;
+            float strokeClock = -1f, earlySum = 0f, lateSum = 0f; int nEarly = 0, nLate = 0, shot = 0;
+            var stroke = new List<Vector3>();
+            float[] shotAt = { 0.2f, 0.5f, 0.82f };
+            var cam = Camera.main;
+            var rt = cam != null ? new RenderTexture(Playtest31.W, Playtest31.H, 24) : null;
+            var tex = rt != null ? new Texture2D(Playtest31.W, Playtest31.H, TextureFormat.RGB24, false) : null;
+            Vector3 focus = Vector3.Lerp(motor.transform.position, wreck.transform.position, 0.45f) + Vector3.up * 0.9f;
             var fx = wreck.GetComponent<CarFx>();
             while (t < 7f && wreck.hp < wreck.stats.hp)
             {
@@ -1196,9 +1205,28 @@ namespace StreetEmpire.Tests
                 if (work == null) work = motor.GetComponent<RepairWork>();
                 if (work == null || !ShiftDirector.Wrenching) continue;
                 maxWeight = Mathf.Max(maxWeight, work.Weight);
+                if (work.ClipOn) sawClip = true;
                 if (work.BarShown && work.BarText.StartsWith("REPAIRING")) sawBar = true;
                 if (work.BarFill + 0.001f < lastFill) fillRose = false; lastFill = work.BarFill;
                 if (work.Wrench != null && work.Wrench.gameObject.activeInHierarchy) sawWrench = true;
+                var rig = work.Rig != null ? work.Rig : motor.animator;
+                var hand = rig != null ? rig.GetBoneTransform(HumanBodyBones.RightHand) : null;
+                if (hand != null && work.Weight > 0.92f)
+                {
+                    if (strokeClock < 0f) strokeClock = t;
+                    if (t - strokeClock <= 1.2f) stroke.Add(motor.transform.InverseTransformPoint(hand.position));
+                    if (ShiftDirector.WrenchProgress < 0.38f) { earlySum += hand.position.y; nEarly++; }
+                    if (ShiftDirector.WrenchProgress > 0.74f) { lateSum += hand.position.y; nLate++; }
+                }
+                if (rt != null && shot < shotAt.Length && work.Weight > 0.8f && ShiftDirector.WrenchProgress >= shotAt[shot])
+                {
+                    yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
+                    string tag = "repair-clip-" + shot + "-p" + Mathf.RoundToInt(ShiftDirector.WrenchProgress * 100f);
+                    Vector3 at = motor.transform.position + Vector3.up * 0.85f;
+                    if (shot == 1) Playtest31.Shot(tag + "-wide", tex, cam, rt, focus, 0, 0);
+                    Playtest31.Shot(tag + "-close", tex, cam, rt, at, 560, 420);
+                    shot++;
+                }
                 if (work.Weight > 0.95f)
                 {
                     maxDrop = Mathf.Max(maxDrop, standHips - (hips.position.y - motor.transform.position.y));
@@ -1207,9 +1235,12 @@ namespace StreetEmpire.Tests
                 }
                 if (ShiftDirector.WrenchProgress > 0.85f) { hpLate = wreck.hp; if (fx != null && !fx.Smoking) smokeStopped = true; }
             }
+            if (rt != null) rt.Release();
+            int turns; float span = StrokeSpan(stroke, out turns);
+            float rise = nEarly > 0 && nLate > 0 ? lateSum / nLate - earlySum / nEarly : 0f;
             Assert.AreEqual(wreck.stats.hp, wreck.hp, 0.01f, "a tap repaired the wreck to full");
             yield return null; yield return null;
-            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}");
+            Debug.Log($"[Work31] repaired {wreck.stats.id} in {t:F1} s: pose weight {maxWeight:F2}, hips down {maxDrop:F2} m, gap to the body {minGap:F2} m, facing off by {minAngle:F0} deg, bar seen {sawBar}, wrench seen {sawWrench}, hp {startHp:F0} then {hpLate:F0} at 85% of {wreck.stats.hp:F0}, smoke stopped {smokeStopped}, bar now '{work?.BarText}', counters {before} to {Playtest30.Counted()}, clip {sawClip}, hand span {span:F3} m over {stroke.Count} samples, turns {turns}, hand rise {rise:F3} m");
             Assert.Greater(t, ShiftDirector.WrenchSeconds - 0.3f, "the work takes its time");
             Assert.Greater(maxWeight, 0.95f, "he went into the work pose");
             Assert.Greater(maxDrop, 0.12f, "he crouched");
@@ -1222,8 +1253,34 @@ namespace StreetEmpire.Tests
             if (fx != null) Assert.IsTrue(smokeStopped, "its smoke stopped before the end");
             Assert.IsTrue(work.BarShown && work.BarText == "REPAIRED", "the bar reads REPAIRED");
             Assert.Greater(Playtest30.Counted(), before, "the shift counters moved");
+            Assert.IsTrue(sawClip, "the repair played an animation clip on his animator");
+            Assert.Greater(span, 0.22f, "his hand travels through a wrench stroke");
+            Assert.GreaterOrEqual(turns, 2, "the stroke repeats, it is not one pose");
+            Assert.Greater(rise, 0.04f, "his hands rise as the job goes on");
             for (int i = 0; i < 120; i++) yield return null;
             Assert.Less(work.Weight, 0.05f, "he stands up again");
+        }
+
+        /// <summary>Size of the hand path, and how many times it reverses along its longest axis.</summary>
+        static float StrokeSpan(List<Vector3> pts, out int turns)
+        {
+            turns = 0;
+            if (pts == null || pts.Count < 4) return 0f;
+            Vector3 mn = pts[0], mx = pts[0];
+            for (int i = 1; i < pts.Count; i++) { mn = Vector3.Min(mn, pts[i]); mx = Vector3.Max(mx, pts[i]); }
+            Vector3 ext = mx - mn;
+            int axis = ext.x >= ext.y && ext.x >= ext.z ? 0 : ext.y >= ext.z ? 1 : 2;
+            int dir = 0;
+            float prev = pts[0][axis];
+            for (int i = 1; i < pts.Count; i++)
+            {
+                float v = pts[i][axis];
+                int d = v > prev + 0.012f ? 1 : v < prev - 0.012f ? -1 : 0;
+                if (d != 0 && dir != 0 && d != dir) turns++;
+                if (d != 0) dir = d;
+                prev = v;
+            }
+            return ext.magnitude;
         }
 
         // walking off mid repair: the work stops, the car is a wreck again at the health it had, he stands up, the bar goes
