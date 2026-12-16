@@ -310,13 +310,15 @@ namespace StreetEmpire.Tests
             Playtest31.Shot("before-fill-normal", tex, cam, rt, stand, 0, 0);
             float b = -1f; bool fillOn = day != null && day.townFill != null && day.townFill.enabled;
             if (fillOn) { day.townFill.enabled = false; yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex); b = Playtest31.Luma(tex, cam, rt, pts); Playtest31.Shot("before-fill-off", tex, cam, rt, stand, 0, 0); day.townFill.enabled = true; }
-            // eight small dim lights 9 to 16 m ahead and to the sides, on the same pad, too small to reach the points read
+            // eight small lights round the middle of the pad renderer's bounds (where Unity ranks a renderer's lights), each
+            // reaching 2 m, so none lights the points read unless the middle is next to them
             var extra = new System.Collections.Generic.List<Light>();
+            Vector3 mid = pad.Length > 0 ? pad[0].bounds.center : stand + fwd * 10f;
             for (int k = 0; k < 8; k++)
             {
-                Vector3 p = stand + fwd * (9f + (k % 4) * 2.2f) + side * ((k < 4 ? -1f : 1f) * (3f + k % 3)); p.y = 0.6f;
+                Vector3 p = mid + new Vector3(Mathf.Cos(k * 0.785f), 0f, Mathf.Sin(k * 0.785f)) * 0.6f; p.y = 0.6f;
                 var go = new GameObject("Test light " + k); go.transform.position = p;
-                var l = go.AddComponent<Light>(); l.type = LightType.Point; l.range = 2.5f; l.intensity = 1.5f; l.shadows = LightShadows.None; extra.Add(l);
+                var l = go.AddComponent<Light>(); l.type = LightType.Point; l.range = 2f; l.intensity = 3f; l.shadows = LightShadows.None; extra.Add(l);
             }
             yield return null;
             yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
@@ -327,7 +329,7 @@ namespace StreetEmpire.Tests
             yield return Playtest31.Render(cam, rt); Playtest31.Read(rt, tex);
             float d = Playtest31.Luma(tex, cam, rt, pts);
             var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
-            Debug.Log($"[FillBefore31] pad {string.Join(",", pad.Select(r => r.name + " " + r.bounds.size.ToString("F0")))}; per object limit {(urp != null ? urp.maxAdditionalLightsCount : -1)}; town fill {(fillOn ? "on " + day.townFill.intensity.ToString("F3") : "off")}, moon {(day != null && day.moon != null ? day.moon.enabled + " " + day.moon.intensity.ToString("F3") : "none")}; the pad ahead reads {a:F4} as is, {b:F4} with the town fill off, {c:F4} with eight small lights further up the pad, {d:F4} after they go");
+            Debug.Log($"[FillBefore31] pad middle {mid} is {Vector3.Distance(mid, stand):F1} m from him, in view {cam.WorldToViewportPoint(mid)}; pad {string.Join(",", pad.Select(r => r.name + " " + r.bounds.size.ToString("F0")))}; per object limit {(urp != null ? urp.maxAdditionalLightsCount : -1)}; town fill {(fillOn ? "on " + day.townFill.intensity.ToString("F3") : "off")}, moon {(day != null && day.moon != null ? day.moon.enabled + " " + day.moon.intensity.ToString("F3") : "none")}; the pad ahead reads {a:F4} as is, {b:F4} with the town fill off, {c:F4} with eight small lights further up the pad, {d:F4} after they go");
             if (lamps != null) lamps.enabled = true;
             rt.Release();
         }
