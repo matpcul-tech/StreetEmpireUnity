@@ -1190,7 +1190,7 @@ namespace StreetEmpire.Tests
             btn.OnPointerDown(ev); yield return null; yield return null; btn.OnPointerUp(ev);
             var work = motor.GetComponent<RepairWork>();
             float t = 0f, maxWeight = 0f, maxDrop = 0f, minGap = 9f, minAngle = 180f, hpLate = 0f, lastFill = 0f, minClipW = 0f; bool sawBar = false, sawWrench = false, fillRose = true, smokeStopped = false, sawClip = false, weighed = false, procedural = false;
-            float strokeClock = -1f, earlySum = 0f, lateSum = 0f; int nEarly = 0, nLate = 0, shot = 0;
+            float earlySum = 0f, lateSum = 0f; int nEarly = 0, nLate = 0, shot = 0;
             var stroke = new List<Vector3>();
             float[] shotAt = { 0.2f, 0.5f, 0.82f };
             bool shotOut = false, shotBack = false;
@@ -1220,8 +1220,9 @@ namespace StreetEmpire.Tests
                 var hand = rig != null ? rig.GetBoneTransform(HumanBodyBones.RightHand) : null;
                 if (hand != null && work.Weight > 0.92f)
                 {
-                    if (strokeClock < 0f) strokeClock = t;
-                    if (t - strokeClock <= 1.2f) stroke.Add(motor.transform.InverseTransformPoint(hand.position));
+                    // the whole job, not the first 1.2 s: the stroke photos yield frames and that short window
+                    // then holds only one side of the loop
+                    stroke.Add(motor.transform.InverseTransformPoint(hand.position));
                     if (ShiftDirector.WrenchProgress < 0.38f) { earlySum += hand.position.y; nEarly++; }
                     if (ShiftDirector.WrenchProgress > 0.74f) { lateSum += hand.position.y; nLate++; }
                 }
