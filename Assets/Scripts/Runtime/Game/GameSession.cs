@@ -183,6 +183,26 @@ namespace StreetEmpire.Game
             Say(downBusted ? $"BUSTED   Bail: -${lost}" : $"WASTED   Lost ${lost}. Back at your turf.", 4f);
             player.inputEnabled = false;
             downT = police.downTime;
+            PlayerDown?.Invoke(downBusted);
+        }
+
+        /// <summary>The player went down; true when busted. EMS listens (docs/ROLES.md, step 5).</summary>
+        public event System.Action<bool> PlayerDown;
+
+        /// <summary>Keep him down this long instead of the usual moment (a medic is on the way).</summary>
+        public void HoldDown(float seconds) { if (downT > 0f) downT = Mathf.Max(downT, seconds); }
+
+        public bool PlayerIsDown => downT > 0f;
+
+        /// <summary>A medic got him up where he fell: no trip back to the turf, and part of the loss comes back.</summary>
+        public void ReviveHere(float hpShare, float refund)
+        {
+            if (downT <= 0f) return;
+            downT = 0f;
+            playerHealth.Restore(playerHealth.max * Mathf.Clamp01(hpShare));
+            player.inputEnabled = true;
+            cash += refund;
+            LastBail -= refund;
         }
 
         void Respawn()

@@ -87,9 +87,57 @@ namespace StreetEmpire.Game
         readonly List<Health> raidSuspects = new List<Health>();
         HoldJob cuff;
         float cuffLatch;
+        /// <summary>The medic running to the player after he went down, and whether this director made him.</summary>
+        Worker medicRun;
+        bool medicMade;
+        float medicHold;
         StreetEmpire.UI.GameHud hud;
 
         bool Live => SpawnBodies || OnlineArrival.Active;
+
+        void Start()
+        {
+            if (session != null) session.PlayerDown += OnPlayerDown;
+        }
+
+        /// <summary>Wasted, not busted: an EMS medic runs over and gets him up where he fell (docs/ROLES.md, step 5).
+        /// If nobody reaches him in time he wakes at the turf as before.</summary>
+        void OnPlayerDown(bool busted)
+        {
+            if (busted || !SpawnBodies || session.player == null) return;
+            var p = session.player.transform.position;
+            medicRun = null; medicMade = false; medicHold = 0f;
+            float bd = 90f;
+            foreach (var w in workers)
+                if (w.Role == ShiftIds.Ems && w.Body != null) { float d = Flat(w.Body.position, p); if (d < bd) { bd = d; medicRun = w; } }
+            if (medicRun == null)
+            {
+                var from = p - session.player.transform.forward * 22f; from.y = p.y;
+                medicRun = SpawnNamed(LookPool("ems-m-1"), "Ambulance medic", from);
+                medicMade = true;
+            }
+            session.HoldDown(14f);
+            session.Say("WASTED. EMS is on the way.", 3f);
+        }
+
+        void TickMedicRun(float dt)
+        {
+            if (medicRun == null) return;
+            if (!session.PlayerIsDown || medicRun.Body == null) { EndMedicRun(); return; }
+            bool at = MoveTo(medicRun, session.player.transform.position, 7f);
+            if (!at) return;
+            medicHold += dt;
+            if (medicHold < 2f) return;
+            session.ReviveHere(0.6f, Mathf.Floor(session.LastBail * 0.5f));
+            session.Say("EMS got you up. They covered half of what you lost.", 3.5f);
+            EndMedicRun();
+        }
+
+        void EndMedicRun()
+        {
+            if (medicMade && medicRun != null && medicRun.Body != null) Destroy(medicRun.Body.gameObject, 6f);
+            medicRun = null; medicMade = false; medicHold = 0f;
+        }
 
         void Awake()
         {
@@ -101,6 +149,7 @@ namespace StreetEmpire.Game
         void OnDestroy()
         {
             if (scene != null) Destroy(scene.gameObject);
+            if (session != null) session.PlayerDown -= OnPlayerDown;
             ShiftBoard.HasJob = false;
             ShiftBoard.Prompt = "";
         }
@@ -120,6 +169,7 @@ namespace StreetEmpire.Game
                 ShiftSync.PendingCash = 0;
             }
             if (!ShiftSync.RemoteCity) EnsureStaff();
+            TickMedicRun(dt);
             TickPlayer(dt);
             if (ShiftSync.RemoteCity) FollowPings();
             else TickWorkers(dt);
