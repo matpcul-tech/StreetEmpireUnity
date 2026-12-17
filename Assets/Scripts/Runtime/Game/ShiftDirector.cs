@@ -87,6 +87,7 @@ namespace StreetEmpire.Game
         readonly List<Health> raidSuspects = new List<Health>();
         HoldJob cuff;
         float cuffLatch;
+        Health lookout;
         /// <summary>The medic running to the player after he went down, and whether this director made him.</summary>
         Worker medicRun;
         bool medicMade;
@@ -278,8 +279,10 @@ namespace StreetEmpire.Game
                 if (Flat(pos, scene.Center) > SceneSetup.TapeRadius + 2.5f) return;
                 playerCase.Arrive();
                 session.Say(scene.Setup.VictimLine, 4f);
+                Lookout(scene);
                 return;
             }
+            if (TickLookout(dt, pos, hold)) return;
             var work = scene.Work;
             int near = scene.NearItem(pos, 1.9f);
             int next = near >= 0 ? near : scene.NextItem(pos);
@@ -394,6 +397,42 @@ namespace StreetEmpire.Game
             raidSuspects.Remove(downed);
             Destroy(downed.gameObject);
             session.Say("Cuffed. They are headed in.", 2f);
+        }
+
+        /// <summary>One scene in three, a lookout from the crew that did it is still hanging round, and he comes at whoever
+        /// starts asking questions. Put him down and cuff him: an arrest on top of the clues.</summary>
+        void Lookout(CrimeScene at)
+        {
+            lookout = null;
+            var turf = TurfWar.Instance;
+            if (turf == null || at.Incident.Seed % 3 != 0) return;
+            string crew = SceneSetup.TurfId(at.Setup.Crew);
+            if (string.IsNullOrEmpty(crew)) return;
+            float a = at.Incident.Seed % 360 * Mathf.Deg2Rad;
+            var spot = at.Center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (SceneSetup.TapeRadius + 5f);
+            lookout = turf.SpawnHostile(crew, spot, false, "Lookout", false);
+            if (lookout != null) session.Say("A " + at.Setup.Crew + " lookout is still here!", 3f);
+        }
+
+        /// <summary>The lookout, down and close: cuffing him comes before the evidence. True while that is the job.</summary>
+        bool TickLookout(float dt, Vector3 pos, bool hold)
+        {
+            if (lookout == null || !lookout.Down || Flat(lookout.transform.position, pos) > 2.2f) return false;
+            if (cuff == null) cuff = new HoldJob(JobVerb.Arrest, CaseWork.HoldCuff);
+            Aim(lookout.transform.position, "CUFF");
+            ClaimUse();
+            if (UseDown()) cuffLatch = CaseWork.HoldCuff + 0.4f;
+            bool working = hold || cuffLatch > 0f;
+            if (cuffLatch > 0f) cuffLatch -= dt;
+            ShiftBoard.Prompt = "Hold to cuff.";
+            var cuffed = cuff.Tick(dt, working, true);
+            if (!cuffed.Paid) return true;
+            cuffLatch = 0f;
+            Pay(cuffed);
+            Destroy(lookout.gameObject);
+            lookout = null;
+            session.Say("Lookout cuffed. He is talking.", 2.5f);
+            return true;
         }
 
         /// <summary>The nearest open incident for this role, staged. With none open, one is made at a parked car.</summary>
