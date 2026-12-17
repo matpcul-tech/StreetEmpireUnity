@@ -674,20 +674,89 @@ namespace StreetEmpire.Game
             return best;
         }
 
+        /// <summary>The route runs past real places, the bus pulled into the near lane, with the riders waiting on the walk
+        /// and stepping off at the next stop (it stopped in the middle of the road with nobody there).</summary>
         void TickBus(float dt, Vector3 pos)
         {
             if (playerBus == null) playerBus = new BusRoute();
-            var stop = StopAt(playerBus.Stop);
+            if (busStops == null) busStops = BusStops();
+            int i = playerBus.Stop;
+            var stop = busStops.Count == BusRoute.StopCount ? busStops[i].lane : StopAt(i);
+            string name = busStops.Count == BusRoute.StopCount ? busStops[i].name : "the stop";
+            if (riderStop != i) WaitRiders(i);
             Aim(stop, "STOP");
             bool at = Flat(pos, stop) <= Arrive + 1f;
-            int boarding = at && !playerBus.Waiting ? 1 + (playerBus.Stop % 3) : 0;
+            int boarding = at && !playerBus.Waiting ? riders.Count : 0;
             bool other = OtherPlayerBoarding(stop);
-            ShiftBoard.Prompt = playerBus.Waiting ? "Waiting at the stop." : "Drive or walk to the stop.";
+            ShiftBoard.Prompt = playerBus.Waiting ? "Waiting at the stop." : "Drive or walk to the stop at " + name + ".";
+            bool was = playerBus.Waiting;
+            int aboard = playerBus.Aboard;
             var pay = playerBus.Tick(dt, at, boarding, other);
-            if (pay.Verb != 0)
+            if (!was && playerBus.Waiting)
             {
-                Pay(pay);
-                if (pay.Cash > 0) session.Say("Fares paid. $" + pay.Cash, 2f);
+                // on they get
+                foreach (var r in riders) if (r != null) r.SetActive(false);
+                onBoard.AddRange(riders); riders.Clear();
+            }
+            if (pay.Verb == 0) return;
+            Pay(pay);
+            if (pay.Cash > 0) session.Say("Fares paid. $" + pay.Cash, 2f);
+            // and off they get, up the walk
+            var walk = busStops.Count == BusRoute.StopCount ? busStops[i].walk : stop;
+            int k = 0;
+            foreach (var r in onBoard)
+            {
+                if (r == null) continue;
+                r.transform.position = walk + new Vector3(0.8f * k++, 0f, 0.6f);
+                r.SetActive(true);
+                Destroy(r, 7f);
+            }
+            onBoard.Clear();
+        }
+
+        List<(string name, Vector3 lane, Vector3 walk)> busStops;
+        readonly List<GameObject> riders = new List<GameObject>();
+        readonly List<GameObject> onBoard = new List<GameObject>();
+        int riderStop = -1;
+
+        /// <summary>Four places round the town in order of the way round it, each with its lane spot and its walk.</summary>
+        List<(string, Vector3, Vector3)> BusStops()
+        {
+            var list = new List<(string, Vector3, Vector3)>();
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            if (cabPlaces.Count < BusRoute.StopCount) return list;
+            var mid = Vector3.zero; foreach (var p in cabPlaces) mid += p.at; mid /= cabPlaces.Count;
+            for (int q = 0; q < BusRoute.StopCount; q++)
+            {
+                // the place nearest each quarter of the way round, out at two thirds of the way to the edge
+                float a = q * Mathf.PI * 0.5f + 0.4f;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                (string name, Vector3 at) best = cabPlaces[0]; float bd = float.MaxValue;
+                foreach (var p in cabPlaces)
+                {
+                    var to = p.at - mid; to.y = 0f;
+                    float d = Vector3.Angle(to, dir) * 2f + Mathf.Abs(to.magnitude - 70f) * 0.3f;
+                    if (d < bd) { bd = d; best = p; }
+                }
+                var lane = Curb(best.at, 6f, out var walk);
+                list.Add((best.name, lane, walk));
+            }
+            return list;
+        }
+
+        /// <summary>The riders for the next stop wait on its walk: one to three of them.</summary>
+        void WaitRiders(int i)
+        {
+            riderStop = i;
+            foreach (var r in riders) if (r != null) Destroy(r);
+            riders.Clear();
+            if (!SpawnBodies || busStops == null || busStops.Count != BusRoute.StopCount) return;
+            string[] looks = { "elder-f-1", "office-f-1", "ped-m-1", "vendor-m-1" };
+            int n = 1 + (i % 3);
+            for (int k = 0; k < n; k++)
+            {
+                var w = SpawnNamed(LookPool(looks[(i + k) % looks.Length]), "Bus rider", busStops[i].walk + new Vector3(0.9f * k, 0f, 0f));
+                if (w != null && w.Body != null) riders.Add(w.Body.gameObject);
             }
         }
 
