@@ -4,6 +4,8 @@
 // usage: node pane.mjs in.glb out.glb spec.json
 // spec: { "mirror": true, "panes": [ [[x,y,z],[x,y,z],[x,y,z],[x,y,z]], ... ] }   corners in order round the pane;
 // mirror lays each pane again on the other side of the car (x negated).
+// optional: "normals": one [n0,n1,n2,n3] per pane, pointing out of the car, so a curved sheet shades smooth instead of
+// quad by quad; "uv": [u,v] for every new point, a place on the glass map (the tint).
 import { readFileSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -15,16 +17,21 @@ const spec = JSON.parse(readFileSync(specPath, "utf8")), doc = await io.read(inP
 const glass = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).find((p) => /(^|_)glass$/i.test(p.getMaterial().getName()));
 if (!glass) throw new Error("no glass part");
 const panes = [...spec.panes]; if (spec.mirror) for (const q of spec.panes) panes.push(q.map(([x, y, z]) => [-x, y, z]));
+const given = spec.normals ? [...spec.normals] : null; if (given && spec.mirror) for (const q of spec.normals) given.push(q.map(([x, y, z]) => [-x, y, z]));
 const sems = glass.listSemantics(), old = Object.fromEntries(sems.map((s) => [s, glass.getAttribute(s)])), n0 = old.POSITION.getCount();
 const add = Object.fromEntries(sems.map((s) => [s, []])), idx = [...glass.getIndices().getArray()];
 let n = n0;
-for (const q of panes)
+for (let k = 0; k < panes.length; k++)
 {
+    const q = panes[k], gn = given ? given[k] : null;
     const u = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]], v = [q[3][0] - q[0][0], q[3][1] - q[0][1], q[3][2] - q[0][2]];
     let nm = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...nm); nm = nm.map((c) => c / l);
+    // the given normals point out of the car; the face whose winding looks out takes them, the other face the reverse
+    const sgn = gn ? Math.sign(gn.reduce((a, c) => a + c[0] * nm[0] + c[1] * nm[1] + c[2] * nm[2], 0)) || 1 : 1;
     for (const face of [1, -1])
     {
-        for (const c of q) for (const s of sems) add[s].push(...(s === "POSITION" ? c : s === "NORMAL" ? nm.map((x) => x * face) : old[s].getElement(0, [])));
+        for (let c = 0; c < 4; c++) for (const s of sems)
+            add[s].push(...(s === "POSITION" ? q[c] : s === "NORMAL" ? (gn ? gn[c].map((x) => x * face * sgn) : nm.map((x) => x * face)) : s === "TEXCOORD_0" && spec.uv ? spec.uv : old[s].getElement(0, [])));
         idx.push(...(face === 1 ? [n, n + 1, n + 2, n, n + 2, n + 3] : [n, n + 2, n + 1, n, n + 3, n + 2])); n += 4;
     }
 }
