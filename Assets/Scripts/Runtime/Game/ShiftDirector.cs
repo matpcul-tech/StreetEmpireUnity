@@ -429,7 +429,18 @@ namespace StreetEmpire.Game
                 if (score < bd) { bd = score; best = m; }
             }
             if (best == null) return Point(0, 18f, 24f);
-            return best.transform.position + best.transform.right * 2.8f;
+            // beside the car on whichever side has room: no other parked car, building or post within 2.5 m
+            var t = best.transform;
+            Vector3[] sides = { t.right * 2.8f, -t.right * 2.8f, t.forward * 4.2f, -t.forward * 4.2f };
+            foreach (var off in sides)
+            {
+                var c = t.position + off;
+                bool clear = true;
+                foreach (var hit in Physics.OverlapSphere(c + Vector3.up, 1.2f, ~0, QueryTriggerInteraction.Ignore))
+                    if (hit.GetComponentInParent<PropMarker>() != null || hit.GetComponentInParent<BuildingMarker>() != null || hit.GetComponentInParent<CarController>() != null) { clear = false; break; }
+                if (clear) return c;
+            }
+            return t.position + t.right * 2.8f;
         }
 
         /// <summary>Crew: a jacked car parked still in the chop bay is sold. The car stays for the mechanic to strip.</summary>

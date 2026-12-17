@@ -158,8 +158,8 @@ namespace StreetEmpire.Game
             go.transform.position = at;
             go.transform.rotation = Quaternion.Euler(0f, Incident.Seed % 360 + i * 47f, 0f);
             var mesh = new Mesh { name = "Evidence tent" };
-            // a folded card: two leaning panels, about 14 cm tall
-            float w = 0.13f, h = 0.15f, d = 0.07f;
+            // a folded card: two leaning panels, about 26 cm tall so it reads on a phone from a few meters
+            float w = 0.2f, h = 0.26f, d = 0.11f;
             var v = new[] { new Vector3(-w, 0f, -d), new Vector3(w, 0f, -d), new Vector3(w, h, 0f), new Vector3(-w, h, 0f), new Vector3(-w, 0f, d), new Vector3(w, 0f, d) };
             var tri = new[] { 0, 3, 2, 0, 2, 1, 4, 5, 2, 4, 2, 3, 0, 1, 2, 0, 2, 3, 4, 3, 2, 4, 2, 5 };
             mesh.vertices = v; mesh.triangles = tri; mesh.RecalculateNormals(); mesh.RecalculateBounds();
@@ -198,7 +198,8 @@ namespace StreetEmpire.Game
                 if (c.GetComponentInParent<StreetEmpire.City.BuildingMarker>() != null || c.GetComponentInParent<StreetEmpire.City.PropMarker>() != null) continue;
                 if (!any || hits[i].point.y > best) { best = hits[i].point.y; any = true; }
             }
-            return new Vector3(p.x, any ? best : 0f, p.z);
+            // the lot and yard pads are painted on 3 cm above the slab the ray finds
+            return new Vector3(p.x, any ? best + 0.035f : 0f, p.z);
         }
     }
 }
