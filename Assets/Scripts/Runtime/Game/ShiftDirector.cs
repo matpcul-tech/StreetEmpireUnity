@@ -691,36 +691,133 @@ namespace StreetEmpire.Game
             }
         }
 
+        /// <summary>A fare is a person waiting at a real place, going to another real place: a shop or a house, and now and
+        /// then the owner from a car break-in or the victim of a robbery who needs a ride home (docs/ROLES.md, step 7).
+        /// It was the same two markers every fare.</summary>
         void TickCab(float dt, Vector3 pos)
         {
             if (playerCab == null) playerCab = new CabFare();
-            if (playerCab.Phase == 0) playerCab.Begin();
+            if (playerCab.Phase == 0) { playerCab.Begin(); PlanFare(pos); }
             if (playerCab.Phase == 1)
             {
-                var pick = Point(1, 10f, 28f);
-                Aim(pick, "PICKUP");
-                ShiftBoard.Prompt = "Pick up the fare.";
-                if (Flat(pos, pick) <= Arrive) { playerCab.ArrivePickup(); lastCab = pos; lastHp = CarHp(); }
+                Aim(cabPick, "FARE");
+                ShiftBoard.Prompt = "Pick up the fare at " + cabPickName + ".";
+                if (cabRider != null && cabRider.Body != null && Flat(pos, cabPick) < 25f) { var b = cabRider.Body.GetComponent<NpcBody>(); if (b != null) b.Face(pos); }
+                if (Flat(pos, cabPick) > Arrive + 2f) return;
+                playerCab.ArrivePickup(); lastCab = pos; lastHp = CarHp();
+                if (cabRider != null && cabRider.Body != null) cabRider.Body.gameObject.SetActive(false);
+                session.Say(cabLine, 3.5f);
                 return;
             }
-            var drop = Point(1, -14f, 36f);
-            Aim(drop, "DROP");
+            Aim(cabDrop, "DROP");
             float moved = Flat(pos, lastCab);
             lastCab = pos;
             float hp = CarHp();
             bool crashed = lastHp >= 0f && hp >= 0f && hp < lastHp - 0.5f;
             lastHp = hp;
             playerCab.Drive(dt, moved, crashed);
-            ShiftBoard.Prompt = "Drop the fare. Meter $" + (JobPay.CabBase + (int)(playerCab.Meter / 10f) * JobPay.CabPerTenMeters);
-            if (Flat(pos, drop) <= Arrive)
+            if (crashed) session.Say("Passenger: \"Hey! Watch it!\"", 2f);
+            ShiftBoard.Prompt = "Drop them at " + cabDropName + ". Meter $" + (JobPay.CabBase + (int)(playerCab.Meter / 10f) * JobPay.CabPerTenMeters);
+            if (Flat(pos, cabDrop) > Arrive + 2f) return;
+            var pay = playerCab.ArriveDrop();
+            if (!pay.Paid) return;
+            Pay(pay);
+            session.Say(pay.Also == JobVerb.CabTip ? "Fare paid, with a tip." : "Fare paid.", 2.5f);
+            if (cabRider != null && cabRider.Body != null)
             {
-                var pay = playerCab.ArriveDrop();
-                if (pay.Paid)
-                {
-                    Pay(pay);
-                    session.Say(pay.Also == JobVerb.CabTip ? "Fare paid, with a tip." : "Fare paid.", 2.5f);
-                }
+                // out at the curb and off up the walk
+                cabRider.Body.position = cabDropWalk;
+                cabRider.Body.gameObject.SetActive(true);
+                Destroy(cabRider.Body.gameObject, 8f);
+                cabRider = null;
             }
+        }
+
+        Vector3 cabPick, cabDrop, cabDropWalk;
+        string cabPickName = "", cabDropName = "", cabLine = "";
+        Worker cabRider;
+        List<(string name, Vector3 at)> cabPlaces;
+
+        /// <summary>Pick the next fare: where they wait, where they go, and who they are.</summary>
+        void PlanFare(Vector3 pos)
+        {
+            if (cabRider != null && cabRider.Body != null) Destroy(cabRider.Body.gameObject);
+            cabRider = null;
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            int salt = fares++;
+            // a scene nearby: its victim or owner needs a ride home
+            Incident scene = null;
+            foreach (var inc in IncidentFeed.Board.All)
+                if ((inc.Kind == IncidentKind.Robbery || inc.Kind == IncidentKind.StolenCar) && Flat(new Vector3(inc.X, 0f, inc.Z), pos) < 260f) { scene = inc; break; }
+            if (scene != null && salt % 3 == 1)
+            {
+                cabPick = Curb(new Vector3(scene.X, 0f, scene.Z), 6f, out _);
+                cabPickName = "the " + IncidentKind.Name(scene.Kind) + " scene";
+                cabLine = scene.Kind == IncidentKind.StolenCar ? "Passenger: \"They took my car. Just get me home.\"" : "Passenger: \"Get me out of here. Home, please.\"";
+            }
+            else if (cabPlaces.Count > 0)
+            {
+                var from = PickPlace(pos, 40f, 180f, salt);
+                cabPick = Curb(from.at, 6f, out _);
+                cabPickName = from.name;
+                string[] lines = { "Passenger: \"Thanks for stopping.\"", "Passenger: \"I'm late. Step on it.\"", "Passenger: \"Take the long way, I'm in no hurry.\"", "Passenger: \"Finally. I've been out here forever.\"" };
+                cabLine = lines[salt % lines.Length];
+            }
+            else { cabPick = Point(1, 10f, 28f); cabPickName = "the corner"; cabLine = "Passenger: \"Thanks.\""; }
+            if (cabPlaces.Count > 0)
+            {
+                var to = PickPlace(cabPick, 80f, 260f, salt * 7 + 3);
+                cabDrop = Curb(to.at, 6f, out cabDropWalk);
+                cabDropName = to.name;
+            }
+            else { cabDrop = Point(1, -14f, 36f); cabDropWalk = cabDrop; cabDropName = "the corner"; }
+            if (!SpawnBodies) return;
+            Curb(cabPick, 6f, out var walk);
+            string[] looks = { "ped-m-1", "office-f-1", "elder-f-1", "vendor-m-1" };
+            cabRider = SpawnNamed(LookPool(looks[salt % looks.Length]), "Cab fare", walk);
+        }
+        int fares;
+
+        /// <summary>Shops by their sign and houses, each with the name a fare would give.</summary>
+        List<(string, Vector3)> CabPlaces()
+        {
+            var list = new List<(string, Vector3)>();
+            foreach (var m in FindObjectsByType<BuildingMarker>(FindObjectsSortMode.None))
+            {
+                string n = TurfWar.ShopName(m.model);
+                if (n != null) list.Add(("the " + n, m.transform.position));
+                else if (m.kind == "house") list.Add(("a house on the block", m.transform.position));
+            }
+            return list;
+        }
+
+        (string name, Vector3 at) PickPlace(Vector3 from, float near, float far, int salt)
+        {
+            var ok = new List<(string, Vector3)>();
+            foreach (var p in cabPlaces) { float d = Flat(p.Item2, from); if (d >= near && d <= far) ok.Add(p); }
+            if (ok.Count == 0) ok = cabPlaces;
+            return ok[((salt % ok.Count) + ok.Count) % ok.Count];
+        }
+
+        /// <summary>The spot in the near lane beside a place (out from the nearest street's center line), and where a person
+        /// stands on the walk there.</summary>
+        Vector3 Curb(Vector3 near, float lane, out Vector3 walk)
+        {
+            walk = near;
+            if (session.streetX == null || session.streetZ == null || session.streetX.Length == 0 || session.streetZ.Length == 0) return near;
+            float bx = session.streetX[0], bz = session.streetZ[0];
+            foreach (var x in session.streetX) if (Mathf.Abs(x - near.x) < Mathf.Abs(bx - near.x)) bx = x;
+            foreach (var z in session.streetZ) if (Mathf.Abs(z - near.z) < Mathf.Abs(bz - near.z)) bz = z;
+            float half = 10.6f;
+            if (Mathf.Abs(bx - near.x) < Mathf.Abs(bz - near.z))
+            {
+                float side = Mathf.Sign(near.x - bx); if (side == 0f) side = 1f;
+                walk = new Vector3(bx + side * half, 0.22f, near.z);
+                return new Vector3(bx + side * lane, 0f, near.z);
+            }
+            float s2 = Mathf.Sign(near.z - bz); if (s2 == 0f) s2 = 1f;
+            walk = new Vector3(near.x, 0.22f, bz + s2 * half);
+            return new Vector3(near.x, 0f, bz + s2 * lane);
         }
 
         void TickMedic(float dt, Vector3 pos, bool hold)
