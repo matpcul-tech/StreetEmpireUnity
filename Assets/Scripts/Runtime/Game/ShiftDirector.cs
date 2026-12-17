@@ -513,7 +513,8 @@ namespace StreetEmpire.Game
             if (!ChopShop.Has && SpawnBodies && Time.time >= ChopShop.NextCrewDrop) CrewDrop();
             if (!ChopShop.Has) { chop = null; chopCar = null; return false; }
             var car = ChopShop.Waiting;
-            if (car != chopCar) { chopCar = car; chop = new ChopWork(); }
+            if (car != chopCar) { chopCar = car; chop = new ChopWork(); ChopCop(car, false); }
+            if (TickChopCop(dt, car)) return true;
             var box = car.GetComponent<BoxCollider>();
             float len = box != null ? box.size.z : 4.4f, wid = box != null ? box.size.x : 1.9f;
             int near = -1, next = -1; float bn = 1.6f * 1.6f, bx = float.MaxValue;
@@ -546,7 +547,8 @@ namespace StreetEmpire.Game
             Pile(car, chop.Finished);
             if (car.stats != null) car.hp = Mathf.Max(1f, car.hp - car.stats.hp * 0.2f);
             if (!chop.Complete) { session.Say("Stripped the " + ChopWork.Parts[chop.Finished] + ".", 1.5f); return true; }
-            session.Say("Stripped. That car is parts now.", 3f);
+            session.Say(chopCop != null ? "Stripped, and gone before the cop got here." : "Stripped. That car is parts now.", 3f);
+            ChopCop(null, false);
             Destroy(car.gameObject);
             ChopShop.Waiting = null;
             ChopShop.NextCrewDrop = Time.time + ChopRule.CrewDropEvery;
@@ -557,6 +559,39 @@ namespace StreetEmpire.Game
                 session.AddHeat(3f);
                 session.Say("Word is out about the chop shop. The police are coming.", 4f);
             }
+            return true;
+        }
+
+        Worker chopCop;
+        float chopCopT;
+
+        /// <summary>Every third hot car once the shop has had two, a beat cop strolls over from down the street. Strip it
+        /// before he gets to the bay, or he impounds it and the shop gets hot.</summary>
+        void ChopCop(CarController car, bool keep)
+        {
+            if (chopCop != null && chopCop.Body != null && !keep) Destroy(chopCop.Body.gameObject);
+            chopCop = null; chopCopT = 0f;
+            if (car == null || !SpawnBodies || ChopShop.Hot < 2 || (chopsSeen++ % 3) != 0) return;
+            var from = car.transform.position + car.transform.forward * 34f; from.y = car.transform.position.y;
+            chopCop = SpawnNamed(LookPool("cop-rp-m-1"), "Beat cop", from);
+            session.Say("A beat cop is walking this way. Strip it fast.", 3f);
+        }
+        int chopsSeen;
+
+        bool TickChopCop(float dt, CarController car)
+        {
+            if (chopCop == null || chopCop.Body == null) return false;
+            chopCopT += dt;
+            if (chopCopT < 2f) return false;
+            if (!MoveTo(chopCop, car.transform.position, 2.4f)) return false;
+            // he made it to the bay with the car still there
+            session.Say("The cop impounded the hot car. The shop is hot now.", 3.5f);
+            session.AddHeat(2f);
+            Destroy(car.gameObject);
+            ChopShop.Waiting = null;
+            ChopShop.NextCrewDrop = Time.time + ChopRule.CrewDropEvery;
+            Destroy(chopCop.Body.gameObject, 6f);
+            chopCop = null;
             return true;
         }
 
