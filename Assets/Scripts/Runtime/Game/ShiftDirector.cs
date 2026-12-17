@@ -307,7 +307,7 @@ namespace StreetEmpire.Game
             if (witness) session.Say(item.Line, 4.5f);
             else session.Say("Bagged the " + item.Name + ".", 2f);
             if (!work.Complete) return;
-            IncidentFeed.Board.Close(scene.Incident, role);
+            IncidentFeed.Close(scene.Incident, role);
             warrant = SceneSetup.TurfId(scene.Setup.Crew);
             session.Say("Scene worked. Witnesses point to the " + scene.Setup.Crew + " crew." + (swat ? " Warrant signed: raid their spot." : " Warrant sent to SWAT."), 4.5f);
             scene.ClearAfter(25f);
@@ -399,7 +399,7 @@ namespace StreetEmpire.Game
         /// <summary>The nearest open incident for this role, staged. With none open, one is made at a parked car.</summary>
         CrimeScene OpenScene(Vector3 pos, int role)
         {
-            var inc = IncidentFeed.Board.Nearest(role, pos.x, pos.z, Time.time, 160f);
+            var inc = IncidentFeed.Board.Nearest(role, pos.x, pos.z, IncidentFeed.Now, 160f);
             if (inc == null)
             {
                 Vector3 at = ScenePoint(pos);
@@ -560,7 +560,7 @@ namespace StreetEmpire.Game
         {
             if (releaseCar != null && releaseAt > 0f && Time.time >= releaseAt) { releaseCar.stopped = false; releaseCar = null; releaseAt = -1f; }
             if (stop != null && stop.Phase > 0 && stop.Phase < 4 && stopCar != null) { TickStop(dt, pos, hold); return; }
-            var call = IncidentFeed.Board.Nearest(ShiftIds.Investigator, pos.x, pos.z, Time.time, 220f);
+            var call = IncidentFeed.Board.Nearest(ShiftIds.Investigator, pos.x, pos.z, IncidentFeed.Now, 220f);
             if (call != null && call.Secured) call = UnsecuredCall(pos);
             if (call != null) { TickSecure(dt, pos, hold, call); return; }
             var car = TrafficAhead(pos);
@@ -602,7 +602,7 @@ namespace StreetEmpire.Game
             var pay = secure.Tick(dt, working, true);
             if (!pay.Paid) return;
             secureLatch = 0f;
-            call.Secured = true;
+            IncidentFeed.Secure(call);
             Pay(pay);
             // the tape goes up with the victim and the witnesses; the detectives work it from here
             System.Func<string, Vector3, Transform> person = null;
@@ -754,7 +754,7 @@ namespace StreetEmpire.Game
             }
             Aim(car.transform.position, "WRECK");
             bool ready = Beside(pos, car);
-            var call = IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, Time.time, 20f);
+            var call = IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, IncidentFeed.Now, 20f);
             ShiftBoard.Prompt = ready ? "Hold to repair." : call != null ? "Reach the wreck. Crash call." : "Reach the wreck.";
             if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); DropWrench(); return; }
             ClaimUse();
@@ -781,7 +781,7 @@ namespace StreetEmpire.Game
             if (car.stats != null) car.hp = car.stats.hp;
             repaired.Add(car);
             playerWreck = null;
-            IncidentFeed.Board.Close(IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, Time.time, 20f), ShiftIds.Mechanic);
+            IncidentFeed.Close(IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, IncidentFeed.Now, 20f), ShiftIds.Mechanic);
             Pay(pay);
             session.Say("Repaired.", 2f);
             Debug.Log("[Wrench] repaired " + (car.stats != null ? car.stats.id : "car"));

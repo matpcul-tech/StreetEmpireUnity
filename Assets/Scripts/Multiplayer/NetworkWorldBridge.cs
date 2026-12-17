@@ -37,6 +37,24 @@ namespace StreetEmpire.Multiplayer
         public override int GetHashCode() => BlockId;
     }
 
+    /// <summary>One incident as the room shares it (docs/ROLES.md): a crash on one phone is a call on every phone.</summary>
+    public struct IncidentNet : IEquatable<IncidentNet>, INetworkSerializeByMemcpy
+    {
+        public int Id;
+        public int Kind;
+        public int Seed;
+        public int Open;
+        public float X, Z, At;
+        public byte Hurt;
+        public byte Secured;
+
+        public bool Equals(IncidentNet o) =>
+            Id == o.Id && Kind == o.Kind && Seed == o.Seed && Open == o.Open && X == o.X && Z == o.Z && At == o.At && Hurt == o.Hurt && Secured == o.Secured;
+
+        public override bool Equals(object obj) => obj is IncidentNet other && Equals(other);
+        public override int GetHashCode() => Id;
+    }
+
     public class NetworkWorldBridge : NetworkBehaviour
     {
         public NetworkVariable<int> Revision = new NetworkVariable<int>(0);
@@ -44,6 +62,9 @@ namespace StreetEmpire.Multiplayer
         public NetworkList<SeatNet> Seats = new NetworkList<SeatNet>();
         public NetworkList<TurfNet> Turf = new NetworkList<TurfNet>();
         public NetworkList<JobNet> Jobs = new NetworkList<JobNet>();
+        public NetworkList<IncidentNet> Incidents = new NetworkList<IncidentNet>();
+        readonly StreetEmpire.Sim.Jobs.IncidentBoard roomIncidents = new StreetEmpire.Sim.Jobs.IncidentBoard();
+        float incidentCheck;
 
         public MultiplayerSession Session { get; private set; }
 
@@ -51,6 +72,11 @@ namespace StreetEmpire.Multiplayer
 
         public override void OnNetworkSpawn()
         {
+            IncidentFeed.Clock = () => NetworkManager != null ? NetworkManager.ServerTime.TimeAsFloat : UnityEngine.Time.time;
+            IncidentFeed.Send = (kind, x, z, hurt, seed) => ReportIncidentRpc(kind, x, z, hurt, seed);
+            IncidentFeed.SendClose = (kind, x, z, role) => CloseIncidentRpc(kind, x, z, role);
+            IncidentFeed.SendSecure = (kind, x, z) => SecureIncidentRpc(kind, x, z);
+            Incidents.OnListChanged += OnIncidents;
             ShiftSync.PublishCity = ServerPostCity;
             if (!IsServer)
             {
@@ -64,6 +90,11 @@ namespace StreetEmpire.Multiplayer
 
         public override void OnNetworkDespawn()
         {
+            Incidents.OnListChanged -= OnIncidents;
+            IncidentFeed.Clock = null;
+            IncidentFeed.Send = null;
+            IncidentFeed.SendClose = null;
+            IncidentFeed.SendSecure = null;
             if (ShiftSync.PublishCity == ServerPostCity) ShiftSync.PublishCity = null;
             ShiftSync.RemoteCity = false;
             ShiftSync.RemoteCount = 0;
@@ -243,6 +274,65 @@ namespace StreetEmpire.Multiplayer
             if (!IsSpawned) return;
             CopyJobs();
             CopyRoles();
+            // old incidents drop off the room's list
+            if (IsServer && roomIncidents.All.Count > 0 && UnityEngine.Time.unscaledTime >= incidentCheck)
+            {
+                incidentCheck = UnityEngine.Time.unscaledTime + 5f;
+                int before = roomIncidents.All.Count;
+                roomIncidents.Expire(RoomNow());
+                if (roomIncidents.All.Count != before) PublishIncidents();
+            }
+        }
+
+        float RoomNow() => NetworkManager.ServerTime.TimeAsFloat;
+
+        [Rpc(SendTo.Server)]
+        public void ReportIncidentRpc(int kind, float x, float z, bool hurt, int seed)
+        {
+            if (kind <= StreetEmpire.Sim.Jobs.IncidentKind.None || kind > StreetEmpire.Sim.Jobs.IncidentKind.Crash) return;
+            roomIncidents.Report(kind, x, z, RoomNow(), hurt, seed);
+            PublishIncidents();
+        }
+
+        [Rpc(SendTo.Server)]
+        public void CloseIncidentRpc(int kind, float x, float z, int role)
+        {
+            var inc = roomIncidents.Find(kind, x, z);
+            if (inc == null) return;
+            roomIncidents.Close(inc, role);
+            PublishIncidents();
+        }
+
+        [Rpc(SendTo.Server)]
+        public void SecureIncidentRpc(int kind, float x, float z)
+        {
+            var inc = roomIncidents.Find(kind, x, z);
+            if (inc == null || inc.Secured) return;
+            inc.Secured = true;
+            PublishIncidents();
+        }
+
+        void PublishIncidents()
+        {
+            while (Incidents.Count > 0) Incidents.RemoveAt(Incidents.Count - 1);
+            var all = roomIncidents.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var inc = all[i];
+                Incidents.Add(new IncidentNet { Id = inc.Id, Kind = inc.Kind, Seed = inc.Seed, Open = inc.Open, X = inc.X, Z = inc.Z, At = inc.At, Hurt = (byte)(inc.Hurt ? 1 : 0), Secured = (byte)(inc.Secured ? 1 : 0) });
+            }
+        }
+
+        /// <summary>Every phone takes the room's list as its own board.</summary>
+        void OnIncidents(NetworkListEvent<IncidentNet> change)
+        {
+            var copy = new System.Collections.Generic.List<StreetEmpire.Sim.Jobs.Incident>(Incidents.Count);
+            for (int i = 0; i < Incidents.Count; i++)
+            {
+                var n = Incidents[i];
+                copy.Add(new StreetEmpire.Sim.Jobs.Incident { Id = n.Id, Kind = n.Kind, Seed = n.Seed, Open = n.Open, X = n.X, Z = n.Z, At = n.At, Hurt = n.Hurt != 0, Secured = n.Secured != 0 });
+            }
+            IncidentFeed.Board.Replace(copy);
         }
 
         void CopyRoles()
