@@ -165,7 +165,9 @@ namespace StreetEmpire.Sim.Jobs
     /// <summary>What a scene holds. The same incident always stages the same scene.</summary>
     public sealed class SceneSetup
     {
-        public static readonly string[] Crews = { "Red", "Blue", "Orange", "Gold" };
+        /// <summary>The rival crews witnesses can name. Not orange: that is the player's own color (or nobody's, once a
+        /// player picks red, blue or gold), and every phone in a room must name the same crew.</summary>
+        public static readonly string[] Crews = { "Red", "Blue", "Gold" };
         public const float TapeRadius = 4.6f;
 
         public int Kind;
@@ -221,7 +223,7 @@ namespace StreetEmpire.Sim.Jobs
             for (int i = 0; i < witnesses; i++)
             {
                 // the first two saw it right; a third is less sure and names another crew
-                string crew = i < 2 ? Crews[truth] : Crews[(truth + 1 + (int)(Next() % 3u)) % Crews.Length];
+                string crew = i < 2 ? Crews[truth] : Crews[(truth + 1 + (int)(Next() % (uint)(Crews.Length - 1))) % Crews.Length];
                 float a = wturn + i * (6.2832f / witnesses);
                 float r = TapeRadius + 1.4f;
                 items.Add(new SceneItem { Type = SceneItemType.Witness, Name = "witness", Dx = r * Cos(a), Dz = r * Sin(a), Line = Line(kind, i, crew) });
