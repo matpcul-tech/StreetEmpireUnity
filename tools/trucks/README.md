@@ -11,5 +11,9 @@ Specs for `tools/bus_dress.mjs`, run on the finished near and far models:
   model; `minivan_panes.py` then writes the pane spec for `pane.mjs` from a dump of that model: a rear side pane that
   lies on the skin point by point and two even tailgate panes. Run it for the near and the far model each. The first
   try, flat leaning panes, stood proud of the body and read as black boards in the game (phone, build 622753b).
+  The second, a grid dropped on the skin point by point, shaded facet by facet, read black beside the painted grey front
+  window and left a wavy top edge (phone, build 8d23def). Now each window is a pane on a smooth curve fitted to the skin
+  (never under it), with normals from the curve and the windshield's tint, and the painted front door window gets one
+  too, so every side window matches. pane.mjs takes per-corner normals and one uv for that.
 - The fire engine's and ice cream truck's far models took their body parts from the near ones with
   `tools/lod_part_from_near.mjs` (the simplifier had torn holes in them).
