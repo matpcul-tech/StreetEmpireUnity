@@ -116,6 +116,29 @@ namespace StreetEmpire.Sim.Jobs
             if (inc.Open == 0) list.Remove(inc);
         }
 
+        /// <summary>The incident of this kind at this spot (within the merge distance), or null. Rooms close and secure
+        /// incidents by kind and place, since each phone numbers its own.</summary>
+        public Incident Find(int kind, float x, float z)
+        {
+            Incident best = null;
+            float bd = MergeMeters * MergeMeters;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var inc = list[i];
+                if (inc.Kind != kind) continue;
+                float dx = inc.X - x, dz = inc.Z - z, d = dx * dx + dz * dz;
+                if (d <= bd) { bd = d; best = inc; }
+            }
+            return best;
+        }
+
+        /// <summary>The room's copy replaces this one.</summary>
+        public void Replace(IReadOnlyList<Incident> room)
+        {
+            list.Clear();
+            for (int i = 0; i < room.Count && list.Count < Capacity; i++) list.Add(room[i]);
+        }
+
         public void Expire(float now)
         {
             for (int i = list.Count - 1; i >= 0; i--)

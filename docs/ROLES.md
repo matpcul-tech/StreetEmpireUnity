@@ -45,4 +45,4 @@ Two businesses in one garage. Legit: repairs, resprays, tow and roadside calls f
 6. **Gang colors**: rival crews, timed turf wars.
 7. **Bus and cab**: player fares and rides that end at incidents.
 
-Online: each client keeps its own incident board for now. Sharing incidents through the room server is part of step 3.
+Online: the room server keeps the incident list (NetworkWorldBridge.Incidents). Every report, close and secure goes to it, and every phone takes its list, so a crash on one phone is a call on every phone. Incidents are matched by kind and place (within 14 m), and the seed travels with them so every phone stages the same scene.

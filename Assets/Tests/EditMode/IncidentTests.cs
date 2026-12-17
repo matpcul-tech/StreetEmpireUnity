@@ -66,6 +66,33 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void TheRoomFindsAnIncidentByKindAndPlace()
+        {
+            var board = new IncidentBoard();
+            var crash = board.Report(IncidentKind.Crash, 10f, 10f, 0f, false, 5);
+            board.Report(IncidentKind.Fight, 10f, 10f, 0f, false, 6);
+            Assert.AreSame(crash, board.Find(IncidentKind.Crash, 14f, 12f));
+            Assert.IsNull(board.Find(IncidentKind.Crash, 60f, 10f), "too far");
+            Assert.IsNull(board.Find(IncidentKind.Robbery, 10f, 10f), "wrong kind");
+        }
+
+        [Test]
+        public void ThePhoneTakesTheRoomList()
+        {
+            var phone = new IncidentBoard();
+            phone.Report(IncidentKind.Fight, 0f, 0f, 0f, false, 1);
+            var room = new System.Collections.Generic.List<Incident>
+            {
+                new Incident { Id = 7, Kind = IncidentKind.Crash, X = 30f, Z = 0f, Seed = 99, Open = IncidentKind.Calls(IncidentKind.Crash, false), Secured = true },
+            };
+            phone.Replace(room);
+            Assert.AreEqual(1, phone.All.Count);
+            Assert.AreEqual(99, phone.All[0].Seed, "same seed, same scene on every phone");
+            Assert.IsTrue(phone.All[0].Secured);
+            Assert.AreSame(phone.All[0], phone.Nearest(ShiftIds.Mechanic, 0f, 0f, 1f, 100f));
+        }
+
+        [Test]
         public void EveryKindStagesEvidenceWitnessesAndAVictimLine()
         {
             int[] kinds = { IncidentKind.Fight, IncidentKind.Robbery, IncidentKind.StolenCar, IncidentKind.Crash };
