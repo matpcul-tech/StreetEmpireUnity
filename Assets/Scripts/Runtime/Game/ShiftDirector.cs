@@ -825,6 +825,7 @@ namespace StreetEmpire.Game
         void TickPatrol(float dt, Vector3 pos, bool hold)
         {
             if (releaseCar != null && releaseAt > 0f && Time.time >= releaseAt) { releaseCar.stopped = false; releaseCar = null; releaseAt = -1f; }
+            if (runner != null) { TickRunner(dt, pos, hold); return; }
             if (stop != null && stop.Phase > 0 && stop.Phase < 4 && stopCar != null) { TickStop(dt, pos, hold); return; }
             var call = IncidentFeed.Board.Nearest(ShiftIds.Investigator, pos.x, pos.z, IncidentFeed.Now, 220f);
             if (call != null && call.Secured) call = UnsecuredCall(pos);
@@ -858,7 +859,15 @@ namespace StreetEmpire.Game
             var at = new Vector3(call.X, 0f, call.Z);
             Aim(at, "CALL");
             if (secure == null) secure = new HoldJob(JobVerb.Secure, PatrolRule.HoldSecure);
-            if (call != secureCall) { secureCall = call; secureLatch = 0f; }
+            if (call != secureCall) { secureCall = call; secureLatch = 0f; runnerFor = -1; }
+            // one call in three, the suspect is still there and bolts when the patrol gets close
+            if (call.Seed % 3 == 1 && runnerFor != call.Id && SpawnBodies && Flat(pos, at) < 22f)
+            {
+                runnerFor = call.Id;
+                var from = at + (at - pos).normalized * 5f;
+                var who = SpawnNamed(LookPool("ped-m-1"), "Suspect", from);
+                if (who != null && who.Body != null) { StartRunner(who, true, JobPay.For(JobVerb.Arrest, 1)); session.Say("Suspect running! Get him.", 2.5f); return; }
+            }
             if (Flat(pos, at) > 5f) { secureLatch = 0f; secure.Tick(dt, false, false); ShiftBoard.Prompt = "Respond to the call: " + IncidentKind.Name(call.Kind) + "."; return; }
             ClaimUse();
             if (UseDown()) secureLatch = PatrolRule.HoldSecure + 0.4f;
@@ -876,6 +885,59 @@ namespace StreetEmpire.Game
             var taped = CrimeScene.Stage(call, transform, person);
             taped.ClearAfter(150f);
             session.Say("Scene secured. Detectives are on the way.", 3f);
+        }
+
+        // a foot chase (Sim/Jobs/FootChase.cs): a patrol suspect or a cab fare who skipped out
+        Worker runner;
+        FootChase chase;
+        bool runnerCop;
+        PayLine runnerPay;
+        int runnerFor = -1;
+        float runnerLatch;
+
+        void StartRunner(Worker who, bool cop, PayLine pay)
+        {
+            runner = who; runnerCop = cop; runnerPay = pay; chase = new FootChase(); runnerLatch = 0f;
+            var body = who.Body.GetComponent<NpcBody>(); if (body != null) body.SetDown(false);
+        }
+
+        void TickRunner(float dt, Vector3 pos, bool hold)
+        {
+            if (runner == null || runner.Body == null) { runner = null; return; }
+            var p = runner.Body.position;
+            float meters = Flat(pos, p);
+            if (chase.State == ChaseState.Running)
+            {
+                var away = p - pos; away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+                MoveTo(runner, p + away.normalized * 6f, FootChase.RunSpeed);
+            }
+            if (chase.State == ChaseState.Down && meters <= FootChase.ReachMeters)
+            {
+                ClaimUse();
+                if (UseDown()) runnerLatch = FootChase.HoldSeconds + 0.4f;
+            }
+            bool working = hold || runnerLatch > 0f;
+            if (runnerLatch > 0f) runnerLatch -= dt;
+            chase.Tick(dt, meters, working);
+            Aim(p, runnerCop ? "SUSPECT" : "FARE");
+            if (chase.Event == ChaseState.Down)
+            {
+                var b = runner.Body.GetComponent<NpcBody>(); if (b != null) b.SetDown(true);
+                session.Say(runnerCop ? "Got him down." : "Got him.", 1.5f);
+            }
+            if (chase.State == ChaseState.Running) { ShiftBoard.Prompt = runnerCop ? "Stay on him." : "Catch the fare."; return; }
+            if (chase.State == ChaseState.Down) { ShiftBoard.Prompt = runnerCop ? "Hold to cuff." : "Hold to collect the fare."; return; }
+            if (chase.State == ChaseState.Done)
+            {
+                Pay(runnerPay);
+                session.Say(runnerCop ? "Cuffed. They are headed in." : "He paid up. Every cent.", 2.5f);
+                Destroy(runner.Body.gameObject, runnerCop ? 0.5f : 6f);
+                if (!runnerCop) { var b = runner.Body.GetComponent<NpcBody>(); if (b != null) b.SetDown(false); }
+            }
+            else session.Say(runnerCop ? "He got away." : "He got away with the fare.", 2.5f);
+            if (chase.State == ChaseState.Lost) Destroy(runner.Body.gameObject, 4f);
+            runner = null;
         }
 
         void TickStop(float dt, Vector3 pos, bool hold)
@@ -1021,6 +1083,7 @@ namespace StreetEmpire.Game
         void TickCab(float dt, Vector3 pos)
         {
             if (playerCab == null) playerCab = new CabFare();
+            if (runner != null) { TickRunner(dt, pos, Holding()); return; }
             if (playerCab.Phase == 0) { playerCab.Begin(); PlanFare(pos); }
             if (playerCab.Phase == 1)
             {
@@ -1045,6 +1108,16 @@ namespace StreetEmpire.Game
             if (Flat(pos, cabDrop) > Arrive + 2f) return;
             var pay = playerCab.ArriveDrop();
             if (!pay.Paid) return;
+            // one fare in six skips out at the curb: run him down and he pays
+            if (fares % 6 == 4 && cabRider != null && cabRider.Body != null && SpawnBodies)
+            {
+                cabRider.Body.position = cabDropWalk;
+                cabRider.Body.gameObject.SetActive(true);
+                StartRunner(cabRider, false, pay);
+                cabRider = null;
+                session.Say("He jumped out without paying! Get him.", 3f);
+                return;
+            }
             Pay(pay);
             session.Say(pay.Also == JobVerb.CabTip ? "Fare paid, with a tip." : "Fare paid.", 2.5f);
             if (cabRider != null && cabRider.Body != null)
