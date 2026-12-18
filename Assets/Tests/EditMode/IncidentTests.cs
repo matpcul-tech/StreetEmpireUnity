@@ -49,8 +49,13 @@ namespace StreetEmpire.Tests
             var near = board.Report(IncidentKind.Robbery, 5f, 0f, 0f, false, 1);
             var far = board.Report(IncidentKind.StolenCar, 50f, 0f, 0f, false, 2);
             Assert.AreSame(near, board.Nearest(ShiftIds.Investigator, 0f, 0f, 1f, 200f));
+            Assert.IsNull(board.Nearest(ShiftIds.Swat, 0f, 0f, 1f, 200f), "SWAT waits for a worked scene");
+            board.Close(near, ShiftIds.Investigator);
+            near.Worked = true;
+            Assert.IsFalse(near.OpenFor(ShiftIds.Investigator));
+            Assert.AreSame(near, board.Nearest(ShiftIds.Swat, 0f, 0f, 1f, 200f), "the worked scene is SWAT's warrant");
             board.Close(near, ShiftIds.Swat);
-            Assert.IsFalse(near.OpenFor(ShiftIds.Investigator), "SWAT and the detective share the scene");
+            Assert.AreEqual(1, board.All.Count, "served and worked: gone");
             Assert.AreSame(far, board.Nearest(ShiftIds.Investigator, 0f, 0f, 1f, 200f));
             Assert.IsNull(board.Nearest(ShiftIds.Investigator, 0f, 0f, 1f, 20f), "out of range");
             Assert.IsNull(board.Nearest(ShiftIds.Investigator, 0f, 0f, IncidentBoard.Life + 1f, 200f), "too old");
@@ -148,6 +153,15 @@ namespace StreetEmpire.Tests
             }
             Assert.AreEqual(work.Done.Length, paid);
             Assert.IsTrue(work.Complete);
+        }
+
+        [Test]
+        public void SwatGoesStraightToTheRaid()
+        {
+            var c = new CaseWork(); c.OpenWarrant();
+            Assert.AreEqual(5, c.Phase);
+            c.Arrive();
+            Assert.AreEqual(JobVerb.Raid, c.RaidDone().Verb);
         }
 
         [Test]

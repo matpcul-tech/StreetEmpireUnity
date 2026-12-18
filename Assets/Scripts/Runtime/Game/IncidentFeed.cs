@@ -18,6 +18,7 @@ namespace StreetEmpire.Game
         public static Action<int, float, float, bool, int> Send;
         public static Action<int, float, float, int> SendClose;
         public static Action<int, float, float> SendSecure;
+        public static Action<int, float, float> SendWork;
 
         public static Incident Report(int kind, Vector3 at, bool hurt)
         {
@@ -36,6 +37,16 @@ namespace StreetEmpire.Game
             var same = Board.Find(inc.Kind, inc.X, inc.Z);
             if (same != null && same != inc) Board.Close(same, role);
             SendClose?.Invoke(inc.Kind, inc.X, inc.Z, role);
+        }
+
+        /// <summary>The detective named the crew: SWAT on every phone gets the warrant.</summary>
+        public static void Work(Incident inc)
+        {
+            if (inc == null) return;
+            inc.Worked = true;
+            var same = Board.Find(inc.Kind, inc.X, inc.Z);
+            if (same != null) same.Worked = true;
+            SendWork?.Invoke(inc.Kind, inc.X, inc.Z);
         }
 
         public static void Secure(Incident inc)

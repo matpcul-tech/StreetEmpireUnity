@@ -130,6 +130,15 @@ namespace StreetEmpire.Sim.Jobs
             else if (Phase == 5) { Phase = 6; Hold = 0f; }
         }
 
+        /// <summary>SWAT with a warrant (or a standoff call) goes straight to the raid.</summary>
+        public void OpenWarrant()
+        {
+            if (Phase != 0) return;
+            Phase = 5;
+            Timer = 0f;
+            Hold = 0f;
+        }
+
         /// <summary>The scene is worked (every piece bagged, every witness heard). SWAT goes on to the raid.</summary>
         public void SceneDone(bool raidAllowed)
         {

@@ -84,6 +84,8 @@ namespace StreetEmpire.Game
         Incident secureCall;
         /// <summary>The turf crew a worked scene named: SWAT raids its spot.</summary>
         string warrant = "";
+        Incident warrantCall;
+        int standoffs;
         readonly List<Health> raidSuspects = new List<Health>();
         HoldJob cuff;
         float cuffLatch;
@@ -221,7 +223,8 @@ namespace StreetEmpire.Game
             if (playerCase == null) playerCase = new CaseWork();
             if (playerCase.Phase == 0)
             {
-                if (session.Stars > 0) playerCase.OpenCall(true);
+                if (swat) OpenWarrant(pos);
+                else if (session.Stars > 0) playerCase.OpenCall(true);
                 else playerCase.OpenScene();
             }
             if (playerCase.Phase == 3 || playerCase.Phase == 4)
@@ -259,7 +262,7 @@ namespace StreetEmpire.Game
             {
                 Pay(pay);
                 if (pay.Verb == JobVerb.Clue) session.Say("Clue collected.", 2f);
-                else if (pay.Verb == JobVerb.Raid) session.Say("Raid complete.", 2.5f);
+                else if (pay.Verb == JobVerb.Raid) { session.Say("Raid complete.", 2.5f); IncidentFeed.Close(warrantCall, ShiftIds.Swat); warrantCall = null; warrant = ""; }
             }
         }
 
@@ -311,11 +314,32 @@ namespace StreetEmpire.Game
             else session.Say("Bagged the " + item.Name + ".", 2f);
             if (!work.Complete) return;
             IncidentFeed.Close(scene.Incident, role);
+            IncidentFeed.Work(scene.Incident);
             warrant = SceneSetup.TurfId(scene.Setup.Crew);
             session.Say("Scene worked. Witnesses point to the " + scene.Setup.Crew + " crew." + (swat ? " Warrant signed: raid their spot." : " Warrant sent to SWAT."), 4.5f);
             scene.ClearAfter(25f);
             scene = null;
             playerCase.SceneDone(swat);
+        }
+
+        /// <summary>SWAT does not work scenes. A detective's worked scene names a crew and that is a warrant; with none
+        /// open, a standoff: one of the rival crews holed up on its block. Either way it is straight to the raid.</summary>
+        void OpenWarrant(Vector3 pos)
+        {
+            warrantCall = IncidentFeed.Board.Nearest(ShiftIds.Swat, pos.x, pos.z, IncidentFeed.Now, 400f);
+            string color;
+            if (warrantCall != null)
+            {
+                color = SceneSetup.For(warrantCall.Kind, warrantCall.Seed).Crew;
+                session.Say("Warrant: the " + color + " crew, from the " + IncidentKind.Name(warrantCall.Kind) + " scene.", 3.5f);
+            }
+            else
+            {
+                color = SceneSetup.Crews[standoffs++ % SceneSetup.Crews.Length];
+                session.Say("Standoff: the " + color + " crew is holed up on their block.", 3.5f);
+            }
+            warrant = SceneSetup.TurfId(color);
+            playerCase.OpenWarrant();
         }
 
         /// <summary>The spot of the crew on the warrant: the street side of its nearest block. False with no warrant, no turf,
@@ -366,6 +390,8 @@ namespace StreetEmpire.Game
                 var pay = playerCase.RaidDone();
                 if (pay.Paid) { Pay(pay); session.Say("Raid complete. The " + crewName + " spot is shut down.", 3.5f); }
                 warrant = "";
+                IncidentFeed.Close(warrantCall, ShiftIds.Swat);
+                warrantCall = null;
                 return;
             }
             Health downed = null, standing = null; float dd = 2.2f * 2.2f, ds = float.MaxValue;
