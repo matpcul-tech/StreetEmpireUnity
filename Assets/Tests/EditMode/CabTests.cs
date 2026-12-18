@@ -9,7 +9,7 @@ namespace StreetEmpire.Tests
         [Test]
         public void FarePromptsAreCabOnly()
         {
-            foreach (var line in new[] { "Pick up the fare at the Barber Shop.", "Pick up the fare at the robbery scene.", "Drop them at the Laundromat. Meter $14" })
+            foreach (var line in new[] { "Pick up the fare at the Barber Shop.", "Pick up the fare at the robbery scene.", "Drop them at the Laundromat. Meter $14", "Catch the fare.", "Hold to collect the fare." })
             {
                 Assert.IsTrue(ShiftGate.Allows(ShiftIds.CabDriver, line), line);
                 Assert.IsFalse(ShiftGate.Allows(ShiftIds.Investigator, line), line);
