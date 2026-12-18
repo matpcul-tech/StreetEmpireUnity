@@ -57,7 +57,7 @@ namespace StreetEmpire.Sim.Jobs
                     {
                         G("raid", "Raid a block", 1, JobVerb.Raid),
                         G("arrest", "Arrest suspects", 2, JobVerb.Arrest),
-                        G("scene", "Work the scene", 2, JobVerb.Clue),
+                        G("raids", "Serve two warrants", 2, JobVerb.Raid),
                     };
                 case ShiftIds.BusDriver:
                     return new[]

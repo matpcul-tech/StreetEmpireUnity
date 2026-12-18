@@ -47,9 +47,10 @@ namespace StreetEmpire.Multiplayer
         public float X, Z, At;
         public byte Hurt;
         public byte Secured;
+        public byte Worked;
 
         public bool Equals(IncidentNet o) =>
-            Id == o.Id && Kind == o.Kind && Seed == o.Seed && Open == o.Open && X == o.X && Z == o.Z && At == o.At && Hurt == o.Hurt && Secured == o.Secured;
+            Id == o.Id && Kind == o.Kind && Seed == o.Seed && Open == o.Open && X == o.X && Z == o.Z && At == o.At && Hurt == o.Hurt && Secured == o.Secured && Worked == o.Worked;
 
         public override bool Equals(object obj) => obj is IncidentNet other && Equals(other);
         public override int GetHashCode() => Id;
@@ -76,6 +77,7 @@ namespace StreetEmpire.Multiplayer
             IncidentFeed.Send = (kind, x, z, hurt, seed) => ReportIncidentRpc(kind, x, z, hurt, seed);
             IncidentFeed.SendClose = (kind, x, z, role) => CloseIncidentRpc(kind, x, z, role);
             IncidentFeed.SendSecure = (kind, x, z) => SecureIncidentRpc(kind, x, z);
+            IncidentFeed.SendWork = (kind, x, z) => WorkIncidentRpc(kind, x, z);
             Incidents.OnListChanged += OnIncidents;
             ShiftSync.PublishCity = ServerPostCity;
             if (!IsServer)
@@ -95,6 +97,7 @@ namespace StreetEmpire.Multiplayer
             IncidentFeed.Send = null;
             IncidentFeed.SendClose = null;
             IncidentFeed.SendSecure = null;
+            IncidentFeed.SendWork = null;
             if (ShiftSync.PublishCity == ServerPostCity) ShiftSync.PublishCity = null;
             ShiftSync.RemoteCity = false;
             ShiftSync.RemoteCount = 0;
@@ -312,6 +315,15 @@ namespace StreetEmpire.Multiplayer
             PublishIncidents();
         }
 
+        [Rpc(SendTo.Server)]
+        public void WorkIncidentRpc(int kind, float x, float z)
+        {
+            var inc = roomIncidents.Find(kind, x, z);
+            if (inc == null || inc.Worked) return;
+            inc.Worked = true;
+            PublishIncidents();
+        }
+
         void PublishIncidents()
         {
             while (Incidents.Count > 0) Incidents.RemoveAt(Incidents.Count - 1);
@@ -319,7 +331,7 @@ namespace StreetEmpire.Multiplayer
             for (int i = 0; i < all.Count; i++)
             {
                 var inc = all[i];
-                Incidents.Add(new IncidentNet { Id = inc.Id, Kind = inc.Kind, Seed = inc.Seed, Open = inc.Open, X = inc.X, Z = inc.Z, At = inc.At, Hurt = (byte)(inc.Hurt ? 1 : 0), Secured = (byte)(inc.Secured ? 1 : 0) });
+                Incidents.Add(new IncidentNet { Id = inc.Id, Kind = inc.Kind, Seed = inc.Seed, Open = inc.Open, X = inc.X, Z = inc.Z, At = inc.At, Hurt = (byte)(inc.Hurt ? 1 : 0), Secured = (byte)(inc.Secured ? 1 : 0), Worked = (byte)(inc.Worked ? 1 : 0) });
             }
         }
 
@@ -330,7 +342,7 @@ namespace StreetEmpire.Multiplayer
             for (int i = 0; i < Incidents.Count; i++)
             {
                 var n = Incidents[i];
-                copy.Add(new StreetEmpire.Sim.Jobs.Incident { Id = n.Id, Kind = n.Kind, Seed = n.Seed, Open = n.Open, X = n.X, Z = n.Z, At = n.At, Hurt = n.Hurt != 0, Secured = n.Secured != 0 });
+                copy.Add(new StreetEmpire.Sim.Jobs.Incident { Id = n.Id, Kind = n.Kind, Seed = n.Seed, Open = n.Open, X = n.X, Z = n.Z, At = n.At, Hurt = n.Hurt != 0, Secured = n.Secured != 0, Worked = n.Worked != 0 });
             }
             IncidentFeed.Board.Replace(copy);
         }

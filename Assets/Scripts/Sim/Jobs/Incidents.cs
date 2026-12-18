@@ -51,6 +51,8 @@ namespace StreetEmpire.Sim.Jobs
 
         /// <summary>A patrol officer got there first and taped it off.</summary>
         public bool Secured;
+        /// <summary>A detective worked the scene: the crew is named and SWAT has a warrant.</summary>
+        public bool Worked;
 
         public bool OpenFor(int role) => (Open & IncidentKind.Bit(role)) != 0;
     }
@@ -100,18 +102,19 @@ namespace StreetEmpire.Sim.Jobs
             {
                 var inc = list[i];
                 if (!inc.OpenFor(role)) continue;
+                // SWAT does not work scenes: a call is theirs once a detective has named the crew
+                if (role == ShiftIds.Swat && !inc.Worked) continue;
                 float dx = inc.X - x, dz = inc.Z - z, d = dx * dx + dz * dz;
                 if (d <= bd) { bd = d; best = inc; }
             }
             return best;
         }
 
-        /// <summary>This role has done its part. The detective and SWAT share a scene, so either closes both.</summary>
+        /// <summary>This role has done its part. The detective works the scene; SWAT serves the warrant after.</summary>
         public void Close(Incident inc, int role)
         {
             if (inc == null) return;
             int bit = IncidentKind.Bit(role);
-            if (role == ShiftIds.Investigator || role == ShiftIds.Swat) bit = IncidentKind.Bit(ShiftIds.Investigator) | IncidentKind.Bit(ShiftIds.Swat);
             inc.Open &= ~bit;
             if (inc.Open == 0) list.Remove(inc);
         }

@@ -10,7 +10,7 @@ One thing that happens in the city (a fight, a robbery, a car taken, a crash) is
 
 | Incident | Calls |
 | --- | --- |
-| Fight or knockout | Detective, SWAT, EMS when someone is down |
+| Fight or knockout | Detective, then SWAT once the scene is worked, EMS when someone is down |
 | Robbery | Detective, SWAT, EMS when someone is down |
 | Car taken (carjack) | Detective, SWAT |
 | Crash (a car hit hard enough to be a wreck) | Detective, SWAT, mechanic, EMS when someone is down |
@@ -26,7 +26,7 @@ When no player is in a role, AI does it, so a room with one player still works. 
 | Gang | Corner sales, Unc's jobs, turf | Crew backup, rival crews on turf | Stolen cars to the chop shop; fights to EMS; crimes to cops |
 | Patrol officer (new) | Beat, traffic stops | Crimes in progress, crashes | Scenes to detectives; wrecks to mechanics; hurt people to EMS |
 | Detective | Cold cases | Fresh scenes from incidents | Warrants to SWAT |
-| SWAT | Training | Warrants, barricades, stash houses | Arrests; evidence to detectives |
+| SWAT | Standoffs (a rival crew holed up on its block) | Warrants from worked scenes | Arrests |
 | EMS | Hospital shift | Downed players and NPCs | Patients to bus or cab |
 | Mechanic | Repairs, resprays | Tow a wreck, roadside, impound, chop shop drop | Parts to the black market |
 | Bus / cab | Routes, fares | Player rides, released prisoners, witnesses | People to the work |
@@ -46,3 +46,5 @@ Two businesses in one garage. Legit: repairs, resprays, tow and roadside calls f
 7. **Bus and cab**: player fares and rides that end at incidents.
 
 Online: the room server keeps the incident list (NetworkWorldBridge.Incidents). Every report, close and secure goes to it, and every phone takes its list, so a crash on one phone is a call on every phone. Incidents are matched by kind and place (within 14 m), and the seed travels with them so every phone stages the same scene.
+
+Dec 18, 2026: SWAT no longer works scenes; the detective does, and a worked scene is SWAT's warrant (Incident.Worked, shared in the room). Medic stays retired: EMS is the medic.
