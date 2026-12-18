@@ -212,7 +212,7 @@ namespace StreetEmpire.Game
             else
             {
                 TickVisit(pos);
-                if (role == ShiftIds.Crew) TickChopSale(dt, pos);
+                if (role == ShiftIds.Crew) { TickChopSale(dt, pos); TickRyde(dt, pos); }
             }
             if (riding && ride != null && ride.Body != null && !ride.Bus.Waiting)
                 StepOff();
@@ -506,6 +506,161 @@ namespace StreetEmpire.Game
                 if (clear) return c;
             }
             return t.position + t.right * 2.8f;
+        }
+
+        // Ryde: the crew's rideshare side gig (Sim/Jobs/Ryde.cs)
+        RydeRide ryde;
+        Worker rydeRider;
+        Vector3 rydePick, rydeDrop, rydeDropWalk;
+        string rydePickName = "", rydeDropName = "";
+        int rydeMood, rydeStreak, rydeSalt, rydeQuietBlock = -1;
+        bool rydeQuiet, rydeAboard;
+        float rydeNext = 20f, rydeOfferUntil, rydeHp = -1f;
+        int rydePasses;
+        Vector3 rydeLast;
+        NearMiss nearMiss;
+
+        /// <summary>In his own car with nothing else on, a Ryde request comes in now and then: pull up to the rider to
+        /// take it. Riders are easy, in a hurry (a clock, and close passes tip) or nervous (two knocks and they get out).
+        /// One fare in three for a crew member is a quiet one: a crew hand to drop on a rival block, half the cash, but a
+        /// rival guard goes down there. Every fifth good ride in a row pays a streak bonus.</summary>
+        void TickRyde(float dt, Vector3 pos)
+        {
+            var user = session.player.GetComponent<VehicleUser>();
+            var car = user != null ? user.Car : null;
+            bool driving = car != null && car.stats != null && car.stats.id != "jacked";
+            if (ryde == null)
+            {
+                if (rydeRider != null) { if (Time.time > rydeOfferUntil || !driving) { EndRyde(false); return; } }
+                else
+                {
+                    if (!driving || Time.time < rydeNext) return;
+                    OfferRyde(pos);
+                    if (rydeRider == null) return;
+                }
+                Aim(rydePick, "RYDE");
+                ShiftBoard.Prompt = "Ryde: rider at " + rydePickName + (rydeMood == RydeMood.Hurry ? " (in a hurry)" : rydeMood == RydeMood.Calm ? " (nervous)" : "") + ". Pull up.";
+                if (rydeRider.Body != null && Flat(pos, rydePick) < 25f) { var b = rydeRider.Body.GetComponent<NpcBody>(); if (b != null) b.Face(pos); }
+                if (Flat(pos, rydePick) > Arrive + 2f || Mathf.Abs(car.Speed) > 2f) return;
+                ryde = new RydeRide();
+                ryde.Start(rydeMood, rydeQuiet, Flat(rydePick, rydeDrop));
+                if (rydeRider.Body != null) rydeRider.Body.gameObject.SetActive(false);
+                rydeLast = pos; rydeHp = car.hp;
+                if (nearMiss == null) nearMiss = FindFirstObjectByType<NearMiss>();
+                rydePasses = nearMiss != null ? nearMiss.Count : 0;
+                session.Say(RydeHello(), 3f);
+                return;
+            }
+            if (!driving) { session.Say("Ryde: your rider got out.", 2f); rydeStreak = 0; EndRyde(true); return; }
+            float moved = Flat(pos, rydeLast); rydeLast = pos;
+            bool knocked = rydeHp >= 0f && car.hp < rydeHp - 0.5f; rydeHp = car.hp;
+            int passes = nearMiss != null ? nearMiss.Count : rydePasses;
+            ryde.Tick(dt, moved, knocked, passes - rydePasses);
+            if (passes > rydePasses && rydeMood == RydeMood.Hurry) session.Say("Rider: \"Yes! Keep going!\"", 1.2f);
+            rydePasses = passes;
+            if (knocked && rydeMood == RydeMood.Calm && ryde.Outcome == RydeOutcome.Riding) session.Say("Rider: \"Please, be careful.\"", 2f);
+            if (ryde.Outcome != RydeOutcome.Riding)
+            {
+                session.Say(ryde.Outcome == RydeOutcome.Late ? "Ryde: too slow. Your rider got out. One star." : "Ryde: your rider got out shaking. One star.", 3f);
+                rydeStreak = 0;
+                EndRyde(true);
+                return;
+            }
+            Aim(rydeDrop, "RYDE");
+            ShiftBoard.Prompt = "Ryde: drop at " + rydeDropName + "." + (rydeMood == RydeMood.Hurry ? "  " + Mathf.Max(0, Mathf.CeilToInt(ryde.Left)) + "s" : "") + (ryde.Tips > 0 ? "  Tips " + ryde.Tips : "");
+            if (Flat(pos, rydeDrop) > Arrive + 2f || Mathf.Abs(car.Speed) > 2f) return;
+            bool streak = (rydeStreak + 1) % JobPay.RydeStreak == 0;
+            var pay = ryde.Drop(streak);
+            Pay(pay);
+            rydeStreak++;
+            string done = "Ryde: five stars. $" + pay.Cash + (streak ? " with the streak bonus." : ".");
+            if (rydeQuiet && rydeQuietBlock >= 0 && TurfWar.Instance != null && TurfWar.Instance.State != null)
+            {
+                StreetEmpire.Sim.Turf.GuardDown(TurfWar.Instance.State, rydeQuietBlock);
+                session.AddHeat(0.6f);
+                done = "Ryde: your crew hand is on their block. One of their guards is down.";
+            }
+            session.Say(done, 3f);
+            // one quiet fare in four is a setup
+            if (rydeQuiet && rydeSalt % 4 == 3 && TurfWar.Instance != null)
+            {
+                var crew = TurfWar.Instance.State.Block(rydeQuietBlock)?.owner;
+                for (int i = 0; i < 2 && crew != null; i++) TurfWar.Instance.SpawnHostile(crew, rydeDropWalk + new Vector3(i == 0 ? 2f : -2f, 0f, 1.5f), false, "Ambush", false);
+                if (crew != null) session.Say("It was a setup! They were waiting.", 3f);
+            }
+            if (rydeRider != null && rydeRider.Body != null)
+            {
+                rydeRider.Body.position = rydeDropWalk;
+                rydeRider.Body.gameObject.SetActive(true);
+                Destroy(rydeRider.Body.gameObject, 8f);
+                rydeRider = null;
+            }
+            EndRyde(false);
+        }
+
+        void OfferRyde(Vector3 pos)
+        {
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            rydeNext = Time.time + 25f;
+            if (cabPlaces.Count == 0 || !SpawnBodies) return;
+            int salt = rydeSalt = ++fares;
+            var from = PickPlace(pos, 50f, 180f, salt);
+            rydePick = Curb(from.at, 6f, out var walk);
+            rydePickName = from.name;
+            rydeMood = salt % 3;
+            rydeQuiet = false; rydeQuietBlock = -1;
+            var turf = TurfWar.Instance;
+            if (salt % 3 == 2 && turf != null && turf.State != null && turf.world != null)
+            {
+                // a crew hand for a rival block 60 m or more off
+                float bd = float.MaxValue;
+                foreach (var b in turf.State.blocks)
+                {
+                    if (System.Array.IndexOf(StreetEmpire.Sim.Turf.Rivals, b.owner) < 0) continue;
+                    float d = Flat(turf.Center(b.id), rydePick);
+                    if (d < 60f || d > bd) continue;
+                    bd = d; rydeQuietBlock = b.id;
+                }
+                if (rydeQuietBlock >= 0)
+                {
+                    var c = turf.Center(rydeQuietBlock);
+                    rydeDrop = Curb(c, 6f, out rydeDropWalk);
+                    rydeDropName = turf.CrewName(turf.State.Block(rydeQuietBlock).owner) + " turf";
+                    rydeQuiet = true;
+                    rydePickName = from.name + ", a crew hand";
+                    rydeMood = RydeMood.Easy;
+                }
+            }
+            if (!rydeQuiet)
+            {
+                var to = PickPlace(rydePick, 90f, 260f, salt * 5 + 1);
+                rydeDrop = Curb(to.at, 6f, out rydeDropWalk);
+                rydeDropName = to.name;
+            }
+            string[] looks = { "office-f-1", "ped-m-1", "vendor-m-1", "elder-f-1" };
+            rydeRider = SpawnNamed(LookPool(looks[salt % looks.Length]), "Ryde rider", walk);
+            rydeOfferUntil = Time.time + 60f;
+            session.Say("Ryde: new request at " + rydePickName + ".", 2.5f);
+        }
+
+        string RydeHello()
+        {
+            if (rydeQuiet) return "Crew hand: \"Drop me on their block. Quiet.\"";
+            if (rydeMood == RydeMood.Hurry) return "Rider: \"I'm so late. Go, go!\"";
+            if (rydeMood == RydeMood.Calm) return "Rider: \"Take it slow, please. I get carsick.\"";
+            return "Rider: \"Hey. Thanks for the ride.\"";
+        }
+
+        void EndRyde(bool riderOut)
+        {
+            if (rydeRider != null && rydeRider.Body != null)
+            {
+                if (riderOut) { rydeRider.Body.position = session.player.transform.position + session.player.transform.right * 2.2f; rydeRider.Body.gameObject.SetActive(true); Destroy(rydeRider.Body.gameObject, 6f); }
+                else Destroy(rydeRider.Body.gameObject);
+            }
+            rydeRider = null;
+            ryde = null;
+            rydeNext = Time.time + 35f;
         }
 
         /// <summary>Crew: a jacked car parked still in the chop bay is sold. The car stays for the mechanic to strip.</summary>

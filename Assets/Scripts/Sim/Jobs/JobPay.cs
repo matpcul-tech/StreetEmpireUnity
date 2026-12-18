@@ -39,6 +39,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int Ticket = 16;
         /// <summary>Patrol is first on scene and secures it for the detectives.</summary>
         public const int Secure = 17;
+        /// <summary>A rideshare (Ryde app) fare, driven in the player's own car on any shift.</summary>
+        public const int Ryde = 18;
     }
 
     public struct PayLine
@@ -83,6 +85,14 @@ namespace StreetEmpire.Sim.Jobs
         public const int TicketXp = 10;
         public const int SecureCash = 20;
         public const int SecureXp = 12;
+        // Ryde, the rideshare side gig: always well under a cab fare, so it never beats the real jobs
+        public const int RydeBase = 6;
+        public const int RydePerTenMeters = 1;
+        public const int RydeMaxTenths = 30;
+        public const int RydeTipEach = 2;
+        public const int RydeMaxTips = 6;
+        public const int RydeStreakCash = 30;
+        public const int RydeStreak = 5;
         public const int FullBusCash = 10;
         public const int MaxMeterTenths = 40;
         public const int MaxFares = 6;
@@ -113,6 +123,8 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Visit:
                 case JobVerb.ChopSale:
                     return role == ShiftIds.Crew;
+                case JobVerb.Ryde:
+                    return true;
                 case JobVerb.Chop:
                     return role == ShiftIds.Mechanic;
                 default:
@@ -145,6 +157,24 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Secure: return Line(verb, SecureCash, SecureXp);
                 default: return default;
             }
+        }
+
+        /// <summary>A Ryde fare: base plus the meter (one unit per 10 m, capped), tips from close passes on a rider in a
+        /// hurry, half the cash on a quiet fare (it pays in turf), and the streak bonus on every fifth good ride.
+        /// flags: bits 0..7 tips, bit 8 quiet, bit 9 streak.</summary>
+        public static PayLine Ryde(int meterTenths, int tips, bool quiet, bool streak)
+        {
+            if (meterTenths < 0) meterTenths = 0;
+            if (meterTenths > RydeMaxTenths) meterTenths = RydeMaxTenths;
+            if (tips < 0) tips = 0;
+            if (tips > RydeMaxTips) tips = RydeMaxTips;
+            int cash = RydeBase + meterTenths * RydePerTenMeters + tips * RydeTipEach;
+            if (quiet) cash /= 2;
+            if (streak) cash += RydeStreakCash;
+            var line = Line(JobVerb.Ryde, cash, 6 + (streak ? 10 : 0));
+            line.Meter = meterTenths;
+            line.Flags = tips | (quiet ? 256 : 0) | (streak ? 512 : 0);
+            return line;
         }
 
         /// <summary>Meter is tenths of ten meters (one unit per 10 m). Fast and no crashes adds the tip.</summary>
@@ -180,6 +210,7 @@ namespace StreetEmpire.Sim.Jobs
             bool longFare = (flags & 2) != 0;
             bool full = (flags & 4) != 0;
             if (verb == JobVerb.CabDrop) return Cab(meter, crashes, fast, longFare);
+            if (verb == JobVerb.Ryde) return Ryde(meter, flags & 255, (flags & 256) != 0, (flags & 512) != 0);
             if (verb == JobVerb.BusFare)
             {
                 int count = meter < 1 ? 1 : meter;

@@ -27,7 +27,7 @@ namespace StreetEmpire.Sim.Jobs
                 || Has(line, "Holding ") || Has(line, "guard") || Has(line, "is yours") || Has(line, "from you")
                 || Has(line, "Stay on the block") || Has(line, "are gathering") || Has(line, "are hitting ")
                 || Has(line, "is built up") || Has(line, "got bats") || Has(line, "The town is yours")
-                || Has(line, "chop shop pays") || Has(line, "Sold to the chop shop") || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
+                || Has(line, "Ryde:") || Has(line, "chop shop pays") || Has(line, "Sold to the chop shop") || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
         }
 
         public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete") || Has(line, "Raid the ") || Has(line, "Take them down");
