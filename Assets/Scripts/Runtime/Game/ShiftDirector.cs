@@ -43,7 +43,6 @@ namespace StreetEmpire.Game
         public static CarController WrenchDoneCar { get; private set; }
         public static float WrenchDoneAt { get; private set; } = -100f;
         float postT;
-        float downT;
         float nextWreckTry;
         /// <summary>The wreck the player is working. It stays his until it is fixed, gone, or he drives off in it.</summary>
         CarController playerWreck;
@@ -173,6 +172,7 @@ namespace StreetEmpire.Game
             }
             if (!ShiftSync.RemoteCity) EnsureStaff();
             TickMedicRun(dt);
+            TickWalkers(dt);
             TickPlayer(dt);
             if (ShiftSync.RemoteCity) FollowPings();
             else TickWorkers(dt);
@@ -1217,20 +1217,47 @@ namespace StreetEmpire.Game
             return new Vector3(near.x, 0f, bz + s2 * lane);
         }
 
+        // EMS calls move around town: each one is a different person at a different place with a reason, and the one
+        // you got up walks off instead of dropping again on the same spot.
+        static readonly string[] PatientLooks = { "ped-m-1", "ped-f-1", "ped-m-2", "ped-f-2", "ped-m-3", "ped-f-3", "ped-m-4", "ped-f-4", "ped-m-5", "ped-f-5", "elder-f-1", "office-f-1" };
+        static readonly string[] PatientWhy = { "collapsed on the walk", "took a bad fall", "clipped by a car", "passed out in the heat", "hurt in a fight", "chest pains" };
+        int medicCalls;
+        bool medicCall;
+        Vector3 medicAt;
+        string medicName = "", medicWhy = "";
+        float medicWait;
+
+        void PlanMedicCall(Vector3 pos)
+        {
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            int salt = medicCalls * 7 + 3;
+            medicName = "the block"; medicAt = Point(2 + medicCalls, -8f, 18f + medicCalls * 6f);
+            if (cabPlaces.Count > 0)
+            {
+                var place = PickPlace(pos, 35f, 160f, salt);
+                medicName = place.name;
+                Curb(place.at, 6f, out medicAt);
+            }
+            medicWhy = PatientWhy[medicCalls % PatientWhy.Length];
+            medicCall = true;
+            session.Say("Call: someone " + medicWhy + " at " + medicName + ".", 3f);
+        }
+
         void TickMedic(float dt, Vector3 pos, bool hold)
         {
             if (playerMedic == null) playerMedic = new HoldJob(JobVerb.Revive, 2f);
             var who = NearestDowned();
-            Vector3 goal = who != null ? who.transform.position : Point(2, -8f, 18f);
             if (who == null && SpawnBodies)
             {
-                downT += dt;
-                if (downT > 6f) { EnsurePatient(goal); downT = 0f; }
+                if (medicWait > 0f) { medicWait -= dt; ShiftBoard.Prompt = "Waiting on the next call."; return; }
+                if (!medicCall) PlanMedicCall(pos);
+                // the patient is put down once you are on the way, at the call, not where you stand
+                if (Flat(pos, medicAt) < 70f) EnsurePatient(medicAt);
             }
-            else downT = 0f;
+            Vector3 goal = who != null ? who.transform.position : (medicCall ? medicAt : Point(2, -8f, 18f));
             Aim(goal, "PATIENT");
             bool ready = Flat(pos, goal) <= Arrive && (who != null || !SpawnBodies);
-            ShiftBoard.Prompt = ready ? "Hold to revive." : "Reach the patient.";
+            ShiftBoard.Prompt = ready ? "Hold to revive." : (medicCall ? "Reach the patient at " + medicName + "." : "Reach the patient.");
             if (ready) ClaimUse();
             var pay = playerMedic.Tick(dt, hold, ready);
             if (pay.Paid)
@@ -1240,9 +1267,34 @@ namespace StreetEmpire.Game
                     who.GetComponent<Health>().Restore();
                     var body = who.GetComponent<NpcBody>();
                     if (body != null) body.SetDown(false);
+                    if (patient != null && patient.Body == who.transform)
+                    {
+                        // up and off up the walk, gone a few seconds later
+                        walkers.Add((patient, who.transform.position + (who.transform.position - pos).normalized * 14f, 6f));
+                        patient = null;
+                        medicCall = false;
+                        medicCalls++;
+                        medicWait = 5f;
+                    }
                 }
                 Pay(pay);
                 session.Say("Revived.", 2f);
+            }
+        }
+
+        // revived patients walking away before they are removed
+        readonly List<(Worker w, Vector3 to, float t)> walkers = new List<(Worker, Vector3, float)>();
+
+        void TickWalkers(float dt)
+        {
+            for (int i = walkers.Count - 1; i >= 0; i--)
+            {
+                var (w, to, t) = walkers[i];
+                t -= dt;
+                if (w == null || w.Body == null) { walkers.RemoveAt(i); continue; }
+                MoveTo(w, to, 1.6f);
+                if (t <= 0f) { Destroy(w.Body.gameObject); walkers.RemoveAt(i); continue; }
+                walkers[i] = (w, to, t);
             }
         }
 
@@ -1316,7 +1368,9 @@ namespace StreetEmpire.Game
             for (int i = 0; i < counts[ShiftIds.CabDriver]; i++) SpawnRoute(ShiftIds.CabDriver, i, "taxi");
             for (int i = 0; i < counts[ShiftIds.Investigator]; i++) SpawnOnFoot(ShiftIds.Investigator, i, "Shift Cop");
             for (int i = 0; i < counts[ShiftIds.Swat]; i++) SpawnOnFoot(ShiftIds.Swat, i, "Shift Swat");
-            for (int i = 0; i < counts[ShiftIds.Ems]; i++) SpawnOnFoot(ShiftIds.Ems, i, "Shift Medic");
+            // when you are the medic, no NPC medic in your uniform beats you to your own patients
+            int ems = counts[ShiftIds.Ems] - (PlayingShift.Role() == ShiftIds.Ems && !ShiftSync.RemoteCity ? 1 : 0);
+            for (int i = 0; i < ems; i++) SpawnOnFoot(ShiftIds.Ems, i, "Shift Medic");
             for (int i = 0; i < counts[ShiftIds.Mechanic]; i++) SpawnOnFoot(ShiftIds.Mechanic, i, "Shift Mechanic");
             SpawnAmbient(7, "vendor-m-1", "Shift Vendor");
             SpawnAmbient(8, "office-f-1", "Shift Office");
@@ -1379,6 +1433,7 @@ namespace StreetEmpire.Game
 
         void TickNpcMedic(Worker w, float dt)
         {
+            if (PlayingShift.Role() == ShiftIds.Ems) { MoveTo(w, w.Home, 3f); return; }
             var who = NearestDowned();
             if (who == null) { MoveTo(w, w.Home, 3f); return; }
             bool at = MoveTo(w, who.transform.position, 5f);
@@ -1478,7 +1533,7 @@ namespace StreetEmpire.Game
                 var health = patient.Body.GetComponent<Health>();
                 if (health != null && health.Down) return;
             }
-            patient = SpawnNamed(LookPool("ped-m-1"), "Shift Patient", at);
+            patient = SpawnNamed(LookPool(PatientLooks[medicCalls % PatientLooks.Length]), "Shift Patient", at);
             if (patient.Body == null) return;
             var hp = patient.Body.GetComponent<Health>();
             if (hp == null) hp = patient.Body.gameObject.AddComponent<Health>();

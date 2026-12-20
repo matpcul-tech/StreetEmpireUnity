@@ -44,7 +44,7 @@ namespace StreetEmpire.Sim.Jobs
             Has(line, "Pick up the fare") || Has(line, "Drop the fare") || Has(line, "Drop them at") || Has(line, "Catch the fare") || Has(line, "collect the fare") || Has(line, "Fare paid");
 
         public static bool IsEmsLine(string line) =>
-            Has(line, "Hold to revive") || Has(line, "Reach the patient") || Has(line, "Revived.");
+            Has(line, "Hold to revive") || Has(line, "Reach the patient") || Has(line, "Call: someone") || Has(line, "Waiting on the next call") || Has(line, "Revived.");
 
         public static bool IsMechLine(string line) =>
             Has(line, "Hold to repair") || Has(line, "Hold to strip") || Has(line, "Strip the hot car") || Has(line, "Stripped") || Has(line, "Repairing") || Has(line, "Reach the wreck") || Has(line, "Repaired.");

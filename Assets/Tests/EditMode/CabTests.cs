@@ -7,6 +7,17 @@ namespace StreetEmpire.Tests
     public class CabTests
     {
         [Test]
+        public void MedicCallPromptsAreEmsOnly()
+        {
+            foreach (var line in new[] { "Call: someone took a bad fall at the Laundromat.", "Reach the patient at the Barber Shop.", "Waiting on the next call." })
+            {
+                Assert.IsTrue(ShiftGate.Allows(ShiftIds.Ems, line), line);
+                Assert.IsFalse(ShiftGate.Allows(ShiftIds.CabDriver, line), line);
+                Assert.IsFalse(ShiftGate.Allows(ShiftIds.Crew, line), line);
+            }
+        }
+
+        [Test]
         public void FarePromptsAreCabOnly()
         {
             foreach (var line in new[] { "Pick up the fare at the Barber Shop.", "Pick up the fare at the robbery scene.", "Drop them at the Laundromat. Meter $14", "Catch the fare.", "Hold to collect the fare." })
