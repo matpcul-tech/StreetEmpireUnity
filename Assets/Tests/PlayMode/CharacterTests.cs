@@ -66,8 +66,9 @@ namespace StreetEmpire.Tests
             CollectionAssert.AreEqual(new[] { "cab-m-1", "cab-f-1" }, drivers.cab.Select(MatOf).ToArray());
             var life = TownLife.Instance;
             Assert.IsNotNull(life, "town life");
-            Assert.AreEqual(23, life.templates.Length);
-            CollectionAssert.AreEqual(new[] { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1" }, life.templates.Skip(18).Select(MatOf).ToArray());
+            Assert.AreEqual(29, life.templates.Length);
+            CollectionAssert.AreEqual(new[] { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1", "ems-f-1", "const-m-1", "ped-m-6", "ped-f-6", "ped-m-7", "ped-f-7" }, life.templates.Skip(18).Select(MatOf).ToArray());
+            CollectionAssert.AreEqual(new[] { "ems-m-1", "ems-f-1" }, cast.ems.Select(MatOf).ToArray());
             Assert.IsNotNull(s.cruiserTemplate, "police cruiser template");
             Assert.IsNotNull(s.cruiserTemplate.GetComponent<PoliceCruiser>());
             Assert.IsNotNull(s.ambulanceTemplate, "EMS rig template");

@@ -140,7 +140,8 @@ namespace StreetEmpire.EditorTools
             cast.busDriver = BusLooks.Select((look, i) => ParkedBody($"Bus Shift Body {i + 1}", look, -120f - i * 3f)).ToArray();
             cast.patrol = PatrolLooks.Select((look, i) => ParkedBody($"Patrol Body {i + 1}", look, -126f - i * 3f)).ToArray();
             cast.cabDriver = CabLooks.Select((look, i) => ParkedBody($"Cab Shift Body {i + 1}", look, -134f - i * 3f)).ToArray();
-            cast.ems = new[] { ParkedBody("EMS Body", PedLooks[18], -142f) };
+            // EMS bodies: the man, then the woman (extra civilians, Dec 21). The shift menu offers both.
+            cast.ems = new[] { ParkedBody("EMS Body", PedLooks[18], -142f), ParkedBody("EMS Body 2", Ped("ems-f-1"), -164f) };
             cast.mechanic = new[] { ParkedBody("Mechanic Body", PedLooks[19], -146f) };
             cast.crowd = new[]
             {
@@ -384,7 +385,7 @@ namespace StreetEmpire.EditorTools
             if (role == "Investigator") return DetectiveLooks;
             if (role == "BusDriver") return BusLooks;
             if (role == "CabDriver") return CabLooks;
-            if (role == "Ems") return new[] { PedLooks[18] };
+            if (role == "Ems") return new[] { PedLooks[18], Ped("ems-f-1") };
             if (role == "Mechanic") return new[] { PedLooks[19] };
             return null;
         }
@@ -412,6 +413,7 @@ namespace StreetEmpire.EditorTools
             list.Add(PedLooks[20]);
             list.Add(PedLooks[21]);
             list.Add(PedLooks[22]);
+            for (int i = 23; i < PedLooks.Length; i++) list.Add(PedLooks[i]);
             list.AddRange(CrewWearLooks);
             return list.ToArray();
         }
@@ -441,7 +443,20 @@ namespace StreetEmpire.EditorTools
             // City roles release: street crowd. New ones stay on the end. The first four are used by index.
             new("Peds", "ems-m-1", 1.80f), new("Peds", "mech-m-1", 1.78f), new("Peds", "vendor-m-1", 1.72f),
             new("Peds", "office-f-1", 1.68f), new("Peds", "elder-f-1", 1.60f),
+            // Extra civilians (Dec 21, Meshy Ultra finished in Sovereign Assets): the woman paramedic, the hi-vis
+            // construction worker, and four more street faces. They join the townie templates on the end.
+            new("Peds", "ems-f-1", 1.68f), new("Peds", "const-m-1", 1.80f),
+            new("Peds", "ped-m-6", 1.80f), new("Peds", "ped-f-6", 1.68f),
+            new("Peds", "ped-m-7", 1.74f), new("Peds", "ped-f-7", 1.68f),
         };
+
+        /// <summary>A pedestrian look by slug.</summary>
+        public static Look Ped(string slug)
+        {
+            foreach (var look in PedLooks)
+                if (look.prefix == slug) return look;
+            throw new System.ArgumentException("no pedestrian look " + slug);
+        }
         // only the v3 pedestrians get the flank fix; on the wave A files the sides follow the arms far less (13 to 25
         // percent of flank vertices against 49 on ped-m-1)
         static readonly string[] ArmFixed = { "ped-m-1", "ped-f-1", "ped-m-2", "ped-f-2" };

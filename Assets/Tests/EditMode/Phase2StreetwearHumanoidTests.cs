@@ -61,7 +61,7 @@ namespace StreetEmpire.Tests
         [Test]
         public void StreetPedestriansAreHumanoidAndWearCharacterCloth()
         {
-            Assert.AreEqual(23, GameBuilder.PedLooks.Length);
+            Assert.AreEqual(29, GameBuilder.PedLooks.Length);
             Assert.AreEqual("ems-m-1", GameBuilder.PedLooks[18].prefix, "city crowd starts after the phase 2 pedestrians");
             string[] kept =
             {

@@ -116,7 +116,7 @@ namespace StreetEmpire.Tests
         {
             var slots = CastBoard.Build();
             Assert.AreEqual(RoleLineup.All.Length + RoleLineup.CrewWear.Length, CastBoard.PortraitCount(slots));
-            Assert.AreEqual(16, RoleLineup.All.Length);
+            Assert.AreEqual(17, RoleLineup.All.Length);
             Assert.IsTrue(CastBoard.TryGet("reds-m-3", out var red));
             Assert.AreEqual("Crew", red.Group);
             Assert.AreEqual(ShiftIds.Crew, red.Role);
