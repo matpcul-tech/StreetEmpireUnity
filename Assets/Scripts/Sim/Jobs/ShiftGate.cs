@@ -30,10 +30,10 @@ namespace StreetEmpire.Sim.Jobs
                 || Has(line, "Ryde:") || Has(line, "chop shop pays") || Has(line, "Sold to the chop shop") || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
         }
 
-        public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete") || Has(line, "Raid the ") || Has(line, "Take them down");
+        public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete") || Has(line, "Raid the ") || Has(line, "Take them down") || Has(line, "Raid at ");
 
         public static bool IsCaseLine(string line) =>
-            Has(line, "Hold to cuff") || Has(line, "Hold to collect a clue") || Has(line, "Cuffed.") || Has(line, "Clue collected")
+            Has(line, "Hold to cuff") || Has(line, "Call: suspect at") || Has(line, "Hold to collect a clue") || Has(line, "Cuffed.") || Has(line, "Clue collected")
             || Has(line, "Pull over") || Has(line, "Hold to write the ticket") || Has(line, "Walk up to the driver") || Has(line, "Stay on him") || Has(line, "Respond to the call") || Has(line, "Hold to secure")
             || Has(line, "Hold to bag") || Has(line, "Hold to hear") || Has(line, "the scene") || Has(line, "Scene worked");
 
