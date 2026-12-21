@@ -10,7 +10,11 @@ namespace StreetEmpire.Sim.Jobs
         public const int NotBreathing = 1;
         public const int BrokenLeg = 2;
         public const int Unconscious = 3;
+        /// <summary>Paramedic calls only: the heart has stopped; the defibrillator.</summary>
+        public const int Cardiac = 4;
+        /// <summary>What an EMT gets. A paramedic gets one more (Cardiac).</summary>
         public const int Count = 4;
+        public const int ParamedicCount = 5;
 
         public static string Name(int injury)
         {
@@ -19,6 +23,7 @@ namespace StreetEmpire.Sim.Jobs
                 case Bleeding: return "bleeding badly";
                 case NotBreathing: return "not breathing";
                 case BrokenLeg: return "a broken leg";
+                case Cardiac: return "in cardiac arrest";
                 default: return "unconscious";
             }
         }
@@ -82,6 +87,11 @@ namespace StreetEmpire.Sim.Jobs
         public const float ChoiceSeconds = 1.4f;
         public const float WrongFixCost = 10f;
         public const float BadBeatCost = 2f;
+        // cardiac arrest: charge, shock only on a shockable rhythm, twice
+        public const float ChargeSeconds = 1.5f;
+        public const float RhythmSeconds = 0.9f;
+        public const int Shocks = 2;
+        public const float BadShockCost = 10f;
 
         public int InjuryKind;
         public int CauseKind;
@@ -92,12 +102,13 @@ namespace StreetEmpire.Sim.Jobs
         public int Count;
         public float Clock;
         public int Crashes;
+        public int Shocked;
         public int Event { get; private set; }
 
-        public TraumaCase(int seed)
+        public TraumaCase(int seed, bool paramedic = false)
         {
             if (seed < 0) seed = -seed;
-            InjuryKind = seed % Injury.Count;
+            InjuryKind = seed % (paramedic ? Injury.ParamedicCount : Injury.Count);
             CauseKind = (seed / Injury.Count) % Cause.Count;
             Condition = 60f + (seed * 7) % 26;
         }
@@ -112,6 +123,7 @@ namespace StreetEmpire.Sim.Jobs
                 case Injury.Bleeding: return 1.6f;
                 case Injury.NotBreathing: return 1.2f;
                 case Injury.BrokenLeg: return 0.5f;
+                case Injury.Cardiac: return 1.4f;
                 default: return 0.8f;
             }
         }
@@ -125,6 +137,9 @@ namespace StreetEmpire.Sim.Jobs
                 return p < BeatWindow * 0.5f || p > Beat - BeatWindow * 0.5f;
             }
         }
+
+        /// <summary>Cardiac: the monitor shows a shockable rhythm (VF) half the time.</summary>
+        public bool Shockable => ((int)(Clock / RhythmSeconds) & 1) == 0;
 
         /// <summary>The fix showing right now for an unconscious patient (cycles through all of them).</summary>
         public int Showing => (int)(Clock / ChoiceSeconds) % Cause.Count;
@@ -176,6 +191,15 @@ namespace StreetEmpire.Sim.Jobs
                         if (HoldFor(dt, holding, LiftSeconds)) Stabilize();
                     }
                     break;
+                case Injury.Cardiac:
+                    if (Step == 0) { if (HoldFor(dt, holding, ChargeSeconds)) { NextStep(); Clock = 0f; } }
+                    else if (tapped)
+                    {
+                        if (!Shockable) { Drain(BadShockCost); Event = TraumaEvent.Mistake; break; }
+                        if (++Shocked >= Shocks) Stabilize();
+                        else { Step = 0; Hold = 0f; Event = TraumaEvent.Step; }
+                    }
+                    break;
                 default:
                     if (Step == 0) { if (HoldFor(dt, holding, VitalsSeconds)) { NextStep(); Clock = 0f; } }
                     else if (tapped)
@@ -224,11 +248,11 @@ namespace StreetEmpire.Sim.Jobs
         }
 
         /// <summary>At the clinic: pays by the condition he arrives in.</summary>
-        public PayLine Deliver(bool hot = false)
+        public PayLine Deliver(bool hot = false, bool paramedic = false)
         {
             if (Stage != TraumaStage.Transport) return default;
             Stage = TraumaStage.Delivered;
-            return JobPay.Transport((int)Condition, hot);
+            return JobPay.Transport((int)Condition, hot, paramedic);
         }
 
         /// <summary>The line for the current treatment step.</summary>
@@ -243,6 +267,9 @@ namespace StreetEmpire.Sim.Jobs
                     return "Hold to give a breath (" + Count + "/" + Breaths + ").";
                 case Injury.BrokenLeg:
                     return Step == 0 ? "Hold to splint the leg." : "Lift him: hold steady, don't let go.";
+                case Injury.Cardiac:
+                    if (Step == 0) return "Hold to charge the paddles. Shock " + (Shocked + 1) + "/" + Shocks + ".";
+                    return Shockable ? "Monitor: VF. SHOCK NOW!" : "Monitor: no shockable rhythm. Wait for it...";
                 default:
                     return Step == 0 ? "Hold to check his vitals." : Cause.Vitals(CauseKind) + " Tap on the fix: " + Cause.Fix(Showing);
             }
@@ -258,14 +285,14 @@ namespace StreetEmpire.Sim.Jobs
         /// <summary>Every third call is a crash or a fight with two or three hurt.</summary>
         public static int SizeFor(int call) => call % 3 == 2 ? 2 + (call / 3) % 2 : 1;
 
-        public TraumaScene(int seed, int size)
+        public TraumaScene(int seed, int size, bool paramedic = false)
         {
             if (size < 1) size = 1;
             for (int i = 0; i < size; i++)
             {
                 // a different injury for each one at the same scene
-                var c = new TraumaCase(seed + i * 13);
-                for (int k = 1; k < 8 && Cases.Exists(o => o.InjuryKind == c.InjuryKind); k++) c = new TraumaCase(seed + i * 13 + k);
+                var c = new TraumaCase(seed + i * 13, paramedic);
+                for (int k = 1; k < 8 && Cases.Exists(o => o.InjuryKind == c.InjuryKind); k++) c = new TraumaCase(seed + i * 13 + k, paramedic);
                 Cases.Add(c);
             }
         }
@@ -298,10 +325,10 @@ namespace StreetEmpire.Sim.Jobs
         public void Crash() { foreach (var c in Cases) c.Crash(); }
 
         /// <summary>hot: the bonus for going in hot rides on the first patient's line.</summary>
-        public System.Collections.Generic.List<PayLine> Deliver(bool hot = false)
+        public System.Collections.Generic.List<PayLine> Deliver(bool hot = false, bool paramedic = false)
         {
             var pays = new System.Collections.Generic.List<PayLine>();
-            foreach (var c in Cases) { var p = c.Deliver(hot && pays.Count == 0); if (p.Paid) pays.Add(p); }
+            foreach (var c in Cases) { var p = c.Deliver(hot && pays.Count == 0, paramedic); if (p.Paid) pays.Add(p); }
             return pays;
         }
 
@@ -345,5 +372,16 @@ namespace StreetEmpire.Sim.Jobs
             ByPolice = !crewDown;
             Event = 1;
         }
+    }
+
+    /// <summary>EMT to Paramedic: patients delivered to the clinic move you up. A paramedic carries the defibrillator
+    /// (cardiac arrest calls) and the clinic pays a paramedic 20 percent more.</summary>
+    public static class EmsRank
+    {
+        public const int ParamedicAt = 8;
+        public const int ParamedicPercent = 20;
+        public static bool Paramedic(int delivered) => delivered >= ParamedicAt;
+        public static string Name(int delivered) => Paramedic(delivered) ? "Paramedic" : "EMT";
+        public static int ToGo(int delivered) => Paramedic(delivered) ? 0 : ParamedicAt - delivered;
     }
 }

@@ -54,3 +54,5 @@ Dec 21, 2026: EMS calls are real work (Sim/Jobs/Trauma.cs). Each patient's condi
 Dec 21, 2026 (later): the EMS rig. A call that comes in with no rig close spawns an ambulance parked on a street near you (VehicleBuilder.BuildAmbulanceTemplate). Driving it to a call or to the clinic runs its roof lights (red and white, EmergencyLights), and traffic within 28 m pulls to the curb and waits (JobCar.Lights). Any vehicle still works for the clinic run. No siren sound yet: the project has no audio clips for it.
 
 Dec 21, 2026: hot scenes and triage. Every third EMS call has two or three hurt (TraumaScene); every clock runs, the beam points at the worst off. A fight call is hot (HotScene): two of the crew are still there. Wait back for the police (25 s, or sooner when a patrol player secures the incident, which goes on the room's board), knock them down yourself, or go in hot and treat under fire for +$25.
+
+Dec 21, 2026: EMS ranks (EmsRank). EMT to Paramedic after 8 patients delivered to the clinic (kept on the phone). A paramedic gets cardiac arrest calls (hold to charge the paddles, shock only when the monitor shows VF, twice) and 20 percent more from the clinic.
