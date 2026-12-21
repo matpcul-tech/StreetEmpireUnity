@@ -1,0 +1,168 @@
+// EMS calls: a clock on the patient, a treatment per injury, transport to the clinic paid by condition.
+using NUnit.Framework;
+using StreetEmpire.Sim.Jobs;
+
+namespace StreetEmpire.Tests
+{
+    public class TraumaTests
+    {
+        static TraumaCase For(int injury, int cause = 0)
+        {
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var c = new TraumaCase(seed);
+                if (c.InjuryKind == injury && c.CauseKind == cause) return c;
+            }
+            Assert.Fail("no seed for injury " + injury + " cause " + cause);
+            return null;
+        }
+
+        [Test]
+        public void EverySeedIsAValidPatient()
+        {
+            var seen = new bool[Injury.Count];
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var c = new TraumaCase(seed);
+                seen[c.InjuryKind] = true;
+                Assert.That(c.Condition, Is.InRange(60f, 85f));
+            }
+            CollectionAssert.DoesNotContain(seen, false, "every injury comes up");
+        }
+
+        [Test]
+        public void TheClockRunsFromTheCall()
+        {
+            var c = For(Injury.Bleeding);
+            float start = c.Condition;
+            c.Tick(10f, false, false);
+            Assert.AreEqual(start - 10f * TraumaCase.EnrouteDrain, c.Condition, 0.01f);
+            c.Arrive();
+            c.Tick(1f, false, false);
+            Assert.AreEqual(start - 10f * TraumaCase.EnrouteDrain - 1.6f, c.Condition, 0.01f, "bleeding drains fast untreated");
+        }
+
+        [Test]
+        public void BleedingPressureThenWrap()
+        {
+            var c = For(Injury.Bleeding);
+            c.Arrive();
+            float before = c.Condition;
+            for (int i = 0; i < 30 && c.Step == 0; i++) c.Tick(0.1f, true, false);
+            Assert.AreEqual(1, c.Step, "pressure held");
+            Assert.AreEqual(before, c.Condition, 0.01f, "pressure stops the bleeding");
+            for (int i = 0; i < TraumaCase.WrapTaps; i++) c.Tick(0.05f, false, true);
+            Assert.AreEqual(TraumaStage.Load, c.Stage);
+            Assert.AreEqual(TraumaEvent.Stable, c.Event);
+        }
+
+        [Test]
+        public void CprOnTheBeatOnly()
+        {
+            var c = For(Injury.NotBreathing);
+            c.Arrive();
+            // a push off the beat costs him
+            c.Tick(TraumaCase.Beat * 0.5f, false, false);
+            Assert.IsFalse(c.OnBeat);
+            float before = c.Condition;
+            c.Tick(0f, false, true);
+            Assert.AreEqual(TraumaEvent.Mistake, c.Event);
+            Assert.Less(c.Condition, before);
+            // pushes on the beat count
+            c.Tick(TraumaCase.Beat * 0.5f, false, false);
+            for (int i = 0; i < TraumaCase.Compressions; i++)
+            {
+                Assert.IsTrue(c.OnBeat);
+                c.Tick(0f, false, true);
+                c.Tick(TraumaCase.Beat, false, false);
+            }
+            Assert.AreEqual(1, c.Step, "compressions done, now breaths");
+            for (int b = 0; b < TraumaCase.Breaths; b++)
+            {
+                for (int i = 0; i < 11; i++) c.Tick(0.1f, true, false);
+                c.Tick(0.1f, false, false);
+            }
+            Assert.AreEqual(TraumaStage.Load, c.Stage);
+        }
+
+        [Test]
+        public void BrokenLegLetGoAndYouDropHim()
+        {
+            var c = For(Injury.BrokenLeg);
+            c.Arrive();
+            for (int i = 0; i < 21; i++) c.Tick(0.1f, true, false);
+            Assert.AreEqual(1, c.Step, "splinted");
+            c.Tick(0.5f, true, false);
+            float before = c.Condition;
+            c.Tick(0.1f, false, false);
+            Assert.AreEqual(TraumaEvent.Mistake, c.Event);
+            Assert.Less(c.Condition, before - TraumaCase.DropCost + 0.1f);
+            for (int i = 0; i < 16; i++) c.Tick(0.1f, true, false);
+            Assert.AreEqual(TraumaStage.Load, c.Stage);
+        }
+
+        [Test]
+        public void UnconsciousPickTheRightFix()
+        {
+            for (int cause = 0; cause < Cause.Count; cause++)
+            {
+                var c = For(Injury.Unconscious, cause);
+                c.Arrive();
+                for (int i = 0; i < 11; i++) c.Tick(0.1f, true, false);
+                Assert.AreEqual(1, c.Step, "vitals checked");
+                int wrong = (cause + 1) % Cause.Count;
+                while (c.Showing != wrong) c.Tick(0.1f, false, false);
+                float before = c.Condition;
+                c.Tick(0f, false, true);
+                Assert.AreEqual(TraumaEvent.Mistake, c.Event);
+                Assert.Less(c.Condition, before - TraumaCase.WrongFixCost + 0.1f);
+                while (c.Showing != cause) c.Tick(0.1f, false, false);
+                c.Tick(0f, false, true);
+                Assert.AreEqual(TraumaStage.Load, c.Stage, "cause " + cause);
+            }
+        }
+
+        [Test]
+        public void ClinicPaysByConditionAndCrashesCost()
+        {
+            var careful = For(Injury.BrokenLeg);
+            careful.Arrive();
+            for (int i = 0; i < 21; i++) careful.Tick(0.1f, true, false);
+            for (int i = 0; i < 16; i++) careful.Tick(0.1f, true, false);
+            careful.Loaded();
+            Assert.AreEqual(TraumaStage.Transport, careful.Stage);
+            var rough = For(Injury.BrokenLeg);
+            rough.Condition = careful.Condition; rough.Stage = TraumaStage.Transport;
+            rough.Crash(); rough.Crash();
+            var good = careful.Deliver();
+            var bad = rough.Deliver();
+            Assert.Greater(good.Cash, bad.Cash);
+            Assert.AreEqual(JobVerb.Transport, good.Verb);
+            var again = JobPay.FromRequest(JobVerb.Transport, good.Meter, good.Flags);
+            Assert.AreEqual(good.Cash, again.Cash, "the server pays the same");
+            Assert.IsTrue(JobPay.RoleAllows(ShiftIds.Ems, JobVerb.Transport));
+            Assert.IsFalse(JobPay.RoleAllows(ShiftIds.CabDriver, JobVerb.Transport));
+        }
+
+        [Test]
+        public void WaitTooLongAndHeIsLost()
+        {
+            var c = For(Injury.Bleeding);
+            c.Arrive();
+            for (int i = 0; i < 100 && !c.Done; i++) c.Tick(1f, false, false);
+            Assert.AreEqual(TraumaStage.Lost, c.Stage);
+            Assert.IsFalse(c.Deliver().Paid);
+        }
+
+        [Test]
+        public void TreatmentLinesAreEmsOnly()
+        {
+            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
+            {
+                Assert.IsTrue(ShiftGate.Allows(ShiftIds.Ems, line), line);
+                Assert.IsFalse(ShiftGate.Allows(ShiftIds.Investigator, line), line);
+                Assert.IsFalse(ShiftGate.Allows(ShiftIds.Crew, line), line);
+            }
+        }
+    }
+}

@@ -78,7 +78,7 @@ namespace StreetEmpire.Sim.Jobs
                     {
                         G("revive", "Revive people", 2, JobVerb.Revive),
                         G("call", "Answer a call", 1, JobVerb.Revive),
-                        G("shift", "Finish a call", 1, JobVerb.Revive),
+                        G("clinic", "Get a patient to the clinic", 2, JobVerb.Transport),
                     };
                 case ShiftIds.Mechanic:
                     return new[]
