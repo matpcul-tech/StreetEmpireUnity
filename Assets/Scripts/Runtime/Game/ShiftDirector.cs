@@ -1251,7 +1251,7 @@ namespace StreetEmpire.Game
                 Curb(place.at, 6f, out medicAt);
             }
             int size = TraumaScene.SizeFor(medicCalls);
-            trauma = new TraumaScene(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)), size);
+            trauma = new TraumaScene(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)), size, Paramedic);
             medicCall = true;
             bool fight = size > 1 && medicCalls % 2 == 1;
             hot = fight ? new HotScene() : null;
@@ -1367,10 +1367,15 @@ namespace StreetEmpire.Game
                 ShiftBoard.Prompt = "EMS: Get to the clinic." + Vitals();
                 if (Flat(pos, clinic) <= Arrive + 4f)
                 {
-                    var pays = trauma.Deliver(hot != null && hot.WentInHot);
+                    bool was = Paramedic;
+                    var pays = trauma.Deliver(hot != null && hot.WentInHot, was);
                     int cash = 0;
                     foreach (var pay in pays) { Pay(pay); cash += pay.Cash; }
-                    if (pays.Count > 0) session.Say("Delivered to the clinic: " + trauma.Vitals() + ". $" + cash + ".", 3.5f);
+                    emsDelivered = EmsDelivered + pays.Count;
+                    PlayerPrefs.SetInt(DeliveredKey, emsDelivered);
+                    string rank = !was && Paramedic ? " Promoted to Paramedic: you carry the defibrillator now, and the clinic pays you more."
+                        : !Paramedic ? " EMT: " + EmsRank.ToGo(emsDelivered) + " more to Paramedic." : "";
+                    if (pays.Count > 0) session.Say("Delivered to the clinic: " + trauma.Vitals() + ". $" + cash + "." + rank, 4.5f);
                     EndMedicCall();
                     return;
                 }
@@ -1381,7 +1386,7 @@ namespace StreetEmpire.Game
             {
                 var c = trauma.Cases[i];
                 var body = i < patients.Count && patients[i] != null ? patients[i].Body : null;
-                if (c.Event == TraumaEvent.Mistake) session.Say(c.InjuryKind == Injury.NotBreathing ? "Off the beat." : c.InjuryKind == Injury.BrokenLeg ? "You dropped him!" : "Wrong call. He's worse.", 1.5f);
+                if (c.Event == TraumaEvent.Mistake) session.Say(c.InjuryKind == Injury.Cardiac ? "Not a shockable rhythm!" : c.InjuryKind == Injury.NotBreathing ? "Off the beat." : c.InjuryKind == Injury.BrokenLeg ? "You dropped him!" : "Wrong call. He's worse.", 1.5f);
                 else if (c.Event == TraumaEvent.Stable)
                 {
                     Pay(JobPay.For(JobVerb.Revive, 1));
@@ -1440,6 +1445,12 @@ namespace StreetEmpire.Game
             if (rigLights != null) rigLights.on = on;
             JobCar.Lights = on ? rig.transform : null;
         }
+
+        // rank: patients delivered, kept on the phone (EmsRank)
+        const string DeliveredKey = "ems.delivered";
+        int emsDelivered = -1;
+        int EmsDelivered { get { if (emsDelivered < 0) emsDelivered = PlayerPrefs.GetInt(DeliveredKey, 0); return emsDelivered; } }
+        bool Paramedic => EmsRank.Paramedic(EmsDelivered);
 
         void EnsureHotCrew()
         {

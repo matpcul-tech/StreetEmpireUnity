@@ -261,9 +261,46 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void CardiacArrestIsForParamedics()
+        {
+            for (int seed = 0; seed < 60; seed++) Assert.AreNotEqual(Injury.Cardiac, new TraumaCase(seed).InjuryKind, "an EMT never gets one");
+            TraumaCase c = null;
+            for (int seed = 0; seed < 60 && c == null; seed++) { var t = new TraumaCase(seed, true); if (t.InjuryKind == Injury.Cardiac) c = t; }
+            Assert.IsNotNull(c, "a paramedic does");
+            c.Arrive();
+            for (int shock = 0; shock < TraumaCase.Shocks; shock++)
+            {
+                for (int i = 0; i < 30 && c.Step == 0; i++) c.Tick(0.1f, true, false);
+                Assert.AreEqual(1, c.Step, "charged");
+                while (c.Shockable) c.Tick(0.05f, false, false);
+                float before = c.Condition;
+                c.Tick(0f, false, true);
+                Assert.AreEqual(TraumaEvent.Mistake, c.Event, "no shock on a flat line");
+                Assert.Less(c.Condition, before - TraumaCase.BadShockCost + 0.1f);
+                while (!c.Shockable) c.Tick(0.05f, false, false);
+                c.Tick(0f, false, true);
+            }
+            Assert.AreEqual(TraumaStage.Load, c.Stage);
+        }
+
+        [Test]
+        public void ParamedicRankAndPay()
+        {
+            Assert.AreEqual("EMT", EmsRank.Name(0));
+            Assert.AreEqual(EmsRank.ParamedicAt, EmsRank.ToGo(0));
+            Assert.AreEqual("Paramedic", EmsRank.Name(EmsRank.ParamedicAt));
+            var emt = JobPay.Transport(80);
+            var medic = JobPay.Transport(80, false, true);
+            Assert.AreEqual(emt.Cash * (100 + EmsRank.ParamedicPercent) / 100, medic.Cash);
+            var both = JobPay.Transport(80, true, true);
+            Assert.AreEqual(3, both.Flags);
+            Assert.AreEqual(both.Cash, JobPay.FromRequest(JobVerb.Transport, both.Meter, both.Flags).Cash, "the server pays the same");
+        }
+
+        [Test]
         public void TreatmentLinesAreEmsOnly()
         {
-            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "EMS: Shots fired at the Laundromat. Wait for police (20s) or go in hot for +$25. [70% 66%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
+            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "EMS: Monitor: VF. SHOCK NOW! [55%]", "EMS: Shots fired at the Laundromat. Wait for police (20s) or go in hot for +$25. [70% 66%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
             {
                 Assert.IsTrue(ShiftGate.Allows(ShiftIds.Ems, line), line);
                 Assert.IsFalse(ShiftGate.Allows(ShiftIds.Investigator, line), line);
