@@ -217,9 +217,53 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void HotSceneTurnsSafeThreeWays()
+        {
+            var wait = new HotScene();
+            wait.Tick(HotScene.PoliceSeconds - 1f, false, false, false);
+            Assert.IsTrue(wait.Hot);
+            wait.Tick(1.1f, false, false, false);
+            Assert.IsFalse(wait.Hot, "the police get there");
+            Assert.AreEqual(1, wait.Event);
+            Assert.IsTrue(wait.ByPolice);
+            Assert.IsFalse(wait.WentInHot);
+
+            var patrol = new HotScene();
+            patrol.Tick(2f, true, false, false);
+            Assert.IsFalse(patrol.Hot, "a patrol player secured it");
+            Assert.IsTrue(patrol.ByPolice);
+
+            var fought = new HotScene();
+            fought.Tick(1f, false, false, true);
+            Assert.IsTrue(fought.WentInHot, "treating while it is hot");
+            fought.Tick(1f, false, true, true);
+            Assert.IsFalse(fought.Hot);
+            Assert.IsFalse(fought.ByPolice, "you put the crew down");
+            fought.Tick(1f, false, true, true);
+            Assert.AreEqual(0, fought.Event, "only once");
+        }
+
+        [Test]
+        public void GoingInHotPaysOnce()
+        {
+            var calm = JobPay.Transport(70);
+            var hot = JobPay.Transport(70, true);
+            Assert.AreEqual(calm.Cash + JobPay.HotBonus, hot.Cash);
+            Assert.AreEqual(hot.Cash, JobPay.FromRequest(JobVerb.Transport, hot.Meter, hot.Flags).Cash, "the server pays the same");
+            var scene = new TraumaScene(17, 2);
+            scene.Arrive();
+            foreach (var c in scene.Cases) c.Stage = TraumaStage.Load;
+            scene.Load();
+            var pays = scene.Deliver(true);
+            Assert.AreEqual(2, pays.Count);
+            Assert.AreEqual(1, pays[0].Flags, "the bonus on the first");
+            Assert.AreEqual(0, pays[1].Flags, "not on the second");
+        }
+
+        [Test]
         public void TreatmentLinesAreEmsOnly()
         {
-            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
+            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "EMS: Shots fired at the Laundromat. Wait for police (20s) or go in hot for +$25. [70% 66%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
             {
                 Assert.IsTrue(ShiftGate.Allows(ShiftIds.Ems, line), line);
                 Assert.IsFalse(ShiftGate.Allows(ShiftIds.Investigator, line), line);

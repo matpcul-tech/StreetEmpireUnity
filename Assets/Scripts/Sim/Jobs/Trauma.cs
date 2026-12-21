@@ -224,11 +224,11 @@ namespace StreetEmpire.Sim.Jobs
         }
 
         /// <summary>At the clinic: pays by the condition he arrives in.</summary>
-        public PayLine Deliver()
+        public PayLine Deliver(bool hot = false)
         {
             if (Stage != TraumaStage.Transport) return default;
             Stage = TraumaStage.Delivered;
-            return JobPay.Transport((int)Condition);
+            return JobPay.Transport((int)Condition, hot);
         }
 
         /// <summary>The line for the current treatment step.</summary>
@@ -297,10 +297,11 @@ namespace StreetEmpire.Sim.Jobs
         public void Load() { foreach (var c in Cases) c.Loaded(); }
         public void Crash() { foreach (var c in Cases) c.Crash(); }
 
-        public System.Collections.Generic.List<PayLine> Deliver()
+        /// <summary>hot: the bonus for going in hot rides on the first patient's line.</summary>
+        public System.Collections.Generic.List<PayLine> Deliver(bool hot = false)
         {
             var pays = new System.Collections.Generic.List<PayLine>();
-            foreach (var c in Cases) { var p = c.Deliver(); if (p.Paid) pays.Add(p); }
+            foreach (var c in Cases) { var p = c.Deliver(hot && pays.Count == 0); if (p.Paid) pays.Add(p); }
             return pays;
         }
 
@@ -314,6 +315,35 @@ namespace StreetEmpire.Sim.Jobs
                 sb.Append(c.Stage == TraumaStage.Lost ? "--" : ((int)System.Math.Ceiling(c.Condition)).ToString() + "%");
             }
             return sb.ToString();
+        }
+    }
+
+    /// <summary>A fight call still going when EMS is sent: the crew who did it is on scene. Wait back for the police
+    /// (they get there PoliceSeconds after the call, or sooner when a patrol player secures it), or go in hot and
+    /// treat under threat for the hot bonus. Knocking the crew down yourself clears it too.</summary>
+    public sealed class HotScene
+    {
+        public const float PoliceSeconds = 25f;
+        /// <summary>Stay farther than this from the scene while it is hot to be out of their reach.</summary>
+        public const float StageMeters = 30f;
+
+        public bool Hot = true;
+        public float Wait;
+        public bool WentInHot;
+        /// <summary>1 when it turns safe this tick.</summary>
+        public int Event { get; private set; }
+        public bool ByPolice { get; private set; }
+
+        public void Tick(float dt, bool patrolSecured, bool crewDown, bool treating)
+        {
+            Event = 0;
+            if (!Hot) return;
+            if (treating) WentInHot = true;
+            Wait += dt;
+            if (!crewDown && !patrolSecured && Wait < PoliceSeconds) return;
+            Hot = false;
+            ByPolice = !crewDown;
+            Event = 1;
         }
     }
 }

@@ -182,16 +182,19 @@ namespace StreetEmpire.Sim.Jobs
 
         /// <summary>The clinic drop: a base plus most of his condition (0 to 100), so a fast careful run pays double a slow one.
         /// meter is the condition.</summary>
-        public static PayLine Transport(int condition)
+        public static PayLine Transport(int condition, bool hot = false)
         {
             if (condition < 0) condition = 0;
             if (condition > 100) condition = 100;
             var line = Line(JobVerb.Transport, TransportBase + condition * 3 / 5, 15 + condition / 5);
             line.Meter = condition;
+            if (hot) { line.Cash += HotBonus; line.Xp += 10; line.Flags = 1; }
             return line;
         }
 
         public const int TransportBase = 20;
+        /// <summary>Went in and treated before the scene was safe.</summary>
+        public const int HotBonus = 25;
 
         /// <summary>Meter is tenths of ten meters (one unit per 10 m). Fast and no crashes adds the tip.</summary>
         public static PayLine Cab(int meterTenths, int crashes, bool fast, bool longFare)
@@ -226,7 +229,7 @@ namespace StreetEmpire.Sim.Jobs
             bool longFare = (flags & 2) != 0;
             bool full = (flags & 4) != 0;
             if (verb == JobVerb.CabDrop) return Cab(meter, crashes, fast, longFare);
-            if (verb == JobVerb.Transport) return Transport(meter);
+            if (verb == JobVerb.Transport) return Transport(meter, (flags & 1) != 0);
             if (verb == JobVerb.Ryde) return Ryde(meter, flags & 255, (flags & 256) != 0, (flags & 512) != 0);
             if (verb == JobVerb.BusFare)
             {
