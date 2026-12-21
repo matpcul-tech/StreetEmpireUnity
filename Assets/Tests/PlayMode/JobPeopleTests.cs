@@ -164,11 +164,13 @@ namespace StreetEmpire.Tests
         }
 
         /// <summary>Into a car of one of the kinds (a parked one swapped for a car that drives), or any free car.</summary>
-        static IEnumerator GetIn(PlayerMotor player, string[] kinds, List<CarController> got)
+        /// <summary>A car parked more than `away` meters from the person: one parked within the job's car reach of them hands the
+        /// job off the moment you get in, before the beam can be checked (it failed that way on Dec 20 and 21).</summary>
+        static IEnumerator GetIn(PlayerMotor player, string[] kinds, List<CarController> got, Vector3 avoid, float away)
         {
             var user = player.GetComponent<VehicleUser>();
             var parked = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None)
-                .Where(pm => pm.kind == "parked car" && kinds.Contains(pm.model))
+                .Where(pm => pm.kind == "parked car" && kinds.Contains(pm.model) && Flat(pm.transform.position, avoid) > away)
                 .OrderBy(pm => Flat(pm.transform.position, player.transform.position)).Take(8).ToList();
             foreach (var pm in parked)
             {
@@ -195,7 +197,7 @@ namespace StreetEmpire.Tests
             var jp = board.Person;
             AssertPerson(jp != null ? jp.transform : null, runner, kind, false);
             var got = new List<CarController>();
-            yield return GetIn(player, kinds, got);
+            yield return GetIn(player, kinds, got, jp.transform.position, board.carReach + 6f);
             Assert.AreEqual(1, got.Count, kind + ": a car for the job");
             yield return null; yield return null;
             AssertPerson(jp.transform, runner, kind);
