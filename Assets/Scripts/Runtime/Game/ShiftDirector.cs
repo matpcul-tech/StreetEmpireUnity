@@ -237,7 +237,9 @@ namespace StreetEmpire.Game
                 TickRaid(dt, pos, hold, spot, crewName);
                 return;
             }
-            Vector3 goal = playerCase.Phase <= 2 ? Point(0, 18f, 8f) : Point(0, -16f, 14f);
+            if (playerCase.Phase == 1 && !caseGoalSet) PlanCaseGoal(pos, false);
+            if (playerCase.Phase == 5 && !caseGoalSet) PlanCaseGoal(pos, true);
+            Vector3 goal = caseGoal;
             Aim(goal, playerCase.Phase <= 2 ? "CALL" : "RAID");
             if (playerCase.Phase == 1 || playerCase.Phase == 3 || playerCase.Phase == 5)
             {
@@ -253,7 +255,9 @@ namespace StreetEmpire.Game
             var pay = playerCase.Tick(dt, hold && near, swat);
             if (pay.Verb == JobVerb.Arrest)
             {
-                if (suspect != null && suspect.Body != null) suspect.Body.gameObject.SetActive(false);
+                if (suspect != null && suspect.Body != null) Destroy(suspect.Body.gameObject);
+                suspect = null;
+                caseGoalSet = false; caseCalls++;
                 ulong who = ShiftSync.WantedCrew;
                 Pay(pay, who);
                 session.Say("Cuffed. They are headed in.", 2.5f);
@@ -262,7 +266,7 @@ namespace StreetEmpire.Game
             {
                 Pay(pay);
                 if (pay.Verb == JobVerb.Clue) session.Say("Clue collected.", 2f);
-                else if (pay.Verb == JobVerb.Raid) { session.Say("Raid complete.", 2.5f); IncidentFeed.Close(warrantCall, ShiftIds.Swat); warrantCall = null; warrant = ""; }
+                else if (pay.Verb == JobVerb.Raid) { caseGoalSet = false; caseCalls++; session.Say("Raid complete.", 2.5f); IncidentFeed.Close(warrantCall, ShiftIds.Swat); warrantCall = null; warrant = ""; }
             }
         }
 
@@ -865,7 +869,7 @@ namespace StreetEmpire.Game
             {
                 runnerFor = call.Id;
                 var from = at + (at - pos).normalized * 5f;
-                var who = SpawnNamed(LookPool("ped-m-1"), "Suspect", from);
+                var who = SpawnNamed(LookPool(SuspectLooks[call.Seed % SuspectLooks.Length]), "Suspect", from);
                 if (who != null && who.Body != null) { StartRunner(who, true, JobPay.For(JobVerb.Arrest, 1)); session.Say("Suspect running! Get him.", 2.5f); return; }
             }
             if (Flat(pos, at) > 5f) { secureLatch = 0f; secure.Tick(dt, false, false); ShiftBoard.Prompt = "Respond to the call: " + IncidentKind.Name(call.Kind) + "."; return; }
@@ -1364,13 +1368,15 @@ namespace StreetEmpire.Game
             if (sig == signature) return;
             signature = sig;
             ClearWorkers();
+            // nobody in your uniform works your own job beside you (playtest Dec 20: an NPC medic who looked just like
+            // the player raced him to patients). Other players still show through FollowPings in an online city.
+            int own = PlayingShift.Role();
+            if (own >= 0 && own < counts.Length && counts[own] > 0) counts[own]--;
             for (int i = 0; i < counts[ShiftIds.BusDriver]; i++) SpawnRoute(ShiftIds.BusDriver, i, "city-bus");
             for (int i = 0; i < counts[ShiftIds.CabDriver]; i++) SpawnRoute(ShiftIds.CabDriver, i, "taxi");
             for (int i = 0; i < counts[ShiftIds.Investigator]; i++) SpawnOnFoot(ShiftIds.Investigator, i, "Shift Cop");
             for (int i = 0; i < counts[ShiftIds.Swat]; i++) SpawnOnFoot(ShiftIds.Swat, i, "Shift Swat");
-            // when you are the medic, no NPC medic in your uniform beats you to your own patients
-            int ems = counts[ShiftIds.Ems] - (PlayingShift.Role() == ShiftIds.Ems && !ShiftSync.RemoteCity ? 1 : 0);
-            for (int i = 0; i < ems; i++) SpawnOnFoot(ShiftIds.Ems, i, "Shift Medic");
+            for (int i = 0; i < counts[ShiftIds.Ems]; i++) SpawnOnFoot(ShiftIds.Ems, i, "Shift Medic");
             for (int i = 0; i < counts[ShiftIds.Mechanic]; i++) SpawnOnFoot(ShiftIds.Mechanic, i, "Shift Mechanic");
             SpawnAmbient(7, "vendor-m-1", "Shift Vendor");
             SpawnAmbient(8, "office-f-1", "Shift Office");
@@ -1523,7 +1529,27 @@ namespace StreetEmpire.Game
         void EnsureSuspect(Vector3 at)
         {
             if (suspect != null && suspect.Body != null && suspect.Body.gameObject.activeSelf) return;
-            suspect = SpawnNamed(LookPool("det-m-1"), "Shift Suspect", at + new Vector3(2f, 0f, 2f));
+            // a street look, never the detective's own
+            suspect = SpawnNamed(LookPool(SuspectLooks[caseCalls % SuspectLooks.Length]), "Shift Suspect", at + new Vector3(2f, 0f, 2f));
+        }
+
+        static readonly string[] SuspectLooks = { "ped-m-1", "ped-m-3", "ped-rp-m-1", "ped-m-4", "ped-rp-m-2", "ped-m-2", "ped-rp-m-3", "ped-m-5" };
+        Vector3 caseGoal;
+        bool caseGoalSet;
+        int caseCalls;
+
+        /// <summary>Each call (or fallback raid) is at a different place around town, not the same two points every time.</summary>
+        void PlanCaseGoal(Vector3 pos, bool raid)
+        {
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            caseGoal = raid ? Point(caseCalls, -16f, 14f + caseCalls * 5f) : Point(caseCalls, 18f, 8f + caseCalls * 5f);
+            if (cabPlaces.Count > 0)
+            {
+                var place = PickPlace(pos, 40f, 170f, caseCalls * 5 + (raid ? 2 : 1));
+                Curb(place.at, 6f, out caseGoal);
+                session.Say((raid ? "Raid at " : "Call: suspect at ") + place.name + ".", 2.5f);
+            }
+            caseGoalSet = true;
         }
 
         void EnsurePatient(Vector3 at)
