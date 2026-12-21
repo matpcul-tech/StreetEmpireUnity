@@ -155,6 +155,68 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void EveryThirdCallHasMoreThanOneHurt()
+        {
+            Assert.AreEqual(1, TraumaScene.SizeFor(0));
+            Assert.AreEqual(1, TraumaScene.SizeFor(1));
+            Assert.AreEqual(2, TraumaScene.SizeFor(2));
+            Assert.AreEqual(3, TraumaScene.SizeFor(5));
+            var scene = new TraumaScene(17, 3);
+            Assert.AreEqual(3, scene.Cases.Count);
+            Assert.AreEqual(3, new System.Collections.Generic.HashSet<int>(scene.Cases.ConvertAll(c => c.InjuryKind)).Count, "a different injury each");
+        }
+
+        [Test]
+        public void EveryClockRunsButOnlyOneGetsTheButton()
+        {
+            var scene = new TraumaScene(17, 2);
+            scene.Arrive();
+            Assert.IsTrue(scene.OnScene);
+            // work on one whose first step is a hold (not CPR, which is taps)
+            int active = scene.Cases[0].InjuryKind == Injury.NotBreathing ? 1 : 0, other = 1 - active;
+            Assert.AreNotEqual(Injury.NotBreathing, scene.Cases[active].InjuryKind);
+            var before = scene.Cases.ConvertAll(c => c.Condition);
+            scene.Tick(0.5f, active, true, false);
+            Assert.Less(scene.Cases[other].Condition, before[other], "the other one keeps getting worse");
+            if (scene.Cases[active].InjuryKind != Injury.Bleeding) Assert.Less(scene.Cases[active].Condition, before[active]);
+            Assert.Greater(scene.Cases[active].Hold, 0f, "the one you work on gets the button");
+            Assert.AreEqual(0f, scene.Cases[other].Hold, "the other does not");
+        }
+
+        [Test]
+        public void LoadOnceNobodyIsLeftAndThePayIsPerPatient()
+        {
+            var scene = new TraumaScene(17, 2);
+            scene.Arrive();
+            Assert.IsFalse(scene.ReadyToLoad);
+            scene.Cases[0].Stage = TraumaStage.Load;
+            Assert.IsFalse(scene.ReadyToLoad, "one still on the ground");
+            scene.Cases[1].Stage = TraumaStage.Lost;
+            Assert.IsTrue(scene.ReadyToLoad, "the other was lost: go");
+            scene.Load();
+            Assert.IsTrue(scene.Riding);
+            var two = new TraumaScene(17, 2);
+            two.Arrive();
+            foreach (var c in two.Cases) c.Stage = TraumaStage.Load;
+            two.Load();
+            Assert.AreEqual(2, two.Deliver().Count, "the clinic pays for each");
+            Assert.AreEqual(1, scene.Deliver().Count);
+            Assert.IsTrue(scene.Done);
+            StringAssert.Contains("--", scene.Vitals());
+        }
+
+        [Test]
+        public void WorstOffIsTheLowest()
+        {
+            var scene = new TraumaScene(17, 3);
+            scene.Arrive();
+            scene.Cases[0].Condition = 70f; scene.Cases[1].Condition = 30f; scene.Cases[2].Condition = 50f;
+            Assert.AreEqual(1, scene.Worst());
+            scene.Cases[1].Stage = TraumaStage.Load;
+            Assert.AreEqual(2, scene.Worst(), "a stable one is not on the list");
+        }
+
+        [Test]
         public void TreatmentLinesAreEmsOnly()
         {
             foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
