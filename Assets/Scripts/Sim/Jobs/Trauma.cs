@@ -248,4 +248,72 @@ namespace StreetEmpire.Sim.Jobs
             }
         }
     }
+
+    /// <summary>One call, one or more patients (a crash or a fight leaves two or three). Everybody's clock runs at
+    /// once, so who you treat first matters. Load when nobody is left to treat; the clinic pays for each.</summary>
+    public sealed class TraumaScene
+    {
+        public readonly System.Collections.Generic.List<TraumaCase> Cases = new System.Collections.Generic.List<TraumaCase>();
+
+        /// <summary>Every third call is a crash or a fight with two or three hurt.</summary>
+        public static int SizeFor(int call) => call % 3 == 2 ? 2 + (call / 3) % 2 : 1;
+
+        public TraumaScene(int seed, int size)
+        {
+            if (size < 1) size = 1;
+            for (int i = 0; i < size; i++)
+            {
+                // a different injury for each one at the same scene
+                var c = new TraumaCase(seed + i * 13);
+                for (int k = 1; k < 8 && Cases.Exists(o => o.InjuryKind == c.InjuryKind); k++) c = new TraumaCase(seed + i * 13 + k);
+                Cases.Add(c);
+            }
+        }
+
+        public bool OnScene => Cases.Exists(c => c.Stage != TraumaStage.Enroute);
+        public bool AllLost => Cases.TrueForAll(c => c.Stage == TraumaStage.Lost);
+        /// <summary>Nobody left to treat or still waiting, and at least one to take in.</summary>
+        public bool ReadyToLoad => Cases.TrueForAll(c => c.Stage == TraumaStage.Load || c.Stage == TraumaStage.Lost) && Cases.Exists(c => c.Stage == TraumaStage.Load);
+        public bool Riding => Cases.Exists(c => c.Stage == TraumaStage.Transport);
+        public bool Done => Cases.TrueForAll(c => c.Done);
+
+        public void Arrive() { foreach (var c in Cases) c.Arrive(); }
+
+        /// <summary>The Use button goes to the one you are working on (active, or -1); everyone else's clock runs.</summary>
+        public void Tick(float dt, int active, bool holding, bool tapped)
+        {
+            for (int i = 0; i < Cases.Count; i++) Cases[i].Tick(dt, i == active && holding, i == active && tapped);
+        }
+
+        /// <summary>The one still being treated who is worst off, or -1.</summary>
+        public int Worst()
+        {
+            int best = -1;
+            for (int i = 0; i < Cases.Count; i++)
+                if (Cases[i].Stage == TraumaStage.Treat && (best < 0 || Cases[i].Condition < Cases[best].Condition)) best = i;
+            return best;
+        }
+
+        public void Load() { foreach (var c in Cases) c.Loaded(); }
+        public void Crash() { foreach (var c in Cases) c.Crash(); }
+
+        public System.Collections.Generic.List<PayLine> Deliver()
+        {
+            var pays = new System.Collections.Generic.List<PayLine>();
+            foreach (var c in Cases) { var p = c.Deliver(); if (p.Paid) pays.Add(p); }
+            return pays;
+        }
+
+        /// <summary>Everyone's condition, for the prompt: "41% 68% --" (-- for one who was lost).</summary>
+        public string Vitals()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var c in Cases)
+            {
+                if (sb.Length > 0) sb.Append(' ');
+                sb.Append(c.Stage == TraumaStage.Lost ? "--" : ((int)System.Math.Ceiling(c.Condition)).ToString() + "%");
+            }
+            return sb.ToString();
+        }
+    }
 }

@@ -62,7 +62,6 @@ namespace StreetEmpire.Game
         bool riding;
         Worker ride;
         Worker suspect;
-        Worker patient;
         /// <summary>The scene the player's detective or SWAT shift is working (docs/ROLES.md).</summary>
         CrimeScene scene;
         float sceneLatch;
@@ -1230,7 +1229,8 @@ namespace StreetEmpire.Game
         Vector3 medicAt;
         string medicName = "";
         float medicWait;
-        TraumaCase trauma;
+        TraumaScene trauma;
+        readonly List<Worker> patients = new List<Worker>();
         Vector3 clinicAt;
         bool clinicFound;
         float medicHp = -1f;
@@ -1246,9 +1246,11 @@ namespace StreetEmpire.Game
                 medicName = place.name;
                 Curb(place.at, 6f, out medicAt);
             }
-            trauma = new TraumaCase(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)));
+            int size = TraumaScene.SizeFor(medicCalls);
+            trauma = new TraumaScene(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)), size);
             medicCall = true;
-            session.Say("Call: someone at " + medicName + ", " + Injury.Name(trauma.InjuryKind) + ". Move!", 3.5f);
+            if (size > 1) session.Say("Call: " + (medicCalls % 2 == 0 ? "a crash" : "a fight") + " at " + medicName + ", " + size + " hurt. Move!", 3.5f);
+            else session.Say("Call: someone at " + medicName + ", " + Injury.Name(trauma.Cases[0].InjuryKind) + ". Move!", 3.5f);
         }
 
         Vector3 Clinic()
@@ -1267,7 +1269,11 @@ namespace StreetEmpire.Game
             return user != null && user.Car != null;
         }
 
-        string Vitals() => " [" + Mathf.CeilToInt(trauma.Condition) + "%]";
+        string Vitals() => " [" + trauma.Vitals() + "]";
+
+        Vector3 PatientAt(int i) => i < patients.Count && patients[i] != null && patients[i].Body != null ? patients[i].Body.position : medicAt + PatientOffset(i);
+
+        static Vector3 PatientOffset(int i) => new Vector3(i * 2.4f, 0f, (i % 2) * 1.4f);
 
         void TickMedic(float dt, Vector3 pos, bool hold)
         {
@@ -1276,81 +1282,109 @@ namespace StreetEmpire.Game
             if (!medicCall) { PlanMedicCall(pos); EnsureRig(pos); }
             RigLights();
             // someone else down close by (a fight, a crash) while you are still on the way: a quick revive as before
-            if (trauma.Stage == TraumaStage.Enroute && TickBystander(dt, pos, hold)) { trauma.Tick(dt, false, false); return; }
-            if (SpawnBodies && trauma.Stage <= TraumaStage.Treat && Flat(pos, medicAt) < 70f) EnsurePatient(medicAt);
-            Vector3 at = patient != null && patient.Body != null ? patient.Body.position : medicAt;
+            if (!trauma.OnScene && TickBystander(dt, pos, hold)) { trauma.Tick(dt, -1, false, false); return; }
+            if (SpawnBodies && !trauma.Riding && Flat(pos, medicAt) < 70f) EnsurePatients();
+            bool many = trauma.Cases.Count > 1;
+            int active = -1;
             bool tapped = false;
-            if (trauma.Stage == TraumaStage.Enroute)
+            if (!trauma.OnScene)
             {
+                var at = PatientAt(0);
                 Aim(at, "PATIENT");
-                ShiftBoard.Prompt = "Reach the patient at " + medicName + "." + Vitals();
+                ShiftBoard.Prompt = (many ? "Reach the scene at " : "Reach the patient at ") + medicName + "." + Vitals();
                 // on foot with the rig closer than a far call: the rig first
                 if (!InCar() && rig != null && Flat(pos, at) > 40f && Flat(pos, rig.transform.position) < Flat(pos, at))
                 {
                     Aim(rig.transform.position, "RIG");
                     ShiftBoard.Prompt = "EMS: Get in your rig. The call is at " + medicName + "." + Vitals();
                 }
-                if (Flat(pos, at) <= Arrive + 0.5f)
+                if (Flat(pos, at) <= Arrive + (many ? 3f : 0.5f))
                 {
-                    if (InCar()) ShiftBoard.Prompt = "EMS: Get out and treat him." + Vitals();
-                    else { trauma.Arrive(); session.Say("He's " + Injury.Name(trauma.InjuryKind) + ".", 2f); }
+                    if (InCar()) ShiftBoard.Prompt = "EMS: Get out and treat " + (many ? "them." : "him.") + Vitals();
+                    else
+                    {
+                        trauma.Arrive();
+                        session.Say(many ? trauma.Cases.Count + " hurt. Treat the worst first." : "He's " + Injury.Name(trauma.Cases[0].InjuryKind) + ".", 2.5f);
+                    }
                 }
             }
-            else if (trauma.Stage == TraumaStage.Treat)
+            else if (!trauma.ReadyToLoad && !trauma.Riding)
             {
-                Aim(at, "PATIENT");
-                bool near = Flat(pos, at) <= Arrive + 1.2f && !InCar();
-                if (near) { ClaimUse(); tapped = UseDown(); }
-                ShiftBoard.Prompt = near ? "EMS: " + trauma.Instruction() + Vitals() : "Get back to the patient." + Vitals();
-                hold = hold && near;
+                // working on whoever you stand over; the beam points to the one worst off
+                float bd = Arrive + 1.2f;
+                for (int i = 0; i < trauma.Cases.Count; i++)
+                {
+                    if (trauma.Cases[i].Stage != TraumaStage.Treat) continue;
+                    float d = Flat(pos, PatientAt(i));
+                    if (d <= bd) { bd = d; active = i; }
+                }
+                int worst = trauma.Worst();
+                Aim(PatientAt(active >= 0 ? active : Mathf.Max(0, worst)), "PATIENT");
+                if (active >= 0 && !InCar())
+                {
+                    ClaimUse(); tapped = UseDown();
+                    var c = trauma.Cases[active];
+                    string who = many ? Injury.Name(c.InjuryKind) + ": " : "";
+                    ShiftBoard.Prompt = "EMS: " + who + c.Instruction() + Vitals();
+                }
+                else ShiftBoard.Prompt = (many ? "EMS: Get to the worst off, " + (worst >= 0 ? Injury.Name(trauma.Cases[worst].InjuryKind) : "") + "." : "Get back to the patient.") + Vitals();
+                if (InCar()) active = -1;
             }
-            else if (trauma.Stage == TraumaStage.Load)
+            else if (trauma.ReadyToLoad)
             {
+                var at = PatientAt(0);
+                for (int i = 0; i < trauma.Cases.Count; i++) if (trauma.Cases[i].Stage == TraumaStage.Load) { at = PatientAt(i); break; }
                 Aim(at, "LOAD");
-                ShiftBoard.Prompt = "EMS: He's stable. Pull a vehicle up beside him to load him." + Vitals();
-                if (InCar() && Flat(pos, at) <= 7f)
+                ShiftBoard.Prompt = "EMS: " + (many ? "They're stable." : "He's stable.") + " Pull a vehicle up to load." + Vitals();
+                if (InCar() && Flat(pos, at) <= 7f + (many ? 3f : 0f))
                 {
-                    trauma.Loaded();
+                    trauma.Load();
                     medicHp = CarHp();
-                    if (patient != null && patient.Body != null) patient.Body.gameObject.SetActive(false);
-                    session.Say("Loaded. Get him to the clinic, easy on the bumps.", 3f);
+                    for (int i = 0; i < trauma.Cases.Count; i++)
+                        if (trauma.Cases[i].Stage == TraumaStage.Transport && i < patients.Count && patients[i] != null && patients[i].Body != null) patients[i].Body.gameObject.SetActive(false);
+                    session.Say("Loaded. Get to the clinic, easy on the bumps.", 3f);
                 }
             }
-            else if (trauma.Stage == TraumaStage.Transport)
+            else
             {
                 var clinic = Clinic();
                 Aim(clinic, "CLINIC");
                 float hp = CarHp();
-                if (medicHp >= 0f && hp >= 0f && hp < medicHp - 0.5f) { trauma.Crash(); session.Say("Easy! He's getting worse.", 2f); }
+                if (medicHp >= 0f && hp >= 0f && hp < medicHp - 0.5f) { trauma.Crash(); session.Say("Easy! They're getting worse.", 2f); }
                 medicHp = hp;
-                ShiftBoard.Prompt = "EMS: Get him to the clinic." + Vitals();
-                if (Flat(pos, clinic) <= Arrive + 4f && trauma.Stage == TraumaStage.Transport)
+                ShiftBoard.Prompt = "EMS: Get to the clinic." + Vitals();
+                if (Flat(pos, clinic) <= Arrive + 4f)
                 {
-                    var pay = trauma.Deliver();
-                    Pay(pay);
-                    session.Say("Delivered to the clinic in " + Mathf.CeilToInt(trauma.Condition) + "% shape. $" + pay.Cash + ".", 3.5f);
-                    if (patient != null && patient.Body != null) Destroy(patient.Body.gameObject);
+                    var pays = trauma.Deliver();
+                    int cash = 0;
+                    foreach (var pay in pays) { Pay(pay); cash += pay.Cash; }
+                    if (pays.Count > 0) session.Say("Delivered to the clinic: " + trauma.Vitals() + ". $" + cash + ".", 3.5f);
                     EndMedicCall();
                     return;
                 }
             }
-            trauma.Tick(dt, hold, tapped);
-            if (trauma.Event == TraumaEvent.Mistake) session.Say(trauma.InjuryKind == Injury.NotBreathing ? "Off the beat." : trauma.InjuryKind == Injury.BrokenLeg ? "You dropped him!" : "Wrong call. He's worse.", 1.5f);
-            else if (trauma.Event == TraumaEvent.Stable)
+            trauma.Tick(dt, active, hold && active >= 0, tapped);
+            for (int i = 0; i < trauma.Cases.Count; i++)
             {
-                Pay(JobPay.For(JobVerb.Revive, 1));
-                var b = patient != null && patient.Body != null ? patient.Body.GetComponent<NpcBody>() : null;
-                if (b != null) b.SetDown(false);
-                var health = patient != null && patient.Body != null ? patient.Body.GetComponent<Health>() : null;
-                if (health != null) health.Restore();
-                session.Say("He's stable.", 2f);
+                var c = trauma.Cases[i];
+                var body = i < patients.Count && patients[i] != null ? patients[i].Body : null;
+                if (c.Event == TraumaEvent.Mistake) session.Say(c.InjuryKind == Injury.NotBreathing ? "Off the beat." : c.InjuryKind == Injury.BrokenLeg ? "You dropped him!" : "Wrong call. He's worse.", 1.5f);
+                else if (c.Event == TraumaEvent.Stable)
+                {
+                    Pay(JobPay.For(JobVerb.Revive, 1));
+                    var b = body != null ? body.GetComponent<NpcBody>() : null;
+                    if (b != null) b.SetDown(false);
+                    var health = body != null ? body.GetComponent<Health>() : null;
+                    if (health != null) health.Restore();
+                    session.Say(many ? "Stable. Next one." : "He's stable.", 2f);
+                }
+                else if (c.Event == TraumaEvent.Lost)
+                {
+                    session.Say(many && !trauma.AllLost ? "Lost one. Keep going." : "Lost him. Faster next time.", 3.5f);
+                    if (body != null) { body.gameObject.SetActive(true); Destroy(body.gameObject, 6f); patients[i] = null; }
+                }
             }
-            else if (trauma.Event == TraumaEvent.Lost)
-            {
-                session.Say("Lost him. Faster next time.", 3.5f);
-                if (patient != null && patient.Body != null) { patient.Body.gameObject.SetActive(true); Destroy(patient.Body.gameObject, 6f); }
-                EndMedicCall();
-            }
+            if (trauma.AllLost) EndMedicCall();
         }
 
         // the EMS rig: an ambulance parked near you when a call comes in and it is not close; lights on while you drive it
@@ -1389,14 +1423,15 @@ namespace StreetEmpire.Game
 
         void RigLights()
         {
-            bool on = rigLights != null && DrivingRig() && trauma != null && (trauma.Stage == TraumaStage.Enroute || trauma.Stage == TraumaStage.Transport);
+            bool on = rigLights != null && DrivingRig() && trauma != null && (!trauma.OnScene || trauma.Riding);
             if (rigLights != null) rigLights.on = on;
             JobCar.Lights = on ? rig.transform : null;
         }
 
         void EndMedicCall()
         {
-            patient = null;
+            foreach (var w in patients) if (w != null && w.Body != null) Destroy(w.Body.gameObject, 6f);
+            patients.Clear();
             medicCall = false;
             medicCalls++;
             medicWait = 5f;
@@ -1407,7 +1442,7 @@ namespace StreetEmpire.Game
         bool TickBystander(float dt, Vector3 pos, bool hold)
         {
             var who = NearestDowned();
-            if (who == null || (patient != null && patient.Body == who.transform) || Flat(pos, who.transform.position) > 25f) return false;
+            if (who == null || patients.Exists(w => w != null && w.Body == who.transform) || Flat(pos, who.transform.position) > 25f) return false;
             Aim(who.transform.position, "PATIENT");
             bool ready = Flat(pos, who.transform.position) <= Arrive;
             ShiftBoard.Prompt = ready ? "Hold to revive." : "Reach the patient.";
@@ -1688,21 +1723,23 @@ namespace StreetEmpire.Game
             caseGoalSet = true;
         }
 
-        void EnsurePatient(Vector3 at)
+        /// <summary>The call's people, down where the call is, once you are on your way.</summary>
+        void EnsurePatients()
         {
-            if (patient != null && patient.Body != null)
+            for (int i = 0; i < trauma.Cases.Count; i++)
             {
-                var health = patient.Body.GetComponent<Health>();
-                if (health != null && health.Down) return;
+                while (patients.Count <= i) patients.Add(null);
+                if (patients[i] != null || trauma.Cases[i].Stage == TraumaStage.Lost) continue;
+                var w = SpawnNamed(LookPool(PatientLooks[(medicCalls * 3 + i) % PatientLooks.Length]), "Shift Patient", medicAt + PatientOffset(i));
+                patients[i] = w;
+                if (w.Body == null) continue;
+                var hp = w.Body.GetComponent<Health>();
+                if (hp == null) hp = w.Body.gameObject.AddComponent<Health>();
+                hp.max = 30f;
+                hp.hp = 0f;
+                var body = w.Body.GetComponent<NpcBody>();
+                if (body != null) body.SetDown(true);
             }
-            patient = SpawnNamed(LookPool(PatientLooks[medicCalls % PatientLooks.Length]), "Shift Patient", at);
-            if (patient.Body == null) return;
-            var hp = patient.Body.GetComponent<Health>();
-            if (hp == null) hp = patient.Body.gameObject.AddComponent<Health>();
-            hp.max = 30f;
-            hp.hp = 0f;
-            var body = patient.Body.GetComponent<NpcBody>();
-            if (body != null) body.SetDown(true);
         }
 
         int[] Counts()
