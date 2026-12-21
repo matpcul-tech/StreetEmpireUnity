@@ -150,6 +150,7 @@ namespace StreetEmpire.EditorTools
             };
             cast.crew = CrewWearLooks.Select((look, i) => ParkedBody($"Crew Wear {i + 1}", look, -170f - i * 3f)).ToArray();
             session.cruiserTemplate = VehicleBuilder.BuildPoliceTemplate(data).gameObject;
+            session.ambulanceTemplate = VehicleBuilder.BuildAmbulanceTemplate().gameObject;
 
             // the opening scuffle (state.js openingScuffle): two plain mugger bodies and one with a bat, inactive
             var opening = go.AddComponent<MuggerOpening>(); opening.job = runner;

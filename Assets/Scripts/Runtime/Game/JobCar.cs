@@ -22,6 +22,11 @@ namespace StreetEmpire.Game
         public bool jackable;
         public float Speed => v;
         public static readonly System.Collections.Generic.List<JobCar> All = new();
+        /// <summary>An emergency vehicle running with its lights on (the EMS rig): traffic near it pulls to the curb and waits.</summary>
+        public static Transform Lights;
+        public const float YieldMeters = 28f, CurbShift = 2.2f;
+        bool yielding;
+        public bool Yielding => yielding;
 
         bool alongZ; int dir = 1; float line, along, slow, v, signAt = float.NaN, signT, waitT, pushT;
         const float Lane = 2.2f, StopNear = 11.5f, StopFar = 14.5f;
@@ -111,6 +116,8 @@ namespace StreetEmpire.Game
             {
                 // traffic waits at lights and stop signs and behind whatever is in its lane, and eases on and off
                 if (!stopped && (Held(s, dt) || Blocked(s, dt))) want = 0f;
+                yielding = Lights != null && Lights.gameObject.activeInHierarchy && (Lights.position - transform.position).sqrMagnitude < YieldMeters * YieldMeters;
+                if (yielding) want = 0f;
                 v = Mathf.MoveTowards(v, want, (want < v ? 14f : 5f) * dt);
             }
             else v = want;
@@ -171,7 +178,7 @@ namespace StreetEmpire.Game
             Vector3 h = alongZ ? new Vector3(0, 0, dir) : new Vector3(dir, 0, 0);
             Vector3 right = Vector3.Cross(Vector3.up, h);
             // the body glides to its lane, so a turn at a crossing is a swing and not a jump
-            var to = Position + right * Lane;
+            var to = Position + right * (Lane + (yielding ? CurbShift : 0f));
             transform.position = snap ? to : Vector3.MoveTowards(transform.position, to, Mathf.Max(v, 3f) * 1.8f * Time.deltaTime);
             var want = Quaternion.LookRotation(h);
             transform.rotation = snap ? want : Quaternion.RotateTowards(transform.rotation, want, 240f * Time.deltaTime);

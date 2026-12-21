@@ -70,6 +70,8 @@ namespace StreetEmpire.Tests
             CollectionAssert.AreEqual(new[] { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1" }, life.templates.Skip(18).Select(MatOf).ToArray());
             Assert.IsNotNull(s.cruiserTemplate, "police cruiser template");
             Assert.IsNotNull(s.cruiserTemplate.GetComponent<PoliceCruiser>());
+            Assert.IsNotNull(s.ambulanceTemplate, "EMS rig template");
+            Assert.IsNotNull(s.ambulanceTemplate.GetComponent<StreetEmpire.Vehicles.CarController>(), "the rig drives");
 
             foreach (var go in new[] { unc, player }.Concat(peds.Select(p => p.gameObject)))
             {
