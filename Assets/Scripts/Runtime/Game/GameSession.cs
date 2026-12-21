@@ -25,6 +25,8 @@ namespace StreetEmpire.Game
         public GameObject[] copTemplates;     // one per cop model, taken in turn
         // M5: officers arrive in a cruiser that spawns spawnRingMin to spawnRingMax (60 to 110 m) out, like the JS
         public GameObject cruiserTemplate;
+        /// <summary>The EMS rig (VehicleBuilder.BuildAmbulanceTemplate), inactive until ShiftDirector spawns one.</summary>
+        public GameObject ambulanceTemplate;
 
         [Header("Scene")]
         public PlayerMotor player; public Health playerHealth;

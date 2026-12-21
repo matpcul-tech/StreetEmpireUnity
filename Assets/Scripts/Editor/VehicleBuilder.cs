@@ -166,6 +166,18 @@ namespace StreetEmpire.EditorTools
             return car;
         }
 
+        /// <summary>The EMS rig: a v2 ambulance that drives (ShiftDirector spawns it for the EMS shift).</summary>
+        public static CarController BuildAmbulanceTemplate()
+        {
+            float len = V2Length("ambulance");
+            var stats = new VehicleData { id = "ambulance", maxSpeed = 25f, accel = 12f, hp = CarPhysics.BigHp, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
+            var car = BuildCar("Ambulance Template", V2Glb("ambulance"), "v2-ambulance", len, stats);
+            BindV2(car.gameObject, "ambulance");
+            car.transform.position = new Vector3(0, -64, 0);
+            car.gameObject.SetActive(false);
+            return car;
+        }
+
         /// <summary>A parked, static copy of a v2 car for the curbs (no controller, no rigidbody), or its far
         /// version. Root at the ground center, nose along +Z, box collider.</summary>
         public static GameObject ParkedCar(string kind, bool far = false)

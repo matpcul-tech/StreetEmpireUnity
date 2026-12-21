@@ -199,6 +199,7 @@ namespace StreetEmpire.Game
             ShiftBoard.HasJob = false;
             ShiftBoard.Prompt = "";
             int role = PlayingShift.Role();
+            if (role != ShiftIds.Ems) { JobCar.Lights = null; if (rigLights != null) rigLights.on = false; }
             var pos = session.player.transform.position;
             bool hold = Holding();
             // a hot car nobody strips (no mechanic on this side) is gone after a while: an NPC crew worked it
@@ -1272,7 +1273,8 @@ namespace StreetEmpire.Game
         {
             if (playerMedic == null) playerMedic = new HoldJob(JobVerb.Revive, 2f);
             if (medicWait > 0f) { medicWait -= dt; ShiftBoard.Prompt = "Waiting on the next call."; return; }
-            if (!medicCall) PlanMedicCall(pos);
+            if (!medicCall) { PlanMedicCall(pos); EnsureRig(pos); }
+            RigLights();
             // someone else down close by (a fight, a crash) while you are still on the way: a quick revive as before
             if (trauma.Stage == TraumaStage.Enroute && TickBystander(dt, pos, hold)) { trauma.Tick(dt, false, false); return; }
             if (SpawnBodies && trauma.Stage <= TraumaStage.Treat && Flat(pos, medicAt) < 70f) EnsurePatient(medicAt);
@@ -1282,6 +1284,12 @@ namespace StreetEmpire.Game
             {
                 Aim(at, "PATIENT");
                 ShiftBoard.Prompt = "Reach the patient at " + medicName + "." + Vitals();
+                // on foot with the rig closer than a far call: the rig first
+                if (!InCar() && rig != null && Flat(pos, at) > 40f && Flat(pos, rig.transform.position) < Flat(pos, at))
+                {
+                    Aim(rig.transform.position, "RIG");
+                    ShiftBoard.Prompt = "EMS: Get in your rig. The call is at " + medicName + "." + Vitals();
+                }
                 if (Flat(pos, at) <= Arrive + 0.5f)
                 {
                     if (InCar()) ShiftBoard.Prompt = "EMS: Get out and treat him." + Vitals();
@@ -1343,6 +1351,47 @@ namespace StreetEmpire.Game
                 if (patient != null && patient.Body != null) { patient.Body.gameObject.SetActive(true); Destroy(patient.Body.gameObject, 6f); }
                 EndMedicCall();
             }
+        }
+
+        // the EMS rig: an ambulance parked near you when a call comes in and it is not close; lights on while you drive it
+        // to a call or to the clinic, and traffic near it pulls to the curb (JobCar.Lights)
+        CarController rig;
+        EmergencyLights rigLights;
+
+        void EnsureRig(Vector3 pos)
+        {
+            if (!SpawnBodies || session.ambulanceTemplate == null) return;
+            if (rig != null && Flat(rig.transform.position, pos) < 220f) return;
+            if (rig != null && !DrivingRig()) Destroy(rig.gameObject);
+            if (!session.SpawnPoint(out var at, 8f, 30f, 3.5f)) return;
+            bool onX = false, onZ = false;
+            foreach (var x in session.streetX) if (Mathf.Abs(x - at.x) < 0.5f) onX = true;
+            foreach (var z in session.streetZ) if (Mathf.Abs(z - at.z) < 0.5f) onZ = true;
+            // along the street it stands on, and over to the curb lane
+            float yaw = onX && !onZ ? 0f : 90f;
+            at += (yaw == 0f ? Vector3.right : Vector3.back) * 2.2f;
+            var go = Instantiate(session.ambulanceTemplate, at, Quaternion.Euler(0f, yaw, 0f));
+            go.name = "EMS rig";
+            go.SetActive(true);
+            rig = go.GetComponent<CarController>();
+            if (rig == null) { Destroy(go); return; }
+            if (rig.stats != null) rig.hp = rig.stats.hp;
+            rig.Place(at, yaw);
+            rigLights = EmergencyLights.Fit(go);
+            session.Say("Your rig is parked close by.", 2.5f);
+        }
+
+        bool DrivingRig()
+        {
+            var user = session.player.GetComponent<VehicleUser>();
+            return rig != null && user != null && user.Car == rig;
+        }
+
+        void RigLights()
+        {
+            bool on = rigLights != null && DrivingRig() && trauma != null && (trauma.Stage == TraumaStage.Enroute || trauma.Stage == TraumaStage.Transport);
+            if (rigLights != null) rigLights.on = on;
+            JobCar.Lights = on ? rig.transform : null;
         }
 
         void EndMedicCall()
