@@ -4,7 +4,28 @@ The Unity 6 port of Street Empire, an open city crime game: turf, crews, jobs, c
 
 **The current game is the Three.js version at [matpcul-tech/StreetEmpire](https://github.com/matpcul-tech/StreetEmpire), playable at https://matpcul-tech.github.io/StreetEmpire/. It stays live and stays the game people play until this port matches it.** Nothing here changes that repo.
 
-Status: scaffold only. No gameplay yet. See [docs/PLAN.md](docs/PLAN.md) for the full plan and roadmap.
+Status (Dec 2026): playable on Android as test prereleases. Port Calder is an open 3D town with turf, crews, cars, police and online rooms. You pick a job and every job feeds the others. See [docs/ROLES.md](docs/ROLES.md) for the role design and [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+
+## Jobs
+
+| Job | The work |
+| --- | --- |
+| Crew (Red, Blue, Gold, Orange) | Hold turf, sell hot cars to the chop shop, drive Ryde fares on the side |
+| Patrol officer | Answer calls, secure scenes, chase runners on foot, traffic stops and tickets |
+| Detective | Work crime scenes: tape, evidence, witnesses, a lookout to cuff |
+| SWAT | Serve warrants from worked scenes, raid the crew's block |
+| EMS | Calls around town, revive downed people and players |
+| Mechanic | Fix wrecks for cash, strip hot cars in the chop shop before the beat cop arrives |
+| Cab driver | Real fares at real places; some skip out and have to be caught |
+| Bus driver | A four-stop route with riders waiting and getting off |
+
+Incidents (fights, robberies, stolen cars, crashes) are shared by everyone in the room, so one player's crime is another player's call.
+
+## Test builds
+
+Each test build is a GitHub prerelease named `v76z..-test` with `StreetEmpire.apk` attached. Download it on the phone from the [Releases](https://github.com/matpcul-tech/StreetEmpireUnity/releases) page and install over the last one (every APK is signed with the same release key).
+
+To publish one: Actions > **Prerelease** > Run workflow, with the id of a green Unity CI run on main, a tag, a title and notes. It takes that run's Android build, attaches the APK and puts its SHA256 in the notes. Every push to main also leaves the APK as the **StreetEmpire-Android** artifact on its Actions run.
 
 ## Stack
 
@@ -62,11 +83,11 @@ In the Editor, **Street Empire > Build Data Assets** writes one ScriptableObject
 
 ## First open
 
-This project was scaffolded by hand, without running the Editor, so there are no `.meta` files, scenes or pipeline assets yet. On first open in Unity Hub (Add project from disk), `ProjectBootstrap` creates the URP asset, `GameDatabase.asset` and `Scenes/Boot.unity`, and sets Input System as the active input handler. Commit the generated `.meta` files, `Packages/packages-lock.json` and `ProjectSettings/` after that first open.
+Open the folder in Unity Hub (Add project from disk) with Unity 6000.3.28f1. `ProjectBootstrap` and `GameBuilder` (Editor) build the URP assets, the database and the scenes; CI runs the same builders.
 
 ## CI
 
-`.github/workflows/unity-ci.yml` runs EditMode and PlayMode tests, then builds Android (APK), WebGL, and a Linux dedicated server. It needs two repo secrets, UNITY_EMAIL and UNITY_PASSWORD, before those jobs can pass; see [docs/CI-LICENSE.md](docs/CI-LICENSE.md). Until then they fail at license activation, which is expected. The Deploy Edgegap job stays green until `EDGEGAP_API_TOKEN` is added. How to run the server, and the full secret list, is in [docs/multiplayer-server.md](docs/multiplayer-server.md).
+`.github/workflows/unity-ci.yml` runs EditMode and PlayMode tests, then builds Android (APK), WebGL, and a Linux dedicated server. It runs on every pull request and every push to main (about 40 minutes); a pull request merges only when tests and builds are green. It uses the UNITY_EMAIL and UNITY_PASSWORD secrets; see [docs/CI-LICENSE.md](docs/CI-LICENSE.md). The Menu captures job only takes screenshots and does not block a merge. Deploy Edgegap pushes the Linux server image for online rooms. `.github/workflows/prerelease.yml` publishes test builds (see Test builds above). How to run the server, and the full secret list, is in [docs/multiplayer-server.md](docs/multiplayer-server.md).
 
 ## Git LFS
 

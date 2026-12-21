@@ -1,0 +1,54 @@
+# Publish a test prerelease from a finished Unity CI run: takes that run's StreetEmpire-Android artifact, attaches the
+# APK with its SHA256 to a new prerelease. Run it from Actions > Prerelease > Run workflow, or with
+#   gh workflow run prerelease.yml -f run_id=... -f tag=v76z34-test -f title=... -f notes=...
+# It runs on GitHub, so nothing has to be downloaded to a phone or a laptop first.
+name: Prerelease
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Unity CI run id whose Android build to publish"
+        required: true
+      tag:
+        description: "Tag for the prerelease, for example v76z34-test"
+        required: true
+      title:
+        description: "Release title"
+        required: true
+      notes:
+        description: "Release notes (the SHA256 line is added for you)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the Android build from that run
+        uses: actions/download-artifact@v4
+        with:
+          name: StreetEmpire-Android
+          path: apk
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+          NOTES: ${{ inputs.notes }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          apk=$(find apk -name '*.apk' | head -1)
+          test -n "$apk" || { echo "no APK in that run's artifact"; exit 1; }
+          cp "$apk" StreetEmpire.apk
+          sum=$(sha256sum StreetEmpire.apk | cut -d' ' -f1)
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq .head_sha)
+          printf '%s\n\nSHA256 of StreetEmpire.apk: %s\n' "$NOTES" "$sum" > notes.md
+          gh release create "$TAG" StreetEmpire.apk --repo "$GITHUB_REPOSITORY" --prerelease --target "$sha" --title "$TITLE" --notes-file notes.md
+          echo "Published $TAG at $sha, SHA256 $sum"
