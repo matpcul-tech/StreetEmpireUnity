@@ -1230,6 +1230,10 @@ namespace StreetEmpire.Game
         string medicName = "";
         float medicWait;
         TraumaScene trauma;
+        // a hot call: the crew from the fight is still there (HotScene)
+        HotScene hot;
+        readonly List<Health> hotCrew = new List<Health>();
+        Incident hotCall;
         readonly List<Worker> patients = new List<Worker>();
         Vector3 clinicAt;
         bool clinicFound;
@@ -1249,7 +1253,13 @@ namespace StreetEmpire.Game
             int size = TraumaScene.SizeFor(medicCalls);
             trauma = new TraumaScene(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)), size);
             medicCall = true;
-            if (size > 1) session.Say("Call: " + (medicCalls % 2 == 0 ? "a crash" : "a fight") + " at " + medicName + ", " + size + " hurt. Move!", 3.5f);
+            bool fight = size > 1 && medicCalls % 2 == 1;
+            hot = fight ? new HotScene() : null;
+            hotCrew.Clear();
+            // the fight goes on the room's incident board, so a patrol player can secure it for you
+            hotCall = fight ? IncidentFeed.Report(IncidentKind.Fight, medicAt, true) : null;
+            if (fight) session.Say("Call: a fight at " + medicName + ", " + size + " hurt. Shots fired, the crew is still there.", 4f);
+            else if (size > 1) session.Say("Call: a crash at " + medicName + ", " + size + " hurt. Move!", 3.5f);
             else session.Say("Call: someone at " + medicName + ", " + Injury.Name(trauma.Cases[0].InjuryKind) + ". Move!", 3.5f);
         }
 
@@ -1283,7 +1293,7 @@ namespace StreetEmpire.Game
             RigLights();
             // someone else down close by (a fight, a crash) while you are still on the way: a quick revive as before
             if (!trauma.OnScene && TickBystander(dt, pos, hold)) { trauma.Tick(dt, -1, false, false); return; }
-            if (SpawnBodies && !trauma.Riding && Flat(pos, medicAt) < 70f) EnsurePatients();
+            if (SpawnBodies && !trauma.Riding && Flat(pos, medicAt) < 70f) { EnsurePatients(); EnsureHotCrew(); }
             bool many = trauma.Cases.Count > 1;
             int active = -1;
             bool tapped = false;
@@ -1298,6 +1308,8 @@ namespace StreetEmpire.Game
                     Aim(rig.transform.position, "RIG");
                     ShiftBoard.Prompt = "EMS: Get in your rig. The call is at " + medicName + "." + Vitals();
                 }
+                if (hot != null && hot.Hot)
+                    ShiftBoard.Prompt = "EMS: Shots fired at " + medicName + ". Wait for police (" + Mathf.CeilToInt(HotScene.PoliceSeconds - hot.Wait) + "s) or go in hot for +$" + JobPay.HotBonus + "." + Vitals();
                 if (Flat(pos, at) <= Arrive + (many ? 3f : 0.5f))
                 {
                     if (InCar()) ShiftBoard.Prompt = "EMS: Get out and treat " + (many ? "them." : "him.") + Vitals();
@@ -1355,7 +1367,7 @@ namespace StreetEmpire.Game
                 ShiftBoard.Prompt = "EMS: Get to the clinic." + Vitals();
                 if (Flat(pos, clinic) <= Arrive + 4f)
                 {
-                    var pays = trauma.Deliver();
+                    var pays = trauma.Deliver(hot != null && hot.WentInHot);
                     int cash = 0;
                     foreach (var pay in pays) { Pay(pay); cash += pay.Cash; }
                     if (pays.Count > 0) session.Say("Delivered to the clinic: " + trauma.Vitals() + ". $" + cash + ".", 3.5f);
@@ -1364,6 +1376,7 @@ namespace StreetEmpire.Game
                 }
             }
             trauma.Tick(dt, active, hold && active >= 0, tapped);
+            TickHot(dt, active >= 0);
             for (int i = 0; i < trauma.Cases.Count; i++)
             {
                 var c = trauma.Cases[i];
@@ -1428,8 +1441,49 @@ namespace StreetEmpire.Game
             JobCar.Lights = on ? rig.transform : null;
         }
 
+        void EnsureHotCrew()
+        {
+            if (hot == null || !hot.Hot || hotCrew.Count > 0) return;
+            var turf = TurfWar.Instance;
+            if (turf == null) return;
+            string crew = StreetEmpire.Sim.Turf.Rivals[medicCalls % StreetEmpire.Sim.Turf.Rivals.Length];
+            for (int i = 0; i < 2; i++)
+            {
+                var h = turf.SpawnHostile(crew, medicAt + new Vector3(-3f + i * 6f, 0f, 3.5f), false, turf.CrewName(crew) + " shooter", false);
+                if (h != null) hotCrew.Add(h);
+            }
+        }
+
+        void TickHot(float dt, bool treating)
+        {
+            if (hot == null || !hot.Hot) return;
+            bool crewDown = hotCrew.Count > 0 && hotCrew.TrueForAll(h => h == null || h.Down);
+            // the room may hold its own copy of the incident by now
+            var room = hotCall != null ? IncidentFeed.Board.Find(hotCall.Kind, hotCall.X, hotCall.Z) : null;
+            bool secured = (hotCall != null && hotCall.Secured) || (room != null && room.Secured);
+            hot.Tick(dt, secured, crewDown, treating);
+            if (hot.Event != 1) return;
+            if (hot.ByPolice)
+            {
+                // the patrol rolls up and takes the crew away
+                foreach (var h in hotCrew) if (h != null) Destroy(h.gameObject);
+                if (SpawnBodies)
+                {
+                    var cop = SpawnNamed(LookPool("cop-rp-m-1"), "Patrol officer", medicAt + new Vector3(-14f, 0f, 0f));
+                    if (cop != null && cop.Body != null) walkers.Add((cop, medicAt + new Vector3(-4f, 0f, 2f), 9f));
+                }
+                session.Say("Police: \"Scene's secure. They're all yours.\"", 3f);
+            }
+            else session.Say("The crew is down. Scene's safe.", 2.5f);
+            hotCrew.Clear();
+        }
+
         void EndMedicCall()
         {
+            foreach (var h in hotCrew) if (h != null && !h.Down) Destroy(h.gameObject);
+            hotCrew.Clear();
+            if (hotCall != null) { IncidentFeed.Close(hotCall, ShiftIds.Ems); hotCall = null; }
+            hot = null;
             foreach (var w in patients) if (w != null && w.Body != null) Destroy(w.Body.gameObject, 6f);
             patients.Clear();
             medicCall = false;
