@@ -43,6 +43,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int Ryde = 18;
         /// <summary>EMS gets a stabilized patient to the clinic; pays by his condition on arrival.</summary>
         public const int Transport = 19;
+        /// <summary>The bus driver puts a rider who started a fight off the bus.</summary>
+        public const int BusTrouble = 20;
     }
 
     public struct PayLine
@@ -96,6 +98,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int RydeStreakCash = 30;
         public const int RydeStreak = 5;
         public const int FullBusCash = 10;
+        public const int BusTroubleCash = 15;
+        public const int BusTroubleXp = 10;
         public const int MaxMeterTenths = 40;
         public const int MaxFares = 6;
 
@@ -113,6 +117,7 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.BusFare:
                 case JobVerb.BusStop:
                 case JobVerb.BusFull:
+                case JobVerb.BusTrouble:
                     return role == ShiftIds.BusDriver;
                 case JobVerb.CabDrop:
                 case JobVerb.CabTip:
@@ -158,6 +163,7 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.ChopSale: return Line(verb, ChopSaleCash, ChopSaleXp);
                 case JobVerb.Ticket: return Line(verb, TicketCash, TicketXp);
                 case JobVerb.Secure: return Line(verb, SecureCash, SecureXp);
+                case JobVerb.BusTrouble: return Line(verb, BusTroubleCash, BusTroubleXp);
                 default: return default;
             }
         }

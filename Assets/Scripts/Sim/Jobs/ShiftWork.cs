@@ -274,4 +274,42 @@ namespace StreetEmpire.Sim.Jobs
 
         public static float PlacedHp(float max) => max * Placed;
     }
+
+    /// <summary>A rider starts a fight at the door (at every fourth stop, from the third). The bus does not leave until it
+    /// is dealt with: get out, get to the door and hold Use to put him off, and the driver is paid for it. Leave it and the
+    /// fight spills over: two riders are hurt (their fares are gone) and it goes on the room's board as a fight, a call
+    /// for patrol and EMS.</summary>
+    public sealed class BusTrouble
+    {
+        public const float FuseSeconds = 20f;
+        public const float HoldSeconds = 1.5f;
+        /// <summary>The bus counts as stopped under this speed (m/s).</summary>
+        public const float StopSpeed = 1.5f;
+        public const float DoorMeters = 4f;
+        public const int Hurt = 2;
+
+        public const int Brewing = 0, Handled = 1, Spilled = 2;
+
+        /// <summary>Does trouble start at the stop after this many stops?</summary>
+        public static bool Starts(int stopsDone) => stopsDone > 0 && stopsDone % 4 == 2;
+
+        public int State;
+        public float T;
+        public float Hold;
+        public int Event { get; private set; }
+
+        public void Tick(float dt, bool busStopped, bool atDoor, bool holding)
+        {
+            Event = -1;
+            if (State != Brewing) return;
+            T += dt;
+            if (busStopped && atDoor && holding)
+            {
+                Hold += dt;
+                if (Hold >= HoldSeconds) { State = Handled; Event = Handled; return; }
+            }
+            else Hold = 0f;
+            if (T >= FuseSeconds) { State = Spilled; Event = Spilled; }
+        }
+    }
 }

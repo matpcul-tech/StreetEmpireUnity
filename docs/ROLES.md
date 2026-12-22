@@ -56,3 +56,5 @@ Dec 21, 2026 (later): the EMS rig. A call that comes in with no rig close spawns
 Dec 21, 2026: hot scenes and triage. Every third EMS call has two or three hurt (TraumaScene); every clock runs, the beam points at the worst off. A fight call is hot (HotScene): two of the crew are still there. Wait back for the police (25 s, or sooner when a patrol player secures the incident, which goes on the room's board), knock them down yourself, or go in hot and treat under fire for +$25.
 
 Dec 21, 2026: EMS ranks (EmsRank). EMT to Paramedic after 8 patients delivered to the clinic (kept on the phone). A paramedic gets cardiac arrest calls (hold to charge the paddles, shock only when the monitor shows VF, twice) and 20 percent more from the clinic.
+
+Dec 22, 2026: trouble on the bus (BusTrouble). At every fourth stop from the third, a rider starts a fight at the door and the bus does not leave until it is dealt with. Get out, get to him, hold Use to put him off ($15). Leave it 20 s and it spills over: two riders hurt (their fares gone), and a fight goes on the room's board for patrol and EMS.
