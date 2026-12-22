@@ -1012,14 +1012,18 @@ namespace StreetEmpire.Game
             ShiftBoard.Prompt = playerBus.Waiting ? "Waiting at the stop." : "Drive or walk to the stop at " + name + ".";
             bool was = playerBus.Waiting;
             int aboard = playerBus.Aboard;
+            // a rider starting a fight at the door holds the bus at the stop until it is dealt with
+            if (playerBus.Waiting && busTrouble != null && busTrouble.State == BusTrouble.Brewing) { TickBusTrouble(dt, pos, stop, Holding()); return; }
             var pay = playerBus.Tick(dt, at, boarding, other);
             if (!was && playerBus.Waiting)
             {
                 // on they get
                 foreach (var r in riders) if (r != null) r.SetActive(false);
                 onBoard.AddRange(riders); riders.Clear();
+                if (BusTrouble.Starts(busStopsDone) && SpawnBodies) StartBusTrouble(i);
             }
             if (pay.Verb == 0) return;
+            busStopsDone++;
             Pay(pay);
             if (pay.Cash > 0) session.Say("Fares paid. $" + pay.Cash, 2f);
             // and off they get, up the walk
@@ -1033,6 +1037,60 @@ namespace StreetEmpire.Game
                 Destroy(r, 7f);
             }
             onBoard.Clear();
+        }
+
+        // trouble at the door (Sim/Jobs/ShiftWork.cs BusTrouble)
+        BusTrouble busTrouble;
+        Worker rowdy;
+        int busStopsDone;
+
+        void StartBusTrouble(int stopIndex)
+        {
+            busTrouble = new BusTrouble();
+            var walk = busStops.Count == BusRoute.StopCount ? busStops[stopIndex].walk : StopAt(stopIndex);
+            rowdy = SpawnNamed(LookPool(SuspectLooks[busStopsDone % SuspectLooks.Length]), "Rowdy rider", walk);
+            session.Say("A rider is starting a fight at the door!", 3f);
+        }
+
+        void TickBusTrouble(float dt, Vector3 pos, Vector3 stop, bool hold)
+        {
+            var user = session.player.GetComponent<VehicleUser>();
+            bool inBus = user != null && user.Car != null;
+            float speed = inBus ? user.Car.Speed : 0f;
+            var at = rowdy != null && rowdy.Body != null ? rowdy.Body.position : stop;
+            bool door = !inBus && Flat(pos, at) <= BusTrouble.DoorMeters;
+            if (door) ClaimUse();
+            Aim(at, "RIDER");
+            int left = Mathf.CeilToInt(BusTrouble.FuseSeconds - busTrouble.T);
+            ShiftBoard.Prompt = door ? "Hold to put him off the bus." : inBus ? "Bus: get out and deal with him. " + left + "s" : "Bus: get to the door. " + left + "s";
+            busTrouble.Tick(dt, Mathf.Abs(speed) < BusTrouble.StopSpeed, door, hold || (door && UseDown()));
+            if (busTrouble.Event == BusTrouble.Handled)
+            {
+                Pay(JobPay.For(JobVerb.BusTrouble, 1));
+                session.Say("He's off. The riders cheer.", 2.5f);
+                if (rowdy != null && rowdy.Body != null) walkers.Add((rowdy, at + (at - stop).normalized * 12f + Vector3.right * 4f, 6f));
+                rowdy = null;
+            }
+            else if (busTrouble.Event == BusTrouble.Spilled)
+            {
+                // two riders hurt: their fares are gone, and it is a call for patrol and EMS
+                playerBus.Aboard = Mathf.Max(0, playerBus.Aboard - BusTrouble.Hurt);
+                IncidentFeed.Report(IncidentKind.Fight, at, true);
+                session.Say("The fight spilled over. Two riders hurt, fares gone.", 3f);
+                int downed = 0;
+                foreach (var r in onBoard)
+                {
+                    if (r == null || downed >= BusTrouble.Hurt) continue;
+                    r.transform.position = at + new Vector3(1.2f * (downed + 1), 0f, 0.8f);
+                    r.SetActive(true);
+                    var body = r.GetComponent<NpcBody>(); if (body != null) body.SetDown(true);
+                    Destroy(r, 30f);
+                    downed++;
+                }
+                onBoard.RemoveAll(r => r == null || r.activeSelf);
+                if (rowdy != null && rowdy.Body != null) Destroy(rowdy.Body.gameObject, 20f);
+                rowdy = null;
+            }
         }
 
         List<(string name, Vector3 lane, Vector3 walk)> busStops;
