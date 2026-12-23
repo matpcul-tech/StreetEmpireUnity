@@ -1725,6 +1725,8 @@ namespace StreetEmpire.Game
             ShiftBoard.Prompt = ready ? "Hold to repair." : call != null ? "Reach the wreck. Crash call." : "Reach the wreck.";
             if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); DropWrench(); return; }
             ClaimUse();
+            // after the first repair of a shift, a repair is a real fault to find and fix (Sim/Jobs/Faults.cs)
+            if (SpawnBodies && repaired.Count >= 1) { TickFault(dt, car, hold); return; }
             // Phone: a tap on USE starts the repair and it runs on while he stays in reach (his clip: "I hit use and it does
             // nothing"). Holding works the same. Walking out of reach stops it.
             if (UseDown()) { wrenchLatch = WrenchLatch; Debug.Log("[Wrench] Use pressed beside the wreck, repair started"); }
@@ -1742,6 +1744,36 @@ namespace StreetEmpire.Game
                 RepairWork.On(session.player);
             }
             if (!pay.Paid) return;
+            FinishRepair(car, pay, false);
+        }
+
+        FaultJob fault;
+        CarController faultCar;
+
+        void TickFault(float dt, CarController car, bool hold)
+        {
+            if (fault == null || faultCar != car)
+            {
+                fault = new FaultJob(Mathf.Abs(car.GetInstanceID()) + repaired.Count * 7);
+                faultCar = car;
+                wrenchFrom = car.hp;
+            }
+            fault.Tick(dt, hold, UseDown());
+            ShiftBoard.Prompt = "Mechanic: " + fault.Instruction();
+            wrenchOn = car;
+            WrenchCar = car; WrenchProgress = fault.Progress; wrenchFrame = Time.frameCount;
+            RepairWork.On(session.player);
+            if (car.stats != null) car.hp = Mathf.Max(wrenchFrom, Mathf.Lerp(wrenchFrom, car.stats.hp * 0.98f, fault.Progress));
+            if (fault.Event == 1 && fault.Step == 1) session.Say("It's " + Fault.Name(fault.Kind) + ".", 2f);
+            else if (fault.Event == 2) session.Say(fault.Kind == Fault.Battery ? "Flooded it. Wait for the window." : "Spilled it. Pour again, slower.", 1.8f);
+            if (!fault.Done) return;
+            bool clean = fault.Clean;
+            fault = null; faultCar = null;
+            FinishRepair(car, JobPay.For(JobVerb.Repair, 1), clean);
+        }
+
+        void FinishRepair(CarController car, PayLine pay, bool clean)
+        {
             wrenchLatch = 0f;
             wrenchOn = null; WrenchCar = null; WrenchProgress = 1f;
             WrenchDoneCar = car; WrenchDoneAt = Time.unscaledTime;
@@ -1750,7 +1782,8 @@ namespace StreetEmpire.Game
             playerWreck = null;
             IncidentFeed.Close(IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, IncidentFeed.Now, 20f), ShiftIds.Mechanic);
             Pay(pay);
-            session.Say("Repaired.", 2f);
+            if (clean) Pay(JobPay.For(JobVerb.CleanFix, 1));
+            session.Say(clean ? "Repaired. Clean job, +$" + JobPay.CleanFixCash + "." : "Repaired.", 2f);
             Debug.Log("[Wrench] repaired " + (car.stats != null ? car.stats.id : "car"));
         }
 
