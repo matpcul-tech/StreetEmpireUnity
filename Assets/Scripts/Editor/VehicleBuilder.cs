@@ -167,13 +167,18 @@ namespace StreetEmpire.EditorTools
         }
 
         /// <summary>The EMS rig: a v2 ambulance that drives (ShiftDirector spawns it for the EMS shift).</summary>
-        public static CarController BuildAmbulanceTemplate()
+        public static CarController BuildAmbulanceTemplate() => BuildWorkTemplate("ambulance", "Ambulance Template", 25f, 12f, -64f);
+
+        /// <summary>The mechanic's tow truck (ShiftDirector spawns it for a tow call).</summary>
+        public static CarController BuildTowTemplate() => BuildWorkTemplate("tow-truck", "Tow Truck Template", 22f, 11f, -68f);
+
+        static CarController BuildWorkTemplate(string kind, string name, float maxSpeed, float accel, float parkY)
         {
-            float len = V2Length("ambulance");
-            var stats = new VehicleData { id = "ambulance", maxSpeed = 25f, accel = 12f, hp = CarPhysics.BigHp, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
-            var car = BuildCar("Ambulance Template", V2Glb("ambulance"), "v2-ambulance", len, stats);
-            BindV2(car.gameObject, "ambulance");
-            car.transform.position = new Vector3(0, -64, 0);
+            float len = V2Length(kind);
+            var stats = new VehicleData { id = kind, maxSpeed = maxSpeed, accel = accel, hp = CarPhysics.BigHp, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
+            var car = BuildCar(name, V2Glb(kind), "v2-" + kind, len, stats);
+            BindV2(car.gameObject, kind);
+            car.transform.position = new Vector3(0, parkY, 0);
             car.gameObject.SetActive(false);
             return car;
         }

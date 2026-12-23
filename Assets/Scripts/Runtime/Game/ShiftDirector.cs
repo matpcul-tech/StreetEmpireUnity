@@ -208,7 +208,7 @@ namespace StreetEmpire.Game
             else if (role == ShiftIds.BusDriver) TickBus(dt, pos);
             else if (role == ShiftIds.CabDriver) TickCab(dt, pos);
             else if (role == ShiftIds.Ems) TickMedic(dt, pos, hold);
-            else if (role == ShiftIds.Mechanic) { if (!TickChop(dt, pos, hold)) TickWrench(dt, pos, hold); }
+            else if (role == ShiftIds.Mechanic) { if (!TickChop(dt, pos, hold) && !TickTow(dt, pos, hold)) TickWrench(dt, pos, hold); }
             else
             {
                 TickVisit(pos);
@@ -1473,22 +1473,134 @@ namespace StreetEmpire.Game
             if (!SpawnBodies || session.ambulanceTemplate == null) return;
             if (rig != null && Flat(rig.transform.position, pos) < 220f) return;
             if (rig != null && !DrivingRig()) Destroy(rig.gameObject);
-            if (!session.SpawnPoint(out var at, 8f, 30f, 3.5f)) return;
+            rig = ParkWorkVehicle(session.ambulanceTemplate, "EMS rig");
+            if (rig == null) return;
+            rigLights = EmergencyLights.Fit(rig.gameObject);
+            session.Say("Your rig is parked close by.", 2.5f);
+        }
+
+        /// <summary>A job's own vehicle (the rig, the tow truck) parked in the curb lane of a street 8 to 30 m away.</summary>
+        CarController ParkWorkVehicle(GameObject template, string name)
+        {
+            if (template == null || !session.SpawnPoint(out var at, 8f, 30f, 3.5f)) return null;
             bool onX = false, onZ = false;
             foreach (var x in session.streetX) if (Mathf.Abs(x - at.x) < 0.5f) onX = true;
             foreach (var z in session.streetZ) if (Mathf.Abs(z - at.z) < 0.5f) onZ = true;
             // along the street it stands on, and over to the curb lane
             float yaw = onX && !onZ ? 0f : 90f;
             at += (yaw == 0f ? Vector3.right : Vector3.back) * 2.2f;
-            var go = Instantiate(session.ambulanceTemplate, at, Quaternion.Euler(0f, yaw, 0f));
-            go.name = "EMS rig";
+            var go = Instantiate(template, at, Quaternion.Euler(0f, yaw, 0f));
+            go.name = name;
             go.SetActive(true);
-            rig = go.GetComponent<CarController>();
-            if (rig == null) { Destroy(go); return; }
-            if (rig.stats != null) rig.hp = rig.stats.hp;
-            rig.Place(at, yaw);
-            rigLights = EmergencyLights.Fit(go);
-            session.Say("Your rig is parked close by.", 2.5f);
+            var car = go.GetComponent<CarController>();
+            if (car == null) { Destroy(go); return null; }
+            if (car.stats != null) car.hp = car.stats.hp;
+            car.Place(at, yaw);
+            return car;
+        }
+
+        // tow calls (Sim/Jobs/Tow.cs): every other job after the first repair, a car broken down out in town
+        TowJob tow;
+        CarController towCar, towTruck;
+        Vector3 towFrom;
+        string towName = "";
+        int towDoneFor = -1;
+        float towLatch;
+
+        bool TickTow(float dt, Vector3 pos, bool hold)
+        {
+            if (tow == null)
+            {
+                if (!SpawnBodies || repaired.Count == 0 || !TowJob.IsTowCall(repaired.Count) || towDoneFor == repaired.Count) return false;
+                if (!PlanTow(pos)) { towDoneFor = repaired.Count; return false; }
+            }
+            if (towCar == null || towCar.hp <= 0f) { session.Say("The tow call fell through.", 2f); EndTow(); return false; }
+            var user = session.player.GetComponent<VehicleUser>();
+            var driving = user != null ? user.Car : null;
+            if (tow.State == TowState.Called)
+            {
+                Aim(towCar.transform.position, "TOW");
+                bool beside = driving == null && Beside(pos, towCar);
+                if (driving != null) ShiftBoard.Prompt = Flat(pos, towCar.transform.position) < 14f ? "Mechanic: get out and hook it up." : "Mechanic: tow call at " + towName + ".";
+                else if (!beside) ShiftBoard.Prompt = towTruck != null && Flat(pos, towTruck.transform.position) < Flat(pos, towCar.transform.position) && Flat(pos, towCar.transform.position) > 40f
+                    ? "Mechanic: take the tow truck to " + towName + "." : "Mechanic: tow call at " + towName + ".";
+                else
+                {
+                    ClaimUse();
+                    if (UseDown()) towLatch = TowJob.HookSeconds + 0.3f;
+                    ShiftBoard.Prompt = "Hold to hook it up.";
+                }
+                bool working = beside && (hold || towLatch > 0f);
+                if (towLatch > 0f) towLatch -= dt;
+                tow.Hook(dt, beside, working);
+                if (tow.Event == TowState.Hooked) { towFrom = towCar.transform.position; towCar.hasDriver = false; session.Say("Hooked. Get in and tow it to the garage.", 3f); }
+                if (towTruck != null && driving == null && Flat(pos, towCar.transform.position) > 40f && Flat(pos, towTruck.transform.position) < Flat(pos, towCar.transform.position)) Aim(towTruck.transform.position, "TRUCK");
+                return true;
+            }
+            // hooked: it rides behind whatever he drives
+            ChopShop.Spot(out var bay);
+            if (driving == null)
+            {
+                Aim(towTruck != null ? towTruck.transform.position : towCar.transform.position, "TRUCK");
+                ShiftBoard.Prompt = "Mechanic: get in and tow it to the garage.";
+                return true;
+            }
+            Haul(driving);
+            Aim(bay, "GARAGE");
+            ShiftBoard.Prompt = "Mechanic: tow it to the garage.";
+            if (Flat(pos, bay) <= TowJob.DropMeters)
+            {
+                var pay = tow.Drop(Flat(towFrom, bay));
+                float yaw = Mathf.Atan2(driving.transform.forward.x, driving.transform.forward.z) * Mathf.Rad2Deg;
+                towCar.Place(bay + driving.transform.right * 3.5f, yaw);
+                Pay(pay);
+                session.Say("Dropped in the bay. Tow paid $" + pay.Cash + ". Now fix it.", 3f);
+                playerWreck = towCar;
+                towDoneFor = repaired.Count;
+                tow = null; towCar = null;
+            }
+            return true;
+        }
+
+        bool PlanTow(Vector3 pos)
+        {
+            if (!ChopShop.Spot(out _)) return false;
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            if (cabPlaces.Count == 0) return false;
+            var place = PickPlace(pos, 50f, 160f, repaired.Count * 11 + 5);
+            var mark = NextParked(place.at);
+            if (mark == null) return false;
+            var car = ParkedCars.Take(mark);
+            if (car == null || car.stats == null) return false;
+            car.hp = WreckRule.PlacedHp(car.stats.hp);
+            car.hasDriver = false;
+            towCar = car;
+            towName = place.name;
+            tow = new TowJob();
+            if (towTruck == null || Flat(towTruck.transform.position, pos) > 220f) towTruck = ParkWorkVehicle(session.towTemplate, "Tow truck");
+            session.Say("Call: a breakdown at " + towName + ". Tow it to the garage." + (towTruck != null ? " Your tow truck is close by." : ""), 3.5f);
+            return true;
+        }
+
+        /// <summary>The towed car rides a car length behind the one he drives.</summary>
+        void Haul(CarController truck)
+        {
+            float back = HalfLength(truck) + HalfLength(towCar) + TowJob.Gap;
+            var f = truck.transform.forward; f.y = 0f; f.Normalize();
+            float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+            towCar.Place(truck.transform.position - f * back, yaw);
+        }
+
+        static float HalfLength(CarController car)
+        {
+            var box = car.GetComponent<BoxCollider>();
+            return box != null ? box.size.z * 0.5f : 2.2f;
+        }
+
+        void EndTow()
+        {
+            tow = null; towCar = null;
+            towDoneFor = repaired.Count;
         }
 
         bool DrivingRig()

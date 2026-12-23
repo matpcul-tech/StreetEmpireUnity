@@ -27,6 +27,8 @@ namespace StreetEmpire.Game
         public GameObject cruiserTemplate;
         /// <summary>The EMS rig (VehicleBuilder.BuildAmbulanceTemplate), inactive until ShiftDirector spawns one.</summary>
         public GameObject ambulanceTemplate;
+        /// <summary>The mechanic's tow truck (VehicleBuilder.BuildTowTemplate), inactive until ShiftDirector spawns one.</summary>
+        public GameObject towTemplate;
 
         [Header("Scene")]
         public PlayerMotor player; public Health playerHealth;
