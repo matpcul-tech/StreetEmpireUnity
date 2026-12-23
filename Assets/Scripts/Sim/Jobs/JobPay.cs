@@ -47,6 +47,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int BusTrouble = 20;
         /// <summary>The mechanic tows a broken-down car to the garage; pays by the distance.</summary>
         public const int Tow = 21;
+        /// <summary>A repair done clean: the fault found and fixed without a mistake.</summary>
+        public const int CleanFix = 22;
     }
 
     public struct PayLine
@@ -101,6 +103,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int RydeStreak = 5;
         public const int FullBusCash = 10;
         public const int BusTroubleCash = 15;
+        public const int CleanFixCash = 10;
+        public const int CleanFixXp = 6;
         public const int BusTroubleXp = 10;
         public const int MaxMeterTenths = 40;
         public const int MaxFares = 6;
@@ -126,6 +130,7 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.CabLong:
                     return role == ShiftIds.CabDriver;
                 case JobVerb.Tow:
+                case JobVerb.CleanFix:
                     return role == ShiftIds.Mechanic;
                 case JobVerb.Revive:
                 case JobVerb.Transport:
@@ -168,6 +173,7 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Ticket: return Line(verb, TicketCash, TicketXp);
                 case JobVerb.Secure: return Line(verb, SecureCash, SecureXp);
                 case JobVerb.BusTrouble: return Line(verb, BusTroubleCash, BusTroubleXp);
+                case JobVerb.CleanFix: return Line(verb, CleanFixCash, CleanFixXp);
                 default: return default;
             }
         }
