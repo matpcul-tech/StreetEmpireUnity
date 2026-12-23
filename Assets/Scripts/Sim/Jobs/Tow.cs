@@ -1,0 +1,48 @@
+// Tow calls for the mechanic: a car broken down out in town. Bring a vehicle (the tow truck is parked near you), get
+// out and hold Use by the car to hook it up, drive it to the garage and it is dropped in the bay; the tow pays by the
+// distance, then it is a repair like any other. Every other job after the first repair is a tow call.
+namespace StreetEmpire.Sim.Jobs
+{
+    public static class TowState
+    {
+        public const int Called = 0;
+        public const int Hooked = 1;
+        public const int Dropped = 2;
+    }
+
+    public sealed class TowJob
+    {
+        public const float HookSeconds = 1.5f;
+        public const float HookMeters = 3.5f;
+        public const float DropMeters = 10f;
+        /// <summary>The gap between the truck's back and the towed car's nose.</summary>
+        public const float Gap = 1.2f;
+
+        /// <summary>Is the next job a tow call, after this many repairs this shift? Never the first one.</summary>
+        public static bool IsTowCall(int repairs) => repairs % 2 == 1;
+
+        public int State;
+        public float Hold;
+        public int Event { get; private set; }
+
+        /// <summary>On foot beside the car: hold to hook it up.</summary>
+        public void Hook(float dt, bool beside, bool holding)
+        {
+            Event = -1;
+            if (State != TowState.Called) return;
+            if (!beside || !holding) { Hold = 0f; return; }
+            Hold += dt;
+            if (Hold < HookSeconds) return;
+            State = TowState.Hooked;
+            Event = TowState.Hooked;
+        }
+
+        /// <summary>At the garage with it in tow: dropped, paid by how far it came.</summary>
+        public PayLine Drop(float meters)
+        {
+            if (State != TowState.Hooked) return default;
+            State = TowState.Dropped;
+            return JobPay.Tow((int)(meters / 10f));
+        }
+    }
+}

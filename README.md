@@ -15,7 +15,7 @@ Status (Dec 2026): playable on Android as test prereleases. Port Calder is an op
 | Detective | Work crime scenes: tape, evidence, witnesses, a lookout to cuff |
 | SWAT | Serve warrants from worked scenes, raid the crew's block |
 | EMS | Calls on a clock: treat the injury (pressure and bandage, CPR on the beat, splint and lift, vitals and the right fix), load the patient, drive him to the clinic; pay is by his condition on arrival |
-| Mechanic | Fix wrecks for cash, strip hot cars in the chop shop before the beat cop arrives |
+| Mechanic | Fix wrecks for cash, tow breakdowns to the garage, strip hot cars in the chop shop before the beat cop arrives |
 | Cab driver | Real fares at real places; some skip out and have to be caught |
 | Bus driver | A four-stop route with riders waiting and getting off; now and then a rider starts a fight at the door |
 

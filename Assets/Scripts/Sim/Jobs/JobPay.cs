@@ -45,6 +45,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int Transport = 19;
         /// <summary>The bus driver puts a rider who started a fight off the bus.</summary>
         public const int BusTrouble = 20;
+        /// <summary>The mechanic tows a broken-down car to the garage; pays by the distance.</summary>
+        public const int Tow = 21;
     }
 
     public struct PayLine
@@ -123,6 +125,8 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.CabTip:
                 case JobVerb.CabLong:
                     return role == ShiftIds.CabDriver;
+                case JobVerb.Tow:
+                    return role == ShiftIds.Mechanic;
                 case JobVerb.Revive:
                 case JobVerb.Transport:
                     return role == ShiftIds.Ems;
@@ -200,6 +204,19 @@ namespace StreetEmpire.Sim.Jobs
         }
 
         public const int TransportBase = 20;
+        public const int TowBase = 15;
+        public const int TowPerTenMeters = 2;
+        public const int TowMaxTenths = 30;
+
+        /// <summary>A tow to the garage: a base plus the distance (one unit per 10 m, capped). meter is the units.</summary>
+        public static PayLine Tow(int tenths)
+        {
+            if (tenths < 0) tenths = 0;
+            if (tenths > TowMaxTenths) tenths = TowMaxTenths;
+            var line = Line(JobVerb.Tow, TowBase + tenths * TowPerTenMeters, 10 + tenths / 2);
+            line.Meter = tenths;
+            return line;
+        }
         /// <summary>Went in and treated before the scene was safe.</summary>
         public const int HotBonus = 25;
 
@@ -236,6 +253,7 @@ namespace StreetEmpire.Sim.Jobs
             bool longFare = (flags & 2) != 0;
             bool full = (flags & 4) != 0;
             if (verb == JobVerb.CabDrop) return Cab(meter, crashes, fast, longFare);
+            if (verb == JobVerb.Tow) return Tow(meter);
             if (verb == JobVerb.Transport) return Transport(meter, (flags & 1) != 0, (flags & 2) != 0);
             if (verb == JobVerb.Ryde) return Ryde(meter, flags & 255, (flags & 256) != 0, (flags & 512) != 0);
             if (verb == JobVerb.BusFare)

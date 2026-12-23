@@ -58,3 +58,5 @@ Dec 21, 2026: hot scenes and triage. Every third EMS call has two or three hurt 
 Dec 21, 2026: EMS ranks (EmsRank). EMT to Paramedic after 8 patients delivered to the clinic (kept on the phone). A paramedic gets cardiac arrest calls (hold to charge the paddles, shock only when the monitor shows VF, twice) and 20 percent more from the clinic.
 
 Dec 22, 2026: trouble on the bus (BusTrouble). At every fourth stop from the third, a rider starts a fight at the door and the bus does not leave until it is dealt with. Get out, get to him, hold Use to put him off ($15). Leave it 20 s and it spills over: two riders hurt (their fares gone), and a fight goes on the room's board for patrol and EMS.
+
+Dec 23, 2026: mechanic tow calls (Sim/Jobs/Tow.cs). After the first repair, every other job is a car broken down out in town. A tow truck is parked near you (VehicleBuilder.BuildTowTemplate); any vehicle tows. Get out by the car and hold Use to hook it, drive it to the garage and it drops in the bay. The tow pays by distance ($15 plus $2 per 10 m, up to $75), then it is a repair like any other.
