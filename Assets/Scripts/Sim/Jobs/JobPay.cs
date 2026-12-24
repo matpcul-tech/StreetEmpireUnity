@@ -49,6 +49,10 @@ namespace StreetEmpire.Sim.Jobs
         public const int Tow = 21;
         /// <summary>A repair done clean: the fault found and fixed without a mistake.</summary>
         public const int CleanFix = 22;
+        /// <summary>A traffic stop where the driver was clean: a warning, the right call.</summary>
+        public const int Warning = 23;
+        /// <summary>Contraband found in a search at a traffic stop.</summary>
+        public const int Seizure = 24;
     }
 
     public struct PayLine
@@ -93,6 +97,10 @@ namespace StreetEmpire.Sim.Jobs
         public const int TicketXp = 10;
         public const int SecureCash = 20;
         public const int SecureXp = 12;
+        public const int WarningCash = 10;
+        public const int WarningXp = 6;
+        public const int SeizureCash = 30;
+        public const int SeizureXp = 15;
         // Ryde, the rideshare side gig: always well under a cab fare, so it never beats the real jobs
         public const int RydeBase = 6;
         public const int RydePerTenMeters = 1;
@@ -117,6 +125,8 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Clue:
                 case JobVerb.Ticket:
                 case JobVerb.Secure:
+                case JobVerb.Warning:
+                case JobVerb.Seizure:
                     return role == ShiftIds.Investigator || role == ShiftIds.Swat;
                 case JobVerb.Raid:
                     return role == ShiftIds.Swat;
@@ -172,6 +182,8 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.ChopSale: return Line(verb, ChopSaleCash, ChopSaleXp);
                 case JobVerb.Ticket: return Line(verb, TicketCash, TicketXp);
                 case JobVerb.Secure: return Line(verb, SecureCash, SecureXp);
+                case JobVerb.Warning: return Line(verb, WarningCash, WarningXp);
+                case JobVerb.Seizure: return Line(verb, SeizureCash, SeizureXp);
                 case JobVerb.BusTrouble: return Line(verb, BusTroubleCash, BusTroubleXp);
                 case JobVerb.CleanFix: return Line(verb, CleanFixCash, CleanFixXp);
                 default: return default;
