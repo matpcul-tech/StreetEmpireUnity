@@ -1146,6 +1146,7 @@ namespace StreetEmpire.Game
         {
             if (playerCab == null) playerCab = new CabFare();
             if (runner != null) { TickRunner(dt, pos, Holding()); return; }
+            if (cabWait > 0f) { cabWait -= dt; ShiftBoard.Prompt = "Dispatch is slow for your rating. Next fare soon."; return; }
             if (playerCab.Phase == 0) { playerCab.Begin(); PlanFare(pos); }
             if (playerCab.Phase == 1)
             {
@@ -1158,16 +1159,28 @@ namespace StreetEmpire.Game
                 session.Say(cabLine, 3.5f);
                 return;
             }
-            Aim(cabDrop, "DROP");
+            bool errand = playerCab.StopPending;
+            Aim(errand ? cabStop : cabDrop, errand ? "STOP" : "DROP");
             float moved = Flat(pos, lastCab);
             lastCab = pos;
             float hp = CarHp();
             bool crashed = lastHp >= 0f && hp >= 0f && hp < lastHp - 0.5f;
             lastHp = hp;
             playerCab.Drive(dt, moved, crashed);
-            if (crashed) session.Say("Passenger: \"Hey! Watch it!\"", 2f);
-            ShiftBoard.Prompt = "Drop them at " + cabDropName + ". Meter $" + (JobPay.CabBase + (int)(playerCab.Meter / 10f) * JobPay.CabPerTenMeters);
+            if (crashed) session.Say(playerCab.Mood == CabMood.Calm ? "Passenger: \"Please! I said easy!\"" : "Passenger: \"Hey! Watch it!\"", 2f);
+            string meter = " Meter $" + (JobPay.CabBase + (int)(playerCab.Meter / 10f) * JobPay.CabPerTenMeters);
+            if (errand)
+            {
+                ShiftBoard.Prompt = "Cab: swing by " + cabStopName + " first." + meter;
+                if (Flat(pos, cabStop) > Arrive + 2f) return;
+                ShiftBoard.Prompt = "Cab: waiting on your passenger." + meter;
+                if (playerCab.WaitAtStop(dt)) session.Say("Passenger: \"Thanks. Now " + cabDropName + ".\"", 2.5f);
+                return;
+            }
+            string clock = playerCab.Mood == CabMood.Hurry ? (playerCab.Late ? " Late!" : " Hurry: " + Mathf.CeilToInt(playerCab.Limit - playerCab.Seconds) + "s.") : "";
+            ShiftBoard.Prompt = "Drop them at " + cabDropName + "." + clock + meter;
             if (Flat(pos, cabDrop) > Arrive + 2f) return;
+            int stars = CabRating.Stars(playerCab.Mood, playerCab.Crashes, playerCab.Late);
             var pay = playerCab.ArriveDrop();
             if (!pay.Paid) return;
             // one fare in six skips out at the curb: run him down and he pays
@@ -1181,7 +1194,10 @@ namespace StreetEmpire.Game
                 return;
             }
             Pay(pay);
-            session.Say(pay.Also == JobVerb.CabTip ? "Fare paid, with a tip." : "Fare paid.", 2.5f);
+            int sum = CabStarSum + stars, rides = CabRides + 1;
+            PlayerPrefs.SetInt(CabSumKey, sum); PlayerPrefs.SetInt(CabRidesKey, rides);
+            session.Say((pay.Also == JobVerb.CabTip ? "Fare paid, with a tip. " : "Fare paid. ") + stars + " stars. Your rating " + CabRating.Average(sum, rides).ToString("0.0") + ".", 3f);
+            if (CabRating.Slow(sum, rides)) cabWait = CabRating.SlowWait;
             if (cabRider != null && cabRider.Body != null)
             {
                 // out at the curb and off up the walk
@@ -1223,19 +1239,42 @@ namespace StreetEmpire.Game
                 cabLine = lines[salt % lines.Length];
             }
             else { cabPick = Point(1, 10f, 28f); cabPickName = "the corner"; cabLine = "Passenger: \"Thanks.\""; }
+            bool premium = CabRating.Premium(CabStarSum, CabRides) && salt % 3 == 2;
             if (cabPlaces.Count > 0)
             {
-                var to = PickPlace(cabPick, 80f, 260f, salt * 7 + 3);
+                var to = premium ? PickPlace(cabPick, 200f, 320f, salt * 7 + 3) : PickPlace(cabPick, 80f, 260f, salt * 7 + 3);
                 cabDrop = Curb(to.at, 6f, out cabDropWalk);
                 cabDropName = to.name;
             }
             else { cabDrop = Point(1, -14f, 36f); cabDropWalk = cabDrop; cabDropName = "the corner"; }
+            // who is riding: a scene's victim is a plain ride; otherwise in turn hurry, calm, errand, normal
+            int mood = scene != null && salt % 3 == 1 ? CabMood.Normal : (salt + 1) % CabMood.Count;
+            if (mood == CabMood.Errand && cabPlaces.Count < 3) mood = CabMood.Normal;
+            playerCab.SetMood(mood, Flat(cabPick, cabDrop));
+            if (mood == CabMood.Errand)
+            {
+                var stop = PickPlace(cabPick, 40f, 140f, salt * 3 + 1);
+                if (stop.name == cabDropName) stop = PickPlace(cabPick, 20f, 300f, salt * 5 + 2);
+                cabStop = Curb(stop.at, 6f, out _);
+                cabStopName = stop.name;
+            }
+            if (mood == CabMood.Hurry) cabLine = "Passenger: \"I'm late! " + Mathf.CeilToInt(playerCab.Limit) + " seconds to " + cabDropName + " and there's a tip in it.\"";
+            else if (mood == CabMood.Calm) cabLine = "Passenger: \"Easy, please. I get car sick.\"";
+            else if (mood == CabMood.Errand) cabLine = "Passenger: \"Swing by " + cabStopName + " first, I'll be quick.\"";
+            if (premium) cabLine = "Premium fare: across town. " + cabLine;
             if (!SpawnBodies) return;
             Curb(cabPick, 6f, out var walk);
             string[] looks = { "ped-m-1", "office-f-1", "elder-f-1", "vendor-m-1" };
             cabRider = SpawnNamed(LookPool(looks[salt % looks.Length]), "Cab fare", walk);
         }
         int fares;
+        Vector3 cabStop;
+        string cabStopName = "";
+        float cabWait;
+        // the driver's rating, kept on the phone (CabRating)
+        const string CabSumKey = "cab.stars.sum", CabRidesKey = "cab.stars.rides";
+        int CabStarSum => PlayerPrefs.GetInt(CabSumKey, 0);
+        int CabRides => PlayerPrefs.GetInt(CabRidesKey, 0);
 
         /// <summary>Shops by their sign and houses, each with the name a fare would give.</summary>
         List<(string, Vector3)> CabPlaces()

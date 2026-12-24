@@ -41,7 +41,7 @@ namespace StreetEmpire.Sim.Jobs
             Has(line, "Waiting at the stop") || Has(line, "Drive or walk to the stop") || Has(line, "Fares paid") || Has(line, "Bus: ") || Has(line, "off the bus") || Has(line, "fight at the door") || Has(line, "fight spilled over");
 
         public static bool IsCabLine(string line) =>
-            Has(line, "Pick up the fare") || Has(line, "Drop the fare") || Has(line, "Drop them at") || Has(line, "Catch the fare") || Has(line, "collect the fare") || Has(line, "Fare paid");
+            Has(line, "Pick up the fare") || Has(line, "Drop the fare") || Has(line, "Drop them at") || Has(line, "Catch the fare") || Has(line, "Cab: ") || Has(line, "Dispatch is slow") || Has(line, "Your rating") || Has(line, "Premium fare") || Has(line, "collect the fare") || Has(line, "Fare paid");
 
         public static bool IsEmsLine(string line) =>
             Has(line, "Hold to revive") || Has(line, "EMS: ") || Has(line, "Delivered to the clinic") || Has(line, "Lost him") || Has(line, "Reach the patient") || Has(line, "Reach the scene") || Has(line, "Shots fired") || Has(line, "Call: someone") || Has(line, "Waiting on the next call") || Has(line, "Revived.");
