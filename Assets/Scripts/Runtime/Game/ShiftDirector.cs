@@ -951,6 +951,8 @@ namespace StreetEmpire.Game
             Vector3 window = car.transform.TransformPoint(new Vector3(-1.5f, 0f, 0.4f));
             float meters = Flat(pos, carPos);
             bool atWindow = Flat(pos, window) <= 1.9f;
+            // at the window of a driver who is not running: run the plate and make the call (Sim/Jobs/Patrol.cs PlateCheck)
+            if (stop.Phase == 2 && atWindow && !stop.Runs) { TickPlate(dt, car, window, hold); return; }
             if (stop.Phase == 2 && atWindow) { ClaimUse(); if (UseDown()) ticketLatch = PatrolRule.HoldTicket + 0.4f; }
             bool working = hold || ticketLatch > 0f;
             if (ticketLatch > 0f) ticketLatch -= dt;
@@ -966,6 +968,34 @@ namespace StreetEmpire.Game
             if (stop.Phase == 1) { Aim(carPos, "STOP"); ShiftBoard.Prompt = "Pull over the car. Stay behind it."; }
             else if (stop.Phase == 2) { Aim(window, "DRIVER"); ShiftBoard.Prompt = atWindow ? "Hold to write the ticket." : "Walk up to the driver."; }
             else if (stop.Phase == 3) { Aim(carPos, "CHASE"); ShiftBoard.Prompt = "Stay on him."; }
+        }
+
+        PlateCheck plate;
+        float plateLatch;
+
+        void TickPlate(float dt, JobCar car, Vector3 window, bool hold)
+        {
+            if (plate == null) { plate = new PlateCheck(Mathf.Abs(car.GetInstanceID()) + stops * 3); plateLatch = 0f; }
+            Aim(window, "DRIVER");
+            ClaimUse();
+            bool tapped = UseDown();
+            // a tap on the phone runs the plate or the search on its own; in the call step a tap is the call
+            if (tapped && plate.Step != 1) plateLatch = (plate.Step == 0 ? PlateCheck.RunSeconds : PlateCheck.SearchSeconds) + 0.3f;
+            bool working = hold || plateLatch > 0f;
+            if (plateLatch > 0f) plateLatch -= dt;
+            plate.Tick(dt, working, tapped && plate.Step == 1);
+            ShiftBoard.Prompt = "Patrol: " + plate.Instruction();
+            if (plate.Event == PlateCheck.Revealed) { plateLatch = 0f; session.Say(Plate.Read(plate.Status), 3f); }
+            else if (plate.Event == PlateCheck.RightCall && !plate.Done) { plateLatch = 0f; session.Say("Step out of the car.", 2f); }
+            if (!plate.Done) return;
+            foreach (var pay in plate.Pay()) Pay(pay);
+            session.Say(plate.Outcome(), 3f);
+            bool cuffed = plate.Good && (plate.Status == Plate.Warrant || plate.Status == Plate.Contraband);
+            bool drives = !plate.Good && plate.Status == Plate.Warrant;
+            stop.Phase = 4;
+            plate = null;
+            if (drives) { car.stopped = false; car.speed = Mathf.Max(stopSpeed * 2f, 15f); Release(car, 0f); }
+            else Release(car, cuffed ? 8f : 2f);
         }
 
         void Release(JobCar car, float after)
