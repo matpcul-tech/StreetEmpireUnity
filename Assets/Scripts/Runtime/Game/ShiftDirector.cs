@@ -411,10 +411,10 @@ namespace StreetEmpire.Game
                     ShiftBoard.Prompt = atDoor ? "Hold to set the breaching charge." : "Stack up at the door.";
                 }
                 else ShiftBoard.Prompt = "Charge set. Stand back! " + breach.FuseLeft;
-                bool working = hold || breachLatch > 0f;
+                bool charging = hold || breachLatch > 0f;
                 if (breachLatch > 0f) breachLatch -= dt;
                 int was = breach.State;
-                breach.Tick(dt, atDoor, working, false);
+                breach.Tick(dt, atDoor, charging, false);
                 if (was == BreachState.Stack && breach.State == BreachState.Fuse) { breachLatch = 0f; session.Say("Charge set. Back off the door!", 2f); }
                 if (breach.Event != Breach.Blown) return;
                 if (Flat(pos, spot) < Breach.BlastMeters) { var hp = session.player.GetComponent<Health>(); if (hp != null) hp.Damage(10f, null); session.Say("Too close! The blast rocks you.", 2f); }
