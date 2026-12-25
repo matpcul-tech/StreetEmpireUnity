@@ -232,7 +232,12 @@ namespace StreetEmpire.Sim.Jobs
                 items.Add(new SceneItem { Type = SceneItemType.Witness, Name = "witness", Dx = r * Cos(a), Dz = r * Sin(a), Line = Line(kind, i, crew) });
             }
             // one piece of evidence points at the crew too (a tag, a color), so the call does not rest on witnesses alone
-            if (marks.Length > 0) items[0].Line = "Near the " + marks[0] + ": a " + Crews[truth] + " crew tag sprayed on the wall.";
+            if (marks.Length > 0)
+            {
+                var tag = items[0];
+                tag.Line = "Near the " + marks[0] + ": a " + Crews[truth] + " crew tag sprayed on the wall.";
+                items[0] = tag;
+            }
             setup.Items = items.ToArray();
             return setup;
         }
