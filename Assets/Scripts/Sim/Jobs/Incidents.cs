@@ -231,6 +231,13 @@ namespace StreetEmpire.Sim.Jobs
                 float r = TapeRadius + 1.4f;
                 items.Add(new SceneItem { Type = SceneItemType.Witness, Name = "witness", Dx = r * Cos(a), Dz = r * Sin(a), Line = Line(kind, i, crew) });
             }
+            // one piece of evidence points at the crew too (a tag, a color), so the call does not rest on witnesses alone
+            if (marks.Length > 0)
+            {
+                var tag = items[0];
+                tag.Line = "Near the " + marks[0] + ": a " + Crews[truth] + " crew tag sprayed on the wall.";
+                items[0] = tag;
+            }
             setup.Items = items.ToArray();
             return setup;
         }
@@ -313,6 +320,41 @@ namespace StreetEmpire.Sim.Jobs
             Done[near] = true;
             Finished = near;
             return JobPay.For(JobVerb.Clue, 1);
+        }
+    }
+
+    /// <summary>A worked scene ends with the detective naming the crew: the crews cycle on the prompt, tap the one the
+    /// evidence and most witnesses point to. Right: the case is closed (a bonus) and the warrant goes out. Wrong: the
+    /// case goes cold, no warrant.</summary>
+    public sealed class Accusation
+    {
+        public const float CycleSeconds = 1.3f;
+        public const int Right = 1, Wrong = 2;
+
+        public readonly int Truth;
+        public float Clock;
+        public bool Done;
+        public bool Good;
+        public int Event { get; private set; }
+
+        public Accusation(string crew)
+        {
+            Truth = System.Array.IndexOf(SceneSetup.Crews, crew);
+            if (Truth < 0) Truth = 0;
+        }
+
+        public int Showing => (int)(Clock / CycleSeconds) % SceneSetup.Crews.Length;
+        public string ShowingName => SceneSetup.Crews[Showing];
+
+        public void Tick(float dt, bool tapped)
+        {
+            Event = -1;
+            if (Done) return;
+            Clock += dt;
+            if (!tapped) return;
+            Done = true;
+            Good = Showing == Truth;
+            Event = Good ? Right : Wrong;
         }
     }
 }

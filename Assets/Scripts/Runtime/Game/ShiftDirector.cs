@@ -290,6 +290,7 @@ namespace StreetEmpire.Game
                 return;
             }
             if (TickLookout(dt, pos, hold)) return;
+            if (accuse != null) { TickAccuse(dt, role, swat); return; }
             var work = scene.Work;
             int near = scene.NearItem(pos, 1.9f);
             int next = near >= 0 ? near : scene.NextItem(pos);
@@ -315,12 +316,37 @@ namespace StreetEmpire.Game
             scene.MarkDone(work.Finished);
             Pay(pay);
             if (witness) session.Say(item.Line, 4.5f);
-            else session.Say("Bagged the " + item.Name + ".", 2f);
+            else session.Say(string.IsNullOrEmpty(item.Line) ? "Bagged the " + item.Name + "." : "Bagged the " + item.Name + ". " + item.Line, 3.5f);
             if (!work.Complete) return;
+            // now the call: name the crew (Sim/Jobs/Incidents.cs Accusation)
+            accuse = new Accusation(scene.Setup.Crew);
+            session.Say("Scene worked. Who did it? Tap the crew when it shows.", 3f);
+        }
+
+        Accusation accuse;
+
+        void TickAccuse(float dt, int role, bool swat)
+        {
+            Aim(scene.Center, "SCENE");
+            ClaimUse();
+            accuse.Tick(dt, UseDown());
+            ShiftBoard.Prompt = "Detective: name the crew. Tap on " + accuse.ShowingName + ".";
+            if (!accuse.Done) return;
+            bool good = accuse.Good;
+            accuse = null;
             IncidentFeed.Close(scene.Incident, role);
+            if (!good)
+            {
+                session.Say("Wrong crew. The witnesses and the tag said otherwise. The case goes cold.", 4f);
+                scene.ClearAfter(25f);
+                scene = null;
+                playerCase.SceneDone(false);
+                return;
+            }
+            Pay(JobPay.For(JobVerb.Solved, 1));
             IncidentFeed.Work(scene.Incident);
             warrant = SceneSetup.TurfId(scene.Setup.Crew);
-            session.Say("Scene worked. Witnesses point to the " + scene.Setup.Crew + " crew." + (swat ? " Warrant signed: raid their spot." : " Warrant sent to SWAT."), 4.5f);
+            session.Say("Case closed: the " + scene.Setup.Crew + " crew. +$" + JobPay.SolvedCash + "." + (swat ? " Warrant signed: raid their spot." : " Warrant sent to SWAT."), 4.5f);
             scene.ClearAfter(25f);
             scene = null;
             playerCase.SceneDone(swat);

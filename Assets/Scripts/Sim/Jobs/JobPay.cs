@@ -53,6 +53,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int Warning = 23;
         /// <summary>Contraband found in a search at a traffic stop.</summary>
         public const int Seizure = 24;
+        /// <summary>The detective names the right crew for a worked scene.</summary>
+        public const int Solved = 25;
     }
 
     public struct PayLine
@@ -101,6 +103,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int WarningXp = 6;
         public const int SeizureCash = 30;
         public const int SeizureXp = 15;
+        public const int SolvedCash = 25;
+        public const int SolvedXp = 15;
         // Ryde, the rideshare side gig: always well under a cab fare, so it never beats the real jobs
         public const int RydeBase = 6;
         public const int RydePerTenMeters = 1;
@@ -127,6 +131,7 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Secure:
                 case JobVerb.Warning:
                 case JobVerb.Seizure:
+                case JobVerb.Solved:
                     return role == ShiftIds.Investigator || role == ShiftIds.Swat;
                 case JobVerb.Raid:
                     return role == ShiftIds.Swat;
@@ -184,6 +189,7 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Secure: return Line(verb, SecureCash, SecureXp);
                 case JobVerb.Warning: return Line(verb, WarningCash, WarningXp);
                 case JobVerb.Seizure: return Line(verb, SeizureCash, SeizureXp);
+                case JobVerb.Solved: return Line(verb, SolvedCash, SolvedXp);
                 case JobVerb.BusTrouble: return Line(verb, BusTroubleCash, BusTroubleXp);
                 case JobVerb.CleanFix: return Line(verb, CleanFixCash, CleanFixXp);
                 default: return default;
