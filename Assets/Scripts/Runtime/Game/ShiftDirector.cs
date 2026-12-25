@@ -401,8 +401,23 @@ namespace StreetEmpire.Game
             if (playerCase.Phase == 5)
             {
                 Aim(spot, "RAID");
-                ShiftBoard.Prompt = "Raid the " + crewName + " spot.";
-                if (Flat(pos, spot) > 6f) return;
+                if (breach == null) breach = new Breach(raids);
+                if (Flat(pos, spot) > 6f) { ShiftBoard.Prompt = "Raid the " + crewName + " spot."; return; }
+                // stack up at the door and breach it (Sim/Jobs/Breach.cs)
+                bool atDoor = Flat(pos, spot) <= Breach.DoorMeters;
+                if (breach.State == BreachState.Stack)
+                {
+                    if (atDoor) { ClaimUse(); if (UseDown()) breachLatch = Breach.ChargeSeconds + 0.3f; }
+                    ShiftBoard.Prompt = atDoor ? "Hold to set the breaching charge." : "Stack up at the door.";
+                }
+                else ShiftBoard.Prompt = "Charge set. Stand back! " + breach.FuseLeft;
+                bool charging = hold || breachLatch > 0f;
+                if (breachLatch > 0f) breachLatch -= dt;
+                int was = breach.State;
+                breach.Tick(dt, atDoor, charging, false);
+                if (was == BreachState.Stack && breach.State == BreachState.Fuse) { breachLatch = 0f; session.Say("Charge set. Back off the door!", 2f); }
+                if (breach.Event != Breach.Blown) return;
+                if (Flat(pos, spot) < Breach.BlastMeters) { var hp = session.player.GetComponent<Health>(); if (hp != null) hp.Damage(10f, null); session.Say("Too close! The blast rocks you.", 2f); }
                 playerCase.Arrive();
                 raidSuspects.Clear();
                 var turf = TurfWar.Instance;
@@ -411,12 +426,28 @@ namespace StreetEmpire.Game
                     var h = turf.SpawnHostile(warrant, spot + new Vector3(i == 0 ? 2.2f : -2.2f, 0f, 1.5f), false, "Raid suspect", false);
                     if (h != null) raidSuspects.Add(h);
                 }
-                session.Say("SWAT! On the ground!", 2.5f);
+                if (breach.Hostage == HostageState.Held && SpawnBodies)
+                {
+                    hostage = SpawnNamed(LookPool(PatientLooks[raids % PatientLooks.Length]), "Hostage", spot + new Vector3(0f, 0f, 3.5f));
+                    var body = hostage != null && hostage.Body != null ? hostage.Body.GetComponent<NpcBody>() : null;
+                    if (body != null) body.SetDown(true);
+                    session.Say("BREACH! SWAT, on the ground! There's a hostage inside!", 3f);
+                }
+                else session.Say("BREACH! SWAT! On the ground!", 2.5f);
                 return;
             }
             for (int i = raidSuspects.Count - 1; i >= 0; i--) if (raidSuspects[i] == null) raidSuspects.RemoveAt(i);
+            if (breach != null && breach.Hostage == HostageState.Held && TickHostage(dt, pos, hold)) return;
+            if (raidSuspects.Count == 0 && breach != null && breach.Hostage == HostageState.Held && hostage != null && hostage.Body != null)
+            {
+                Aim(hostage.Body.position, "HOSTAGE");
+                ShiftBoard.Prompt = "Clear. Get the hostage out. " + breach.HostageLeft + "s";
+                return;
+            }
             if (raidSuspects.Count == 0)
             {
+                raids++;
+                breach = null;
                 var pay = playerCase.RaidDone();
                 if (pay.Paid) { Pay(pay); session.Say("Raid complete. The " + crewName + " spot is shut down.", 3.5f); }
                 warrant = "";
@@ -438,6 +469,7 @@ namespace StreetEmpire.Game
                 var target = standing != null ? standing : raidSuspects[0];
                 Aim(target.transform.position, "RAID");
                 ShiftBoard.Prompt = standing != null ? "Take them down. " + raidSuspects.Count + " left." : "Hold to cuff.";
+                if (breach != null && breach.Hostage == HostageState.Held) ShiftBoard.Prompt += " Hostage: " + breach.HostageLeft + "s.";
                 return;
             }
             Aim(downed.transform.position, "CUFF");
@@ -453,6 +485,45 @@ namespace StreetEmpire.Game
             raidSuspects.Remove(downed);
             Destroy(downed.gameObject);
             session.Say("Cuffed. They are headed in.", 2f);
+        }
+
+        Breach breach;
+        Worker hostage;
+        float breachLatch;
+        int raids;
+
+        /// <summary>A hostage inside, on a clock: get to them and hold to lead them out. True while it takes the button.</summary>
+        bool TickHostage(float dt, Vector3 pos, bool hold)
+        {
+            var at = hostage != null && hostage.Body != null ? hostage.Body.position : pos;
+            bool beside = hostage != null && hostage.Body != null && Flat(pos, at) <= 2f;
+            if (beside) { ClaimUse(); if (UseDown()) breachLatch = Breach.LeadSeconds + 0.3f; }
+            bool working = hold || breachLatch > 0f;
+            if (breachLatch > 0f) breachLatch -= dt;
+            breach.Tick(dt, false, working, beside);
+            if (breach.Event == Breach.Freed)
+            {
+                Pay(JobPay.For(JobVerb.Rescue, 1));
+                session.Say("Hostage out safe. +$" + JobPay.RescueCash + ".", 3f);
+                if (hostage != null && hostage.Body != null)
+                {
+                    var body = hostage.Body.GetComponent<NpcBody>(); if (body != null) body.SetDown(false);
+                    walkers.Add((hostage, at + (at - pos).normalized * 14f + Vector3.right * 3f, 7f));
+                }
+                hostage = null;
+                return false;
+            }
+            if (breach.Event == Breach.Taken)
+            {
+                session.Say("They dragged the hostage out the back.", 3f);
+                if (hostage != null && hostage.Body != null) Destroy(hostage.Body.gameObject);
+                hostage = null;
+                return false;
+            }
+            if (!beside) return false;
+            Aim(at, "HOSTAGE");
+            ShiftBoard.Prompt = "Hold to lead the hostage out. " + breach.HostageLeft + "s";
+            return true;
         }
 
         /// <summary>One scene in three, a lookout from the crew that did it is still hanging round, and he comes at whoever
