@@ -13,7 +13,7 @@ Status (Dec 2026): playable on Android as test prereleases. Port Calder is an op
 | Crew (Red, Blue, Gold, Orange) | Hold turf, sell hot cars to the chop shop, drive Ryde fares on the side |
 | Patrol officer | Answer calls, secure scenes, chase runners on foot, traffic stops where you run the plate and make the call (warning, ticket, search or arrest) |
 | Detective | Work crime scenes (tape, evidence, witnesses, a lookout to cuff), then name the crew the evidence points to |
-| SWAT | Serve warrants from worked scenes, raid the crew's block |
+| SWAT | Serve warrants from worked scenes: breach the door, take down the crew, get any hostage out |
 | EMS | Calls on a clock: treat the injury (pressure and bandage, CPR on the beat, splint and lift, vitals and the right fix), load the patient, drive him to the clinic; pay is by his condition on arrival |
 | Mechanic | Fix wrecks for cash, tow breakdowns to the garage, strip hot cars in the chop shop before the beat cop arrives |
 | Cab driver | Real fares at real places with moods (hurry, calm, errands), a star rating that brings premium fares; some skip out and have to be caught |
