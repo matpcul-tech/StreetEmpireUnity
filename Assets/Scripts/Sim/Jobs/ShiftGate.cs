@@ -27,27 +27,27 @@ namespace StreetEmpire.Sim.Jobs
                 || Has(line, "Holding ") || Has(line, "guard") || Has(line, "is yours") || Has(line, "from you")
                 || Has(line, "Stay on the block") || Has(line, "are gathering") || Has(line, "are hitting ")
                 || Has(line, "is built up") || Has(line, "got bats") || Has(line, "The town is yours")
-                || Has(line, "Ryde:") || Has(line, "chop shop pays") || Has(line, "Sold to the chop shop") || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
+                || Has(line, "Ryde:") || Has(line, "Race: ") || Has(line, "wants a race") || Has(line, "chop shop pays") || Has(line, "Sold to the chop shop") || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
         }
 
-        public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete") || Has(line, "Raid the ") || Has(line, "Take them down") || Has(line, "Raid at ");
+        public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete") || Has(line, "Raid the ") || Has(line, "Take them down") || Has(line, "Raid at ") || Has(line, "breaching charge") || Has(line, "Stack up at the door") || Has(line, "Charge set") || Has(line, "the hostage out");
 
         public static bool IsCaseLine(string line) =>
             Has(line, "Hold to cuff") || Has(line, "Call: suspect at") || Has(line, "Hold to collect a clue") || Has(line, "Cuffed.") || Has(line, "Clue collected")
-            || Has(line, "Pull over") || Has(line, "Hold to write the ticket") || Has(line, "Walk up to the driver") || Has(line, "Stay on him") || Has(line, "Respond to the call") || Has(line, "Hold to secure")
-            || Has(line, "Hold to bag") || Has(line, "Hold to hear") || Has(line, "the scene") || Has(line, "Scene worked");
+            || Has(line, "Pull over") || Has(line, "Hold to write the ticket") || Has(line, "Patrol: ") || Has(line, "Tap your call") || Has(line, "Walk up to the driver") || Has(line, "Stay on him") || Has(line, "Respond to the call") || Has(line, "Hold to secure")
+            || Has(line, "Hold to bag") || Has(line, "Hold to hear") || Has(line, "the scene") || Has(line, "Scene worked") || Has(line, "Detective: ") || Has(line, "case goes cold");
 
         public static bool IsBusLine(string line) =>
-            Has(line, "Waiting at the stop") || Has(line, "Drive or walk to the stop") || Has(line, "Fares paid");
+            Has(line, "Waiting at the stop") || Has(line, "Drive or walk to the stop") || Has(line, "Fares paid") || Has(line, "Bus: ") || Has(line, "off the bus") || Has(line, "fight at the door") || Has(line, "fight spilled over");
 
         public static bool IsCabLine(string line) =>
-            Has(line, "Pick up the fare") || Has(line, "Drop the fare") || Has(line, "Drop them at") || Has(line, "Catch the fare") || Has(line, "collect the fare") || Has(line, "Fare paid");
+            Has(line, "Pick up the fare") || Has(line, "Drop the fare") || Has(line, "Drop them at") || Has(line, "Catch the fare") || Has(line, "Cab: ") || Has(line, "Dispatch is slow") || Has(line, "Your rating") || Has(line, "Premium fare") || Has(line, "collect the fare") || Has(line, "Fare paid");
 
         public static bool IsEmsLine(string line) =>
             Has(line, "Hold to revive") || Has(line, "EMS: ") || Has(line, "Delivered to the clinic") || Has(line, "Lost him") || Has(line, "Reach the patient") || Has(line, "Reach the scene") || Has(line, "Shots fired") || Has(line, "Call: someone") || Has(line, "Waiting on the next call") || Has(line, "Revived.");
 
         public static bool IsMechLine(string line) =>
-            Has(line, "Hold to repair") || Has(line, "Hold to strip") || Has(line, "Strip the hot car") || Has(line, "Stripped") || Has(line, "Repairing") || Has(line, "Reach the wreck") || Has(line, "Repaired.");
+            Has(line, "Hold to repair") || Has(line, "Mechanic: ") || Has(line, "Hold to hook it up") || Has(line, "Tow paid") || Has(line, "breakdown at") || Has(line, "Hold to strip") || Has(line, "Strip the hot car") || Has(line, "Stripped") || Has(line, "Repairing") || Has(line, "Reach the wreck") || Has(line, "Repaired.") || Has(line, "Clean job");
 
         static bool Has(string line, string part) => line.IndexOf(part, System.StringComparison.Ordinal) >= 0;
     }

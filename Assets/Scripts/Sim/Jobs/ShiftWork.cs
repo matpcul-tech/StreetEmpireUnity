@@ -67,6 +67,34 @@ namespace StreetEmpire.Sim.Jobs
         public float Meter;
         public int Crashes;
         public float Seconds;
+        /// <summary>Who is riding (CabMood). A hurry fare's tip needs the drop inside Limit.</summary>
+        public int Mood;
+        public float Limit = FastSeconds;
+        /// <summary>An errand fare: a stop on the way still to make.</summary>
+        public bool StopPending;
+        public float StopWait;
+        public const float StopSeconds = 4f;
+
+        /// <summary>Set who is riding before the pickup. straight: meters from pickup to drop.</summary>
+        public void SetMood(int mood, float straight)
+        {
+            Mood = mood;
+            Limit = mood == CabMood.Hurry ? straight / 7f + 15f : FastSeconds;
+            StopPending = mood == CabMood.Errand;
+            StopWait = 0f;
+        }
+
+        /// <summary>Parked at the errand stop: true once the passenger is back in.</summary>
+        public bool WaitAtStop(float dt)
+        {
+            if (!StopPending || Phase != 2) return false;
+            StopWait += dt;
+            if (StopWait < StopSeconds) return false;
+            StopPending = false;
+            return true;
+        }
+
+        public bool Late => Mood == CabMood.Hurry && Seconds > Limit;
 
         public void Begin()
         {
@@ -93,8 +121,9 @@ namespace StreetEmpire.Sim.Jobs
         public PayLine ArriveDrop()
         {
             if (Phase != 2) return default;
+            if (StopPending) return default;
             int tenths = (int)(Meter / 10f);
-            bool fast = Seconds <= FastSeconds && Crashes == 0 && Meter > 1f;
+            bool fast = Seconds <= Limit && Crashes == 0 && Meter > 1f;
             bool longFare = Meter >= LongMeters;
             Phase = 0;
             return JobPay.Cab(tenths, Crashes, fast, longFare);
@@ -273,5 +302,69 @@ namespace StreetEmpire.Sim.Jobs
         public static bool NeedsWork(float hp, float max) => max > 0f && hp <= max * Damaged;
 
         public static float PlacedHp(float max) => max * Placed;
+    }
+
+    /// <summary>A rider starts a fight at the door (at every fourth stop, from the third). The bus does not leave until it
+    /// is dealt with: get out, get to the door and hold Use to put him off, and the driver is paid for it. Leave it and the
+    /// fight spills over: two riders are hurt (their fares are gone) and it goes on the room's board as a fight, a call
+    /// for patrol and EMS.</summary>
+    public sealed class BusTrouble
+    {
+        public const float FuseSeconds = 20f;
+        public const float HoldSeconds = 1.5f;
+        /// <summary>The bus counts as stopped under this speed (m/s).</summary>
+        public const float StopSpeed = 1.5f;
+        public const float DoorMeters = 4f;
+        public const int Hurt = 2;
+
+        public const int Brewing = 0, Handled = 1, Spilled = 2;
+
+        /// <summary>Does trouble start at the stop after this many stops?</summary>
+        public static bool Starts(int stopsDone) => stopsDone > 0 && stopsDone % 4 == 2;
+
+        public int State;
+        public float T;
+        public float Hold;
+        public int Event { get; private set; }
+
+        public void Tick(float dt, bool busStopped, bool atDoor, bool holding)
+        {
+            Event = -1;
+            if (State != Brewing) return;
+            T += dt;
+            if (busStopped && atDoor && holding)
+            {
+                Hold += dt;
+                if (Hold >= HoldSeconds) { State = Handled; Event = Handled; return; }
+            }
+            else Hold = 0f;
+            if (T >= FuseSeconds) { State = Spilled; Event = Spilled; }
+        }
+    }
+
+    /// <summary>Who gets in the cab. Normal; Hurry (beat the clock for the tip); Calm (every bump costs a star);
+    /// Errand (a stop on the way, wait for them, the meter runs).</summary>
+    public static class CabMood
+    {
+        public const int Normal = 0, Hurry = 1, Calm = 2, Errand = 3, Count = 4;
+    }
+
+    /// <summary>The passenger's stars and the driver's rating. Low-rated drivers wait longer for fares; top-rated ones
+    /// get premium fares across town.</summary>
+    public static class CabRating
+    {
+        public const float SlowBelow = 3.5f, PremiumFrom = 4.8f;
+        public const int SlowAfter = 3, PremiumAfter = 5;
+        public const float SlowWait = 8f;
+
+        public static int Stars(int mood, int crashes, bool late)
+        {
+            int stars = 5 - crashes * (mood == CabMood.Calm ? 2 : 1) - (late ? 2 : 0);
+            return stars < 1 ? 1 : stars > 5 ? 5 : stars;
+        }
+
+        public static float Average(int sum, int rides) => rides <= 0 ? 5f : (float)sum / rides;
+        public static bool Slow(int sum, int rides) => rides >= SlowAfter && Average(sum, rides) < SlowBelow;
+        public static bool Premium(int sum, int rides) => rides >= PremiumAfter && Average(sum, rides) >= PremiumFrom;
     }
 }

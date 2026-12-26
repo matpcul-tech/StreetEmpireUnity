@@ -43,6 +43,22 @@ namespace StreetEmpire.Sim.Jobs
         public const int Ryde = 18;
         /// <summary>EMS gets a stabilized patient to the clinic; pays by his condition on arrival.</summary>
         public const int Transport = 19;
+        /// <summary>The bus driver puts a rider who started a fight off the bus.</summary>
+        public const int BusTrouble = 20;
+        /// <summary>The mechanic tows a broken-down car to the garage; pays by the distance.</summary>
+        public const int Tow = 21;
+        /// <summary>A repair done clean: the fault found and fixed without a mistake.</summary>
+        public const int CleanFix = 22;
+        /// <summary>A traffic stop where the driver was clean: a warning, the right call.</summary>
+        public const int Warning = 23;
+        /// <summary>Contraband found in a search at a traffic stop.</summary>
+        public const int Seizure = 24;
+        /// <summary>The detective names the right crew for a worked scene.</summary>
+        public const int Solved = 25;
+        /// <summary>SWAT gets a hostage out of a raided spot.</summary>
+        public const int Rescue = 26;
+        /// <summary>A crew member beats a rival crew's time in a street race.</summary>
+        public const int RaceWin = 27;
     }
 
     public struct PayLine
@@ -87,6 +103,16 @@ namespace StreetEmpire.Sim.Jobs
         public const int TicketXp = 10;
         public const int SecureCash = 20;
         public const int SecureXp = 12;
+        public const int WarningCash = 10;
+        public const int WarningXp = 6;
+        public const int SeizureCash = 30;
+        public const int SeizureXp = 15;
+        public const int SolvedCash = 25;
+        public const int SolvedXp = 15;
+        public const int RescueCash = 30;
+        public const int RescueXp = 20;
+        public const int RaceWinCash = 60;
+        public const int RaceWinXp = 20;
         // Ryde, the rideshare side gig: always well under a cab fare, so it never beats the real jobs
         public const int RydeBase = 6;
         public const int RydePerTenMeters = 1;
@@ -96,6 +122,10 @@ namespace StreetEmpire.Sim.Jobs
         public const int RydeStreakCash = 30;
         public const int RydeStreak = 5;
         public const int FullBusCash = 10;
+        public const int BusTroubleCash = 15;
+        public const int CleanFixCash = 10;
+        public const int CleanFixXp = 6;
+        public const int BusTroubleXp = 10;
         public const int MaxMeterTenths = 40;
         public const int MaxFares = 6;
 
@@ -107,23 +137,32 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Clue:
                 case JobVerb.Ticket:
                 case JobVerb.Secure:
+                case JobVerb.Warning:
+                case JobVerb.Seizure:
+                case JobVerb.Solved:
                     return role == ShiftIds.Investigator || role == ShiftIds.Swat;
                 case JobVerb.Raid:
+                case JobVerb.Rescue:
                     return role == ShiftIds.Swat;
                 case JobVerb.BusFare:
                 case JobVerb.BusStop:
                 case JobVerb.BusFull:
+                case JobVerb.BusTrouble:
                     return role == ShiftIds.BusDriver;
                 case JobVerb.CabDrop:
                 case JobVerb.CabTip:
                 case JobVerb.CabLong:
                     return role == ShiftIds.CabDriver;
+                case JobVerb.Tow:
+                case JobVerb.CleanFix:
+                    return role == ShiftIds.Mechanic;
                 case JobVerb.Revive:
                 case JobVerb.Transport:
                     return role == ShiftIds.Ems;
                 case JobVerb.Repair:
                     return role == ShiftIds.Mechanic;
                 case JobVerb.Visit:
+                case JobVerb.RaceWin:
                 case JobVerb.ChopSale:
                     return role == ShiftIds.Crew;
                 case JobVerb.Ryde:
@@ -158,6 +197,13 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.ChopSale: return Line(verb, ChopSaleCash, ChopSaleXp);
                 case JobVerb.Ticket: return Line(verb, TicketCash, TicketXp);
                 case JobVerb.Secure: return Line(verb, SecureCash, SecureXp);
+                case JobVerb.Warning: return Line(verb, WarningCash, WarningXp);
+                case JobVerb.Seizure: return Line(verb, SeizureCash, SeizureXp);
+                case JobVerb.Solved: return Line(verb, SolvedCash, SolvedXp);
+                case JobVerb.Rescue: return Line(verb, RescueCash, RescueXp);
+                case JobVerb.RaceWin: return Line(verb, RaceWinCash, RaceWinXp);
+                case JobVerb.BusTrouble: return Line(verb, BusTroubleCash, BusTroubleXp);
+                case JobVerb.CleanFix: return Line(verb, CleanFixCash, CleanFixXp);
                 default: return default;
             }
         }
@@ -194,6 +240,19 @@ namespace StreetEmpire.Sim.Jobs
         }
 
         public const int TransportBase = 20;
+        public const int TowBase = 15;
+        public const int TowPerTenMeters = 2;
+        public const int TowMaxTenths = 30;
+
+        /// <summary>A tow to the garage: a base plus the distance (one unit per 10 m, capped). meter is the units.</summary>
+        public static PayLine Tow(int tenths)
+        {
+            if (tenths < 0) tenths = 0;
+            if (tenths > TowMaxTenths) tenths = TowMaxTenths;
+            var line = Line(JobVerb.Tow, TowBase + tenths * TowPerTenMeters, 10 + tenths / 2);
+            line.Meter = tenths;
+            return line;
+        }
         /// <summary>Went in and treated before the scene was safe.</summary>
         public const int HotBonus = 25;
 
@@ -230,6 +289,7 @@ namespace StreetEmpire.Sim.Jobs
             bool longFare = (flags & 2) != 0;
             bool full = (flags & 4) != 0;
             if (verb == JobVerb.CabDrop) return Cab(meter, crashes, fast, longFare);
+            if (verb == JobVerb.Tow) return Tow(meter);
             if (verb == JobVerb.Transport) return Transport(meter, (flags & 1) != 0, (flags & 2) != 0);
             if (verb == JobVerb.Ryde) return Ryde(meter, flags & 255, (flags & 256) != 0, (flags & 512) != 0);
             if (verb == JobVerb.BusFare)
