@@ -10,7 +10,7 @@ Status (Dec 2026): playable on Android as test prereleases. Port Calder is an op
 
 | Job | The work |
 | --- | --- |
-| Crew (Red, Blue, Gold, Orange) | Hold turf, sell hot cars to the chop shop, drive Ryde fares on the side |
+| Crew (Red, Blue, Gold, Orange) | Hold turf, sell hot cars to the chop shop, drive Ryde fares and street races on the side |
 | Patrol officer | Answer calls, secure scenes, chase runners on foot, traffic stops where you run the plate and make the call (warning, ticket, search or arrest) |
 | Detective | Work crime scenes (tape, evidence, witnesses, a lookout to cuff), then name the crew the evidence points to |
 | SWAT | Serve warrants from worked scenes: breach the door, take down the crew, get any hostage out |
