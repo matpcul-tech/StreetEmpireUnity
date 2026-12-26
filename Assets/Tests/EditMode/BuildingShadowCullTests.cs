@@ -40,18 +40,18 @@ namespace StreetEmpire.Tests
         [Test]
         public void BuildingBehindCameraKeepsShadowsWhenTheyReachTheView()
         {
-            // Camera looks +Z. Building sits behind it. Light rays travel -Z, so the shadow walks toward the camera.
+            // Camera looks +Z. Building sits behind it. Light rays travel +Z, so the shadow walks toward the camera.
             var b = Box(new Vector3(0f, 5f, -30f), new Vector3(10f, 10f, 10f));
-            Assert.IsTrue(BuildingShadowCull.KeepShadows(b, Frustum(), new Vector3(0f, -0.2f, -1f), 120f, BuildingShadowCull.Margin),
+            Assert.IsTrue(BuildingShadowCull.KeepShadows(b, Frustum(), new Vector3(0f, -0.2f, 1f), 120f, BuildingShadowCull.Margin),
                 "a shadow that can fall in front of the player stays on");
         }
 
         [Test]
         public void BuildingBehindCameraDropsShadowsWhenTheyCannotReachTheView()
         {
-            // Light rays travel +Z, further behind the camera, so the shadow never enters the view.
+            // Light rays travel -Z, further behind the camera, so the shadow never enters the view.
             var b = Box(new Vector3(0f, 5f, -40f), new Vector3(10f, 10f, 10f));
-            Assert.IsFalse(BuildingShadowCull.KeepShadows(b, Frustum(), new Vector3(0f, -0.2f, 1f), 120f, BuildingShadowCull.Margin),
+            Assert.IsFalse(BuildingShadowCull.KeepShadows(b, Frustum(), new Vector3(0f, -0.2f, -1f), 120f, BuildingShadowCull.Margin),
                 "a shadow that stays behind the camera can leave the shadow pass");
         }
 
