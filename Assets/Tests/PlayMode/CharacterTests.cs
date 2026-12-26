@@ -129,11 +129,11 @@ namespace StreetEmpire.Tests
                 {
                     Assert.IsTrue(r.enabled && r.gameObject.activeInHierarchy, $"{r.name} still drawn after camera yaw {yaw}");
                     Assert.Greater(r.bounds.size.y, 1.2f, $"{r.name} world bounds hold after camera yaw {yaw}");
-                    var anim = r.GetComponentInParent<Animator>();
-                    if (anim != null && anim.isHuman)
+                    var npcAnim = r.GetComponentInParent<Animator>();
+                    if (npcAnim != null && npcAnim.isHuman)
                     {
-                        var head = anim.GetBoneTransform(HumanBodyBones.Head);
-                        var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+                        var head = npcAnim.GetBoneTransform(HumanBodyBones.Head);
+                        var hips = npcAnim.GetBoneTransform(HumanBodyBones.Hips);
                         if (head != null) Assert.IsTrue(r.bounds.Contains(head.position) || Vector3.Distance(r.bounds.ClosestPoint(head.position), head.position) < 0.35f, $"{r.name} bounds cover the head at yaw {yaw}");
                         if (hips != null) Assert.IsTrue(r.bounds.Contains(hips.position) || Vector3.Distance(r.bounds.ClosestPoint(hips.position), hips.position) < 0.35f, $"{r.name} bounds cover the hips at yaw {yaw}");
                     }
