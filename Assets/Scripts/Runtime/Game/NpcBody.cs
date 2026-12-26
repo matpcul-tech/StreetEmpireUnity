@@ -213,27 +213,48 @@ namespace StreetEmpire.Game
                     if (r > 0.3f && r < 1f)
                         spine.rotation = Quaternion.AngleAxis(-Mathf.Min(turn * (1f / r - 1f), 20f), transform.right) * spine.rotation;
                 }
-                if (head != null)
-                {
-                    HeadPitchRidden = Pitch();
-                    float over = HeadPitchRidden > FaceUpMax ? HeadPitchRidden - FaceUpMax : HeadPitchRidden < -FaceDownMax ? HeadPitchRidden + FaceDownMax : 0f;
-                    if (HoldHead && over != 0f)
-                    {
-                        // the neck takes a third of it and the head the rest, so the bend is shared and not a hinge at
-                        // the skull. A step toward a limit that stops there: a frame the Animator skipped cannot add up.
-                        if (neck != null) neck.rotation = Quaternion.AngleAxis(over * 0.35f, transform.right) * neck.rotation;
-                        head.rotation = Quaternion.AngleAxis(Pitch() - (over > 0f ? FaceUpMax : -FaceDownMax), transform.right) * head.rotation;
-                    }
-                }
+                if (head != null) HeadPitchRidden = Pitch();
                 corrected = spine.localRotation; hasCorrected = true;
             }
+            // The face hold runs on its own. It aims the measured facing at the limit, so it still works when that
+            // facing is turned away from straight ahead, where a turn around the body's right barely changes the pitch.
+            // It reads the pitch as drawn, so a frame the Animator skipped is already inside the limits and is left alone.
+            if (head != null && !IsDown) HoldFace();
             Lean = ShotDirector.Lean(animator, transform);
             if (head != null) HeadPitch = Pitch();
         }
 
+        void HoldFace()
+        {
+            if (!HoldHead) return;
+            float pitch = Pitch();
+            float over = pitch > FaceUpMax ? pitch - FaceUpMax : pitch < -FaceDownMax ? pitch + FaceDownMax : 0f;
+            if (over == 0f) return;
+            if (neck != null) neck.rotation = Quaternion.AngleAxis(over * 0.35f, transform.right) * neck.rotation;
+            pitch = Pitch();
+            float target = over > 0f ? FaceUpMax : -FaceDownMax;
+            var f = Facing();
+            var flat = new Vector3(f.x, 0f, f.z);
+            if (flat.sqrMagnitude < 1e-6f)
+            {
+                head.rotation = Quaternion.AngleAxis(pitch - target, transform.right) * head.rotation;
+                return;
+            }
+            flat.Normalize();
+            float rad = target * Mathf.Deg2Rad;
+            var want = flat * Mathf.Cos(rad) + Vector3.up * Mathf.Sin(rad);
+            var turn = Quaternion.FromToRotation(f, want);
+            head.rotation = transform.rotation * turn * Quaternion.Inverse(transform.rotation) * head.rotation;
+        }
+
+        Vector3 Facing()
+        {
+            return (Quaternion.Inverse(transform.rotation) * head.rotation * Quaternion.Inverse(headRest)) * Vector3.forward;
+        }
+
         float Pitch()
         {
-            var f = (Quaternion.Inverse(transform.rotation) * head.rotation * Quaternion.Inverse(headRest)) * Vector3.forward;
+            var f = Facing();
             return Mathf.Atan2(f.y, new Vector2(f.x, f.z).magnitude) * Mathf.Rad2Deg;
         }
 
