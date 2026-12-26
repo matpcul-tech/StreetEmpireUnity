@@ -738,9 +738,11 @@ namespace StreetEmpire.EditorTools
             var sc = scale ?? Vector3.one;
             var batch = Batch(model, mirrorX, variant);
             if (batch == null) return null;
-            // mesh is unit size now: scale the footprint once so landmark clearance matches the drawn copy
+            // keep the previous landmark radius: the baked mesh extents were already scaled, then multiplied by
+            // scale again, so the same props stay out of the landmark lots
             float sx = Mathf.Abs(sc.x), sy = Mathf.Abs(sc.y), sz = Mathf.Abs(sc.z);
-            if (landmarkBoxes.Count > 0 && InLandmark(pos, Mathf.Max(batch.lod0.bounds.extents.x * sx, batch.lod0.bounds.extents.z * sz, batch.lod0.bounds.extents.x * sz, batch.lod0.bounds.extents.z * sx) + 0.15f)) return null;
+            var ext = batch.lod0.bounds.extents;
+            if (landmarkBoxes.Count > 0 && InLandmark(pos, Mathf.Max(ext.x * sx * sx, ext.z * sz * sz, ext.x * sx * sz, ext.z * sz * sx) + 0.15f)) return null;
             var holder = new GameObject($"{kind} ({model})");
             holder.transform.SetParent(parent, false);
             // colliders stay in world units on a unit-scale holder: palm poles keep their authored radius, and a
