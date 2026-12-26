@@ -62,7 +62,6 @@ namespace StreetEmpire.Game
         bool riding;
         Worker ride;
         Worker suspect;
-        Worker patient;
         /// <summary>The scene the player's detective or SWAT shift is working (docs/ROLES.md).</summary>
         CrimeScene scene;
         float sceneLatch;
@@ -209,11 +208,11 @@ namespace StreetEmpire.Game
             else if (role == ShiftIds.BusDriver) TickBus(dt, pos);
             else if (role == ShiftIds.CabDriver) TickCab(dt, pos);
             else if (role == ShiftIds.Ems) TickMedic(dt, pos, hold);
-            else if (role == ShiftIds.Mechanic) { if (!TickChop(dt, pos, hold)) TickWrench(dt, pos, hold); }
+            else if (role == ShiftIds.Mechanic) { if (!TickChop(dt, pos, hold) && !TickTow(dt, pos, hold)) TickWrench(dt, pos, hold); }
             else
             {
                 TickVisit(pos);
-                if (role == ShiftIds.Crew) { TickChopSale(dt, pos); TickRyde(dt, pos); }
+                if (role == ShiftIds.Crew) { TickChopSale(dt, pos); if (!TickRace(dt, pos)) TickRyde(dt, pos); }
             }
             if (riding && ride != null && ride.Body != null && !ride.Bus.Waiting)
                 StepOff();
@@ -291,6 +290,7 @@ namespace StreetEmpire.Game
                 return;
             }
             if (TickLookout(dt, pos, hold)) return;
+            if (accuse != null) { TickAccuse(dt, role, swat); return; }
             var work = scene.Work;
             int near = scene.NearItem(pos, 1.9f);
             int next = near >= 0 ? near : scene.NextItem(pos);
@@ -316,12 +316,37 @@ namespace StreetEmpire.Game
             scene.MarkDone(work.Finished);
             Pay(pay);
             if (witness) session.Say(item.Line, 4.5f);
-            else session.Say("Bagged the " + item.Name + ".", 2f);
+            else session.Say(string.IsNullOrEmpty(item.Line) ? "Bagged the " + item.Name + "." : "Bagged the " + item.Name + ". " + item.Line, 3.5f);
             if (!work.Complete) return;
+            // now the call: name the crew (Sim/Jobs/Incidents.cs Accusation)
+            accuse = new Accusation(scene.Setup.Crew);
+            session.Say("Scene worked. Who did it? Tap the crew when it shows.", 3f);
+        }
+
+        Accusation accuse;
+
+        void TickAccuse(float dt, int role, bool swat)
+        {
+            Aim(scene.Center, "SCENE");
+            ClaimUse();
+            accuse.Tick(dt, UseDown());
+            ShiftBoard.Prompt = "Detective: name the crew. Tap on " + accuse.ShowingName + ".";
+            if (!accuse.Done) return;
+            bool good = accuse.Good;
+            accuse = null;
             IncidentFeed.Close(scene.Incident, role);
+            if (!good)
+            {
+                session.Say("Wrong crew. The witnesses and the tag said otherwise. The case goes cold.", 4f);
+                scene.ClearAfter(25f);
+                scene = null;
+                playerCase.SceneDone(false);
+                return;
+            }
+            Pay(JobPay.For(JobVerb.Solved, 1));
             IncidentFeed.Work(scene.Incident);
             warrant = SceneSetup.TurfId(scene.Setup.Crew);
-            session.Say("Scene worked. Witnesses point to the " + scene.Setup.Crew + " crew." + (swat ? " Warrant signed: raid their spot." : " Warrant sent to SWAT."), 4.5f);
+            session.Say("Case closed: the " + scene.Setup.Crew + " crew. +$" + JobPay.SolvedCash + "." + (swat ? " Warrant signed: raid their spot." : " Warrant sent to SWAT."), 4.5f);
             scene.ClearAfter(25f);
             scene = null;
             playerCase.SceneDone(swat);
@@ -376,8 +401,23 @@ namespace StreetEmpire.Game
             if (playerCase.Phase == 5)
             {
                 Aim(spot, "RAID");
-                ShiftBoard.Prompt = "Raid the " + crewName + " spot.";
-                if (Flat(pos, spot) > 6f) return;
+                if (breach == null) breach = new Breach(raids);
+                if (Flat(pos, spot) > 6f) { ShiftBoard.Prompt = "Raid the " + crewName + " spot."; return; }
+                // stack up at the door and breach it (Sim/Jobs/Breach.cs)
+                bool atDoor = Flat(pos, spot) <= Breach.DoorMeters;
+                if (breach.State == BreachState.Stack)
+                {
+                    if (atDoor) { ClaimUse(); if (UseDown()) breachLatch = Breach.ChargeSeconds + 0.3f; }
+                    ShiftBoard.Prompt = atDoor ? "Hold to set the breaching charge." : "Stack up at the door.";
+                }
+                else ShiftBoard.Prompt = "Charge set. Stand back! " + breach.FuseLeft;
+                bool charging = hold || breachLatch > 0f;
+                if (breachLatch > 0f) breachLatch -= dt;
+                int was = breach.State;
+                breach.Tick(dt, atDoor, charging, false);
+                if (was == BreachState.Stack && breach.State == BreachState.Fuse) { breachLatch = 0f; session.Say("Charge set. Back off the door!", 2f); }
+                if (breach.Event != Breach.Blown) return;
+                if (Flat(pos, spot) < Breach.BlastMeters) { var hp = session.player.GetComponent<Health>(); if (hp != null) hp.Damage(10f, null); session.Say("Too close! The blast rocks you.", 2f); }
                 playerCase.Arrive();
                 raidSuspects.Clear();
                 var turf = TurfWar.Instance;
@@ -386,12 +426,28 @@ namespace StreetEmpire.Game
                     var h = turf.SpawnHostile(warrant, spot + new Vector3(i == 0 ? 2.2f : -2.2f, 0f, 1.5f), false, "Raid suspect", false);
                     if (h != null) raidSuspects.Add(h);
                 }
-                session.Say("SWAT! On the ground!", 2.5f);
+                if (breach.Hostage == HostageState.Held && SpawnBodies)
+                {
+                    hostage = SpawnNamed(LookPool(PatientLooks[raids % PatientLooks.Length]), "Hostage", spot + new Vector3(0f, 0f, 3.5f));
+                    var body = hostage != null && hostage.Body != null ? hostage.Body.GetComponent<NpcBody>() : null;
+                    if (body != null) body.SetDown(true);
+                    session.Say("BREACH! SWAT, on the ground! There's a hostage inside!", 3f);
+                }
+                else session.Say("BREACH! SWAT! On the ground!", 2.5f);
                 return;
             }
             for (int i = raidSuspects.Count - 1; i >= 0; i--) if (raidSuspects[i] == null) raidSuspects.RemoveAt(i);
+            if (breach != null && breach.Hostage == HostageState.Held && TickHostage(dt, pos, hold)) return;
+            if (raidSuspects.Count == 0 && breach != null && breach.Hostage == HostageState.Held && hostage != null && hostage.Body != null)
+            {
+                Aim(hostage.Body.position, "HOSTAGE");
+                ShiftBoard.Prompt = "Clear. Get the hostage out. " + breach.HostageLeft + "s";
+                return;
+            }
             if (raidSuspects.Count == 0)
             {
+                raids++;
+                breach = null;
                 var pay = playerCase.RaidDone();
                 if (pay.Paid) { Pay(pay); session.Say("Raid complete. The " + crewName + " spot is shut down.", 3.5f); }
                 warrant = "";
@@ -413,6 +469,7 @@ namespace StreetEmpire.Game
                 var target = standing != null ? standing : raidSuspects[0];
                 Aim(target.transform.position, "RAID");
                 ShiftBoard.Prompt = standing != null ? "Take them down. " + raidSuspects.Count + " left." : "Hold to cuff.";
+                if (breach != null && breach.Hostage == HostageState.Held) ShiftBoard.Prompt += " Hostage: " + breach.HostageLeft + "s.";
                 return;
             }
             Aim(downed.transform.position, "CUFF");
@@ -428,6 +485,45 @@ namespace StreetEmpire.Game
             raidSuspects.Remove(downed);
             Destroy(downed.gameObject);
             session.Say("Cuffed. They are headed in.", 2f);
+        }
+
+        Breach breach;
+        Worker hostage;
+        float breachLatch;
+        int raids;
+
+        /// <summary>A hostage inside, on a clock: get to them and hold to lead them out. True while it takes the button.</summary>
+        bool TickHostage(float dt, Vector3 pos, bool hold)
+        {
+            var at = hostage != null && hostage.Body != null ? hostage.Body.position : pos;
+            bool beside = hostage != null && hostage.Body != null && Flat(pos, at) <= 2f;
+            if (beside) { ClaimUse(); if (UseDown()) breachLatch = Breach.LeadSeconds + 0.3f; }
+            bool working = hold || breachLatch > 0f;
+            if (breachLatch > 0f) breachLatch -= dt;
+            breach.Tick(dt, false, working, beside);
+            if (breach.Event == Breach.Freed)
+            {
+                Pay(JobPay.For(JobVerb.Rescue, 1));
+                session.Say("Hostage out safe. +$" + JobPay.RescueCash + ".", 3f);
+                if (hostage != null && hostage.Body != null)
+                {
+                    var body = hostage.Body.GetComponent<NpcBody>(); if (body != null) body.SetDown(false);
+                    walkers.Add((hostage, at + (at - pos).normalized * 14f + Vector3.right * 3f, 7f));
+                }
+                hostage = null;
+                return false;
+            }
+            if (breach.Event == Breach.Taken)
+            {
+                session.Say("They dragged the hostage out the back.", 3f);
+                if (hostage != null && hostage.Body != null) Destroy(hostage.Body.gameObject);
+                hostage = null;
+                return false;
+            }
+            if (!beside) return false;
+            Aim(at, "HOSTAGE");
+            ShiftBoard.Prompt = "Hold to lead the hostage out. " + breach.HostageLeft + "s";
+            return true;
         }
 
         /// <summary>One scene in three, a lookout from the crew that did it is still hanging round, and he comes at whoever
@@ -540,6 +636,8 @@ namespace StreetEmpire.Game
                 else
                 {
                     if (!driving || Time.time < rydeNext) return;
+                    // every third offer is a street race instead
+                    if (++rydeOffers % 3 == 0 && OfferRace(pos)) return;
                     OfferRyde(pos);
                     if (rydeRider == null) return;
                 }
@@ -601,6 +699,70 @@ namespace StreetEmpire.Game
                 rydeRider = null;
             }
             EndRyde(false);
+        }
+
+        // street races (Sim/Jobs/StreetRace.cs)
+        int rydeOffers;
+        StreetRace race;
+        Vector3 raceStart;
+        readonly List<(string name, Vector3 at)> raceCourse = new List<(string, Vector3)>();
+        string raceCrew = "";
+        float raceOfferUntil;
+
+        bool OfferRace(Vector3 pos)
+        {
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            if (cabPlaces.Count < StreetRace.Checkpoints + 1 || !SpawnBodies) return false;
+            int salt = ++fares;
+            var start = PickPlace(pos, 30f, 90f, salt);
+            raceStart = Curb(start.at, 6f, out _);
+            raceCourse.Clear();
+            var at = raceStart;
+            float straight = 0f;
+            for (int i = 0; i < StreetRace.Checkpoints; i++)
+            {
+                var c = PickPlace(at, 60f, 150f, salt * 5 + i * 3 + 1);
+                var lane = Curb(c.at, 6f, out _);
+                straight += Flat(at, lane);
+                raceCourse.Add((c.name, lane));
+                at = lane;
+            }
+            race = new StreetRace(straight);
+            raceCrew = SceneSetup.Crews[salt % SceneSetup.Crews.Length];
+            raceOfferUntil = Time.time + 45f;
+            rydeNext = Time.time + 25f;
+            session.Say("The " + raceCrew + " crew wants a race. Pull up at " + start.name + ".", 3.5f);
+            return true;
+        }
+
+        bool TickRace(float dt, Vector3 pos)
+        {
+            if (race == null) return false;
+            var user = session.player.GetComponent<VehicleUser>();
+            var car = user != null ? user.Car : null;
+            if (car == null) { if (race.State != RaceState.Offered) session.Say("You left the car. Race over.", 2f); race = null; return false; }
+            if (race.State == RaceState.Offered && Time.time > raceOfferUntil) { session.Say("The " + raceCrew + " crew got tired of waiting.", 2f); race = null; return false; }
+            var goal = race.State == RaceState.Racing && race.Next < raceCourse.Count ? raceCourse[race.Next].at : raceStart;
+            bool atCheck = race.State == RaceState.Racing && Flat(pos, goal) <= StreetRace.CheckpointMeters;
+            race.Tick(dt, Flat(pos, raceStart) <= Arrive + 3f, car.Speed, atCheck);
+            if (race.Event == RaceState.Racing) session.Say("GO!", 1.2f);
+            else if (race.Event == RaceState.Won)
+            {
+                Pay(race.Pay());
+                session.Say("You beat the " + raceCrew + " crew's time by " + Mathf.CeilToInt(race.Left) + "s. +$" + JobPay.RaceWinCash + ".", 3.5f);
+                race = null; return false;
+            }
+            else if (race.Event == RaceState.Lost) { session.Say("Too slow. The " + raceCrew + " crew keeps the bragging rights.", 3f); race = null; return false; }
+            if (race.State == RaceState.Offered) { Aim(raceStart, "RACE"); ShiftBoard.Prompt = "Race: pull up and stop at the start line."; }
+            else if (race.State == RaceState.Countdown) { Aim(raceCourse[0].at, "RACE"); ShiftBoard.Prompt = "Race: " + race.CountLeft + "..."; }
+            else
+            {
+                var next = raceCourse[Mathf.Min(race.Next, raceCourse.Count - 1)];
+                Aim(next.at, "RACE");
+                ShiftBoard.Prompt = "Race: checkpoint " + (race.Next + 1) + "/" + StreetRace.Checkpoints + " at " + next.name + ". " + Mathf.Max(0, Mathf.CeilToInt(race.Left)) + "s";
+                if (atCheck && race.Next < raceCourse.Count) session.Say("Checkpoint!", 0.8f);
+            }
+            return true;
         }
 
         void OfferRyde(Vector3 pos)
@@ -951,6 +1113,8 @@ namespace StreetEmpire.Game
             Vector3 window = car.transform.TransformPoint(new Vector3(-1.5f, 0f, 0.4f));
             float meters = Flat(pos, carPos);
             bool atWindow = Flat(pos, window) <= 1.9f;
+            // at the window of a driver who is not running: run the plate and make the call (Sim/Jobs/Patrol.cs PlateCheck)
+            if (stop.Phase == 2 && atWindow && !stop.Runs) { TickPlate(dt, car, window, hold); return; }
             if (stop.Phase == 2 && atWindow) { ClaimUse(); if (UseDown()) ticketLatch = PatrolRule.HoldTicket + 0.4f; }
             bool working = hold || ticketLatch > 0f;
             if (ticketLatch > 0f) ticketLatch -= dt;
@@ -966,6 +1130,34 @@ namespace StreetEmpire.Game
             if (stop.Phase == 1) { Aim(carPos, "STOP"); ShiftBoard.Prompt = "Pull over the car. Stay behind it."; }
             else if (stop.Phase == 2) { Aim(window, "DRIVER"); ShiftBoard.Prompt = atWindow ? "Hold to write the ticket." : "Walk up to the driver."; }
             else if (stop.Phase == 3) { Aim(carPos, "CHASE"); ShiftBoard.Prompt = "Stay on him."; }
+        }
+
+        PlateCheck plate;
+        float plateLatch;
+
+        void TickPlate(float dt, JobCar car, Vector3 window, bool hold)
+        {
+            if (plate == null) { plate = new PlateCheck(Mathf.Abs(car.GetInstanceID()) + stops * 3); plateLatch = 0f; }
+            Aim(window, "DRIVER");
+            ClaimUse();
+            bool tapped = UseDown();
+            // a tap on the phone runs the plate or the search on its own; in the call step a tap is the call
+            if (tapped && plate.Step != 1) plateLatch = (plate.Step == 0 ? PlateCheck.RunSeconds : PlateCheck.SearchSeconds) + 0.3f;
+            bool working = hold || plateLatch > 0f;
+            if (plateLatch > 0f) plateLatch -= dt;
+            plate.Tick(dt, working, tapped && plate.Step == 1);
+            ShiftBoard.Prompt = "Patrol: " + plate.Instruction();
+            if (plate.Event == PlateCheck.Revealed) { plateLatch = 0f; session.Say(Plate.Read(plate.Status), 3f); }
+            else if (plate.Event == PlateCheck.RightCall && !plate.Done) { plateLatch = 0f; session.Say("Step out of the car.", 2f); }
+            if (!plate.Done) return;
+            foreach (var pay in plate.Pay()) Pay(pay);
+            session.Say(plate.Outcome(), 3f);
+            bool cuffed = plate.Good && (plate.Status == Plate.Warrant || plate.Status == Plate.Contraband);
+            bool drives = !plate.Good && plate.Status == Plate.Warrant;
+            stop.Phase = 4;
+            plate = null;
+            if (drives) { car.stopped = false; car.speed = Mathf.Max(stopSpeed * 2f, 15f); Release(car, 0f); }
+            else Release(car, cuffed ? 8f : 2f);
         }
 
         void Release(JobCar car, float after)
@@ -1012,14 +1204,18 @@ namespace StreetEmpire.Game
             ShiftBoard.Prompt = playerBus.Waiting ? "Waiting at the stop." : "Drive or walk to the stop at " + name + ".";
             bool was = playerBus.Waiting;
             int aboard = playerBus.Aboard;
+            // a rider starting a fight at the door holds the bus at the stop until it is dealt with
+            if (playerBus.Waiting && busTrouble != null && busTrouble.State == BusTrouble.Brewing) { TickBusTrouble(dt, pos, stop, Holding()); return; }
             var pay = playerBus.Tick(dt, at, boarding, other);
             if (!was && playerBus.Waiting)
             {
                 // on they get
                 foreach (var r in riders) if (r != null) r.SetActive(false);
                 onBoard.AddRange(riders); riders.Clear();
+                if (BusTrouble.Starts(busStopsDone) && SpawnBodies) StartBusTrouble(i);
             }
             if (pay.Verb == 0) return;
+            busStopsDone++;
             Pay(pay);
             if (pay.Cash > 0) session.Say("Fares paid. $" + pay.Cash, 2f);
             // and off they get, up the walk
@@ -1033,6 +1229,60 @@ namespace StreetEmpire.Game
                 Destroy(r, 7f);
             }
             onBoard.Clear();
+        }
+
+        // trouble at the door (Sim/Jobs/ShiftWork.cs BusTrouble)
+        BusTrouble busTrouble;
+        Worker rowdy;
+        int busStopsDone;
+
+        void StartBusTrouble(int stopIndex)
+        {
+            busTrouble = new BusTrouble();
+            var walk = busStops.Count == BusRoute.StopCount ? busStops[stopIndex].walk : StopAt(stopIndex);
+            rowdy = SpawnNamed(LookPool(SuspectLooks[busStopsDone % SuspectLooks.Length]), "Rowdy rider", walk);
+            session.Say("A rider is starting a fight at the door!", 3f);
+        }
+
+        void TickBusTrouble(float dt, Vector3 pos, Vector3 stop, bool hold)
+        {
+            var user = session.player.GetComponent<VehicleUser>();
+            bool inBus = user != null && user.Car != null;
+            float speed = inBus ? user.Car.Speed : 0f;
+            var at = rowdy != null && rowdy.Body != null ? rowdy.Body.position : stop;
+            bool door = !inBus && Flat(pos, at) <= BusTrouble.DoorMeters;
+            if (door) ClaimUse();
+            Aim(at, "RIDER");
+            int left = Mathf.CeilToInt(BusTrouble.FuseSeconds - busTrouble.T);
+            ShiftBoard.Prompt = door ? "Hold to put him off the bus." : inBus ? "Bus: get out and deal with him. " + left + "s" : "Bus: get to the door. " + left + "s";
+            busTrouble.Tick(dt, Mathf.Abs(speed) < BusTrouble.StopSpeed, door, hold || (door && UseDown()));
+            if (busTrouble.Event == BusTrouble.Handled)
+            {
+                Pay(JobPay.For(JobVerb.BusTrouble, 1));
+                session.Say("He's off. The riders cheer.", 2.5f);
+                if (rowdy != null && rowdy.Body != null) walkers.Add((rowdy, at + (at - stop).normalized * 12f + Vector3.right * 4f, 6f));
+                rowdy = null;
+            }
+            else if (busTrouble.Event == BusTrouble.Spilled)
+            {
+                // two riders hurt: their fares are gone, and it is a call for patrol and EMS
+                playerBus.Aboard = Mathf.Max(0, playerBus.Aboard - BusTrouble.Hurt);
+                IncidentFeed.Report(IncidentKind.Fight, at, true);
+                session.Say("The fight spilled over. Two riders hurt, fares gone.", 3f);
+                int downed = 0;
+                foreach (var r in onBoard)
+                {
+                    if (r == null || downed >= BusTrouble.Hurt) continue;
+                    r.transform.position = at + new Vector3(1.2f * (downed + 1), 0f, 0.8f);
+                    r.SetActive(true);
+                    var body = r.GetComponent<NpcBody>(); if (body != null) body.SetDown(true);
+                    Destroy(r, 30f);
+                    downed++;
+                }
+                onBoard.RemoveAll(r => r == null || r.activeSelf);
+                if (rowdy != null && rowdy.Body != null) Destroy(rowdy.Body.gameObject, 20f);
+                rowdy = null;
+            }
         }
 
         List<(string name, Vector3 lane, Vector3 walk)> busStops;
@@ -1089,6 +1339,7 @@ namespace StreetEmpire.Game
         {
             if (playerCab == null) playerCab = new CabFare();
             if (runner != null) { TickRunner(dt, pos, Holding()); return; }
+            if (cabWait > 0f) { cabWait -= dt; ShiftBoard.Prompt = "Dispatch is slow for your rating. Next fare soon."; return; }
             if (playerCab.Phase == 0) { playerCab.Begin(); PlanFare(pos); }
             if (playerCab.Phase == 1)
             {
@@ -1101,16 +1352,28 @@ namespace StreetEmpire.Game
                 session.Say(cabLine, 3.5f);
                 return;
             }
-            Aim(cabDrop, "DROP");
+            bool errand = playerCab.StopPending;
+            Aim(errand ? cabStop : cabDrop, errand ? "STOP" : "DROP");
             float moved = Flat(pos, lastCab);
             lastCab = pos;
             float hp = CarHp();
             bool crashed = lastHp >= 0f && hp >= 0f && hp < lastHp - 0.5f;
             lastHp = hp;
             playerCab.Drive(dt, moved, crashed);
-            if (crashed) session.Say("Passenger: \"Hey! Watch it!\"", 2f);
-            ShiftBoard.Prompt = "Drop them at " + cabDropName + ". Meter $" + (JobPay.CabBase + (int)(playerCab.Meter / 10f) * JobPay.CabPerTenMeters);
+            if (crashed) session.Say(playerCab.Mood == CabMood.Calm ? "Passenger: \"Please! I said easy!\"" : "Passenger: \"Hey! Watch it!\"", 2f);
+            string meter = " Meter $" + (JobPay.CabBase + (int)(playerCab.Meter / 10f) * JobPay.CabPerTenMeters);
+            if (errand)
+            {
+                ShiftBoard.Prompt = "Cab: swing by " + cabStopName + " first." + meter;
+                if (Flat(pos, cabStop) > Arrive + 2f) return;
+                ShiftBoard.Prompt = "Cab: waiting on your passenger." + meter;
+                if (playerCab.WaitAtStop(dt)) session.Say("Passenger: \"Thanks. Now " + cabDropName + ".\"", 2.5f);
+                return;
+            }
+            string clock = playerCab.Mood == CabMood.Hurry ? (playerCab.Late ? " Late!" : " Hurry: " + Mathf.CeilToInt(playerCab.Limit - playerCab.Seconds) + "s.") : "";
+            ShiftBoard.Prompt = "Drop them at " + cabDropName + "." + clock + meter;
             if (Flat(pos, cabDrop) > Arrive + 2f) return;
+            int stars = CabRating.Stars(playerCab.Mood, playerCab.Crashes, playerCab.Late);
             var pay = playerCab.ArriveDrop();
             if (!pay.Paid) return;
             // one fare in six skips out at the curb: run him down and he pays
@@ -1124,7 +1387,10 @@ namespace StreetEmpire.Game
                 return;
             }
             Pay(pay);
-            session.Say(pay.Also == JobVerb.CabTip ? "Fare paid, with a tip." : "Fare paid.", 2.5f);
+            int sum = CabStarSum + stars, rides = CabRides + 1;
+            PlayerPrefs.SetInt(CabSumKey, sum); PlayerPrefs.SetInt(CabRidesKey, rides);
+            session.Say((pay.Also == JobVerb.CabTip ? "Fare paid, with a tip. " : "Fare paid. ") + stars + " stars. Your rating " + CabRating.Average(sum, rides).ToString("0.0") + ".", 3f);
+            if (CabRating.Slow(sum, rides)) cabWait = CabRating.SlowWait;
             if (cabRider != null && cabRider.Body != null)
             {
                 // out at the curb and off up the walk
@@ -1166,18 +1432,41 @@ namespace StreetEmpire.Game
                 cabLine = lines[salt % lines.Length];
             }
             else { cabPick = Point(1, 10f, 28f); cabPickName = "the corner"; cabLine = "Passenger: \"Thanks.\""; }
+            bool premium = CabRating.Premium(CabStarSum, CabRides) && salt % 3 == 2;
             if (cabPlaces.Count > 0)
             {
-                var to = PickPlace(cabPick, 80f, 260f, salt * 7 + 3);
+                var to = premium ? PickPlace(cabPick, 200f, 320f, salt * 7 + 3) : PickPlace(cabPick, 80f, 260f, salt * 7 + 3);
                 cabDrop = Curb(to.at, 6f, out cabDropWalk);
                 cabDropName = to.name;
             }
             else { cabDrop = Point(1, -14f, 36f); cabDropWalk = cabDrop; cabDropName = "the corner"; }
+            // who is riding: a scene's victim is a plain ride; otherwise in turn hurry, calm, errand, normal
+            int mood = scene != null && salt % 3 == 1 ? CabMood.Normal : (salt + 1) % CabMood.Count;
+            if (mood == CabMood.Errand && cabPlaces.Count < 3) mood = CabMood.Normal;
+            playerCab.SetMood(mood, Flat(cabPick, cabDrop));
+            if (mood == CabMood.Errand)
+            {
+                var stop = PickPlace(cabPick, 40f, 140f, salt * 3 + 1);
+                if (stop.name == cabDropName) stop = PickPlace(cabPick, 20f, 300f, salt * 5 + 2);
+                cabStop = Curb(stop.at, 6f, out _);
+                cabStopName = stop.name;
+            }
+            if (mood == CabMood.Hurry) cabLine = "Passenger: \"I'm late! " + Mathf.CeilToInt(playerCab.Limit) + " seconds to " + cabDropName + " and there's a tip in it.\"";
+            else if (mood == CabMood.Calm) cabLine = "Passenger: \"Easy, please. I get car sick.\"";
+            else if (mood == CabMood.Errand) cabLine = "Passenger: \"Swing by " + cabStopName + " first, I'll be quick.\"";
+            if (premium) cabLine = "Premium fare: across town. " + cabLine;
             if (!SpawnBodies) return;
             Curb(cabPick, 6f, out var walk);
             cabRider = SpawnNamed(LookPool(CivilianLooks.At(salt)), "Cab fare", walk);
         }
         int fares;
+        Vector3 cabStop;
+        string cabStopName = "";
+        float cabWait;
+        // the driver's rating, kept on the phone (CabRating)
+        const string CabSumKey = "cab.stars.sum", CabRidesKey = "cab.stars.rides";
+        int CabStarSum => PlayerPrefs.GetInt(CabSumKey, 0);
+        int CabRides => PlayerPrefs.GetInt(CabRidesKey, 0);
 
         /// <summary>Shops by their sign and houses, each with the name a fare would give.</summary>
         List<(string, Vector3)> CabPlaces()
@@ -1229,7 +1518,12 @@ namespace StreetEmpire.Game
         Vector3 medicAt;
         string medicName = "";
         float medicWait;
-        TraumaCase trauma;
+        TraumaScene trauma;
+        // a hot call: the crew from the fight is still there (HotScene)
+        HotScene hot;
+        readonly List<Health> hotCrew = new List<Health>();
+        Incident hotCall;
+        readonly List<Worker> patients = new List<Worker>();
         Vector3 clinicAt;
         bool clinicFound;
         float medicHp = -1f;
@@ -1245,9 +1539,17 @@ namespace StreetEmpire.Game
                 medicName = place.name;
                 Curb(place.at, 6f, out medicAt);
             }
-            trauma = new TraumaCase(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)));
+            int size = TraumaScene.SizeFor(medicCalls);
+            trauma = new TraumaScene(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)), size, Paramedic);
             medicCall = true;
-            session.Say("Call: someone at " + medicName + ", " + Injury.Name(trauma.InjuryKind) + ". Move!", 3.5f);
+            bool fight = size > 1 && medicCalls % 2 == 1;
+            hot = fight ? new HotScene() : null;
+            hotCrew.Clear();
+            // the fight goes on the room's incident board, so a patrol player can secure it for you
+            hotCall = fight ? IncidentFeed.Report(IncidentKind.Fight, medicAt, true) : null;
+            if (fight) session.Say("Call: a fight at " + medicName + ", " + size + " hurt. Shots fired, the crew is still there.", 4f);
+            else if (size > 1) session.Say("Call: a crash at " + medicName + ", " + size + " hurt. Move!", 3.5f);
+            else session.Say("Call: someone at " + medicName + ", " + Injury.Name(trauma.Cases[0].InjuryKind) + ". Move!", 3.5f);
         }
 
         Vector3 Clinic()
@@ -1266,7 +1568,11 @@ namespace StreetEmpire.Game
             return user != null && user.Car != null;
         }
 
-        string Vitals() => " [" + Mathf.CeilToInt(trauma.Condition) + "%]";
+        string Vitals() => " [" + trauma.Vitals() + "]";
+
+        Vector3 PatientAt(int i) => i < patients.Count && patients[i] != null && patients[i].Body != null ? patients[i].Body.position : medicAt + PatientOffset(i);
+
+        static Vector3 PatientOffset(int i) => new Vector3(i * 2.4f, 0f, (i % 2) * 1.4f);
 
         void TickMedic(float dt, Vector3 pos, bool hold)
         {
@@ -1275,81 +1581,117 @@ namespace StreetEmpire.Game
             if (!medicCall) { PlanMedicCall(pos); EnsureRig(pos); }
             RigLights();
             // someone else down close by (a fight, a crash) while you are still on the way: a quick revive as before
-            if (trauma.Stage == TraumaStage.Enroute && TickBystander(dt, pos, hold)) { trauma.Tick(dt, false, false); return; }
-            if (SpawnBodies && trauma.Stage <= TraumaStage.Treat && Flat(pos, medicAt) < 70f) EnsurePatient(medicAt);
-            Vector3 at = patient != null && patient.Body != null ? patient.Body.position : medicAt;
+            if (!trauma.OnScene && TickBystander(dt, pos, hold)) { trauma.Tick(dt, -1, false, false); return; }
+            if (SpawnBodies && !trauma.Riding && Flat(pos, medicAt) < 70f) { EnsurePatients(); EnsureHotCrew(); }
+            bool many = trauma.Cases.Count > 1;
+            int active = -1;
             bool tapped = false;
-            if (trauma.Stage == TraumaStage.Enroute)
+            if (!trauma.OnScene)
             {
+                var at = PatientAt(0);
                 Aim(at, "PATIENT");
-                ShiftBoard.Prompt = "Reach the patient at " + medicName + "." + Vitals();
+                ShiftBoard.Prompt = (many ? "Reach the scene at " : "Reach the patient at ") + medicName + "." + Vitals();
                 // on foot with the rig closer than a far call: the rig first
                 if (!InCar() && rig != null && Flat(pos, at) > 40f && Flat(pos, rig.transform.position) < Flat(pos, at))
                 {
                     Aim(rig.transform.position, "RIG");
                     ShiftBoard.Prompt = "EMS: Get in your rig. The call is at " + medicName + "." + Vitals();
                 }
-                if (Flat(pos, at) <= Arrive + 0.5f)
+                if (hot != null && hot.Hot)
+                    ShiftBoard.Prompt = "EMS: Shots fired at " + medicName + ". Wait for police (" + Mathf.CeilToInt(HotScene.PoliceSeconds - hot.Wait) + "s) or go in hot for +$" + JobPay.HotBonus + "." + Vitals();
+                if (Flat(pos, at) <= Arrive + (many ? 3f : 0.5f))
                 {
-                    if (InCar()) ShiftBoard.Prompt = "EMS: Get out and treat him." + Vitals();
-                    else { trauma.Arrive(); session.Say("He's " + Injury.Name(trauma.InjuryKind) + ".", 2f); }
+                    if (InCar()) ShiftBoard.Prompt = "EMS: Get out and treat " + (many ? "them." : "him.") + Vitals();
+                    else
+                    {
+                        trauma.Arrive();
+                        session.Say(many ? trauma.Cases.Count + " hurt. Treat the worst first." : "He's " + Injury.Name(trauma.Cases[0].InjuryKind) + ".", 2.5f);
+                    }
                 }
             }
-            else if (trauma.Stage == TraumaStage.Treat)
+            else if (!trauma.ReadyToLoad && !trauma.Riding)
             {
-                Aim(at, "PATIENT");
-                bool near = Flat(pos, at) <= Arrive + 1.2f && !InCar();
-                if (near) { ClaimUse(); tapped = UseDown(); }
-                ShiftBoard.Prompt = near ? "EMS: " + trauma.Instruction() + Vitals() : "Get back to the patient." + Vitals();
-                hold = hold && near;
+                // working on whoever you stand over; the beam points to the one worst off
+                float bd = Arrive + 1.2f;
+                for (int i = 0; i < trauma.Cases.Count; i++)
+                {
+                    if (trauma.Cases[i].Stage != TraumaStage.Treat) continue;
+                    float d = Flat(pos, PatientAt(i));
+                    if (d <= bd) { bd = d; active = i; }
+                }
+                int worst = trauma.Worst();
+                Aim(PatientAt(active >= 0 ? active : Mathf.Max(0, worst)), "PATIENT");
+                if (active >= 0 && !InCar())
+                {
+                    ClaimUse(); tapped = UseDown();
+                    var c = trauma.Cases[active];
+                    string who = many ? Injury.Name(c.InjuryKind) + ": " : "";
+                    ShiftBoard.Prompt = "EMS: " + who + c.Instruction() + Vitals();
+                }
+                else ShiftBoard.Prompt = (many ? "EMS: Get to the worst off, " + (worst >= 0 ? Injury.Name(trauma.Cases[worst].InjuryKind) : "") + "." : "Get back to the patient.") + Vitals();
+                if (InCar()) active = -1;
             }
-            else if (trauma.Stage == TraumaStage.Load)
+            else if (trauma.ReadyToLoad)
             {
+                var at = PatientAt(0);
+                for (int i = 0; i < trauma.Cases.Count; i++) if (trauma.Cases[i].Stage == TraumaStage.Load) { at = PatientAt(i); break; }
                 Aim(at, "LOAD");
-                ShiftBoard.Prompt = "EMS: He's stable. Pull a vehicle up beside him to load him." + Vitals();
-                if (InCar() && Flat(pos, at) <= 7f)
+                ShiftBoard.Prompt = "EMS: " + (many ? "They're stable." : "He's stable.") + " Pull a vehicle up to load." + Vitals();
+                if (InCar() && Flat(pos, at) <= 7f + (many ? 3f : 0f))
                 {
-                    trauma.Loaded();
+                    trauma.Load();
                     medicHp = CarHp();
-                    if (patient != null && patient.Body != null) patient.Body.gameObject.SetActive(false);
-                    session.Say("Loaded. Get him to the clinic, easy on the bumps.", 3f);
+                    for (int i = 0; i < trauma.Cases.Count; i++)
+                        if (trauma.Cases[i].Stage == TraumaStage.Transport && i < patients.Count && patients[i] != null && patients[i].Body != null) patients[i].Body.gameObject.SetActive(false);
+                    session.Say("Loaded. Get to the clinic, easy on the bumps.", 3f);
                 }
             }
-            else if (trauma.Stage == TraumaStage.Transport)
+            else
             {
                 var clinic = Clinic();
                 Aim(clinic, "CLINIC");
                 float hp = CarHp();
-                if (medicHp >= 0f && hp >= 0f && hp < medicHp - 0.5f) { trauma.Crash(); session.Say("Easy! He's getting worse.", 2f); }
+                if (medicHp >= 0f && hp >= 0f && hp < medicHp - 0.5f) { trauma.Crash(); session.Say("Easy! They're getting worse.", 2f); }
                 medicHp = hp;
-                ShiftBoard.Prompt = "EMS: Get him to the clinic." + Vitals();
-                if (Flat(pos, clinic) <= Arrive + 4f && trauma.Stage == TraumaStage.Transport)
+                ShiftBoard.Prompt = "EMS: Get to the clinic." + Vitals();
+                if (Flat(pos, clinic) <= Arrive + 4f)
                 {
-                    var pay = trauma.Deliver();
-                    Pay(pay);
-                    session.Say("Delivered to the clinic in " + Mathf.CeilToInt(trauma.Condition) + "% shape. $" + pay.Cash + ".", 3.5f);
-                    if (patient != null && patient.Body != null) Destroy(patient.Body.gameObject);
+                    bool was = Paramedic;
+                    var pays = trauma.Deliver(hot != null && hot.WentInHot, was);
+                    int cash = 0;
+                    foreach (var pay in pays) { Pay(pay); cash += pay.Cash; }
+                    emsDelivered = EmsDelivered + pays.Count;
+                    PlayerPrefs.SetInt(DeliveredKey, emsDelivered);
+                    string rank = !was && Paramedic ? " Promoted to Paramedic: you carry the defibrillator now, and the clinic pays you more."
+                        : !Paramedic ? " EMT: " + EmsRank.ToGo(emsDelivered) + " more to Paramedic." : "";
+                    if (pays.Count > 0) session.Say("Delivered to the clinic: " + trauma.Vitals() + ". $" + cash + "." + rank, 4.5f);
                     EndMedicCall();
                     return;
                 }
             }
-            trauma.Tick(dt, hold, tapped);
-            if (trauma.Event == TraumaEvent.Mistake) session.Say(trauma.InjuryKind == Injury.NotBreathing ? "Off the beat." : trauma.InjuryKind == Injury.BrokenLeg ? "You dropped him!" : "Wrong call. He's worse.", 1.5f);
-            else if (trauma.Event == TraumaEvent.Stable)
+            trauma.Tick(dt, active, hold && active >= 0, tapped);
+            TickHot(dt, active >= 0);
+            for (int i = 0; i < trauma.Cases.Count; i++)
             {
-                Pay(JobPay.For(JobVerb.Revive, 1));
-                var b = patient != null && patient.Body != null ? patient.Body.GetComponent<NpcBody>() : null;
-                if (b != null) b.SetDown(false);
-                var health = patient != null && patient.Body != null ? patient.Body.GetComponent<Health>() : null;
-                if (health != null) health.Restore();
-                session.Say("He's stable.", 2f);
+                var c = trauma.Cases[i];
+                var body = i < patients.Count && patients[i] != null ? patients[i].Body : null;
+                if (c.Event == TraumaEvent.Mistake) session.Say(c.InjuryKind == Injury.Cardiac ? "Not a shockable rhythm!" : c.InjuryKind == Injury.NotBreathing ? "Off the beat." : c.InjuryKind == Injury.BrokenLeg ? "You dropped him!" : "Wrong call. He's worse.", 1.5f);
+                else if (c.Event == TraumaEvent.Stable)
+                {
+                    Pay(JobPay.For(JobVerb.Revive, 1));
+                    var b = body != null ? body.GetComponent<NpcBody>() : null;
+                    if (b != null) b.SetDown(false);
+                    var health = body != null ? body.GetComponent<Health>() : null;
+                    if (health != null) health.Restore();
+                    session.Say(many ? "Stable. Next one." : "He's stable.", 2f);
+                }
+                else if (c.Event == TraumaEvent.Lost)
+                {
+                    session.Say(many && !trauma.AllLost ? "Lost one. Keep going." : "Lost him. Faster next time.", 3.5f);
+                    if (body != null) { body.gameObject.SetActive(true); Destroy(body.gameObject, 6f); patients[i] = null; }
+                }
             }
-            else if (trauma.Event == TraumaEvent.Lost)
-            {
-                session.Say("Lost him. Faster next time.", 3.5f);
-                if (patient != null && patient.Body != null) { patient.Body.gameObject.SetActive(true); Destroy(patient.Body.gameObject, 6f); }
-                EndMedicCall();
-            }
+            if (trauma.AllLost) EndMedicCall();
         }
 
         // the EMS rig: an ambulance parked near you when a call comes in and it is not close; lights on while you drive it
@@ -1362,22 +1704,134 @@ namespace StreetEmpire.Game
             if (!SpawnBodies || session.ambulanceTemplate == null) return;
             if (rig != null && Flat(rig.transform.position, pos) < 220f) return;
             if (rig != null && !DrivingRig()) Destroy(rig.gameObject);
-            if (!session.SpawnPoint(out var at, 8f, 30f, 3.5f)) return;
+            rig = ParkWorkVehicle(session.ambulanceTemplate, "EMS rig");
+            if (rig == null) return;
+            rigLights = EmergencyLights.Fit(rig.gameObject);
+            session.Say("Your rig is parked close by.", 2.5f);
+        }
+
+        /// <summary>A job's own vehicle (the rig, the tow truck) parked in the curb lane of a street 8 to 30 m away.</summary>
+        CarController ParkWorkVehicle(GameObject template, string name)
+        {
+            if (template == null || !session.SpawnPoint(out var at, 8f, 30f, 3.5f)) return null;
             bool onX = false, onZ = false;
             foreach (var x in session.streetX) if (Mathf.Abs(x - at.x) < 0.5f) onX = true;
             foreach (var z in session.streetZ) if (Mathf.Abs(z - at.z) < 0.5f) onZ = true;
             // along the street it stands on, and over to the curb lane
             float yaw = onX && !onZ ? 0f : 90f;
             at += (yaw == 0f ? Vector3.right : Vector3.back) * 2.2f;
-            var go = Instantiate(session.ambulanceTemplate, at, Quaternion.Euler(0f, yaw, 0f));
-            go.name = "EMS rig";
+            var go = Instantiate(template, at, Quaternion.Euler(0f, yaw, 0f));
+            go.name = name;
             go.SetActive(true);
-            rig = go.GetComponent<CarController>();
-            if (rig == null) { Destroy(go); return; }
-            if (rig.stats != null) rig.hp = rig.stats.hp;
-            rig.Place(at, yaw);
-            rigLights = EmergencyLights.Fit(go);
-            session.Say("Your rig is parked close by.", 2.5f);
+            var car = go.GetComponent<CarController>();
+            if (car == null) { Destroy(go); return null; }
+            if (car.stats != null) car.hp = car.stats.hp;
+            car.Place(at, yaw);
+            return car;
+        }
+
+        // tow calls (Sim/Jobs/Tow.cs): every other job after the first repair, a car broken down out in town
+        TowJob tow;
+        CarController towCar, towTruck;
+        Vector3 towFrom;
+        string towName = "";
+        int towDoneFor = -1;
+        float towLatch;
+
+        bool TickTow(float dt, Vector3 pos, bool hold)
+        {
+            if (tow == null)
+            {
+                if (!SpawnBodies || repaired.Count == 0 || !TowJob.IsTowCall(repaired.Count) || towDoneFor == repaired.Count) return false;
+                if (!PlanTow(pos)) { towDoneFor = repaired.Count; return false; }
+            }
+            if (towCar == null || towCar.hp <= 0f) { session.Say("The tow call fell through.", 2f); EndTow(); return false; }
+            var user = session.player.GetComponent<VehicleUser>();
+            var driving = user != null ? user.Car : null;
+            if (tow.State == TowState.Called)
+            {
+                Aim(towCar.transform.position, "TOW");
+                bool beside = driving == null && Beside(pos, towCar);
+                if (driving != null) ShiftBoard.Prompt = Flat(pos, towCar.transform.position) < 14f ? "Mechanic: get out and hook it up." : "Mechanic: tow call at " + towName + ".";
+                else if (!beside) ShiftBoard.Prompt = towTruck != null && Flat(pos, towTruck.transform.position) < Flat(pos, towCar.transform.position) && Flat(pos, towCar.transform.position) > 40f
+                    ? "Mechanic: take the tow truck to " + towName + "." : "Mechanic: tow call at " + towName + ".";
+                else
+                {
+                    ClaimUse();
+                    if (UseDown()) towLatch = TowJob.HookSeconds + 0.3f;
+                    ShiftBoard.Prompt = "Hold to hook it up.";
+                }
+                bool working = beside && (hold || towLatch > 0f);
+                if (towLatch > 0f) towLatch -= dt;
+                tow.Hook(dt, beside, working);
+                if (tow.Event == TowState.Hooked) { towFrom = towCar.transform.position; towCar.hasDriver = false; session.Say("Hooked. Get in and tow it to the garage.", 3f); }
+                if (towTruck != null && driving == null && Flat(pos, towCar.transform.position) > 40f && Flat(pos, towTruck.transform.position) < Flat(pos, towCar.transform.position)) Aim(towTruck.transform.position, "TRUCK");
+                return true;
+            }
+            // hooked: it rides behind whatever he drives
+            ChopShop.Spot(out var bay);
+            if (driving == null)
+            {
+                Aim(towTruck != null ? towTruck.transform.position : towCar.transform.position, "TRUCK");
+                ShiftBoard.Prompt = "Mechanic: get in and tow it to the garage.";
+                return true;
+            }
+            Haul(driving);
+            Aim(bay, "GARAGE");
+            ShiftBoard.Prompt = "Mechanic: tow it to the garage.";
+            if (Flat(pos, bay) <= TowJob.DropMeters)
+            {
+                var pay = tow.Drop(Flat(towFrom, bay));
+                float yaw = Mathf.Atan2(driving.transform.forward.x, driving.transform.forward.z) * Mathf.Rad2Deg;
+                towCar.Place(bay + driving.transform.right * 3.5f, yaw);
+                Pay(pay);
+                session.Say("Dropped in the bay. Tow paid $" + pay.Cash + ". Now fix it.", 3f);
+                playerWreck = towCar;
+                towDoneFor = repaired.Count;
+                tow = null; towCar = null;
+            }
+            return true;
+        }
+
+        bool PlanTow(Vector3 pos)
+        {
+            if (!ChopShop.Spot(out _)) return false;
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            if (cabPlaces.Count == 0) return false;
+            var place = PickPlace(pos, 50f, 160f, repaired.Count * 11 + 5);
+            var mark = NextParked(place.at);
+            if (mark == null) return false;
+            var car = ParkedCars.Take(mark);
+            if (car == null || car.stats == null) return false;
+            car.hp = WreckRule.PlacedHp(car.stats.hp);
+            car.hasDriver = false;
+            towCar = car;
+            towName = place.name;
+            tow = new TowJob();
+            if (towTruck == null || Flat(towTruck.transform.position, pos) > 220f) towTruck = ParkWorkVehicle(session.towTemplate, "Tow truck");
+            session.Say("Call: a breakdown at " + towName + ". Tow it to the garage." + (towTruck != null ? " Your tow truck is close by." : ""), 3.5f);
+            return true;
+        }
+
+        /// <summary>The towed car rides a car length behind the one he drives.</summary>
+        void Haul(CarController truck)
+        {
+            float back = HalfLength(truck) + HalfLength(towCar) + TowJob.Gap;
+            var f = truck.transform.forward; f.y = 0f; f.Normalize();
+            float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+            towCar.Place(truck.transform.position - f * back, yaw);
+        }
+
+        static float HalfLength(CarController car)
+        {
+            var box = car.GetComponent<BoxCollider>();
+            return box != null ? box.size.z * 0.5f : 2.2f;
+        }
+
+        void EndTow()
+        {
+            tow = null; towCar = null;
+            towDoneFor = repaired.Count;
         }
 
         bool DrivingRig()
@@ -1388,14 +1842,62 @@ namespace StreetEmpire.Game
 
         void RigLights()
         {
-            bool on = rigLights != null && DrivingRig() && trauma != null && (trauma.Stage == TraumaStage.Enroute || trauma.Stage == TraumaStage.Transport);
+            bool on = rigLights != null && DrivingRig() && trauma != null && (!trauma.OnScene || trauma.Riding);
             if (rigLights != null) rigLights.on = on;
             JobCar.Lights = on ? rig.transform : null;
         }
 
+        // rank: patients delivered, kept on the phone (EmsRank)
+        const string DeliveredKey = "ems.delivered";
+        int emsDelivered = -1;
+        int EmsDelivered { get { if (emsDelivered < 0) emsDelivered = PlayerPrefs.GetInt(DeliveredKey, 0); return emsDelivered; } }
+        bool Paramedic => EmsRank.Paramedic(EmsDelivered);
+
+        void EnsureHotCrew()
+        {
+            if (hot == null || !hot.Hot || hotCrew.Count > 0) return;
+            var turf = TurfWar.Instance;
+            if (turf == null) return;
+            string crew = StreetEmpire.Sim.Turf.Rivals[medicCalls % StreetEmpire.Sim.Turf.Rivals.Length];
+            for (int i = 0; i < 2; i++)
+            {
+                var h = turf.SpawnHostile(crew, medicAt + new Vector3(-3f + i * 6f, 0f, 3.5f), false, turf.CrewName(crew) + " shooter", false);
+                if (h != null) hotCrew.Add(h);
+            }
+        }
+
+        void TickHot(float dt, bool treating)
+        {
+            if (hot == null || !hot.Hot) return;
+            bool crewDown = hotCrew.Count > 0 && hotCrew.TrueForAll(h => h == null || h.Down);
+            // the room may hold its own copy of the incident by now
+            var room = hotCall != null ? IncidentFeed.Board.Find(hotCall.Kind, hotCall.X, hotCall.Z) : null;
+            bool secured = (hotCall != null && hotCall.Secured) || (room != null && room.Secured);
+            hot.Tick(dt, secured, crewDown, treating);
+            if (hot.Event != 1) return;
+            if (hot.ByPolice)
+            {
+                // the patrol rolls up and takes the crew away
+                foreach (var h in hotCrew) if (h != null) Destroy(h.gameObject);
+                if (SpawnBodies)
+                {
+                    var cop = SpawnNamed(LookPool("cop-rp-m-1"), "Patrol officer", medicAt + new Vector3(-14f, 0f, 0f));
+                    if (cop != null && cop.Body != null) walkers.Add((cop, medicAt + new Vector3(-4f, 0f, 2f), 9f));
+                }
+                session.Say("Police: \"Scene's secure. They're all yours.\"", 3f);
+            }
+            else session.Say("The crew is down. Scene's safe.", 2.5f);
+            hotCrew.Clear();
+        }
+
         void EndMedicCall()
         {
-            patient = null;
+            foreach (var h in hotCrew) if (h != null && !h.Down) Destroy(h.gameObject);
+            hotCrew.Clear();
+            if (hotCall != null) { IncidentFeed.Close(hotCall, ShiftIds.Ems); hotCall = null; }
+            hot = null;
+            foreach (var w in patients) if (w != null && w.Body != null) Destroy(w.Body.gameObject, 6f);
+            patients.Clear();
             medicCall = false;
             medicCalls++;
             medicWait = 5f;
@@ -1406,7 +1908,7 @@ namespace StreetEmpire.Game
         bool TickBystander(float dt, Vector3 pos, bool hold)
         {
             var who = NearestDowned();
-            if (who == null || (patient != null && patient.Body == who.transform) || Flat(pos, who.transform.position) > 25f) return false;
+            if (who == null || patients.Exists(w => w != null && w.Body == who.transform) || Flat(pos, who.transform.position) > 25f) return false;
             Aim(who.transform.position, "PATIENT");
             bool ready = Flat(pos, who.transform.position) <= Arrive;
             ShiftBoard.Prompt = ready ? "Hold to revive." : "Reach the patient.";
@@ -1454,6 +1956,8 @@ namespace StreetEmpire.Game
             ShiftBoard.Prompt = ready ? "Hold to repair." : call != null ? "Reach the wreck. Crash call." : "Reach the wreck.";
             if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); DropWrench(); return; }
             ClaimUse();
+            // after the first repair of a shift, a repair is a real fault to find and fix (Sim/Jobs/Faults.cs)
+            if (SpawnBodies && repaired.Count >= 1) { TickFault(dt, car, hold); return; }
             // Phone: a tap on USE starts the repair and it runs on while he stays in reach (his clip: "I hit use and it does
             // nothing"). Holding works the same. Walking out of reach stops it.
             if (UseDown()) { wrenchLatch = WrenchLatch; Debug.Log("[Wrench] Use pressed beside the wreck, repair started"); }
@@ -1471,6 +1975,36 @@ namespace StreetEmpire.Game
                 RepairWork.On(session.player);
             }
             if (!pay.Paid) return;
+            FinishRepair(car, pay, false);
+        }
+
+        FaultJob fault;
+        CarController faultCar;
+
+        void TickFault(float dt, CarController car, bool hold)
+        {
+            if (fault == null || faultCar != car)
+            {
+                fault = new FaultJob(Mathf.Abs(car.GetInstanceID()) + repaired.Count * 7);
+                faultCar = car;
+                wrenchFrom = car.hp;
+            }
+            fault.Tick(dt, hold, UseDown());
+            ShiftBoard.Prompt = "Mechanic: " + fault.Instruction();
+            wrenchOn = car;
+            WrenchCar = car; WrenchProgress = fault.Progress; wrenchFrame = Time.frameCount;
+            RepairWork.On(session.player);
+            if (car.stats != null) car.hp = Mathf.Max(wrenchFrom, Mathf.Lerp(wrenchFrom, car.stats.hp * 0.98f, fault.Progress));
+            if (fault.Event == 1 && fault.Step == 1) session.Say("It's " + Fault.Name(fault.Kind) + ".", 2f);
+            else if (fault.Event == 2) session.Say(fault.Kind == Fault.Battery ? "Flooded it. Wait for the window." : "Spilled it. Pour again, slower.", 1.8f);
+            if (!fault.Done) return;
+            bool clean = fault.Clean;
+            fault = null; faultCar = null;
+            FinishRepair(car, JobPay.For(JobVerb.Repair, 1), clean);
+        }
+
+        void FinishRepair(CarController car, PayLine pay, bool clean)
+        {
             wrenchLatch = 0f;
             wrenchOn = null; WrenchCar = null; WrenchProgress = 1f;
             WrenchDoneCar = car; WrenchDoneAt = Time.unscaledTime;
@@ -1479,7 +2013,8 @@ namespace StreetEmpire.Game
             playerWreck = null;
             IncidentFeed.Close(IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, IncidentFeed.Now, 20f), ShiftIds.Mechanic);
             Pay(pay);
-            session.Say("Repaired.", 2f);
+            if (clean) Pay(JobPay.For(JobVerb.CleanFix, 1));
+            session.Say(clean ? "Repaired. Clean job, +$" + JobPay.CleanFixCash + "." : "Repaired.", 2f);
             Debug.Log("[Wrench] repaired " + (car.stats != null ? car.stats.id : "car"));
         }
 
@@ -1687,21 +2222,23 @@ namespace StreetEmpire.Game
             caseGoalSet = true;
         }
 
-        void EnsurePatient(Vector3 at)
+        /// <summary>The call's people, down where the call is, once you are on your way.</summary>
+        void EnsurePatients()
         {
-            if (patient != null && patient.Body != null)
+            for (int i = 0; i < trauma.Cases.Count; i++)
             {
-                var health = patient.Body.GetComponent<Health>();
-                if (health != null && health.Down) return;
+                while (patients.Count <= i) patients.Add(null);
+                if (patients[i] != null || trauma.Cases[i].Stage == TraumaStage.Lost) continue;
+                var w = SpawnNamed(LookPool(PatientLooks[(medicCalls * 3 + i) % PatientLooks.Length]), "Shift Patient", medicAt + PatientOffset(i));
+                patients[i] = w;
+                if (w.Body == null) continue;
+                var hp = w.Body.GetComponent<Health>();
+                if (hp == null) hp = w.Body.gameObject.AddComponent<Health>();
+                hp.max = 30f;
+                hp.hp = 0f;
+                var body = w.Body.GetComponent<NpcBody>();
+                if (body != null) body.SetDown(true);
             }
-            patient = SpawnNamed(LookPool(PatientLooks[medicCalls % PatientLooks.Length]), "Shift Patient", at);
-            if (patient.Body == null) return;
-            var hp = patient.Body.GetComponent<Health>();
-            if (hp == null) hp = patient.Body.gameObject.AddComponent<Health>();
-            hp.max = 30f;
-            hp.hp = 0f;
-            var body = patient.Body.GetComponent<NpcBody>();
-            if (body != null) body.SetDown(true);
         }
 
         int[] Counts()

@@ -72,6 +72,8 @@ namespace StreetEmpire.Tests
             Assert.IsNotNull(s.cruiserTemplate.GetComponent<PoliceCruiser>());
             Assert.IsNotNull(s.ambulanceTemplate, "EMS rig template");
             Assert.IsNotNull(s.ambulanceTemplate.GetComponent<StreetEmpire.Vehicles.CarController>(), "the rig drives");
+            Assert.IsNotNull(s.towTemplate, "tow truck template");
+            Assert.IsNotNull(s.towTemplate.GetComponent<StreetEmpire.Vehicles.CarController>(), "the tow truck drives");
 
             foreach (var go in new[] { unc, player }.Concat(peds.Select(p => p.gameObject)))
             {

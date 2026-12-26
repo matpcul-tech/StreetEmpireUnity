@@ -155,9 +155,152 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void EveryThirdCallHasMoreThanOneHurt()
+        {
+            Assert.AreEqual(1, TraumaScene.SizeFor(0));
+            Assert.AreEqual(1, TraumaScene.SizeFor(1));
+            Assert.AreEqual(2, TraumaScene.SizeFor(2));
+            Assert.AreEqual(3, TraumaScene.SizeFor(5));
+            var scene = new TraumaScene(17, 3);
+            Assert.AreEqual(3, scene.Cases.Count);
+            Assert.AreEqual(3, new System.Collections.Generic.HashSet<int>(scene.Cases.ConvertAll(c => c.InjuryKind)).Count, "a different injury each");
+        }
+
+        [Test]
+        public void EveryClockRunsButOnlyOneGetsTheButton()
+        {
+            var scene = new TraumaScene(17, 2);
+            scene.Arrive();
+            Assert.IsTrue(scene.OnScene);
+            // work on one whose first step is a hold (not CPR, which is taps)
+            int active = scene.Cases[0].InjuryKind == Injury.NotBreathing ? 1 : 0, other = 1 - active;
+            Assert.AreNotEqual(Injury.NotBreathing, scene.Cases[active].InjuryKind);
+            var before = scene.Cases.ConvertAll(c => c.Condition);
+            scene.Tick(0.5f, active, true, false);
+            Assert.Less(scene.Cases[other].Condition, before[other], "the other one keeps getting worse");
+            if (scene.Cases[active].InjuryKind != Injury.Bleeding) Assert.Less(scene.Cases[active].Condition, before[active]);
+            Assert.Greater(scene.Cases[active].Hold, 0f, "the one you work on gets the button");
+            Assert.AreEqual(0f, scene.Cases[other].Hold, "the other does not");
+        }
+
+        [Test]
+        public void LoadOnceNobodyIsLeftAndThePayIsPerPatient()
+        {
+            var scene = new TraumaScene(17, 2);
+            scene.Arrive();
+            Assert.IsFalse(scene.ReadyToLoad);
+            scene.Cases[0].Stage = TraumaStage.Load;
+            Assert.IsFalse(scene.ReadyToLoad, "one still on the ground");
+            scene.Cases[1].Stage = TraumaStage.Lost;
+            Assert.IsTrue(scene.ReadyToLoad, "the other was lost: go");
+            scene.Load();
+            Assert.IsTrue(scene.Riding);
+            var two = new TraumaScene(17, 2);
+            two.Arrive();
+            foreach (var c in two.Cases) c.Stage = TraumaStage.Load;
+            two.Load();
+            Assert.AreEqual(2, two.Deliver().Count, "the clinic pays for each");
+            Assert.AreEqual(1, scene.Deliver().Count);
+            Assert.IsTrue(scene.Done);
+            StringAssert.Contains("--", scene.Vitals());
+        }
+
+        [Test]
+        public void WorstOffIsTheLowest()
+        {
+            var scene = new TraumaScene(17, 3);
+            scene.Arrive();
+            scene.Cases[0].Condition = 70f; scene.Cases[1].Condition = 30f; scene.Cases[2].Condition = 50f;
+            Assert.AreEqual(1, scene.Worst());
+            scene.Cases[1].Stage = TraumaStage.Load;
+            Assert.AreEqual(2, scene.Worst(), "a stable one is not on the list");
+        }
+
+        [Test]
+        public void HotSceneTurnsSafeThreeWays()
+        {
+            var wait = new HotScene();
+            wait.Tick(HotScene.PoliceSeconds - 1f, false, false, false);
+            Assert.IsTrue(wait.Hot);
+            wait.Tick(1.1f, false, false, false);
+            Assert.IsFalse(wait.Hot, "the police get there");
+            Assert.AreEqual(1, wait.Event);
+            Assert.IsTrue(wait.ByPolice);
+            Assert.IsFalse(wait.WentInHot);
+
+            var patrol = new HotScene();
+            patrol.Tick(2f, true, false, false);
+            Assert.IsFalse(patrol.Hot, "a patrol player secured it");
+            Assert.IsTrue(patrol.ByPolice);
+
+            var fought = new HotScene();
+            fought.Tick(1f, false, false, true);
+            Assert.IsTrue(fought.WentInHot, "treating while it is hot");
+            fought.Tick(1f, false, true, true);
+            Assert.IsFalse(fought.Hot);
+            Assert.IsFalse(fought.ByPolice, "you put the crew down");
+            fought.Tick(1f, false, true, true);
+            Assert.AreEqual(0, fought.Event, "only once");
+        }
+
+        [Test]
+        public void GoingInHotPaysOnce()
+        {
+            var calm = JobPay.Transport(70);
+            var hot = JobPay.Transport(70, true);
+            Assert.AreEqual(calm.Cash + JobPay.HotBonus, hot.Cash);
+            Assert.AreEqual(hot.Cash, JobPay.FromRequest(JobVerb.Transport, hot.Meter, hot.Flags).Cash, "the server pays the same");
+            var scene = new TraumaScene(17, 2);
+            scene.Arrive();
+            foreach (var c in scene.Cases) c.Stage = TraumaStage.Load;
+            scene.Load();
+            var pays = scene.Deliver(true);
+            Assert.AreEqual(2, pays.Count);
+            Assert.AreEqual(1, pays[0].Flags, "the bonus on the first");
+            Assert.AreEqual(0, pays[1].Flags, "not on the second");
+        }
+
+        [Test]
+        public void CardiacArrestIsForParamedics()
+        {
+            for (int seed = 0; seed < 60; seed++) Assert.AreNotEqual(Injury.Cardiac, new TraumaCase(seed).InjuryKind, "an EMT never gets one");
+            TraumaCase c = null;
+            for (int seed = 0; seed < 60 && c == null; seed++) { var t = new TraumaCase(seed, true); if (t.InjuryKind == Injury.Cardiac) c = t; }
+            Assert.IsNotNull(c, "a paramedic does");
+            c.Arrive();
+            for (int shock = 0; shock < TraumaCase.Shocks; shock++)
+            {
+                for (int i = 0; i < 30 && c.Step == 0; i++) c.Tick(0.1f, true, false);
+                Assert.AreEqual(1, c.Step, "charged");
+                while (c.Shockable) c.Tick(0.05f, false, false);
+                float before = c.Condition;
+                c.Tick(0f, false, true);
+                Assert.AreEqual(TraumaEvent.Mistake, c.Event, "no shock on a flat line");
+                Assert.Less(c.Condition, before - TraumaCase.BadShockCost + 0.1f);
+                while (!c.Shockable) c.Tick(0.05f, false, false);
+                c.Tick(0f, false, true);
+            }
+            Assert.AreEqual(TraumaStage.Load, c.Stage);
+        }
+
+        [Test]
+        public void ParamedicRankAndPay()
+        {
+            Assert.AreEqual("EMT", EmsRank.Name(0));
+            Assert.AreEqual(EmsRank.ParamedicAt, EmsRank.ToGo(0));
+            Assert.AreEqual("Paramedic", EmsRank.Name(EmsRank.ParamedicAt));
+            var emt = JobPay.Transport(80);
+            var medic = JobPay.Transport(80, false, true);
+            Assert.AreEqual(emt.Cash * (100 + EmsRank.ParamedicPercent) / 100, medic.Cash);
+            var both = JobPay.Transport(80, true, true);
+            Assert.AreEqual(3, both.Flags);
+            Assert.AreEqual(both.Cash, JobPay.FromRequest(JobVerb.Transport, both.Meter, both.Flags).Cash, "the server pays the same");
+        }
+
+        [Test]
         public void TreatmentLinesAreEmsOnly()
         {
-            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
+            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "EMS: Monitor: VF. SHOCK NOW! [55%]", "EMS: Shots fired at the Laundromat. Wait for police (20s) or go in hot for +$25. [70% 66%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
             {
                 Assert.IsTrue(ShiftGate.Allows(ShiftIds.Ems, line), line);
                 Assert.IsFalse(ShiftGate.Allows(ShiftIds.Investigator, line), line);
