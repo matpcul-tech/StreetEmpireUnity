@@ -136,7 +136,7 @@ namespace StreetEmpire.Tests
             CollectionAssert.Contains(RoleLineup.Bodies(ShiftIds.Investigator), "cop-rp-f-1");
             CollectionAssert.AreEqual(new[] { "bus-m-1", "bus-f-1" }, RoleLineup.Bodies(ShiftIds.BusDriver));
             CollectionAssert.AreEqual(new[] { "cab-m-1", "cab-f-1" }, RoleLineup.Bodies(ShiftIds.CabDriver));
-            CollectionAssert.AreEqual(new[] { "ems-m-1" }, RoleLineup.Bodies(ShiftIds.Ems));
+            CollectionAssert.AreEqual(new[] { "ems-m-1", "ems-f-1" }, RoleLineup.Bodies(ShiftIds.Ems));
             CollectionAssert.AreEqual(new[] { "mech-m-1" }, RoleLineup.Bodies(ShiftIds.Mechanic));
             CollectionAssert.AreEqual(RoleLineup.CrewWear, RoleLineup.Bodies(ShiftIds.Crew));
             Assert.AreEqual("CAB DRIVER", LaunchRoles.Label(CityRole.CabDriver, 0, false));
@@ -209,7 +209,7 @@ namespace StreetEmpire.Tests
             LookChoice.Set("det-m-1");
             Assert.AreEqual("det-m-1", LookChoice.AfterRespawn());
             LookChoice.Clear();
-            Assert.AreEqual(16, RoleLineup.All.Length);
+            Assert.AreEqual(17, RoleLineup.All.Length);
             Assert.AreEqual("det-m-1", RoleLineup.FromCode(RoleLineup.Code("det-m-1")));
             for (int i = 0; i < RoleLineup.All.Length; i++)
             {

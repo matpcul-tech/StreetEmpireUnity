@@ -52,7 +52,10 @@ namespace StreetEmpire.Tests
             string[] crowd = { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1" };
             for (int i = 0; i < crowd.Length; i++)
                 Assert.AreEqual(crowd[i], GameBuilder.PedLooks[18 + i].prefix);
-            Assert.AreEqual(23, GameBuilder.PedLooks.Length);
+            Assert.AreEqual(29, GameBuilder.PedLooks.Length);
+            string[] extra = { "ems-f-1", "const-m-1", "ped-m-6", "ped-f-6", "ped-m-7", "ped-f-7" };
+            for (int i = 0; i < extra.Length; i++)
+                Assert.AreEqual(extra[i], GameBuilder.PedLooks[23 + i].prefix);
 
             Vector3 seat;
             Assert.IsTrue(DriverSeat.TryGet("taxi", out seat));
@@ -81,7 +84,9 @@ namespace StreetEmpire.Tests
             all.Add(GameBuilder.PedLooks[20]);
             all.Add(GameBuilder.PedLooks[21]);
             all.Add(GameBuilder.PedLooks[22]);
-            Assert.AreEqual(16, all.Count);
+            // Extra civilians (Dec 21) import the same way.
+            for (int i = 23; i < GameBuilder.PedLooks.Length; i++) all.Add(GameBuilder.PedLooks[i]);
+            Assert.AreEqual(22, all.Count);
 
             foreach (var look in all)
             {

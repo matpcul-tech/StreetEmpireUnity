@@ -29,6 +29,8 @@ namespace StreetEmpire.Sim.Jobs
             "cab-m-1", "cab-f-1",
             "ems-m-1", "mech-m-1",
             "vendor-m-1", "office-f-1", "elder-f-1",
+            // Codes are index plus one and travel online, so new bodies go on the end.
+            "ems-f-1",
         };
 
         /// <summary>0 means no custom body. 1 and up index All.</summary>
@@ -76,7 +78,7 @@ namespace StreetEmpire.Sim.Jobs
                 case ShiftIds.CabDriver:
                     return new[] { "cab-m-1", "cab-f-1" };
                 case ShiftIds.Ems:
-                    return new[] { "ems-m-1" };
+                    return new[] { "ems-m-1", "ems-f-1" };
                 case ShiftIds.Mechanic:
                     return new[] { "mech-m-1" };
                 default:
@@ -100,6 +102,7 @@ namespace StreetEmpire.Sim.Jobs
                 case "cab-m-1": return "CAB A";
                 case "cab-f-1": return "CAB B";
                 case "ems-m-1": return "EMS";
+                case "ems-f-1": return "EMS B";
                 case "mech-m-1": return "MECHANIC";
                 case "reds-m-3": return "RED A";
                 case "reds-f-2": return "RED B";

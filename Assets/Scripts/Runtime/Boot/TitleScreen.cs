@@ -1207,6 +1207,7 @@ namespace StreetEmpire.Boot
                 case "CAB A": return "cab-m-1";
                 case "CAB B": return "cab-f-1";
                 case "EMS": return "ems-m-1";
+                case "EMS B": return "ems-f-1";
                 case "MECHANIC": return "mech-m-1";
                 default: return label;
             }

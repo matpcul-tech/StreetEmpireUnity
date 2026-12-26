@@ -25,7 +25,7 @@ namespace StreetEmpire.Tests
         [Test]
         public void CivilianRosterIsEveryPedExceptTheEmsUniform()
         {
-            Assert.AreEqual(23, GameBuilder.PedLooks.Length);
+            Assert.AreEqual(29, GameBuilder.PedLooks.Length);
             Assert.AreEqual(22, CivilianLooks.Count);
             CollectionAssert.DoesNotContain(CivilianLooks.All, CivilianLooks.EmsUniform);
             var ped = new HashSet<string>();
@@ -114,12 +114,12 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
-        public void CreditsListAllTwentyThreePedestrianModels()
+        public void CreditsListAllTwentyNinePedestrianModels()
         {
             string credits = File.ReadAllText(Path.Combine(Application.dataPath, "Art/CREDITS.md"));
             foreach (var slug in AllPeds)
                 StringAssert.Contains(slug, credits, slug + " is credited");
-            StringAssert.Contains("23 rigged T-pose models", credits);
+            StringAssert.Contains("29 rigged T-pose models", credits);
         }
 
         static HashSet<string> RydeLooks(int n)

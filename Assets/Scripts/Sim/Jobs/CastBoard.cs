@@ -39,6 +39,7 @@ namespace StreetEmpire.Sim.Jobs
                 Face("cab-m-1", "Cab A", "Cab Driver", ShiftIds.CabDriver, 0xc9842a),
                 Face("cab-f-1", "Cab B", "Cab Driver", ShiftIds.CabDriver, 0xc9842a),
                 Face("ems-m-1", "EMS", "EMS", ShiftIds.Ems, 0x2a9d8f),
+                Face("ems-f-1", "EMS B", "EMS", ShiftIds.Ems, 0x2a9d8f),
                 Face("mech-m-1", "Mechanic", "Mechanic", ShiftIds.Mechanic, 0x6a8f4e),
                 Slot("vendor-m-1", "Vendor", CrowdGroup, -1, false, 0x888888),
                 Slot("office-f-1", "Office", CrowdGroup, -1, false, 0x888888),
