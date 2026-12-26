@@ -65,6 +65,7 @@ namespace StreetEmpire.Vehicles
             var model = new GameObject("Model"); model.transform.SetParent(go.transform, false);
             model.AddComponent<MeshFilter>().sharedMesh = b.lod0;
             model.AddComponent<MeshRenderer>().sharedMaterials = b.materials;
+            CarLod.Attach(model, b.lod0, b.lod1, b.lod1Distance);
             float len = go.GetComponent<BoxCollider>().size.z;
             bool big = len > 6.2f;
             Object.Destroy(m);
