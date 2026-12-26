@@ -207,5 +207,51 @@ namespace StreetEmpire.Tests
             Assert.Greater(cycle.greenOn.g, cycle.greenOn.b * 4f, "v75c: signal green, not cyan");
             for (int i = 0; i < 10; i++) yield return null;
         }
+
+        /// <summary>Placement scale lives on the instance matrix, so grass, palms and stretched chain link panels
+        /// share one batch per model. Colliders stay in world units on the unit-scale holder.</summary>
+        [UnityTest]
+        public IEnumerator ScaledPropsShareBatchesAndKeepWorldSize()
+        {
+            yield return Load();
+            var inst = Object.FindFirstObjectByType<PropInstancer>();
+            Assert.IsNotNull(inst, "the props draw through the instancer");
+            Assert.IsFalse(inst.batches.Any(b => b.name != null && System.Text.RegularExpressions.Regex.IsMatch(b.name, @"@\d")),
+                "no batch is split by a baked placement scale");
+            var grass = inst.batches.Where(b => b.name == "grass-clump").ToArray();
+            Assert.AreEqual(1, grass.Length, "one grass batch");
+            Assert.AreEqual(Count("grass"), grass[0].matrices.Length, "every grass clump is in that batch");
+            Assert.Greater(grass[0].matrices.Length, 1000, "the yards still hold the grass clumps");
+            var grassScales = grass[0].matrices.Select(m => m.lossyScale).ToArray();
+            Assert.IsTrue(grassScales.Any(s => (s - Vector3.one).sqrMagnitude > 0.01f), "grass copies carry their own scale");
+            Assert.Greater(grassScales.Select(s => $"{s.x:0.00},{s.y:0.00},{s.z:0.00}").Distinct().Count(), 20, "grass clumps still vary in size");
+            foreach (var palmName in new[] { "palm-tall", "palm-short" })
+            {
+                var palms = inst.batches.Where(b => b.name == palmName).ToArray();
+                Assert.AreEqual(1, palms.Length, palmName + " is one batch");
+                Assert.Greater(palms[0].matrices.Length, 20, palmName + " copies");
+                Assert.IsTrue(palms[0].matrices.Any(m => (m.lossyScale - Vector3.one).sqrMagnitude > 0.001f), palmName + " copies keep their scale");
+            }
+            var chain = inst.batches.First(b => b.name == "chainlink-panel");
+            Assert.Greater(chain.matrices.Length, 50, "stretched chain link panels");
+            Assert.IsTrue(chain.matrices.All(m => Mathf.Abs(m.lossyScale.x - 2f) < 0.01f && Mathf.Abs(m.lossyScale.y - 1f) < 0.01f),
+                "chain link panels stay twice as wide");
+            int draws = inst.batches.Sum(b => b.materials.Length * (b.lod1 ? 2 : 1));
+            Debug.Log($"[PropTests] {inst.batches.Length} instanced models, {draws} draws at most, grass {grass[0].matrices.Length} in {grass.Length} batch");
+            Assert.Less(inst.batches.Length, 200, "scale variants no longer split the instanced batches");
+            Assert.Less(draws, 700, "max draw count dropped with the shared batches");
+
+            var palm = props.First(p => p.kind == "tree" && (p.model == "palm-tall" || p.model == "palm-short") && p.GetComponent<BoxCollider>() != null);
+            var palmBox = palm.GetComponent<BoxCollider>();
+            Assert.That(palmBox.size.x, Is.EqualTo(palmBox.size.z).Within(0.001f), "palm pole collider stays square");
+            Assert.That(palmBox.size.x, Is.InRange(0.39f, 0.65f), "palm pole radius stays the authored size, not the placement scale");
+            Assert.LessOrEqual(palmBox.size.y, 4.01f, "palm pole collider height stays capped");
+
+            var panel = props.First(p => p.kind == "chain link fence" && p.model == "chainlink-panel" && p.GetComponent<BoxCollider>() != null);
+            var panelBox = panel.GetComponent<BoxCollider>();
+            float meshW = chain.lod0.bounds.size.x;
+            Assert.That(panelBox.size.x, Is.EqualTo(meshW * 2f).Within(0.05f), "stretched panel collider matches the drawn width");
+            Assert.That(panel.transform.localScale, Is.EqualTo(Vector3.one), "the holder stays unit scale so the pole and bounds boxes keep world size");
+        }
     }
 }

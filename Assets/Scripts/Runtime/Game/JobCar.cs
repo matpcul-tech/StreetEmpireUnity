@@ -37,8 +37,8 @@ namespace StreetEmpire.Game
         {
             var s = GameSession.Instance; if (s == null || s.streetX == null || s.streetX.Length == 0 || s.streetZ.Length == 0) return null;
             var go = new GameObject("Job car");
-            Mesh mesh = null; Material[] mats = null;
-            if (body != null && body.lod0 != null) { mesh = body.lod0; mats = body.materials; }
+            Mesh mesh = null; Material[] mats = null; Mesh far = null; float lod1At = 15f;
+            if (body != null && body.lod0 != null) { mesh = body.lod0; mats = body.materials; far = body.lod1; lod1At = body.lod1Distance; }
             var inst = mesh == null ? Object.FindFirstObjectByType<PropInstancer>() : null;
             if (inst != null && inst.batches != null)
             {
@@ -49,7 +49,7 @@ namespace StreetEmpire.Game
                     if (b.name.StartsWith("car-sedan")) { pick = b; break; }
                     if (pick == null && (b.name.StartsWith("car-coupe") || b.name.StartsWith("car-hatchback") || b.name.StartsWith("car-luxury"))) pick = b;
                 }
-                if (pick != null) { mesh = pick.lod0; mats = pick.materials; }
+                if (pick != null) { mesh = pick.lod0; mats = pick.materials; far = pick.lod1; lod1At = pick.lod1Distance; }
             }
             var box = go.AddComponent<BoxCollider>();
             if (mesh != null)
@@ -58,6 +58,7 @@ namespace StreetEmpire.Game
                 model.AddComponent<MeshFilter>().sharedMesh = mesh;
                 // layer 3 like every other car: without it traffic missed the day fill
                 var mr = model.AddComponent<MeshRenderer>(); mr.sharedMaterials = mats; mr.renderingLayerMask |= 4u;
+                StreetEmpire.Vehicles.CarLod.Attach(model, mesh, far, lod1At);
                 box.center = mesh.bounds.center; box.size = mesh.bounds.size;
             }
             else

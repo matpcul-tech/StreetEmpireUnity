@@ -71,7 +71,11 @@ namespace StreetEmpire.Game
                 bool mine = false;
                 for (int k = 0; k < keep.Length; k++) if (keep[k] == all[i]) mine = true;
                 all[i].enabled = mine;
-                if (mine) all[i].gameObject.SetActive(true);
+                if (mine)
+                {
+                    all[i].gameObject.SetActive(true);
+                    all[i].updateWhenOffscreen = true;   // worn NPC bodies stay on the player skinning path
+                }
             }
             Wire(model.GetComponentInChildren<Animator>(true));
             if (inst != null && model.parent != inst.transform) DestroyImmediate(inst);
@@ -87,6 +91,7 @@ namespace StreetEmpire.Game
             if (worn != null) DestroyImmediate(worn.gameObject);
             crew.name = "Model";
             crew.gameObject.SetActive(true);
+            foreach (var r in crew.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
             Wire(crew.GetComponentInChildren<Animator>(true));
             return false;
         }

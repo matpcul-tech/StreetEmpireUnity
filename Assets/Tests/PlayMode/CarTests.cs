@@ -66,11 +66,28 @@ namespace StreetEmpire.Tests
                 Assert.AreSame(go, user.Car.gameObject, "the parked " + kind + " is the car");
                 Assert.AreEqual(before - 1, Copies(), "its drawn copy left the instancer");
                 Assert.IsNotNull(go.GetComponentInChildren<MeshRenderer>(), "it has a body of its own");
+                var lod = go.GetComponentInChildren<StreetEmpire.Vehicles.CarLod>();
+                Assert.IsNotNull(lod, "the driven " + kind + " has LOD1 switching");
+                Assert.IsNotNull(lod.lod1, "the driven " + kind + " keeps the parked far mesh");
+                var filter = go.GetComponentInChildren<MeshFilter>();
+                Assert.AreSame(lod.lod0, filter.sharedMesh, "close up the driven " + kind + " stays on the near mesh");
                 user.Car.scriptThrottle = 1f; user.Car.scriptSteer = 0f;
                 for (int i = 0; i < 90; i++) yield return new WaitForFixedUpdate();
                 Assert.Greater(Vector3.Distance(go.transform.position, start), 1.5f, "the " + kind + " drives");
                 user.Car.scriptThrottle = 0f; user.Exit();
                 yield return null;
+                // past the parked-car switch distance the driven body uses LOD1, then comes back up close
+                var cam = Camera.main; Assert.IsNotNull(cam, "main camera");
+                var camPos = cam.transform.position; var camRot = cam.transform.rotation;
+                foreach (var mb in cam.GetComponents<MonoBehaviour>()) if (mb.GetType().Name == "CinemachineBrain") mb.enabled = false;
+                cam.transform.position = go.transform.position + Vector3.up * 2f + go.transform.forward * 22f;
+                cam.transform.LookAt(go.transform.position + Vector3.up);
+                yield return null; yield return null;
+                Assert.AreSame(lod.lod1, filter.sharedMesh, "past 15 m the driven " + kind + " draws LOD1");
+                cam.transform.SetPositionAndRotation(camPos, camRot);
+                foreach (var mb in cam.GetComponents<MonoBehaviour>()) if (mb.GetType().Name == "CinemachineBrain") mb.enabled = true;
+                yield return null; yield return null;
+                Assert.AreSame(lod.lod0, filter.sharedMesh, "back up close the driven " + kind + " returns to the near mesh");
             }
         }
 

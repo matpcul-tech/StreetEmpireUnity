@@ -104,6 +104,43 @@ namespace StreetEmpire.Tests
                 if (!punched) yield return null;
             }
             Assert.IsTrue(punched, "punch clip plays");
+
+            var playerSkin = player.GetComponentInChildren<SkinnedMeshRenderer>();
+            Assert.IsTrue(playerSkin.updateWhenOffscreen, "the player keeps offscreen skinning");
+            var npcSkins = Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None)
+                .Where(r => r.enabled && r.gameObject.activeInHierarchy && !r.transform.IsChildOf(player.transform)).ToArray();
+            Assert.Greater(npcSkins.Length, 4, "NPCs in the scene");
+            foreach (var r in npcSkins)
+            {
+                Assert.IsFalse(r.updateWhenOffscreen, $"{r.name} skips offscreen skinning");
+                Assert.Greater(r.localBounds.size.y, 1.4f, $"{r.name} local bounds still cover a standing body");
+            }
+            // turn the camera through a full circle: padded bounds keep each nearby NPC on the posed body
+            var cam = Camera.main; Assert.IsNotNull(cam, "main camera");
+            var camRot = cam.transform.rotation;
+            foreach (var mb in cam.GetComponents<MonoBehaviour>()) if (mb.GetType().Name == "CinemachineBrain") mb.enabled = false;
+            var nearby = npcSkins.Where(r => Vector3.Distance(r.bounds.center, cam.transform.position) < 40f).Take(8).ToArray();
+            Assert.Greater(nearby.Length, 0, "an NPC near the camera");
+            for (int yaw = 0; yaw < 360; yaw += 90)
+            {
+                cam.transform.rotation = Quaternion.Euler(cam.transform.eulerAngles.x, yaw, 0f);
+                yield return null; yield return null;
+                foreach (var r in nearby)
+                {
+                    Assert.IsTrue(r.enabled && r.gameObject.activeInHierarchy, $"{r.name} still drawn after camera yaw {yaw}");
+                    Assert.Greater(r.bounds.size.y, 1.2f, $"{r.name} world bounds hold after camera yaw {yaw}");
+                    var anim = r.GetComponentInParent<Animator>();
+                    if (anim != null && anim.isHuman)
+                    {
+                        var head = anim.GetBoneTransform(HumanBodyBones.Head);
+                        var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+                        if (head != null) Assert.IsTrue(r.bounds.Contains(head.position) || Vector3.Distance(r.bounds.ClosestPoint(head.position), head.position) < 0.35f, $"{r.name} bounds cover the head at yaw {yaw}");
+                        if (hips != null) Assert.IsTrue(r.bounds.Contains(hips.position) || Vector3.Distance(r.bounds.ClosestPoint(hips.position), hips.position) < 0.35f, $"{r.name} bounds cover the hips at yaw {yaw}");
+                    }
+                }
+            }
+            cam.transform.rotation = camRot;
+            foreach (var mb in cam.GetComponents<MonoBehaviour>()) if (mb.GetType().Name == "CinemachineBrain") mb.enabled = true;
         }
 
         [UnityTest]

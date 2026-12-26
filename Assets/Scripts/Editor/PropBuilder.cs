@@ -409,7 +409,7 @@ namespace StreetEmpire.EditorTools
         static void Signal(Vector3 corner, Vector3 arm, bool avenue, Transform parent)
         {
             var fwd = new Vector3(-arm.z, 0, arm.x);    // right = arm, so forward = (-arm.z, 0, arm.x)
-            var batch = Batch("traffic-signal", true, avenue ? "A" : "B", Vector3.one);
+            var batch = Batch("traffic-signal", true, avenue ? "A" : "B");
             if (batch == null) return;
             var foot = PoleFoot(batch.lod0);
             var rot = Face(fwd);
@@ -476,7 +476,7 @@ namespace StreetEmpire.EditorTools
                 Wall("Town Edge S", new Vector3(mid.x, Tall / 2, wz0 - Thick / 2), new Vector3(wx1 - wx0 + Thick * 2, Tall, Thick));
                 Wall("Town Edge N", new Vector3(mid.x, Tall / 2, wz1 + Thick / 2), new Vector3(wx1 - wx0 + Thick * 2, Tall, Thick));
             }
-            var fw = Batch("edge-freeway", false, null, Vector3.one);
+            var fw = Batch("edge-freeway", false, null);
             if (fw != null)
             {
                 // which side of the model the sound wall is on, from the mesh itself (the vertices above the deck)
@@ -687,12 +687,15 @@ namespace StreetEmpire.EditorTools
         static float ShadowReach(string model) =>
             model is "street-lamp-1" or "utility-pole" or "traffic-signal" or "bus-shelter" || model.StartsWith("tree-") || model.StartsWith("palm-") ? 60f : 30f;
 
-        /// <summary>The model merged into one mesh per material (and its LOD1, from Models/Props/LOD1), made once.</summary>
-        static PropBatch Batch(string model, bool mirrorX, string variant, Vector3 scale)
+        /// <summary>The model merged into one mesh per material (and its LOD1, from Models/Props/LOD1), made once.
+        /// Mirror stays in the mesh (negative scale would flip winding). Placement scale lives on the instance matrix.</summary>
+        static PropBatch Batch(string model, bool mirrorX, string variant)
         {
-            // a placement scale (the stretched chain link panels) is baked in the model's own space, like the mirror
-            var rootScale = new Vector3(mirrorX ? -scale.x : scale.x, scale.y, scale.z);
-            string key = model + (mirrorX ? "@mx" : "") + (scale != Vector3.one ? $"@{scale.x:0.##}x{scale.y:0.##}x{scale.z:0.##}" : "") + (variant != null ? "#" + variant : "");
+            // bake only the mirror: glTFast folds a lone root node's offset into the prefab root, so mirroring after
+            // that offset moved the signals. Scale is applied per copy on the instance matrix, so grass, palms and
+            // stretched chain link panels share one mesh instead of one batch per size.
+            var rootScale = mirrorX ? new Vector3(-1f, 1f, 1f) : Vector3.one;
+            string key = model + (mirrorX ? "@mx" : "") + (variant != null ? "#" + variant : "");
             if (batches.TryGetValue(key, out var have)) return have;
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"{Models}/{model}.glb");
             if (asset == null) { Debug.LogError($"[PropBuilder] missing prop model {model}"); return null; }
@@ -733,23 +736,31 @@ namespace StreetEmpire.EditorTools
         {
             if (col != Col.None && Blocked(pos, 1.2f)) return null;
             var sc = scale ?? Vector3.one;
-            var batch = Batch(model, mirrorX, variant, sc);
+            var batch = Batch(model, mirrorX, variant);
             if (batch == null) return null;
-            if (landmarkBoxes.Count > 0 && InLandmark(pos, Mathf.Max(batch.lod0.bounds.extents.x * Mathf.Abs(sc.x), batch.lod0.bounds.extents.z * Mathf.Abs(sc.z), batch.lod0.bounds.extents.x * Mathf.Abs(sc.z), batch.lod0.bounds.extents.z * Mathf.Abs(sc.x)) + 0.15f)) return null;
+            // mesh is unit size now: scale the footprint once so landmark clearance matches the drawn copy
+            float sx = Mathf.Abs(sc.x), sy = Mathf.Abs(sc.y), sz = Mathf.Abs(sc.z);
+            if (landmarkBoxes.Count > 0 && InLandmark(pos, Mathf.Max(batch.lod0.bounds.extents.x * sx, batch.lod0.bounds.extents.z * sz, batch.lod0.bounds.extents.x * sz, batch.lod0.bounds.extents.z * sx) + 0.15f)) return null;
             var holder = new GameObject($"{kind} ({model})");
             holder.transform.SetParent(parent, false);
-            // the collider is fitted in the holder's own space before it is posed
+            // colliders stay in world units on a unit-scale holder: palm poles keep their authored radius, and a
+            // bounds box grows with the same scale the instance matrix draws
             var b = batch.lod0.bounds;
-            if (col == Col.Bounds) { var c = holder.AddComponent<BoxCollider>(); c.center = b.center; c.size = b.size; }
+            var scaledCenter = Vector3.Scale(b.center, sc);
+            var scaledSize = Vector3.Scale(b.size, new Vector3(sx, sy, sz));
+            if (col == Col.Bounds) { var c = holder.AddComponent<BoxCollider>(); c.center = scaledCenter; c.size = scaledSize; }
             else if (col == Col.Pole)
             {
                 var c = holder.AddComponent<BoxCollider>();
                 var at = poleAt ?? Vector3.zero;
-                c.center = new Vector3(at.x, Mathf.Min(b.size.y, 4f) / 2, at.z); c.size = new Vector3(pole * 2, Mathf.Min(b.size.y, 4f), pole * 2);
+                float h = Mathf.Min(scaledSize.y, 4f);
+                c.center = new Vector3(at.x, h / 2, at.z); c.size = new Vector3(pole * 2, h, pole * 2);
             }
             holder.transform.SetPositionAndRotation(pos + Vector3.up * lift, rot);
             var mk = holder.AddComponent<PropMarker>(); mk.kind = kind; mk.model = model; mk.blockId = blockId;
-            placed[batch.name].Add(holder.transform.localToWorldMatrix);
+            var matrix = holder.transform.localToWorldMatrix;
+            if (sc != Vector3.one) matrix *= Matrix4x4.Scale(sc);
+            placed[batch.name].Add(matrix);
             tris += MeshMerge.Triangles(batch.lod0);
             Count(kind);
             return holder;

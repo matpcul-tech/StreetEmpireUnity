@@ -525,12 +525,20 @@ namespace StreetEmpire.EditorTools
             anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(PlayerBuilder.ControllerPath);
             anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
             var mat = LookMaterial(look);
-            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) { r.sharedMaterial = mat; r.updateWhenOffscreen = true; r.renderingLayerMask |= 2u; }   // 2: the character fill light
+            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                r.sharedMaterial = mat;
+                r.renderingLayerMask |= 2u;   // 2: the character fill light
+                r.updateWhenOffscreen = false;
+            }
             if (look.dir == "Peds" && System.Array.IndexOf(ArmFixed, look.prefix) >= 0) foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) r.sharedMesh = ArmFix(r, look.prefix);
             // NPC v3: every file comes at 1.80 m, so each one is brought to its own height here (the women
             // 1.66 and 1.70, the older men 1.72 and 1.76); before, only a file more than a tenth off was rescaled
             float h = ModelHeight(model);
             if (h > 0.1f && Mathf.Abs(h - look.height) > 0.01f * look.height) model.transform.localScale *= look.height / h;
+            // pad after the mesh swap and the height fit: ArmFix replaces sharedMesh (which resets bounds) and
+            // ModelHeight reads renderer bounds. The pad keeps a walk, punch or knockdown inside the cull box.
+            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) { var lb = r.localBounds; lb.Expand(1.6f); r.localBounds = lb; }
             // no shift by the bind pose mesh: Humanoid places the hips from the clip and the avatar's own leg
             // length, so the soles meet the root as they do for the player (a shift by the old bent-leg bind
             // pose sank the feet and bent the knees)
