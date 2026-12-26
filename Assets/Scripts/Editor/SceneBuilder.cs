@@ -323,9 +323,11 @@ namespace StreetEmpire.EditorTools
             LampLightsBuild(root.transform, cycle);
             PostAndQuality(root.transform);
             foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) cam.useOcclusionCulling = true;
-            BakeOcclusion();
-
+            // Umbra writes OcclusionCullingData.asset next to a saved scene. An untitled scene logs
+            // "No asset directory" and drops the bake, so save first, bake, then save the scene reference.
             Directory.CreateDirectory("Assets/Scenes");
+            EditorSceneManager.SaveScene(scene, EastsideScene);
+            BakeOcclusion();
             EditorSceneManager.SaveScene(scene, EastsideScene);
             if (additive) { SceneManager.SetActiveScene(prev); EditorSceneManager.CloseScene(scene, true); }
             Debug.Log($"[SceneBuilder] Town: {TownBlocks.Length} blocks, {placed} kit buildings");
@@ -468,9 +470,11 @@ namespace StreetEmpire.EditorTools
             while (StaticOcclusionCulling.isRunning && System.DateTime.UtcNow < until)
                 System.Threading.Thread.Sleep(100);
             sw.Stop();
+            AssetDatabase.Refresh();
             int bytes = StaticOcclusionCulling.umbraDataSize;
-            Debug.Log($"[SceneBuilder] Occlusion bake started {started}, running {StaticOcclusionCulling.isRunning}, {sw.Elapsed.TotalSeconds:0.0} s, umbra {bytes} bytes, occluder {StaticOcclusionCulling.smallestOccluder} m, hole {StaticOcclusionCulling.smallestHole} m, backface {StaticOcclusionCulling.backfaceThreshold}");
-            if (!started || StaticOcclusionCulling.isRunning || bytes <= 0)
+            long fileBytes = System.IO.File.Exists(OcclusionDataPath) ? new System.IO.FileInfo(OcclusionDataPath).Length : 0;
+            Debug.Log($"[SceneBuilder] Occlusion bake started {started}, running {StaticOcclusionCulling.isRunning}, {sw.Elapsed.TotalSeconds:0.0} s, umbra {bytes} bytes, file {fileBytes} bytes, occluder {StaticOcclusionCulling.smallestOccluder} m, hole {StaticOcclusionCulling.smallestHole} m, backface {StaticOcclusionCulling.backfaceThreshold}");
+            if (!started || StaticOcclusionCulling.isRunning || (bytes <= 0 && fileBytes <= 0))
                 Debug.LogError("[SceneBuilder] occlusion bake produced no data");
         }
 
