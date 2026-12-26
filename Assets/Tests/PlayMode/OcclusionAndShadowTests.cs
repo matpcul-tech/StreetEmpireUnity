@@ -61,8 +61,7 @@ namespace StreetEmpire.Tests
             }
 #endif
 
-            yield return null; yield return null;
-            yield return new WaitForEndOfFrame();
+            yield return null; yield return null; yield return null;
             var planes = GeometryUtility.CalculateFrustumPlanes(cam);
             var street = buildings
                 .Select(b => (b, col: b.GetComponent<BoxCollider>()))
