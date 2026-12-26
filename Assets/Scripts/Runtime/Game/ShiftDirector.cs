@@ -212,7 +212,7 @@ namespace StreetEmpire.Game
             else
             {
                 TickVisit(pos);
-                if (role == ShiftIds.Crew) { TickChopSale(dt, pos); TickRyde(dt, pos); }
+                if (role == ShiftIds.Crew) { TickChopSale(dt, pos); if (!TickRace(dt, pos)) TickRyde(dt, pos); }
             }
             if (riding && ride != null && ride.Body != null && !ride.Bus.Waiting)
                 StepOff();
@@ -636,6 +636,8 @@ namespace StreetEmpire.Game
                 else
                 {
                     if (!driving || Time.time < rydeNext) return;
+                    // every third offer is a street race instead
+                    if (++rydeOffers % 3 == 0 && OfferRace(pos)) return;
                     OfferRyde(pos);
                     if (rydeRider == null) return;
                 }
@@ -697,6 +699,70 @@ namespace StreetEmpire.Game
                 rydeRider = null;
             }
             EndRyde(false);
+        }
+
+        // street races (Sim/Jobs/StreetRace.cs)
+        int rydeOffers;
+        StreetRace race;
+        Vector3 raceStart;
+        readonly List<(string name, Vector3 at)> raceCourse = new List<(string, Vector3)>();
+        string raceCrew = "";
+        float raceOfferUntil;
+
+        bool OfferRace(Vector3 pos)
+        {
+            if (cabPlaces == null) cabPlaces = CabPlaces();
+            if (cabPlaces.Count < StreetRace.Checkpoints + 1 || !SpawnBodies) return false;
+            int salt = ++fares;
+            var start = PickPlace(pos, 30f, 90f, salt);
+            raceStart = Curb(start.at, 6f, out _);
+            raceCourse.Clear();
+            var at = raceStart;
+            float straight = 0f;
+            for (int i = 0; i < StreetRace.Checkpoints; i++)
+            {
+                var c = PickPlace(at, 60f, 150f, salt * 5 + i * 3 + 1);
+                var lane = Curb(c.at, 6f, out _);
+                straight += Flat(at, lane);
+                raceCourse.Add((c.name, lane));
+                at = lane;
+            }
+            race = new StreetRace(straight);
+            raceCrew = SceneSetup.Crews[salt % SceneSetup.Crews.Length];
+            raceOfferUntil = Time.time + 45f;
+            rydeNext = Time.time + 25f;
+            session.Say("The " + raceCrew + " crew wants a race. Pull up at " + start.name + ".", 3.5f);
+            return true;
+        }
+
+        bool TickRace(float dt, Vector3 pos)
+        {
+            if (race == null) return false;
+            var user = session.player.GetComponent<VehicleUser>();
+            var car = user != null ? user.Car : null;
+            if (car == null) { if (race.State != RaceState.Offered) session.Say("You left the car. Race over.", 2f); race = null; return false; }
+            if (race.State == RaceState.Offered && Time.time > raceOfferUntil) { session.Say("The " + raceCrew + " crew got tired of waiting.", 2f); race = null; return false; }
+            var goal = race.State == RaceState.Racing && race.Next < raceCourse.Count ? raceCourse[race.Next].at : raceStart;
+            bool atCheck = race.State == RaceState.Racing && Flat(pos, goal) <= StreetRace.CheckpointMeters;
+            race.Tick(dt, Flat(pos, raceStart) <= Arrive + 3f, car.Speed, atCheck);
+            if (race.Event == RaceState.Racing) session.Say("GO!", 1.2f);
+            else if (race.Event == RaceState.Won)
+            {
+                Pay(race.Pay());
+                session.Say("You beat the " + raceCrew + " crew's time by " + Mathf.CeilToInt(race.Left) + "s. +$" + JobPay.RaceWinCash + ".", 3.5f);
+                race = null; return false;
+            }
+            else if (race.Event == RaceState.Lost) { session.Say("Too slow. The " + raceCrew + " crew keeps the bragging rights.", 3f); race = null; return false; }
+            if (race.State == RaceState.Offered) { Aim(raceStart, "RACE"); ShiftBoard.Prompt = "Race: pull up and stop at the start line."; }
+            else if (race.State == RaceState.Countdown) { Aim(raceCourse[0].at, "RACE"); ShiftBoard.Prompt = "Race: " + race.CountLeft + "..."; }
+            else
+            {
+                var next = raceCourse[Mathf.Min(race.Next, raceCourse.Count - 1)];
+                Aim(next.at, "RACE");
+                ShiftBoard.Prompt = "Race: checkpoint " + (race.Next + 1) + "/" + StreetRace.Checkpoints + " at " + next.name + ". " + Mathf.Max(0, Mathf.CeilToInt(race.Left)) + "s";
+                if (atCheck && race.Next < raceCourse.Count) session.Say("Checkpoint!", 0.8f);
+            }
+            return true;
         }
 
         void OfferRyde(Vector3 pos)

@@ -57,6 +57,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int Solved = 25;
         /// <summary>SWAT gets a hostage out of a raided spot.</summary>
         public const int Rescue = 26;
+        /// <summary>A crew member beats a rival crew's time in a street race.</summary>
+        public const int RaceWin = 27;
     }
 
     public struct PayLine
@@ -109,6 +111,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int SolvedXp = 15;
         public const int RescueCash = 30;
         public const int RescueXp = 20;
+        public const int RaceWinCash = 60;
+        public const int RaceWinXp = 20;
         // Ryde, the rideshare side gig: always well under a cab fare, so it never beats the real jobs
         public const int RydeBase = 6;
         public const int RydePerTenMeters = 1;
@@ -158,6 +162,7 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Repair:
                     return role == ShiftIds.Mechanic;
                 case JobVerb.Visit:
+                case JobVerb.RaceWin:
                 case JobVerb.ChopSale:
                     return role == ShiftIds.Crew;
                 case JobVerb.Ryde:
@@ -196,6 +201,7 @@ namespace StreetEmpire.Sim.Jobs
                 case JobVerb.Seizure: return Line(verb, SeizureCash, SeizureXp);
                 case JobVerb.Solved: return Line(verb, SolvedCash, SolvedXp);
                 case JobVerb.Rescue: return Line(verb, RescueCash, RescueXp);
+                case JobVerb.RaceWin: return Line(verb, RaceWinCash, RaceWinXp);
                 case JobVerb.BusTrouble: return Line(verb, BusTroubleCash, BusTroubleXp);
                 case JobVerb.CleanFix: return Line(verb, CleanFixCash, CleanFixXp);
                 default: return default;
