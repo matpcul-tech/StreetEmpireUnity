@@ -804,8 +804,7 @@ namespace StreetEmpire.Game
                 rydeDrop = Curb(to.at, 6f, out rydeDropWalk);
                 rydeDropName = to.name;
             }
-            string[] looks = { "office-f-1", "ped-m-1", "vendor-m-1", "elder-f-1" };
-            rydeRider = SpawnNamed(LookPool(looks[salt % looks.Length]), "Ryde rider", walk);
+            rydeRider = SpawnNamed(LookPool(CivilianLooks.At(salt)), "Ryde rider", walk);
             rydeOfferUntil = Time.time + 60f;
             session.Say("Ryde: new request at " + rydePickName + ".", 2.5f);
         }
@@ -1323,11 +1322,12 @@ namespace StreetEmpire.Game
             foreach (var r in riders) if (r != null) Destroy(r);
             riders.Clear();
             if (!SpawnBodies || busStops == null || busStops.Count != BusRoute.StopCount) return;
-            string[] looks = { "elder-f-1", "office-f-1", "ped-m-1", "vendor-m-1" };
             int n = 1 + (i % 3);
+            var taken = new string[n];
             for (int k = 0; k < n; k++)
             {
-                var w = SpawnNamed(LookPool(looks[(i + k) % looks.Length]), "Bus rider", busStops[i].walk + new Vector3(0.9f * k, 0f, 0f));
+                taken[k] = CivilianLooks.OtherThan(i + k, taken, k);
+                var w = SpawnNamed(LookPool(taken[k]), "Bus rider", busStops[i].walk + new Vector3(0.9f * k, 0f, 0f));
                 if (w != null && w.Body != null) riders.Add(w.Body.gameObject);
             }
         }
@@ -1457,8 +1457,7 @@ namespace StreetEmpire.Game
             if (premium) cabLine = "Premium fare: across town. " + cabLine;
             if (!SpawnBodies) return;
             Curb(cabPick, 6f, out var walk);
-            string[] looks = { "ped-m-1", "office-f-1", "elder-f-1", "vendor-m-1" };
-            cabRider = SpawnNamed(LookPool(looks[salt % looks.Length]), "Cab fare", walk);
+            cabRider = SpawnNamed(LookPool(CivilianLooks.At(salt)), "Cab fare", walk);
         }
         int fares;
         Vector3 cabStop;

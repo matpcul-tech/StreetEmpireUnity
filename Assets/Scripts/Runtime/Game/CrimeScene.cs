@@ -83,20 +83,23 @@ namespace StreetEmpire.Game
             if (!Materials()) return;
             Tape();
             Items = new Transform[Setup.Items.Length];
-            string[] looks = { "office-f-1", "vendor-m-1", "elder-f-1", "ped-m-1" };
+            int witnesses = Setup.Count(SceneItemType.Witness);
+            var looks = new string[witnesses + 1];
+            CivilianLooks.FillScene(Incident.Seed, witnesses, looks);
+            int witnessN = 0;
             for (int i = 0; i < Setup.Items.Length; i++)
             {
                 var it = Setup.Items[i];
                 var at = Ground(Center + new Vector3(it.Dx, 0f, it.Dz));
                 if (it.Type == SceneItemType.Evidence) { Items[i] = Tent(at, i); continue; }
-                var who = person != null ? person(looks[(Incident.Seed + i) % looks.Length], at) : null;
+                var who = person != null ? person(looks[witnessN++], at) : null;
                 if (who == null) { var mark = new GameObject("Witness spot"); mark.transform.SetParent(transform, false); mark.transform.position = at; Items[i] = mark.transform; continue; }
                 who.name = "Scene witness";
                 people.Add(who.gameObject);
                 var body = who.GetComponent<NpcBody>(); if (body != null) body.Face(Center);
                 Items[i] = who;
             }
-            var victim = person != null ? person(Setup.VictimDown ? "ped-m-1" : "office-f-1", Center + new Vector3(0.6f, 0f, -0.4f)) : null;
+            var victim = person != null ? person(looks[witnesses], Center + new Vector3(0.6f, 0f, -0.4f)) : null;
             if (victim == null) return;
             victim.name = "Scene victim";
             people.Add(victim.gameObject);
