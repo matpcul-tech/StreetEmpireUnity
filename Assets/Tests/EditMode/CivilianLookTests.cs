@@ -109,7 +109,8 @@ namespace StreetEmpire.Tests
             StringAssert.DoesNotContain("string[] looks = { \"office-f-1\", \"vendor-m-1\", \"elder-f-1\", \"ped-m-1\" }", scene);
             StringAssert.DoesNotContain("Setup.VictimDown ? \"ped-m-1\" : \"office-f-1\"", scene);
             StringAssert.Contains("static readonly string[] PatientLooks", shift);
-            StringAssert.Contains("PatientLooks[medicCalls % PatientLooks.Length]", shift);
+            StringAssert.Contains("PatientLooks[(medicCalls * 3 + i) % PatientLooks.Length]", shift);
+            StringAssert.DoesNotContain("CivilianLooks.At(medicCalls)", shift);
         }
 
         [Test]
