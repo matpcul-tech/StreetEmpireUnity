@@ -7,12 +7,13 @@ namespace StreetEmpire.Tests
     public class BoostTests
     {
         [Test]
-        public void EveryOtherDropIsABoostOrder()
+        public void TheShiftStartsWithAStealAndCrewsDropOnlyEveryFourth()
         {
-            Assert.IsFalse(ChopRule.IsBoostOrder(0), "the first is a crew drop, as before");
+            Assert.IsTrue(ChopRule.IsBoostOrder(0), "the first car he steals himself, none is waiting at the bay");
             Assert.IsTrue(ChopRule.IsBoostOrder(1));
-            Assert.IsFalse(ChopRule.IsBoostOrder(2));
-            Assert.IsTrue(ChopRule.IsBoostOrder(3));
+            Assert.IsTrue(ChopRule.IsBoostOrder(2));
+            Assert.IsFalse(ChopRule.IsBoostOrder(3), "every fourth an NPC crew drops one off");
+            Assert.IsTrue(ChopRule.IsBoostOrder(4));
         }
 
         [Test]
