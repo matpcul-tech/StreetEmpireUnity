@@ -1,4 +1,4 @@
-// Roof lights for the EMS rig: two blocks on the roof that flash red and white in turn, with a light that throws the
+// Roof lights for the EMS rig: two lenses on the ends of its light bar that flash red and white in turn, with a light that throws the
 // color on the street at night. On while the medic drives to a call or to the clinic; JobCar traffic near a rig
 // with its lights on pulls to the curb (JobCar.Lights).
 using UnityEngine;
@@ -8,6 +8,9 @@ namespace StreetEmpire.Vehicles
     public class EmergencyLights : MonoBehaviour
     {
         public const float Flash = 0.22f;
+        // the red ends of the bar on the cab roof, in the ambulance model's own metres (tools/cars/clean_cars.py builds the bar;
+        // each lens is 1 cm bigger than the painted one it covers)
+        public static readonly Vector3 LensAt = new(0.445f, 2.265f, 1.35f), LensSize = new(0.53f, 0.17f, 0.30f);
         public bool on;
         Renderer left, right;
         Material red, white, dark;
@@ -25,10 +28,11 @@ namespace StreetEmpire.Vehicles
 
         void Build()
         {
-            var box = GetComponent<BoxCollider>();
-            Vector3 size = box != null ? box.size : new Vector3(2.2f, 2.6f, 6f);
-            Vector3 c = box != null ? box.center : new Vector3(0f, 1.3f, 0f);
-            float top = c.y + size.y * 0.5f + 0.06f, front = c.z + size.z * 0.36f;
+            // the model is scaled and set down inside the rig, so the bar is read through it (it used to be guessed from the
+            // collider's top, which is the box behind the cab: the lights hung in the air, phone build 866a10e)
+            var model = transform.Find("Model");
+            float k = model != null ? model.localScale.z : 1f;
+            Vector3 at = model != null ? model.localPosition : Vector3.zero;
             // a copy of the rig's own paint, so the shader is one the build already carries
             var src = GetComponentInChildren<Renderer>();
             Material Make(Color col, bool lit)
@@ -55,18 +59,18 @@ namespace StreetEmpire.Vehicles
                 b.name = name;
                 Destroy(b.GetComponent<Collider>());
                 b.transform.SetParent(transform, false);
-                b.transform.localPosition = new Vector3(x, top, front);
-                b.transform.localScale = new Vector3(0.5f, 0.14f, 0.22f);
+                b.transform.localPosition = at + new Vector3(x, LensAt.y, LensAt.z) * k;
+                b.transform.localScale = LensSize * k;
                 var r = b.GetComponent<Renderer>();
                 r.sharedMaterial = dark;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 return r;
             }
-            left = Block("Light L", -size.x * 0.28f);
-            right = Block("Light R", size.x * 0.28f);
+            left = Block("Light L", -LensAt.x);
+            right = Block("Light R", LensAt.x);
             var g = new GameObject("Glow");
             g.transform.SetParent(transform, false);
-            g.transform.localPosition = new Vector3(0f, top + 0.3f, front);
+            g.transform.localPosition = at + new Vector3(0f, LensAt.y + 0.4f, LensAt.z) * k;
             glow = g.AddComponent<Light>();
             glow.type = LightType.Point;
             glow.range = 14f;

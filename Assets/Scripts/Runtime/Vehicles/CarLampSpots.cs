@@ -33,7 +33,7 @@ namespace StreetEmpire.Vehicles
             ["luxury-sedan"] = new Spot(0.58f, 0.64f, 2.43f, 0.60f, -2.55f),
             ["limo"] = new Spot(0.58f, 0.75f, 3.19f, 0.72f, -3.28f),   // v76z29: the limo fitted to 6.8 m (0.723 of the mesh)
             ["tow-truck"] = new Spot(0.84f, 1.04f, 4.26f, 0.70f, -4.34f),   // v76z29: width capped at 2.55 m
-            ["ambulance"] = new Spot(0.76f, 0.94f, 3.19f, 0.90f, -3.15f),
+            ["ambulance"] = new Spot(0.76f, 0.94f, 3.19f, 0.86f, -3.15f),
             ["ice-cream-truck"] = new Spot(0.84f, 0.91f, 3.23f, 0.87f, -3.25f),
             ["armored-truck"] = new Spot(0.92f, 1.05f, 3.11f, 1.01f, -3.30f),
             ["swat-van"] = new Spot(0.88f, 1.05f, 3.10f, 1.01f, -3.31f),
