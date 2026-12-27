@@ -29,11 +29,11 @@ namespace StreetEmpire.Tests
                 var rend = mf.GetComponent<MeshRenderer>();
                 if (rend == null || mf.sharedMesh == null) continue;
                 var mats = rend.sharedMaterials;
-                for (int s = 0; s < mats.Length && s < mf.sharedMesh.subMeshCount; s++)
+                for (int sub = 0; sub < mats.Length && sub < mf.sharedMesh.subMeshCount; sub++)
                 {
-                    if (mats[s] == null || mats[s].name.IndexOf("window", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (mats[sub] == null || mats[sub].name.IndexOf("window", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                     panes++;
-                    Assert.GreaterOrEqual((int)mf.sharedMesh.GetIndexCount(s), 6, "a clinic window still has a pane");
+                    Assert.GreaterOrEqual((int)mf.sharedMesh.GetIndexCount(sub), 6, "a clinic window still has a pane");
                     var size = mf.sharedMesh.bounds.size;
                     Assert.Greater(Mathf.Max(size.x, Mathf.Max(size.y, size.z)), 0.2f, "the pane keeps its opening");
                 }
