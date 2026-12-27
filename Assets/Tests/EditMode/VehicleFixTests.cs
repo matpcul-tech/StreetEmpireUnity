@@ -78,6 +78,8 @@ namespace StreetEmpire.Tests
             Assert.Greater(hood.y, 0.4f);
             Assert.Greater(stand.x, 8200f + 0.9f, "he stands off the right wing by the hood");
             Assert.Greater(stand.z, 8200f + 0.6f, "the stand is at the front of the car");
+            var gap = hood - stand; gap.y = 0f;
+            Assert.Less(gap.magnitude, 1.9f, "the hood stand is within arm's reach of the engine");
         }
 
         [Test]

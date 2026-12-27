@@ -130,13 +130,18 @@ namespace StreetEmpire.Game
                 // moving for the whole repair, so the crouch never started (PlaytestV76z31).
                 var stand = StandPoint(car, box, transform.position);
                 var d = stand - transform.position; d.y = 0f; gap = d.magnitude;
-                if (d.sqrMagnitude > 0.0025f)
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), 540f * Time.deltaTime);
-                // he stopped short (Use works up to 2.6 m off the body): step in to arm's reach unless he is steering
+                // Reach is the stand-off from the wing, already built into StandPoint. Stopping Reach short of
+                // the stand left him about 2.2 m from the hood (PlaytestV76z31).
+                const float arrived = 0.08f;
+                var face = gap > arrived ? d : WorkPoint - transform.position;
+                face.y = 0f;
+                if (face.sqrMagnitude > 0.0025f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(face), 540f * Time.deltaTime);
+                // he stopped short (Use works up to 2.6 m off the body): step onto the hood stand unless he is steering
                 var c = PlayerControls.Instance; bool steering = c != null && c.Move.sqrMagnitude > 0.04f;
-                if (!steering && gap > Reach + 0.08f && cc != null && cc.enabled)
+                if (!steering && gap > arrived && cc != null && cc.enabled)
                 {
-                    float step = Mathf.Min(gap - Reach, 1.7f * Time.deltaTime);
+                    float step = Mathf.Min(gap - arrived, 1.7f * Time.deltaTime);
                     cc.Move(d.normalized * step + Vector3.down * 0.5f * Time.deltaTime);
                     if (anim != null) anim.SetFloat(SpeedId, 1.7f);
                     gap -= step;
@@ -149,7 +154,7 @@ namespace StreetEmpire.Game
                 }
             }
             bool still = motor == null || motor.PlanarSpeed < 0.8f;
-            Weight = Mathf.MoveTowards(Weight, car != null && still && gap < Reach + 0.25f ? 1f : 0f, Time.deltaTime / 0.25f);
+            Weight = Mathf.MoveTowards(Weight, car != null && still && gap < 0.35f ? 1f : 0f, Time.deltaTime / 0.25f);
             Bar(car);
         }
 
