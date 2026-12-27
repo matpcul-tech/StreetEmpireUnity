@@ -31,6 +31,17 @@ namespace StreetEmpire.Tests
             yield return null;
             var off = Left();
             Assert.IsNotNull(off, "a roof light");
+            // on the light bar over the cab: below the roof of the box, above the cab, not hanging in the air
+            var body = new Bounds(); bool any = false;
+            foreach (var r in go.transform.Find("Model").GetComponentsInChildren<MeshRenderer>()) { if (any) body.Encapsulate(r.bounds); else { body = r.bounds; any = true; } }
+            foreach (var r in blocks)
+            {
+                if (r.name != "Light L" && r.name != "Light R") continue;
+                Assert.Less(r.bounds.max.y, body.max.y, r.name + " is lower than the box roof");
+                Assert.Greater(r.bounds.min.y, body.min.y + body.size.y * 0.8f, r.name + " is over the cab");
+                float ahead = go.transform.InverseTransformPoint(r.bounds.center).z;
+                Assert.Greater(ahead, 1.1f, r.name + " is on the cab, not the box"); Assert.Less(ahead, 1.8f, r.name + " is not out over the windshield");
+            }
             lights.on = true;
             yield return null;
             var first = Left();
