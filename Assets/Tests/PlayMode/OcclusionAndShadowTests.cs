@@ -61,7 +61,11 @@ namespace StreetEmpire.Tests
             }
 #endif
 
-            yield return null; yield return null; yield return null;
+            // BuildingCuller checks 12 of the 196 buildings a frame, so it takes 17 frames to see every one from where the
+            // camera is now. Measured sooner, a building it hid while the camera was still settling after the load (the
+            // camera starts somewhere else before it snaps behind the player) can still be off: that is the culler not
+            // having reached it yet, not a facade the occlusion bake lost. Failed this way on PR 160, twice.
+            for (int f = 0; f < 24; f++) yield return null;
             var planes = GeometryUtility.CalculateFrustumPlanes(cam);
             var street = buildings
                 .Select(b => (b, col: b.GetComponent<BoxCollider>()))
