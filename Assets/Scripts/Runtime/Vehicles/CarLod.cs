@@ -1,6 +1,6 @@
 // Driven cars use the same near and far meshes as the parked copies. PropInstancer switches parked cars to LOD1
-// past 15 m; a taken car, a traffic car or a jacked car keeps that switch so a street of moving cars does not
-// draw every body at full detail. Inside 15 m the close-up mesh stays, so the driving view is unchanged.
+// past CarLod.SwitchMeters; a taken car, a traffic car or a jacked car keeps that switch so a street of moving cars
+// does not draw every body at full detail. Inside that range the close-up mesh stays, so the driving view is unchanged.
 using StreetEmpire.City;
 using UnityEngine;
 

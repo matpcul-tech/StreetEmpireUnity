@@ -72,9 +72,12 @@ namespace StreetEmpire.Tests
             box.size = new Vector3(1.8f, 1.4f, 4.5f);
             var car = go.AddComponent<CarController>();
             var hood = RepairWork.HoodPoint(car, box);
+            var stand = RepairWork.StandPoint(car, box, new Vector3(8200f + 2.4f, 0f, 8200f));
             Object.DestroyImmediate(go);
             Assert.Greater(hood.z, 8200f + 0.8f, "the work point sits toward the nose");
             Assert.Greater(hood.y, 0.4f);
+            Assert.Greater(stand.x, 8200f + 0.9f, "he stands off the right wing by the hood");
+            Assert.Greater(stand.z, 8200f + 0.6f, "the stand is at the front of the car");
         }
 
         [Test]

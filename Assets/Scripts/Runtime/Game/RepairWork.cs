@@ -53,6 +53,18 @@ namespace StreetEmpire.Game
             var p = car.transform.TransformPoint(new Vector3(box != null ? box.center.x : 0f, 0.78f, nose));
             return p;
         }
+
+        /// <summary>Where he stands to reach the hood: a step out from the front wing on the side he is already on.</summary>
+        public static Vector3 StandPoint(CarController car, BoxCollider box, Vector3 from)
+        {
+            if (car == null) return from;
+            float side = car.transform.InverseTransformPoint(from).x >= 0f ? 1f : -1f;
+            float nose = box != null ? box.center.z + box.size.z * 0.32f : 1.4f;
+            float outX = (box != null ? box.center.x : 0f) + side * ((box != null ? box.size.x * 0.5f : 0.9f) + Reach);
+            var p = car.transform.TransformPoint(new Vector3(outX, 0f, nose));
+            p.y = from.y;
+            return p;
+        }
         public Animator Rig => anim;
 
         PlayerMotor motor; CharacterController cc; Animator anim;
@@ -114,7 +126,10 @@ namespace StreetEmpire.Game
             {
                 var box = car.GetComponent<BoxCollider>();
                 WorkPoint = HoodPoint(car, box);
-                var d = WorkPoint - transform.position; d.y = 0f; gap = d.magnitude;
+                // stand beside the hood, then the wrench works the engine. Walking to the hood itself kept him
+                // moving for the whole repair, so the crouch never started (PlaytestV76z31).
+                var stand = StandPoint(car, box, transform.position);
+                var d = stand - transform.position; d.y = 0f; gap = d.magnitude;
                 if (d.sqrMagnitude > 0.0025f)
                     transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), 540f * Time.deltaTime);
                 // he stopped short (Use works up to 2.6 m off the body): step in to arm's reach unless he is steering
