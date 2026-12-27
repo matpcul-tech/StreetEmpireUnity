@@ -40,6 +40,10 @@ namespace StreetEmpire.EditorTools
                 if (mf.sharedMesh == null || rend == null) continue;
                 var mesh = Object.Instantiate(mf.sharedMesh);
                 mesh.name = mf.sharedMesh.name;
+                // glTFast can keep a mesh above 65535 vertices on 16 bit indices when each submesh
+                // uses baseVertex. GetTriangles returns absolute indices, and writing those back
+                // wraps past 65535, so window triangles point at the wrong vertices.
+                EnsureWideIndices(mesh);
                 bool any = false;
                 var mats = rend.sharedMaterials;
                 for (int s = 0; s < mesh.subMeshCount && s < mats.Length; s++)
@@ -51,6 +55,18 @@ namespace StreetEmpire.EditorTools
                 if (any) mf.sharedMesh = mesh;
                 else Object.DestroyImmediate(mesh);
             }
+        }
+
+        static void EnsureWideIndices(Mesh mesh)
+        {
+            if (mesh == null || mesh.vertexCount <= 65535) return;
+            if (mesh.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32) return;
+            int subCount = mesh.subMeshCount;
+            var kept = new int[subCount][];
+            for (int s = 0; s < subCount; s++) kept[s] = mesh.GetTriangles(s);
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.subMeshCount = subCount;
+            for (int s = 0; s < subCount; s++) mesh.SetTriangles(kept[s], s, false);
         }
 
         public static float MinHullCover(Mesh mesh, int sub)
@@ -182,6 +198,8 @@ namespace StreetEmpire.EditorTools
                 }
             }
             mesh.SetVertices(verts); mesh.SetNormals(norms); mesh.SetUVs(0, uv);
+            if (verts.Count > 65535 && mesh.indexFormat != UnityEngine.Rendering.IndexFormat.UInt32)
+                EnsureWideIndices(mesh);
             mesh.SetTriangles(outTris, sub, false);
             mesh.RecalculateBounds();
             mesh.RecalculateTangents();
