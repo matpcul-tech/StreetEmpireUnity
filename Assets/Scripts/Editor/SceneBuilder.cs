@@ -322,8 +322,12 @@ namespace StreetEmpire.EditorTools
             cycle.nightLights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.name == "Storefront Light").ToArray();
             LampLightsBuild(root.transform, cycle);
             PostAndQuality(root.transform);
-
+            foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) cam.useOcclusionCulling = true;
+            // Umbra writes OcclusionCullingData.asset next to a saved scene. An untitled scene logs
+            // "No asset directory" and drops the bake, so save first, bake, then save the scene reference.
             Directory.CreateDirectory("Assets/Scenes");
+            EditorSceneManager.SaveScene(scene, EastsideScene);
+            BakeOcclusion();
             EditorSceneManager.SaveScene(scene, EastsideScene);
             if (additive) { SceneManager.SetActiveScene(prev); EditorSceneManager.CloseScene(scene, true); }
             Debug.Log($"[SceneBuilder] Town: {TownBlocks.Length} blocks, {placed} kit buildings");
@@ -412,6 +416,8 @@ namespace StreetEmpire.EditorTools
             // not batching static: with 20 models of about 58k triangles, static batching would copy every placed
             // mesh (36 of them) into combined buffers, roughly doubling mesh memory on phones and WebGL. The SRP
             // batcher keeps the draw calls cheap without it.
+            // Occluder and occludee only: Umbra can skip a building hidden by another, without combining meshes.
+            MarkOcclusionStatic(holder);
 
             var (x, z) = WorldSpace.FromSource(spot.x, spot.z);
             holder.transform.SetParent(parent, true);
@@ -430,6 +436,46 @@ namespace StreetEmpire.EditorTools
                 holder.transform.position += shift;
             }
             return true;
+        }
+
+        /// <summary>Phase 2: kit buildings occlude and can be occluded. BatchingStatic stays off.</summary>
+        public const StaticEditorFlags BuildingOcclusionFlags = StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic;
+        public const float OcclusionSmallestOccluder = 3f;
+        public const float OcclusionSmallestHole = 1f;
+        public const float OcclusionBackfaceThreshold = 100f;
+        public const string OcclusionDataPath = "Assets/Scenes/Eastside/OcclusionCullingData.asset";
+
+        static void MarkOcclusionStatic(GameObject holder)
+        {
+            foreach (var t in holder.GetComponentsInChildren<Transform>(true))
+            {
+                var flags = GameObjectUtility.GetStaticEditorFlags(t.gameObject);
+                flags |= BuildingOcclusionFlags;
+                flags &= ~StaticEditorFlags.BatchingStatic;
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, flags);
+            }
+        }
+
+        /// <summary>Bake static Umbra occlusion for the generated town. GPU occlusion and GPU Resident Drawer stay off:
+        /// WebGL often has no compute shaders. Settings keep bake time and data size in a mobile range, and stay
+        /// conservative so a street-level facade is not treated as hidden.</summary>
+        static void BakeOcclusion()
+        {
+            StaticOcclusionCulling.smallestOccluder = OcclusionSmallestOccluder;
+            StaticOcclusionCulling.smallestHole = OcclusionSmallestHole;
+            StaticOcclusionCulling.backfaceThreshold = OcclusionBackfaceThreshold;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            bool started = StaticOcclusionCulling.Compute();
+            var until = System.DateTime.UtcNow.AddMinutes(25);
+            while (StaticOcclusionCulling.isRunning && System.DateTime.UtcNow < until)
+                System.Threading.Thread.Sleep(100);
+            sw.Stop();
+            AssetDatabase.Refresh();
+            int bytes = StaticOcclusionCulling.umbraDataSize;
+            long fileBytes = System.IO.File.Exists(OcclusionDataPath) ? new System.IO.FileInfo(OcclusionDataPath).Length : 0;
+            Debug.Log($"[SceneBuilder] Occlusion bake started {started}, running {StaticOcclusionCulling.isRunning}, {sw.Elapsed.TotalSeconds:0.0} s, umbra {bytes} bytes, file {fileBytes} bytes, occluder {StaticOcclusionCulling.smallestOccluder} m, hole {StaticOcclusionCulling.smallestHole} m, backface {StaticOcclusionCulling.backfaceThreshold}");
+            if (!started || StaticOcclusionCulling.isRunning || (bytes <= 0 && fileBytes <= 0))
+                Debug.LogError("[SceneBuilder] occlusion bake produced no data");
         }
 
         /// <summary>Which of the four Sovereign Asset building materials this is: Material_0 (trim, roof, frames,
@@ -967,6 +1013,7 @@ namespace StreetEmpire.EditorTools
             cam.transform.LookAt(new Vector3(cx, 0, cz - 10));
             cam.fieldOfView = 55; cam.nearClipPlane = 0.3f; cam.farClipPlane = 800;
             cam.clearFlags = CameraClearFlags.Skybox;
+            cam.useOcclusionCulling = true;
         }
 
         /// <summary>v75c: a ring (outer size <paramref name="outer"/>, hole <paramref name="inner"/>, top at

@@ -12,6 +12,7 @@ namespace StreetEmpire.EditorTools
         public static void Build()
         {
             ProjectBootstrap.Ensure();
+            LogOcclusionData();
             var target = Enum.TryParse(Arg("-customBuildTarget") ?? "", out BuildTarget t) ? t : EditorUserBuildSettings.activeBuildTarget;
             var path = Arg("-customBuildPath") ?? $"build/{target}/StreetEmpire";
             var options = new BuildPlayerOptions
@@ -86,6 +87,7 @@ namespace StreetEmpire.EditorTools
         public static void BuildLinuxServer()
         {
             ProjectBootstrap.Ensure();
+            LogOcclusionData();
             var path = Arg("-customBuildPath") ?? "build/StandaloneLinux64/StreetEmpireServer";
             EditorApplication.LockReloadAssemblies();
             BuildResult result = BuildResult.Failed;
@@ -119,6 +121,19 @@ namespace StreetEmpire.EditorTools
                 EditorApplication.UnlockReloadAssemblies();
             }
             if (Application.isBatchMode) EditorApplication.Exit(result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        static void LogOcclusionData()
+        {
+            const string path = SceneBuilder.OcclusionDataPath;
+            if (!System.IO.File.Exists(path))
+            {
+                Debug.LogError($"[CIBuild] missing baked occlusion data at {path}");
+                if (Application.isBatchMode) EditorApplication.Exit(1);
+                return;
+            }
+            long bytes = new System.IO.FileInfo(path).Length;
+            Debug.Log($"[CIBuild] occlusion data {bytes} bytes at {path}");
         }
 
         static string Arg(string name)
