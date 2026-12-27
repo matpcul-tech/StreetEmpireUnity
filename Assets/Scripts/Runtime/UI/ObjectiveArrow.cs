@@ -29,7 +29,7 @@ namespace StreetEmpire.UI
             bool onlineBeam = !shiftJob && OnlineArrival.Active && OnlineArrival.HasPoint;
             bool mission = !shiftJob && !onlineBeam && job != null && job.Stage != MissionRunner.State.Passed
                 && (opening == null || opening.Stage == MuggerOpening.Beat.Done || opening.Stage == MuggerOpening.Beat.Waiting && opening.Step < 0);
-            bool show = s != null && s.player != null && cam != null && (shiftJob || onlineBeam || mission);
+            bool show = !ChopScene.Active && s != null && s.player != null && cam != null && (shiftJob || onlineBeam || mission);
             Vector3 at = Vector3.zero; string name = "";
             if (show)
             {

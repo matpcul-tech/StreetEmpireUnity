@@ -163,14 +163,14 @@ namespace StreetEmpire.Game
             posedHips = hips.localPosition; posed = true;
         }
 
-        static void Turn(Transform b, float deg, Vector3 axis)
+        internal static void Turn(Transform b, float deg, Vector3 axis)
         {
             if (b == null || Mathf.Abs(deg) < 0.01f) return;
             b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation;
         }
 
         /// <summary>Upper arm toward an elbow point bent out and down, then the forearm to the hand point.</summary>
-        static void Arm(Transform sh, Transform el, Transform hand, Vector3 target, Vector3 outward, float w)
+        internal static void Arm(Transform sh, Transform el, Transform hand, Vector3 target, Vector3 outward, float w)
         {
             if (sh == null || el == null) return;
             Vector3 elbow = Vector3.Lerp(sh.position, target, 0.5f) + outward * 0.1f + Vector3.down * 0.12f;

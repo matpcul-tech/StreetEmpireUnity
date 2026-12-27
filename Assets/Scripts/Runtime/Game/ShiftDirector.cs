@@ -105,6 +105,7 @@ namespace StreetEmpire.Game
         /// If nobody reaches him in time he wakes at the turf as before.</summary>
         void OnPlayerDown(bool busted)
         {
+            ExitChop();
             if (busted || !SpawnBodies || session.player == null) return;
             var p = session.player.transform.position;
             medicRun = null; medicMade = false; medicHold = 0f;
@@ -159,6 +160,7 @@ namespace StreetEmpire.Game
         {
             if (!Live || session == null || session.player == null)
             {
+                ExitChop();
                 ShiftBoard.HasJob = false;
                 PublishHud();
                 return;
@@ -858,6 +860,14 @@ namespace StreetEmpire.Game
         /// With no crew player bringing cars, an NPC crew drops one off now and then. False when there is no hot car.</summary>
         bool TickChop(float dt, Vector3 pos, bool hold)
         {
+            // the last part is off: a look at what is left of the car, then back out on the street
+            if (chopOutro > 0f)
+            {
+                chopOutro -= dt; ClaimUse(); ShiftBoard.Prompt = "";
+                ChopScene.Step(dt, Vector2.zero, false, 0f, null, out _);
+                if (chopOutro <= 0f) { ExitChop(); chop = null; chopCar = null; }
+                return true;
+            }
             // any car he drives into the bay goes up to be stripped; an ordered one pays the order too
             if (!ChopShop.Has && TickDriveIn(pos)) return true;
             if (!ChopShop.Has && boostCar != null) return TickBoost(pos);
@@ -881,21 +891,20 @@ namespace StreetEmpire.Game
                 if (UseDown()) EnterChop(car);
                 return true;
             }
-            // inside the shop: the parts in order, each a hold (a tap keeps it going), on the same Use button
+            // inside the shop (ChopRoom): he walks round the car on the stick, and Use cuts the part he is at or walks him to
+            // the next one. Each is a hold; a tap keeps it going. The seconds count only once he is at the part.
             ClaimUse();
-            int near = -1;
-            for (int i = 0; i < ChopWork.Parts.Length; i++) if (!chop.Done[i]) { near = i; break; }
-            if (near < 0) near = 0;
             if (UseDown()) chopLatch = ChopWork.HoldPart + 0.4f;
             bool working = hold || chopLatch > 0f;
-            if (chopLatch > 0f) chopLatch -= dt;
-            string say = "Hold USE to strip the " + ChopWork.Parts[near] + ".";
-            ShiftBoard.Prompt = say;
-            var pay = chop.Tick(dt, near, working);
+            var move = PlayerControls.Instance != null ? PlayerControls.Instance.Move : Vector2.zero;
+            bool ready = ChopScene.Step(dt, move, working, chop.Hold / ChopWork.HoldPart, chop.Done, out int near);
+            if (chopLatch > 0f && ready) chopLatch -= dt;
+            string say = near >= 0 ? "Hold USE to cut the " + ChopWork.Parts[near] + " off." : "Walk round the car, or hold USE for the next part.";
+            ShiftBoard.Prompt = "";
+            var pay = chop.Tick(dt, near, working && ready);
             ChopScene.Draw(ChopWork.Parts, chop.Done, near, chop.Hold / ChopWork.HoldPart, chopCop != null ? say + "  A beat cop is on his way." : say);
             if (!pay.Paid) return true;
             chopLatch = 0f;
-            ChopScene.Spark();
             Pay(pay);
             Pile(car, chop.Finished);
             if (car.stats != null) car.hp = Mathf.Max(1f, car.hp - car.stats.hp * 0.2f);
@@ -904,7 +913,8 @@ namespace StreetEmpire.Game
             if (car == boostOrdered) { Pay(JobPay.For(JobVerb.BoostOrder, 1)); session.Say("The buyer got his parts. Order paid, +$" + JobPay.BoostOrderCash + ".", 3f); }
             boostOrdered = null;
             ChopCop(null, false);
-            ExitChop();
+            ChopScene.Finish(ChopWork.Parts, chop.Done);
+            chopOutro = ChopScene.OutroSeconds;
             Destroy(car.gameObject);
             ChopShop.Waiting = null;
             ChopShop.NextCrewDrop = Time.time + ChopRule.CrewDropEvery;
@@ -931,12 +941,15 @@ namespace StreetEmpire.Game
             chopLatch = 0f;
             chopMotor = session.player.GetComponent<PlayerMotor>();
             if (chopMotor != null) { chopMotorWas = chopMotor.enabled; chopMotor.enabled = false; }
-            ChopScene.Open(CarName(car));
+            ChopScene.Open(car, CarName(car), chopMotor);
             session.Say("The door rolls down behind it.", 2f);
         }
 
+        float chopOutro;
+
         void ExitChop()
         {
+            chopOutro = 0f;
             if (!chopInside) return;
             chopInside = false;
             if (chopMotor != null) chopMotor.enabled = chopMotorWas;
@@ -1051,7 +1064,7 @@ namespace StreetEmpire.Game
             if (!ChopShop.Spot(out var bay)) return false;
             var user = session.player.GetComponent<VehicleUser>();
             var car = user != null ? user.Car : null;
-            if (car == null || car == towTruck || car == towCar || car.stats == null || car.stats.hp >= StreetEmpire.Sim.CarPhysics.BigHp) return false;
+            if (car == null || car.bike || car == towTruck || car == towCar || car.stats == null || car.stats.hp >= StreetEmpire.Sim.CarPhysics.BigHp) return false;
             float d = Flat(pos, bay);
             if (d > 18f) return false;
             if (d > ChopRule.BayMeters || Mathf.Abs(car.Speed) > 2f) { Aim(bay, "SHOP"); ShiftBoard.Prompt = "Chop shop: pull up to the shop door."; return true; }
