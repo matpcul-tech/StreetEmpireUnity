@@ -127,7 +127,9 @@ def isolate_torso(arm, mesh):
         along = (point - shoulder).dot(axis_n)
         radial = ((point - shoulder) - axis_n * along).length
         behind = (point - chest).dot(forward) < 0.005
-        if lat > joint_lat * 1.06:
+        if not behind and lat > joint_lat * 1.06:
+            continue
+        if behind and lat > joint_lat * 1.70:
             continue
         if not behind and along > 0.01 and radial < 0.10 and lat > joint_lat * 0.90:
             continue

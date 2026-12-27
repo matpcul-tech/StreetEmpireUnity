@@ -17,7 +17,7 @@ Humanoid retargeting was not the split. `ped-m-2` and `mech-m-1` take nearly the
 
 ## What the files do now
 
-- `tools/isolate_shoulder_weights.py` holds the upper back on the spine and the shoulder on every character FBX, and writes the hang shapes as identity.
+- `tools/isolate_shoulder_weights.py` holds the upper back on the spine and the shoulder on every character FBX, and writes the hang shapes as identity. On a narrow shoulder joint the rear wrap can sit just outside the joint. That skin is still upper back, so the hold keeps it off the arm.
 - `tools/tpose_fbx.py` applies the same hold before the A-pose raise and again on the T-pose bind.
 - `tools/convert_character.sh` runs that hold on every new conversion.
 - `tools/restore_shoulder_volume.py` uses the same hold when the 28 older bodies are rebaked from their source GLBs.
