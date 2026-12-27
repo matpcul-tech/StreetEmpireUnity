@@ -626,15 +626,18 @@ namespace StreetEmpire.EditorTools
             {
                 if (!carMeshes.TryGetValue(kind, out var cm))
                 {
-                    // the full car up close and its far version (Models/Cars/V2/LOD1) past 15 m, fitted the same way
+                    // the full car up close and its far version (Models/Cars/V2/LOD1) past CarLod.SwitchMeters, fitted the same way
                     var near = VehicleBuilder.ParkedCar(kind);
                     var order = new List<Material>();
-                    var lod0 = MeshMerge.Merge(near, m => m, order, false, $"{MeshDir}/Props/car-{kind}.asset");
+                    // cars stay uncompressed: Low mesh compression quantized glass and lamp verts and drew triangle edges
+                    var lod0 = MeshMerge.Merge(near, m => m, order, false, $"{MeshDir}/Props/car-{kind}.asset", compress: false);
                     Mesh lod1 = null;
                     if (AssetDatabase.LoadAssetAtPath<GameObject>(VehicleBuilder.V2Glb(kind, true)) != null)
                     {
                         var far = VehicleBuilder.ParkedCar(kind, true);
-                        lod1 = MeshMerge.Merge(far, m => m, order, false, $"{MeshDir}/Props/car-{kind}-lod1.asset");
+                        VehicleMeshFix.KeepNearPanes(far, near);
+                        VehicleMeshFix.Apply(far);
+                        lod1 = MeshMerge.Merge(far, m => m, order, false, $"{MeshDir}/Props/car-{kind}-lod1.asset", compress: false);
                         Object.DestroyImmediate(far);
                     }
                     Object.DestroyImmediate(near);
@@ -642,7 +645,7 @@ namespace StreetEmpire.EditorTools
                 }
                 var mats = color == null ? cm.order
                     : cm.order.Select(m => m != null && m.name.EndsWith("_body") ? VehicleBuilder.Painted(m, kind, color) : m).ToList();
-                batch = NewBatch(key, cm.lod0, cm.lod1, mats, 15f, 150f, true);
+                batch = NewBatch(key, cm.lod0, cm.lod1, mats, StreetEmpire.Vehicles.CarLod.SwitchMeters, 150f, true);
                 batch.shadowDistance = 40f; batch.renderingLayers = 5;   // layer 3: the day fill reaches cars; the night fill (layer 2) does not, see DayCycle.CarGlow
             }
             var car = new GameObject($"Parked {kind}");

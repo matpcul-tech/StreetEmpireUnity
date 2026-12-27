@@ -15,8 +15,11 @@ namespace StreetEmpire.Sim.Jobs
         public const float HookSeconds = 1.5f;
         public const float HookMeters = 3.5f;
         public const float DropMeters = 10f;
-        /// <summary>The gap between the truck's back and the towed car's nose.</summary>
-        public const float Gap = 1.2f;
+        /// <summary>The gap between the truck's back and the towed car's nose. The lift arms stick out past
+        /// the body box, so 1.2 m left the towed car inside the arms.</summary>
+        public const float Gap = 2.6f;
+        /// <summary>How quickly the towed car catches the hitch pose, per second.</summary>
+        public const float Follow = 7.5f;
 
         /// <summary>Is the next job a tow call, after this many repairs this shift? Never the first one.</summary>
         public static bool IsTowCall(int repairs) => repairs % 2 == 1;

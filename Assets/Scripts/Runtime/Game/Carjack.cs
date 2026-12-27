@@ -42,7 +42,7 @@ namespace StreetEmpire.Game
             var car = go.AddComponent<CarController>();
             // the same figures a parked car gets (ParkedCars.Make)
             car.stats = new VehicleData { id = "jacked", maxSpeed = big ? Mathf.Lerp(23f, 18f, Mathf.InverseLerp(6.2f, 13f, len)) : 28f, accel = big ? 9f : 16f, hp = big ? CarPhysics.BigHp : CarPhysics.SedanHp, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
-            car.hp = car.stats.hp; car.Place(at, yaw);
+            car.hp = car.stats.hp; car.Place(at, yaw); car.SeatOnRoad();
 
             var s = GameSession.Instance; string line = Lines[Count % Lines.Length];
             // one driver in five wants the car back: he does not run, he comes for the thief (45 hp, fists)

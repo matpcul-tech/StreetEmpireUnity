@@ -109,6 +109,23 @@ async function glassPng(file) {
   }
   await sharp(px, { raw: { width: W, height: H, channels: 3 } }).png().toFile(file);
 }
+function keepPanes(near, far) {
+  // LOD1 simplify tears window panes and can collapse a lamp to one triangle. Copy those parts back.
+  const pane = (n) => n === 'glass' || n === 'lights' || (n && (n.endsWith('_glass') || n.endsWith('_lights')));
+  const src = [];
+  for (const m of near.getRoot().listMeshes()) for (const p of m.listPrimitives()) src.push({ mesh: m.getName(), mat: p.getMaterial()?.getName(), p });
+  const buf = far.getRoot().listBuffers()[0];
+  const copy = (a) => far.createAccessor().setType(a.getType()).setNormalized(a.getNormalized()).setArray(a.getArray().slice()).setBuffer(buf);
+  for (const m of far.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
+    const mat = p.getMaterial()?.getName(); if (!pane(mat)) continue;
+    const hit = src.find(s => !s.used && s.mesh === m.getName() && s.mat === mat) || src.find(s => !s.used && s.mat === mat);
+    if (hit) hit.used = true;
+    if (!hit) continue;
+    for (const sem of p.listSemantics()) p.setAttribute(sem, null);
+    for (const sem of hit.p.listSemantics()) p.setAttribute(sem, copy(hit.p.getAttribute(sem)));
+    if (hit.p.getIndices()) p.setIndices(copy(hit.p.getIndices()));
+  }
+}
 function layGlassUVs(d) {
   for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
     if (p.getMaterial().getName() !== 'glass') continue;
@@ -170,6 +187,7 @@ for (const k of kinds) {
   layGlassUVs(d);
   const far = cloneDocument(d);
   await far.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.25, error: 0.02 }), prune(keep));
+  keepPanes(d, far);
   const full = tris(d);
   if (LETTERING[k]) {
     const wz = wheelZ(d), zs = LETTERING[k].z || [wz.rear + 0.5, wz.front - 0.5];

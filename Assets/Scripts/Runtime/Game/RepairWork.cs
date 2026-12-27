@@ -44,6 +44,27 @@ namespace StreetEmpire.Game
         public Transform Wrench => wrench;
         /// <summary>The bones he is posed on (tests read it against the drawn body).</summary>
         public Transform Hips => hips;
+        /// <summary>The hood, not the nearest panel. ClosestPoint put him at the tail or the flank, crouched
+        /// back from the engine with the wrench in the air.</summary>
+        public static Vector3 HoodPoint(CarController car, BoxCollider box)
+        {
+            if (car == null) return Vector3.zero;
+            float nose = box != null ? box.center.z + box.size.z * 0.38f : 1.6f;
+            var p = car.transform.TransformPoint(new Vector3(box != null ? box.center.x : 0f, 0.78f, nose));
+            return p;
+        }
+
+        /// <summary>Where he stands to reach the hood: a step out from the front wing on the side he is already on.</summary>
+        public static Vector3 StandPoint(CarController car, BoxCollider box, Vector3 from)
+        {
+            if (car == null) return from;
+            float side = car.transform.InverseTransformPoint(from).x >= 0f ? 1f : -1f;
+            float nose = box != null ? box.center.z + box.size.z * 0.32f : 1.4f;
+            float outX = (box != null ? box.center.x : 0f) + side * ((box != null ? box.size.x * 0.5f : 0.9f) + Reach);
+            var p = car.transform.TransformPoint(new Vector3(outX, 0f, nose));
+            p.y = from.y;
+            return p;
+        }
         public Animator Rig => anim;
 
         PlayerMotor motor; CharacterController cc; Animator anim;
@@ -104,16 +125,23 @@ namespace StreetEmpire.Game
             if (car != null)
             {
                 var box = car.GetComponent<BoxCollider>();
-                Vector3 mid = transform.position + Vector3.up * 0.75f;
-                WorkPoint = box != null && box.enabled ? box.ClosestPoint(mid) : car.transform.position + Vector3.up * 0.75f;
-                var d = WorkPoint - transform.position; d.y = 0f; gap = d.magnitude;
-                if (d.sqrMagnitude > 0.0025f)
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), 540f * Time.deltaTime);
-                // he stopped short (Use works up to 2.6 m off the body): step in to arm's reach unless he is steering
+                WorkPoint = HoodPoint(car, box);
+                // stand beside the hood, then the wrench works the engine. Walking to the hood itself kept him
+                // moving for the whole repair, so the crouch never started (PlaytestV76z31).
+                var stand = StandPoint(car, box, transform.position);
+                var d = stand - transform.position; d.y = 0f; gap = d.magnitude;
+                // Reach is the stand-off from the wing, already built into StandPoint. Stopping Reach short of
+                // the stand left him about 2.2 m from the hood (PlaytestV76z31).
+                const float arrived = 0.08f;
+                var face = gap > arrived ? d : WorkPoint - transform.position;
+                face.y = 0f;
+                if (face.sqrMagnitude > 0.0025f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(face), 540f * Time.deltaTime);
+                // he stopped short (Use works up to 2.6 m off the body): step onto the hood stand unless he is steering
                 var c = PlayerControls.Instance; bool steering = c != null && c.Move.sqrMagnitude > 0.04f;
-                if (!steering && gap > Reach + 0.08f && cc != null && cc.enabled)
+                if (!steering && gap > arrived && cc != null && cc.enabled)
                 {
-                    float step = Mathf.Min(gap - Reach, 1.7f * Time.deltaTime);
+                    float step = Mathf.Min(gap - arrived, 1.7f * Time.deltaTime);
                     cc.Move(d.normalized * step + Vector3.down * 0.5f * Time.deltaTime);
                     if (anim != null) anim.SetFloat(SpeedId, 1.7f);
                     gap -= step;
@@ -126,7 +154,7 @@ namespace StreetEmpire.Game
                 }
             }
             bool still = motor == null || motor.PlanarSpeed < 0.8f;
-            Weight = Mathf.MoveTowards(Weight, car != null && still && gap < Reach + 0.25f ? 1f : 0f, Time.deltaTime / 0.25f);
+            Weight = Mathf.MoveTowards(Weight, car != null && still && gap < 0.35f ? 1f : 0f, Time.deltaTime / 0.25f);
             Bar(car);
         }
 

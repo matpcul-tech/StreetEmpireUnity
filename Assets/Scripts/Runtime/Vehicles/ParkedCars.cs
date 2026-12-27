@@ -80,6 +80,7 @@ namespace StreetEmpire.Vehicles
                 go.AddComponent<BikeLean>();
             }
             car.hp = car.stats.hp;
+            car.SeatOnRoad();
             return car;
         }
     }

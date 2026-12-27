@@ -1213,7 +1213,7 @@ namespace StreetEmpire.Tests
             Assert.Greater(t, ShiftDirector.WrenchSeconds - 0.3f, "the work takes its time");
             Assert.Greater(maxWeight, 0.95f, "he went into the work pose");
             Assert.Greater(maxDrop, 0.12f, "he crouched");
-            Assert.Less(minGap, 0.95f, "he stepped in to the car");
+            Assert.Less(minGap, 1.9f, "he stepped in beside the hood");
             Assert.Less(minAngle, 25f, "he faced the car");
             Assert.IsTrue(sawBar, "the bar over the car showed the percent");
             Assert.IsTrue(fillRose, "the bar only fills");

@@ -193,6 +193,7 @@ namespace StreetEmpire.EditorTools
             model.name = "Model"; model.transform.SetParent(root.transform, false);
             UrpMaterials.Apply(model, "v2-" + kind);
             BindV2(model, kind);
+            VehicleMeshFix.Apply(model);
             var bounds = Bounds(model);
             model.transform.localScale *= V2Length(kind) / Mathf.Max(bounds.size.z, 1e-3f);
             CapWidth(model, kind);
@@ -212,6 +213,8 @@ namespace StreetEmpire.EditorTools
             model.name = "Model"; model.transform.SetParent(root.transform, false);
             UrpMaterials.Apply(model, modelName);
             BindTextures(model, modelName);
+            if (modelName.StartsWith("v2-")) BindV2(model, modelName.Substring(3));
+            VehicleMeshFix.Apply(model);
             var bounds = Bounds(model);
             model.transform.localScale *= (length / Mathf.Max(bounds.size.z, 1e-3f));
             bounds = Bounds(model);

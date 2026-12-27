@@ -25,6 +25,8 @@ namespace StreetEmpire.Game
         /// <summary>An emergency vehicle running with its lights on (the EMS rig): traffic near it pulls to the curb and waits.</summary>
         public static Transform Lights;
         public const float YieldMeters = 28f, CurbShift = 2.2f;
+        /// <summary>Degrees per second traffic may yaw. Slow enough that a crossing turn is a swing, not a snap.</summary>
+        public const float TurnRate = 95f;
         bool yielding;
         public bool Yielding => yielding;
 
@@ -85,7 +87,7 @@ namespace StreetEmpire.Game
             return car;
         }
 
-        /// <summary>True when the body box of a car touches no parked car, no driven car and no other traffic car.</summary>
+        /// <summary>True when the body box of a car touches no parked car, no driven car, no other traffic car and no building.</summary>
         public static bool Clear(GameObject self, BoxCollider box)
         {
             if (self == null || box == null) return true;
@@ -95,6 +97,7 @@ namespace StreetEmpire.Game
                 if (h.transform.IsChildOf(t)) continue;
                 var pm = h.GetComponent<PropMarker>();
                 if (h.GetComponentInParent<StreetEmpire.Vehicles.CarController>() != null || h.GetComponentInParent<JobCar>() != null || (pm != null && pm.kind == "parked car")) return false;
+                if (h.GetComponentInParent<BuildingMarker>() != null) return false;
             }
             return true;
         }
@@ -133,7 +136,9 @@ namespace StreetEmpire.Game
                 foreach (var c in cross)
                 {
                     if ((along - c) * (next - c) > 0f || Mathf.Approximately(along, c)) continue;
-                    if (Random.value < 0.4f) { float was = line; line = c; alongZ = !alongZ; next = was; dir = Random.value < 0.5f ? 1 : -1; }
+                    // a turn while the player is in the crossing used to snap the body round in one frame
+                    bool playerClose = s.player != null && (s.player.transform.position - transform.position).sqrMagnitude < 16f * 16f;
+                    if (!playerClose && Random.value < 0.4f) { float was = line; line = c; alongZ = !alongZ; next = was; dir = Random.value < 0.5f ? 1 : -1; }
                     break;
                 }
             }
@@ -180,9 +185,11 @@ namespace StreetEmpire.Game
             Vector3 right = Vector3.Cross(Vector3.up, h);
             // the body glides to its lane, so a turn at a crossing is a swing and not a jump
             var to = Position + right * (Lane + (yielding ? CurbShift : 0f));
+            to.y = StreetEmpire.Vehicles.RoadGround.Height(to, transform);
             transform.position = snap ? to : Vector3.MoveTowards(transform.position, to, Mathf.Max(v, 3f) * 1.8f * Time.deltaTime);
             var want = Quaternion.LookRotation(h);
-            transform.rotation = snap ? want : Quaternion.RotateTowards(transform.rotation, want, 240f * Time.deltaTime);
+            // 240 deg/s read as a snap when traffic swung round a crossing to miss the player
+            transform.rotation = snap ? want : Quaternion.RotateTowards(transform.rotation, want, TurnRate * Time.deltaTime);
         }
     }
 }
