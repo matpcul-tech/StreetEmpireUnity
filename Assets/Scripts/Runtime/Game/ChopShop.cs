@@ -26,6 +26,15 @@ namespace StreetEmpire.Game
 
         public static bool Has => Waiting != null && Waiting.gameObject.activeInHierarchy;
 
+        /// <summary>The fix bay for towed cars: the first garage, so it never lands in the chop bay.</summary>
+        public static bool FixBay(out Vector3 at)
+        {
+            var bays = WeaponShop.Bays();
+            if (bays.Count == 0) { at = default; return false; }
+            at = bays[0];
+            return true;
+        }
+
         public static void Reset()
         {
             Waiting = null;
