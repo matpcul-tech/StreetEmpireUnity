@@ -1,4 +1,4 @@
-// Two URP quality tiers for the Eastside, both made from code like the rest of the project:
+// Three URP quality tiers for the Eastside, all made from code like the rest of the project:
 //   v75 (Matthew: Ultra did not earn its cost, and High had the crisper palm shadow):
 //   Ultra (default): HDR, 4x MSAA, full render scale, medium soft shadows over 120 m in 4 cascades on a 4096 map
 //   (the first cascade only 6 m deep, so the shadows at the player's feet are the sharpest in the game), no SSAO,
@@ -9,7 +9,9 @@
 //   High: HDR, 4x MSAA (the palm fronds need it), 70% render scale, low soft shadows over 40 m in 2 cascades on a
 //   2048 map (10 m first cascade: softer, blurrier edges), no SSAO, up to 3 lamp lights per object, props and
 //   building detail drop 20% sooner.
-// Both feed the same global post volume (ACES tonemapping, a little bloom, color grading, vignette).
+//   Low: HDR, 2x MSAA, 65% render scale, hard shadows over 25 m in 2 cascades on a 1024 map, no SSAO, up to 2
+//   lamp lights per object, props and building detail drop sooner, near curb micro-detail off.
+// All three feed the same global post volume (ACES tonemapping, a little bloom, color grading, vignette).
 // The player switches tiers at run time with the HUD button (GraphicsQuality); nothing here runs in the player.
 using System;
 using System.Linq;
@@ -26,15 +28,19 @@ namespace StreetEmpire.EditorTools
         public const string UltraRendererPath = "Assets/Settings/URP-Default-Renderer.asset";
         public const string HighPath = "Assets/Settings/URP-High.asset";
         public const string HighRendererPath = "Assets/Settings/URP-High-Renderer.asset";
+        public const string LowPath = "Assets/Settings/URP-Low.asset";
+        public const string LowRendererPath = "Assets/Settings/URP-Low-Renderer.asset";
         public const string VolumePath = "Assets/Settings/Eastside-Post.asset";
         public const string NightVolumePath = "Assets/Settings/Eastside-Night.asset";
 
         public static UniversalRenderPipelineAsset Ultra => AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(UltraPath);
         public static UniversalRenderPipelineAsset High => AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(HighPath);
+        public static UniversalRenderPipelineAsset Low => AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(LowPath);
 
         public static UniversalRenderPipelineAsset Ensure()
         {
             RenderingLayers();
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             var ultra = Pipeline(UltraPath, UltraRendererPath, out var ultraRenderer);
             Tier(ultra, msaa: 4, distance: 120f, cascades: 4, map: 4096, softQuality: 2, scale: 1f, lights: 6);
             Ssao(ultraRenderer, false);
@@ -43,6 +49,10 @@ namespace StreetEmpire.EditorTools
             Tier(high, msaa: 4, distance: 40f, cascades: 2, map: 2048, softQuality: 1, scale: 0.7f, lights: 3);
             Ssao(highRenderer, false);
             ForwardPlus(highRenderer);
+            var low = Pipeline(LowPath, LowRendererPath, out var lowRenderer);
+            Tier(low, msaa: 2, distance: 25f, cascades: 2, map: 1024, softQuality: 0, scale: 0.65f, lights: 2);
+            Ssao(lowRenderer, false);
+            ForwardPlus(lowRenderer);
             AssetDatabase.SaveAssets();
             return ultra;
         }

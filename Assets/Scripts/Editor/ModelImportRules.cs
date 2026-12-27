@@ -14,7 +14,7 @@ namespace StreetEmpire.EditorTools
         // (2: cutout coverage, 4x4 ASTC alpha maps, anisotropic building walls)
         // (5: reduced streetwear rigs map Mixamo body bones only. The automatic pass was treating the
         // generic hand chains as fingers.)
-        public override uint GetVersion() => 6;   // 6: roster portraits stay at 1024, no mips, sharp Android blocks
+        public override uint GetVersion() => 7;   // 7: near car, prop, road and curb maps import at 8x anisotropic
         static bool IsCharacter(string p) => p.StartsWith("Assets/Art/Models/Characters/") && p.EndsWith(".fbx");
         static bool IsClips(string p) => p.StartsWith("Assets/Art/Animations/") && p.EndsWith(".fbx");
 
@@ -131,11 +131,14 @@ namespace StreetEmpire.EditorTools
             int max = prop ? Size(assetPath, normal, data, hero) : building ? (assetPath.Contains("__walls_basecolor") || (assetPath.Contains("__walls_") && (assetPath.Contains("house-01-bungalow") || assetPath.Contains("house-02-two-story") || assetPath.Contains("apt-mixed-use") || assetPath.Contains("store-barber"))) ? 2048 : 1024) : hero ? 2048 : 1024;
             t.mipmapEnabled = true; t.maxTextureSize = max;
             // ground textures tile across big boxes and are seen at grazing angles
-            if (assetPath.StartsWith("Assets/Art/Textures/Ground/")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 8; }
+            if (assetPath.StartsWith("Assets/Art/Textures/Ground/")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 8; t.filterMode = UnityEngine.FilterMode.Trilinear; }
+            // near cars and street props sit at grazing angles on a phone; 8x is the Ultra ceiling, High and Low clamp at run time
+            if (assetPath.StartsWith("Assets/Art/Textures/Cars/")) { t.anisoLevel = 8; t.filterMode = UnityEngine.FilterMode.Trilinear; }
+            if (assetPath.StartsWith("Assets/Art/Textures/Props/") && !assetPath.Contains("Props/edge-")) { t.anisoLevel = 8; t.filterMode = UnityEngine.FilterMode.Trilinear; }
             // v75u car lettering: a cut-out panel over the doors. Clamped so the words do not repeat past the panel's
             // edge, and its alpha kept in the mips so the letters do not thin out with distance.
             if (assetPath.StartsWith("Assets/Art/Textures/Cars/V2/") && assetPath.EndsWith("_decal.png"))
-            { t.wrapMode = UnityEngine.TextureWrapMode.Clamp; t.alphaIsTransparency = true; t.mipMapsPreserveCoverage = true; t.alphaTestReferenceValue = 0.5f; t.filterMode = UnityEngine.FilterMode.Trilinear; t.anisoLevel = 4; }
+            { t.wrapMode = UnityEngine.TextureWrapMode.Clamp; t.alphaIsTransparency = true; t.mipMapsPreserveCoverage = true; t.alphaTestReferenceValue = 0.5f; t.filterMode = UnityEngine.FilterMode.Trilinear; t.anisoLevel = 8; }
             if (assetPath.EndsWith("yard_variation.png") || assetPath.EndsWith("ground_variation.png")) t.sRGBTexture = false;   // URP detail albedo: linear, 0.5 is neutral
             if (assetPath.StartsWith("Assets/Art/Textures/Props/") && assetPath.Contains("chainlink")) t.wrapMode = UnityEngine.TextureWrapMode.Repeat;
             // building walls are seen at grazing angles down the street: 8x anisotropic so the mips do not shimmer
@@ -152,7 +155,7 @@ namespace StreetEmpire.EditorTools
             bool frond = assetPath.StartsWith("Assets/Art/Textures/Props/") && !normal && !data && (assetPath.Contains("palm_frond") || assetPath.Contains("dry_blades") || assetPath.Contains("decal-set") || assetPath.Contains("fence_wire") || assetPath.Contains("fx_dust"));
             // v75u: the car lettering panels are cut out too (4x4 ASTC on Android, DXT5 on WebGL so the alpha survives)
             frond |= assetPath.StartsWith("Assets/Art/Textures/Cars/V2/") && assetPath.EndsWith("_decal.png");
-            if (frond) { t.alphaIsTransparency = true; t.mipMapsPreserveCoverage = true; t.alphaTestReferenceValue = 0.5f; t.filterMode = UnityEngine.FilterMode.Trilinear; t.anisoLevel = 4; }
+            if (frond) { t.alphaIsTransparency = true; t.mipMapsPreserveCoverage = true; t.alphaTestReferenceValue = 0.5f; t.filterMode = UnityEngine.FilterMode.Trilinear; t.anisoLevel = 8; }
             t.textureCompression = TextureImporterCompression.Compressed;
             // M5: compressed on the GPU, not RGBA32. Android ASTC (6x6 color, 5x5 normals), WebGL DXT
             // (DXT1 color, DXT5 normals), which desktop browsers decode in hardware.

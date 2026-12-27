@@ -93,6 +93,7 @@ namespace StreetEmpire.EditorTools
             }
             GroundPass(blocks, marks);
             marks.Save(root);
+            CurbDetailBuilder.Build(blocks, root);
 
             foreach (var kv in batches) kv.Value.matrices = placed[kv.Key].ToArray();
             instancer.batches = batches.Values.Where(b => b.matrices.Length > 0).OrderBy(b => b.name).ToArray();
