@@ -61,7 +61,7 @@ namespace StreetEmpire.EditorTools
         static void EnsurePipeline()
         {
             Directory.CreateDirectory("Assets/Settings");
-            // Ultra (the default) and High tiers with soft shadows, SSAO and HDR post (GraphicsSetup). The
+            // Ultra (the default), High, and Low tiers with HDR post (GraphicsSetup). The
             // Eastside's GraphicsQuality component swaps between them at run time.
             var pipeline = GraphicsSetup.Ensure();
             GraphicsSettings.defaultRenderPipeline = pipeline;

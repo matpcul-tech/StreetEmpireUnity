@@ -619,12 +619,11 @@ namespace StreetEmpire.Boot
         {
             var place = MenuShell.Layout(sa.x, sa.y, sa.width, sa.height, MenuShell.TabHome);
             GUI.Label(new Rect(place.Bar.X, place.Bar.Y, place.Bar.W, place.Bar.H * 0.4f), "SETTINGS", brandWhite);
-            int tier = PlayerPrefs.GetInt(GraphicsQuality.Key, GraphicsQuality.Ultra);
-            string label = tier == GraphicsQuality.High ? "GFX HIGH" : "GFX ULTRA";
+            int tier = GraphicsQuality.ClampTier(PlayerPrefs.GetInt(GraphicsQuality.Key, GraphicsQuality.Ultra));
+            string label = GraphicsQuality.LabelOf(tier);
             if (GUI.Button(Box(place.ItemNew), label, menuStyle))
             {
-                int next = tier == GraphicsQuality.High ? GraphicsQuality.Ultra : GraphicsQuality.High;
-                PlayerPrefs.SetInt(GraphicsQuality.Key, next);
+                PlayerPrefs.SetInt(GraphicsQuality.Key, GraphicsQuality.NextTier(tier));
                 PlayerPrefs.Save();
             }
             DrawBack(sa, () => SettingsOpen = false);

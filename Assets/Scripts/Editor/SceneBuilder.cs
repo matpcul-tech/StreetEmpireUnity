@@ -763,7 +763,7 @@ namespace StreetEmpire.EditorTools
             look.wet = PropBuilder.WetMaterial;   // block pass: the puddles take their sheen with the night
             var gq = new GameObject("Graphics Quality").AddComponent<StreetEmpire.UI.GraphicsQuality>();
             gq.transform.SetParent(root, false);
-            gq.ultra = GraphicsSetup.Ultra; gq.high = GraphicsSetup.High;
+            gq.ultra = GraphicsSetup.Ultra; gq.high = GraphicsSetup.High; gq.low = GraphicsSetup.Low;
             var canvas = GameObject.Find("HUD");
             if (canvas == null) return;
             var r = PlayerBuilder.Rect("Graphics Button", canvas.transform, Vector2.one, Vector2.one, new Vector2(-30, -236), new Vector2(190, 52));

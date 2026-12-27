@@ -26,6 +26,12 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(Imp("Assets/Art/Textures/Buildings/apt-02-brick__Material_0_basecolor.jpg").sRGBTexture, "trim color sRGB");
             var walls = Imp("Assets/Art/Textures/Buildings/apt-02-brick__walls_basecolor.jpg");
             Assert.IsTrue(walls.mipmapEnabled, "building mipmaps"); Assert.GreaterOrEqual(walls.anisoLevel, 4, "building anisotropic filtering");
+            var road = Imp("Assets/Art/Textures/Ground/worn_asphalt_basecolor.jpg");
+            var walk = Imp("Assets/Art/Textures/Ground/concrete_pavement_basecolor.jpg");
+            var car = Imp("Assets/Art/Textures/Cars/V2/sedan_body.jpg");
+            Assert.GreaterOrEqual(road.anisoLevel, 8, "road anisotropic filtering");
+            Assert.GreaterOrEqual(walk.anisoLevel, 8, "sidewalk anisotropic filtering");
+            Assert.GreaterOrEqual(car.anisoLevel, 8, "car anisotropic filtering");
             Assert.LessOrEqual(walls.maxTextureSize, 2048, "building max size");
             Assert.IsTrue(Imp("Assets/Art/Models/Characters/Player/player_basecolor.jpg").sRGBTexture, "character color sRGB");
             Assert.IsFalse(Imp("Assets/Art/Models/Characters/Player/player_normal.jpg").sRGBTexture, "character normal sRGB");
