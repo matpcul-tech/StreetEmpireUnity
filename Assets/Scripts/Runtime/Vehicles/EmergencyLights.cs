@@ -28,7 +28,10 @@ namespace StreetEmpire.Vehicles
             var box = GetComponent<BoxCollider>();
             Vector3 size = box != null ? box.size : new Vector3(2.2f, 2.6f, 6f);
             Vector3 c = box != null ? box.center : new Vector3(0f, 1.3f, 0f);
-            float top = c.y + size.y * 0.5f + 0.06f, front = c.z + size.z * 0.36f;
+            // sit on the visual roof, behind the cab. The old 36 percent forward pose hung the
+            // blocks over the windshield, ahead of the ambulance box roof.
+            float top = RoofY() + 0.05f;
+            float front = c.z - size.z * 0.08f;
             // a copy of the rig's own paint, so the shader is one the build already carries
             var src = GetComponentInChildren<Renderer>();
             Material Make(Color col, bool lit)
@@ -72,6 +75,24 @@ namespace StreetEmpire.Vehicles
             glow.range = 14f;
             glow.intensity = 0f;
             glow.shadows = LightShadows.None;
+        }
+
+        float RoofY()
+        {
+            float roof = float.NegativeInfinity;
+            foreach (var r in GetComponentsInChildren<Renderer>())
+            {
+                if (r.name == "Light L" || r.name == "Light R") continue;
+                var b = r.bounds;
+                float y = transform.InverseTransformPoint(new Vector3(b.center.x, b.max.y, b.center.z)).y;
+                if (y > roof) roof = y;
+            }
+            if (float.IsNegativeInfinity(roof))
+            {
+                var box = GetComponent<BoxCollider>();
+                roof = box != null ? box.center.y + box.size.y * 0.5f : 2.4f;
+            }
+            return roof;
         }
 
         void Update()

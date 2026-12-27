@@ -15,6 +15,9 @@ namespace StreetEmpire.EditorTools
         // (5: reduced streetwear rigs map Mixamo body bones only. The automatic pass was treating the
         // generic hand chains as fingers.)
         public override uint GetVersion() => 9;   // 9: character upper-back weights stay on the spine, hang shapes stay identity
+        // Building and vehicle GLBs are finished by Sovereign Assets (tools/sa_mesh_integrity.py) and by
+        // MeshIntegrityFix at scene build: welded glass, outward panes, no torn window or lamp triangles.
+        // Mesh compression stays off for those files (SceneBuilder.Compress, MeshMerge.Save compress false).
         static bool IsCharacter(string p) => p.StartsWith("Assets/Art/Models/Characters/") && p.EndsWith(".fbx");
         static bool IsClips(string p) => p.StartsWith("Assets/Art/Animations/") && p.EndsWith(".fbx");
 
