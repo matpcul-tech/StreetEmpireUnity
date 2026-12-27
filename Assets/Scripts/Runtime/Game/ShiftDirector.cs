@@ -877,7 +877,7 @@ namespace StreetEmpire.Game
                 bool atCar = Flat(pos, car.transform.position) <= ChopRule.ClaimMeters;
                 if (!atCar) { ShiftBoard.Prompt = "Strip the hot car at the shop. " + chop.Left + " parts left."; return true; }
                 ClaimUse();
-                ShiftBoard.Prompt = "Press Use to roll it into the shop.";
+                ShiftBoard.Prompt = car == boostOrdered ? "Press Use to roll it into the shop." : "A crew dropped this one off. Press Use to roll it into the shop.";
                 if (UseDown()) EnterChop(car);
                 return true;
             }

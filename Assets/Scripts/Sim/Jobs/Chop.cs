@@ -6,7 +6,7 @@ namespace StreetEmpire.Sim.Jobs
     {
         /// <summary>Every other drop, from the second, the mechanic boosts the car himself: a buyer orders a model, he
         /// steals one parked in town and drives it into the bay.</summary>
-        public static bool IsBoostOrder(int drops) => drops % 2 == 1;
+        public static bool IsBoostOrder(int drops) => drops % 4 != 3;
         /// <summary>Stopped this close to the bay with a car: it goes in to be stripped.</summary>
         public const float BayMeters = 5f;
         /// <summary>Within this of the hot car, Use strips (it never gets you in the car).</summary>
