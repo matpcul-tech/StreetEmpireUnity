@@ -1377,7 +1377,7 @@ namespace StreetEmpire.Game
             foreach (var r in onBoard)
             {
                 if (r == null) continue;
-                r.transform.position = walk + new Vector3(0.8f * k++, 0f, 0.6f);
+                r.transform.position = walk + StreetSpot.Along(stop, walk) * (0.8f * k++);
                 r.SetActive(true);
                 Destroy(r, 7f);
             }
@@ -1484,7 +1484,7 @@ namespace StreetEmpire.Game
             for (int k = 0; k < n; k++)
             {
                 taken[k] = CivilianLooks.OtherThan(i + k, taken, k);
-                var w = SpawnNamed(LookPool(taken[k]), "Bus rider", busStops[i].walk + new Vector3(0.9f * k, 0f, 0f));
+                var w = SpawnNamed(LookPool(taken[k]), "Bus rider", busStops[i].walk + StreetSpot.Along(busStops[i].lane, busStops[i].walk) * (0.9f * k));
                 if (w != null && w.Body != null) riders.Add(w.Body.gameObject);
             }
         }
@@ -1650,24 +1650,7 @@ namespace StreetEmpire.Game
 
         /// <summary>The spot in the near lane beside a place (out from the nearest street's center line), and where a person
         /// stands on the walk there.</summary>
-        Vector3 Curb(Vector3 near, float lane, out Vector3 walk)
-        {
-            walk = near;
-            if (session.streetX == null || session.streetZ == null || session.streetX.Length == 0 || session.streetZ.Length == 0) return near;
-            float bx = session.streetX[0], bz = session.streetZ[0];
-            foreach (var x in session.streetX) if (Mathf.Abs(x - near.x) < Mathf.Abs(bx - near.x)) bx = x;
-            foreach (var z in session.streetZ) if (Mathf.Abs(z - near.z) < Mathf.Abs(bz - near.z)) bz = z;
-            float half = 10.6f;
-            if (Mathf.Abs(bx - near.x) < Mathf.Abs(bz - near.z))
-            {
-                float side = Mathf.Sign(near.x - bx); if (side == 0f) side = 1f;
-                walk = new Vector3(bx + side * half, 0.22f, near.z);
-                return new Vector3(bx + side * lane, 0f, near.z);
-            }
-            float s2 = Mathf.Sign(near.z - bz); if (s2 == 0f) s2 = 1f;
-            walk = new Vector3(near.x, 0.22f, bz + s2 * half);
-            return new Vector3(near.x, 0f, bz + s2 * lane);
-        }
+        Vector3 Curb(Vector3 near, float lane, out Vector3 walk) => StreetSpot.Curb(near, lane, session.streetX, session.streetZ, out walk);
 
         // EMS calls (Sim/Jobs/Trauma.cs): a different person at a different place each time, on a clock from the moment
         // the call comes in. Treat the injury, load him into a vehicle, get him to the clinic. Pay is by how he arrives.
@@ -1696,7 +1679,7 @@ namespace StreetEmpire.Game
             {
                 var place = PickPlace(pos, 35f, 160f, salt);
                 medicName = place.name;
-                Curb(place.at, 6f, out medicAt);
+                medicAlong = StreetSpot.Along(Curb(place.at, 6f, out medicAt), medicAt);
             }
             int size = TraumaScene.SizeFor(medicCalls);
             trauma = new TraumaScene(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)), size, Paramedic);
@@ -1731,7 +1714,9 @@ namespace StreetEmpire.Game
 
         Vector3 PatientAt(int i) => i < patients.Count && patients[i] != null && patients[i].Body != null ? patients[i].Body.position : medicAt + PatientOffset(i);
 
-        static Vector3 PatientOffset(int i) => new Vector3(i * 2.4f, 0f, (i % 2) * 1.4f);
+        /// <summary>More than one hurt lie in a row down the sidewalk.</summary>
+        Vector3 PatientOffset(int i) => i == 0 ? Vector3.zero : StreetSpot.Slide(medicAt + medicAlong * (i * 2.4f), medicAlong) - medicAt;
+        Vector3 medicAlong = Vector3.right;
 
         void TickMedic(float dt, Vector3 pos, bool hold)
         {
@@ -1836,7 +1821,7 @@ namespace StreetEmpire.Game
             {
                 var c = trauma.Cases[i];
                 var body = i < patients.Count && patients[i] != null ? patients[i].Body : null;
-                if (c.Event == TraumaEvent.Mistake) session.Say(c.InjuryKind == Injury.Cardiac ? "Not a shockable rhythm!" : c.InjuryKind == Injury.NotBreathing ? "Off the beat." : c.InjuryKind == Injury.BrokenLeg ? "You dropped him!" : "Wrong call. He's worse.", 1.5f);
+                if (c.Event == TraumaEvent.Mistake) session.Say(c.InjuryKind == Injury.Cardiac ? "Not a shockable rhythm!" : c.InjuryKind == Injury.NotBreathing ? "Off the beat." : c.InjuryKind == Injury.BrokenLeg ? "You dropped him!" : "Not that one. Wait for " + Cause.Fix(c.CauseKind) + ".", 1.5f);
                 else if (c.Event == TraumaEvent.Stable)
                 {
                     Pay(JobPay.For(JobVerb.Revive, 1));
@@ -1867,7 +1852,7 @@ namespace StreetEmpire.Game
             {
                 Set = StageView.Rig, Key = medicCalls * 8 + i, Act = c.InjuryKind, Step = c.Step, Choice = pick ? c.Showing : c.Count, K = c.Hold / need, Health = c.Condition / 100f,
                 Working = hold, Tapped = tapped, Beat = c.InjuryKind == Injury.Cardiac ? c.Shockable : c.InjuryKind == Injury.NotBreathing ? c.OnBeat : true, Leavable = true,
-                Title = (Paramedic ? "PARAMEDIC" : "EMS") + "  \u00b7  " + Injury.Name(c.InjuryKind).ToUpperInvariant(), Line = c.Instruction(), Options = pick ? FixNames : null,
+                Title = (Paramedic ? "PARAMEDIC" : "EMS") + "  \u00b7  " + Injury.Name(c.InjuryKind).ToUpperInvariant(), Line = pick ? Cause.Vitals(c.CauseKind) + " Tap USE when the right fix lights up." : c.Instruction(), Options = pick ? FixNames : null,
             }, i < patients.Count && patients[i] != null ? patients[i].Body : null);
             if (up && c.Event == TraumaEvent.Stable) JobStage.Hold(2f, "", true);
             else if (up && c.Event == TraumaEvent.Lost) JobStage.Hold(2f, "", false);
@@ -2067,7 +2052,7 @@ namespace StreetEmpire.Game
             string crew = StreetEmpire.Sim.Turf.Rivals[medicCalls % StreetEmpire.Sim.Turf.Rivals.Length];
             for (int i = 0; i < 2; i++)
             {
-                var h = turf.SpawnHostile(crew, medicAt + new Vector3(-3f + i * 6f, 0f, 3.5f), false, turf.CrewName(crew) + " shooter", false);
+                var h = turf.SpawnHostile(crew, StreetSpot.Slide(medicAt + medicAlong * (i == 0 ? -4.5f : 6.5f), medicAlong), false, turf.CrewName(crew) + " shooter", false);
                 if (h != null) hotCrew.Add(h);
             }
         }
