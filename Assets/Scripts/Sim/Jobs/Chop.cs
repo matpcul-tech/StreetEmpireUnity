@@ -22,7 +22,7 @@ namespace StreetEmpire.Sim.Jobs
     public sealed class ChopWork
     {
         public static readonly string[] Parts = { "left door", "right door", "hood", "wheels" };
-        public const float HoldPart = 2.5f;
+        public const float HoldPart = 3.2f;
 
         public readonly bool[] Done = new bool[Parts.Length];
         public float Hold;
