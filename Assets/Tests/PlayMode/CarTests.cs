@@ -83,7 +83,11 @@ namespace StreetEmpire.Tests
                 cam.transform.position = go.transform.position + Vector3.up * 2f + go.transform.forward * 22f;
                 cam.transform.LookAt(go.transform.position + Vector3.up);
                 yield return null; yield return null;
-                Assert.AreSame(lod.lod1, filter.sharedMesh, "past 15 m the driven " + kind + " draws LOD1");
+                Assert.AreSame(lod.lod0, filter.sharedMesh, "across an intersection the driven " + kind + " keeps the near mesh");
+                cam.transform.position = go.transform.position + Vector3.up * 2f + go.transform.forward * 58f;
+                cam.transform.LookAt(go.transform.position + Vector3.up);
+                yield return null; yield return null;
+                Assert.AreSame(lod.lod1, filter.sharedMesh, "past " + StreetEmpire.Vehicles.CarLod.SwitchMeters + " m the driven " + kind + " draws LOD1");
                 cam.transform.SetPositionAndRotation(camPos, camRot);
                 foreach (var mb in cam.GetComponents<MonoBehaviour>()) if (mb.GetType().Name == "CinemachineBrain") mb.enabled = true;
                 yield return null; yield return null;

@@ -25,7 +25,7 @@ namespace StreetEmpire.Game
             if (right.sqrMagnitude < 1e-6f) right = Vector3.Cross(Vector3.up, heading);
             right.Normalize();
             var center = pos + rot * box.center;
-            var half = box.size * 0.5f;
+            var half = box.size * 0.5f + new Vector3(0.12f, 0.08f, 0.18f);
             int n = Physics.OverlapBoxNonAlloc(center, half, hits, rot, ~0, QueryTriggerInteraction.Ignore);
             seen.Clear();
             bool knock = Mathf.Abs(speed) >= KnockSpeed;

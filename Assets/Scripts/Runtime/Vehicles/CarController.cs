@@ -18,6 +18,8 @@ namespace StreetEmpire.Vehicles
         public bool hasDriver;
         /// <summary>A motorcycle: its rider sits in the open (VehicleUser) and it leans into turns (BikeLean).</summary>
         public bool bike;
+        /// <summary>On the tow truck's hitch: this body follows the truck and does not drive itself.</summary>
+        public bool hauled;
 
         // scripted input for tests; null means read the player's controls while someone drives
         public float? scriptThrottle, scriptSteer;
@@ -33,6 +35,15 @@ namespace StreetEmpire.Vehicles
         {
             transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDegrees, 0f));
             state.x = at.x; state.z = at.z; state.yaw = yawDegrees * Mathf.Deg2Rad; state.heading = state.yaw; state.v = 0f; state.steer = 0f; state.slip = 0f;
+            SeatOnRoad();
+        }
+        /// <summary>Drop the body onto the walkable surface under it. Used on enter, exit, spawn and recovery.</summary>
+        public void SeatOnRoad()
+        {
+            float y = RoadGround.Height(transform.position, transform);
+            var p = transform.position; p.y = y;
+            transform.position = p;
+            state.x = p.x; state.z = p.z;
         }
         /// <summary>Slowing with the pedal or the handbrake: the tail lamps brighten (CarFx).</summary>
         public bool Braking { get; private set; }
@@ -73,10 +84,19 @@ namespace StreetEmpire.Vehicles
             }
             else if (aiDriven) { throttle = aiThrottle; steer = aiSteer; }
             if (Wrecked) throttle = 0f;
+            if (hauled)
+            {
+                state.x = transform.position.x; state.z = transform.position.z;
+                state.yaw = transform.eulerAngles.y * Mathf.Deg2Rad; state.heading = state.yaw; state.v = 0f;
+                float hy = RoadGround.Height(transform.position, transform);
+                transform.SetPositionAndRotation(new Vector3(state.x, hy, state.z), Quaternion.Euler(0, state.yaw * Mathf.Rad2Deg, 0));
+                return;
+            }
             Braking = hb || (throttle < -0.1f && state.v > 0.5f) || (throttle > 0.1f && state.v < -0.5f);
             CarPhysics.Drive(state, stats, throttle, steer, hb, dt);
             Collide();
-            float y = GroundY(new Vector3(state.x, transform.position.y, state.z));
+            float y = RoadGround.Height(new Vector3(state.x, transform.position.y, state.z), transform);
+            if (transform.position.y < y - RoadGround.RecoverBelow) y = RoadGround.Height(new Vector3(state.x, y, state.z), transform);
             transform.SetPositionAndRotation(new Vector3(state.x, y, state.z), Quaternion.Euler(0, state.yaw * Mathf.Rad2Deg, 0));
             foreach (var w in wheels) w.Rotate(state.v / 0.34f * Mathf.Rad2Deg * dt, 0, 0, Space.Self);
         }
@@ -98,7 +118,7 @@ namespace StreetEmpire.Vehicles
             // overlap at the end of the step misses them. Sweep the body from where it was.
             bool bumped = SweepSolids(oldPos, pos, rot);
             pos = new Vector3(state.x, oldPos.y, state.z);
-            ResolveOverlap(ref pos, rot, !bumped);
+            for (int pass = 0; pass < 3; pass++) ResolveOverlap(ref pos, rot, pass == 0 && !bumped);
             float face = state.v >= 0f ? state.heading : state.heading + Mathf.PI;
             var heading = new Vector3(Mathf.Sin(face), 0f, Mathf.Cos(face));
             VehicleHit.Strike(box, pos, rot, state.v, heading, gameObject, hasDriver && !aiDriven);
@@ -112,7 +132,7 @@ namespace StreetEmpire.Vehicles
             if (other == null || other == box || other.transform.IsChildOf(transform)) return false;
             if (other is CharacterController) return false;
             if (other.GetComponentInParent<NpcBody>() != null) return false;
-            if (other.GetComponent<BuildingMarker>() != null) return true;
+            if (other.GetComponentInParent<BuildingMarker>() != null) return true;
             if (other.GetComponentInParent<CarController>() != null) return true;
             if (!aiDriven && other.GetComponentInParent<JobCar>() != null) return true;
             var prop = other.GetComponentInParent<PropMarker>();
@@ -134,8 +154,8 @@ namespace StreetEmpire.Vehicles
             float support = Mathf.Abs(Vector3.Dot(ax, dir)) * half.x + Mathf.Abs(Vector3.Dot(az, dir)) * half.z;
             bool lateral = Mathf.Abs(Vector3.Dot(dir, az)) < 0.55f;
             var castHalf = lateral
-                ? new Vector3(0.05f, Mathf.Max(0.25f, half.y - 0.22f), half.z * 0.92f)
-                : new Vector3(half.x * 0.92f, Mathf.Max(0.25f, half.y - 0.22f), 0.05f);
+                ? new Vector3(0.06f, Mathf.Max(0.28f, half.y - 0.18f), half.z * 0.98f)
+                : new Vector3(half.x * 0.98f, Mathf.Max(0.28f, half.y - 0.18f), 0.06f);
             float castSupport = Mathf.Abs(Vector3.Dot(ax, dir)) * castHalf.x + Mathf.Abs(Vector3.Dot(az, dir)) * castHalf.z;
             var origin = oldPos + rot * box.center + dir * (support + castSupport + 0.03f) + Vector3.up * 0.2f;
             int n = Physics.BoxCastNonAlloc(origin, castHalf, dir, castHits, rot, dist + 0.05f, ~0, QueryTriggerInteraction.Ignore);
@@ -190,21 +210,5 @@ namespace StreetEmpire.Vehicles
                 IncidentFeed.Report(StreetEmpire.Sim.Jobs.IncidentKind.Crash, transform.position, false);
         }
 
-        float GroundY(Vector3 p)
-        {
-            float best = 0f;
-            int n = Physics.RaycastNonAlloc(p + Vector3.up * 3f, Vector3.down, rayHits, 6f, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++)
-            {
-                var c = rayHits[i].collider;
-                // a fence or a lamp must not become the ground, or the car drives up onto it
-                if (c == box || c.transform.IsChildOf(transform) || c.GetComponent<BuildingMarker>() != null || c is CharacterController) continue;
-                if (c.GetComponentInParent<PropMarker>() != null || c.GetComponentInParent<CarController>() != null || c.GetComponentInParent<JobCar>() != null) continue;
-                if (c.GetComponentInParent<NpcBody>() != null) continue;
-                best = Mathf.Max(best, rayHits[i].point.y);
-            }
-            return best;
-        }
-        readonly RaycastHit[] rayHits = new RaycastHit[8];
     }
 }

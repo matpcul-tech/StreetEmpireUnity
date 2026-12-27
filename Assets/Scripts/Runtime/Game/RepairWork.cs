@@ -44,6 +44,15 @@ namespace StreetEmpire.Game
         public Transform Wrench => wrench;
         /// <summary>The bones he is posed on (tests read it against the drawn body).</summary>
         public Transform Hips => hips;
+        /// <summary>The hood, not the nearest panel. ClosestPoint put him at the tail or the flank, crouched
+        /// back from the engine with the wrench in the air.</summary>
+        public static Vector3 HoodPoint(CarController car, BoxCollider box)
+        {
+            if (car == null) return Vector3.zero;
+            float nose = box != null ? box.center.z + box.size.z * 0.38f : 1.6f;
+            var p = car.transform.TransformPoint(new Vector3(box != null ? box.center.x : 0f, 0.78f, nose));
+            return p;
+        }
         public Animator Rig => anim;
 
         PlayerMotor motor; CharacterController cc; Animator anim;
@@ -104,8 +113,7 @@ namespace StreetEmpire.Game
             if (car != null)
             {
                 var box = car.GetComponent<BoxCollider>();
-                Vector3 mid = transform.position + Vector3.up * 0.75f;
-                WorkPoint = box != null && box.enabled ? box.ClosestPoint(mid) : car.transform.position + Vector3.up * 0.75f;
+                WorkPoint = HoodPoint(car, box);
                 var d = WorkPoint - transform.position; d.y = 0f; gap = d.magnitude;
                 if (d.sqrMagnitude > 0.0025f)
                     transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), 540f * Time.deltaTime);

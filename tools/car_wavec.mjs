@@ -25,6 +25,22 @@ const [src, out, tex, ...kinds] = process.argv.slice(2);
 fs.mkdirSync(`${out}/LOD1`, { recursive: true }); fs.mkdirSync(tex, { recursive: true });
 const tris = (d) => { let t = 0; for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) t += p.getIndices().getCount() / 3; return t; };
 const keep = { keepAttributes: true };
+function keepPanes(near, far) {
+  const pane = (n) => n === 'glass' || n === 'lights' || (n && (n.endsWith('_glass') || n.endsWith('_lights')));
+  const src = [];
+  for (const m of near.getRoot().listMeshes()) for (const p of m.listPrimitives()) src.push({ mesh: m.getName(), mat: p.getMaterial()?.getName(), p });
+  const buf = far.getRoot().listBuffers()[0];
+  const copy = (a) => far.createAccessor().setType(a.getType()).setNormalized(a.getNormalized()).setArray(a.getArray().slice()).setBuffer(buf);
+  for (const m of far.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
+    const mat = p.getMaterial()?.getName(); if (!pane(mat)) continue;
+    const hit = src.find(s => !s.used && s.mesh === m.getName() && s.mat === mat) || src.find(s => !s.used && s.mat === mat);
+    if (hit) hit.used = true;
+    if (!hit) continue;
+    for (const sem of p.listSemantics()) p.setAttribute(sem, null);
+    for (const sem of hit.p.listSemantics()) p.setAttribute(sem, copy(hit.p.getAttribute(sem)));
+    if (hit.p.getIndices()) p.setIndices(copy(hit.p.getIndices()));
+  }
+}
 const SKIN = ['school-bus', 'city-bus'];
 // glass triangles wound facing into the bus are not drawn from outside, so the gray inside shows through the pane
 // (the city bus's zigzag): they are rewound to face out from the middle of the bus
@@ -191,6 +207,7 @@ for (const k of kinds) {
   }
   const far = cloneDocument(d);
   await far.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.3, error: 0.02 }), prune(keep));
+  keepPanes(d, far);
   await io.write(`${out}/${k}.glb`, d); await io.write(`${out}/LOD1/${k}.glb`, far);
   console.log(k.padEnd(16), tris(d), '->', tris(far), 'map', wrote, 'px', Math.round(fs.statSync(`${out}/${k}.glb`).size / 1024), 'KB', Math.round(fs.statSync(`${out}/LOD1/${k}.glb`).size / 1024), 'KB');
 }

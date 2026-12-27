@@ -9,12 +9,16 @@ namespace StreetEmpire.Vehicles
     public class CarLod : MonoBehaviour
     {
         public Mesh lod0, lod1;
-        public float lod1Distance = 15f;
+        /// <summary>Near mesh stays on through an intersection. 15 m put the decimated LOD1 on cars whose
+        /// windows and lamps still read, and the simplifier had torn those panes (glass 1255 tris to 312)
+        /// and collapsed lamp meshes (tow-truck lights 5 tris to 1).</summary>
+        public const float SwitchMeters = 45f;
+        public float lod1Distance = SwitchMeters;
         MeshFilter filter;
         PropInstancer instancer;
 
         /// <summary>Put LOD switching on a driven car's Model object. Starts on the near mesh.</summary>
-        public static CarLod Attach(GameObject model, Mesh lod0, Mesh lod1, float lod1Distance = 15f)
+        public static CarLod Attach(GameObject model, Mesh lod0, Mesh lod1, float lod1Distance = SwitchMeters)
         {
             if (model == null || lod0 == null) return null;
             var lod = model.GetComponent<CarLod>() ?? model.AddComponent<CarLod>();

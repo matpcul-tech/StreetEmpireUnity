@@ -16,7 +16,7 @@ namespace StreetEmpire.Vehicles
         public bool Smoking => smoke != null && smoke.emission.enabled;
 
         CarController car; BoxCollider box; DayCycle day;
-        GameObject[] heads, tails; GameObject pool; Light beam; ParticleSystem smoke, fire; bool charred, tinted;
+        GameObject[] heads, tails; GameObject pool; Light beam; ParticleSystem smoke, fire, dust; bool charred, tinted;
         static Material headMat, tailMat, brakeMat, poolMat; static Mesh quad;
 
         void Start()
@@ -57,7 +57,7 @@ namespace StreetEmpire.Vehicles
                 {
                     float hs = CarLampSpots.HeadSize(s.z), ts = CarLampSpots.TailSize(s.z);
                     heads = new[] { Lamp(transform, "Headlamp L", new Vector3(c.x - cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false), Lamp(transform, "Headlamp R", new Vector3(c.x + cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false) };
-                    tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - cs.x, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + cs.x, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true) };
+                    tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - cs.x, cs.tailY, cs.tailZ - 0.055f), ts, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + cs.x, cs.tailY, cs.tailZ - 0.055f), ts, tailMat, true) };
                     y = cs.headY; front = cs.headZ + 0.04f;
                 }
                 else
@@ -233,6 +233,42 @@ namespace StreetEmpire.Vehicles
                 if (tailOn) t.GetComponent<MeshRenderer>().sharedMaterial = car.Braking ? brakeMat : tailMat;
             }
             Damage();
+            ReverseDust();
+        }
+
+        /// <summary>Dust under the rear wheels when backing up on dirt, grass or a lot. The old puff sat at
+        /// the hood, so a reversing tow truck threw dust off the nose.</summary>
+        void ReverseDust()
+        {
+            bool backing = car.Speed < -0.6f && LooseGround();
+            if (!backing)
+            {
+                if (dust != null && dust.emission.enabled) { var off = dust.emission; off.enabled = false; }
+                return;
+            }
+            Vector3 c = box.center, s = box.size;
+            float rear = c.z - s.z * 0.42f;
+            var at = new Vector3(c.x, 0.06f, rear);
+            if (dust == null) dust = Puffs("Reverse dust", at, 0.7f, 0.55f, 0.7f);
+            dust.transform.localPosition = at;
+            var e = dust.emission; e.enabled = true; e.rateOverTime = 18f;
+            var main = dust.main; main.startColor = new Color(0.55f, 0.46f, 0.32f, 0.55f);
+        }
+
+        bool LooseGround()
+        {
+            var p = transform.position;
+            if (!Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            // yards and lots have no collider of their own: the block's sidewalk slab is the floor there,
+            // and the outer ground is the dry grass past the district. The asphalt box is the street.
+            string n = hit.collider != null ? hit.collider.name : "";
+            if (n == "Ground") return false;
+            if (n.IndexOf("Sidewalk", System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (n.IndexOf("Yard", System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (n.IndexOf("Dirt", System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (n.IndexOf("Lot", System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (n.IndexOf("Outer", System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
         }
 
         void Damage()
