@@ -15,7 +15,7 @@ namespace StreetEmpire.Tests
     [PrebuildSetup(typeof(SceneSetup))]
     public class StreetSpotTests
     {
-        [UnityTest, Timeout(240000)]
+        [UnityTest, Timeout(400000)]
         public IEnumerator NobodyWaitsInAWall()
         {
             Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside");
@@ -34,19 +34,32 @@ namespace StreetEmpire.Tests
             Assert.Greater(spots.Count, 10, "the town's places");
             Assert.IsEmpty(bad, string.Join("\n", bad.Take(12)));
 
-            // a patient at every fourth one, down on the ground and not up on a wall
-            var look = TownLife.Instance.templates.First(t => t != null && t.GetComponent<NpcBody>() != null);
-            for (int i = 0; i < spots.Count; i += 4)
+            // everyone in town, put down at one of them: the skin itself, as posed, lies on the sidewalk and does not hang over it
+            var looks = TownLife.Instance.templates.Where(t => t != null && t.GetComponent<NpcBody>() != null).ToArray(); var mesh = new Mesh(); int k = 0;
+            var air = new List<string>(); var down = new List<GameObject>();
+            foreach (var look in looks)
             {
-                var go = Object.Instantiate(look, spots[i], Quaternion.identity); go.SetActive(true);
+                var at = spots[k++ * 3 % spots.Count];
+                var go = Object.Instantiate(look, at, Quaternion.identity); go.SetActive(true);
                 var town = go.GetComponent<Townie>(); if (town != null) town.enabled = false;
                 var ped = go.GetComponent<Ped>(); if (ped != null) ped.enabled = false;
-                go.GetComponent<NpcBody>().SetDown(true);
-                yield return null; yield return null;
-                Assert.Less(go.transform.position.y, 0.9f, "lying on the ground at " + spots[i]);
-                Assert.Greater(go.transform.position.y, -0.1f, "and not under it");
+                go.name = look.name; go.GetComponent<NpcBody>().SetDown(true); down.Add(go);
+            }
+            for (float t = 0f; t < 2.5f; t += Time.deltaTime) yield return null;
+            foreach (var go in down)
+            {
+                float low = float.MaxValue, high = float.MinValue;
+                foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    r.BakeMesh(mesh, true); var m = r.transform.localToWorldMatrix;
+                    foreach (var v in mesh.vertices) { float y = m.MultiplyPoint3x4(v).y; low = Mathf.Min(low, y); high = Mathf.Max(high, y); }
+                }
+                Debug.Log($"[Down] {go.name} skin {low:F2} to {high:F2} m, walk {StreetSpot.WalkY:F2}");
+                if (low > StreetSpot.WalkY + 0.12f || low < StreetSpot.WalkY - 0.15f || high > StreetSpot.WalkY + 0.95f) air.Add($"{go.name} from {low:F2} to {high:F2}");
                 Object.Destroy(go);
             }
+            Object.Destroy(mesh);
+            Assert.IsEmpty(air, "everyone lies on the walk: " + string.Join(", ", air));
         }
     }
 }
