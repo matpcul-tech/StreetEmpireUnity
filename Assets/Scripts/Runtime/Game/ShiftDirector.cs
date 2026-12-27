@@ -161,7 +161,6 @@ namespace StreetEmpire.Game
             if (!Live || session == null || session.player == null)
             {
                 ExitChop();
-                JobStage.Close();
                 ShiftBoard.HasJob = false;
                 PublishHud();
                 return;
