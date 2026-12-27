@@ -24,4 +24,10 @@ Humanoid retargeting was not the split. `ped-m-2` and `mech-m-1` take nearly the
 - `tools/shoulder_hang_shape.py` keeps the two shape names and writes identity deltas, so a rerun cannot restore the rearward pull.
 - `CharacterShoulderTests` checks that every character keeps a low arm weight on the upper back, and that the hang shapes stay identity.
 
-`Mugger Template 1` stays `ped-m-2`.
+## Orange rebuild and Locals swap
+
+The baggy `orange-rp-m-1` hoodie still pinched at the outer shoulder and sleeve after the upper-back weight hold. It was rebuilt: the file at `Crews/orange-rp-m-1` now holds the fitted burnt orange jacket body `orange-m-2`, so every orange wiring (player guards, crew wear, role lineup) keeps its slug.
+
+The grey Locals, `ped-m-2`, `ped-m-1`, and `ped-m-1` with the bat, are replaced by `locals-m-1`, `locals-f-1`, and `locals-m-2` with the bat (`GameBuilder.LocalsLooks`). `ped-m-1` and `ped-m-2` stay in `PedLooks[0]` and `PedLooks[2]` as ambient pedestrians.
+
+All four came from the Meshy rigged FBX (Mixamo skeleton, T-pose), with the armature rotation applied, then `tools/tpose_fbx.py` and `tools/isolate_shoulder_weights.py`, the same steps `tools/convert_character.sh` runs after its GLB step. The GLB path put these four in an A-pose bind that the T-pose raise turned blocky at the shoulders, so the FBX source was used. Textures come from the matching GLB through `tools/extract_textures.mjs`. `locals-m-2` has 34 joints (middle finger and thumb only); fingers are optional for Humanoid.
