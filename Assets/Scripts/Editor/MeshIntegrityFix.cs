@@ -284,24 +284,31 @@ namespace StreetEmpire.EditorTools
             foreach (var p in pts) pts2.Add(new Vector2(Vector3.Dot(p - c, u), Vector3.Dot(p - c, v)));
             var hull = Hull(pts2);
             if (hull.Count < 3) return 1f;
-            float hullArea = 0f;
-            for (int i = 0; i < hull.Count; i++)
+            float minx = pts2[hull[0]].x, maxx = minx, miny = pts2[hull[0]].y, maxy = miny;
+            foreach (int i in hull)
             {
-                var a = pts2[hull[i]];
-                var b = pts2[hull[(i + 1) % hull.Count]];
-                hullArea += a.x * b.y - b.x * a.y;
+                minx = Mathf.Min(minx, pts2[i].x); maxx = Mathf.Max(maxx, pts2[i].x);
+                miny = Mathf.Min(miny, pts2[i].y); maxy = Mathf.Max(maxy, pts2[i].y);
             }
-            hullArea = Mathf.Abs(hullArea) * 0.5f;
-            if (hullArea < 1e-8f) return 1f;
-            float triArea = 0f;
-            foreach (int t in pane)
-            {
-                var a = new Vector2(Vector3.Dot(verts[tris[t * 3]] - c, u), Vector3.Dot(verts[tris[t * 3]] - c, v));
-                var b = new Vector2(Vector3.Dot(verts[tris[t * 3 + 1]] - c, u), Vector3.Dot(verts[tris[t * 3 + 1]] - c, v));
-                var c3 = new Vector2(Vector3.Dot(verts[tris[t * 3 + 2]] - c, u), Vector3.Dot(verts[tris[t * 3 + 2]] - c, v));
-                triArea += Mathf.Abs((b.x - a.x) * (c3.y - a.y) - (b.y - a.y) * (c3.x - a.x)) * 0.5f;
-            }
-            return Mathf.Clamp01(triArea / hullArea);
+            int n = 24, inside = 0, filled = 0;
+            float w = Mathf.Max(1e-5f, maxx - minx), h = Mathf.Max(1e-5f, maxy - miny);
+            for (int iy = 0; iy < n; iy++)
+                for (int ix = 0; ix < n; ix++)
+                {
+                    var p = new Vector2(minx + (ix + 0.5f) / n * w, miny + (iy + 0.5f) / n * h);
+                    if (!InHull(p, pts2, hull)) continue;
+                    inside++;
+                    bool hit = false;
+                    foreach (int t in pane)
+                    {
+                        var a = new Vector2(Vector3.Dot(verts[tris[t * 3]] - c, u), Vector3.Dot(verts[tris[t * 3]] - c, v));
+                        var b = new Vector2(Vector3.Dot(verts[tris[t * 3 + 1]] - c, u), Vector3.Dot(verts[tris[t * 3 + 1]] - c, v));
+                        var c3 = new Vector2(Vector3.Dot(verts[tris[t * 3 + 2]] - c, u), Vector3.Dot(verts[tris[t * 3 + 2]] - c, v));
+                        if (InTri(p, a, b, c3)) { hit = true; break; }
+                    }
+                    if (hit) filled++;
+                }
+            return inside == 0 ? 1f : filled / (float)inside;
         }
 
         static List<int> Hull(List<Vector2> pts)
