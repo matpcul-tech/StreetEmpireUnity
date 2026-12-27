@@ -577,6 +577,8 @@ namespace StreetEmpire.EditorTools
             var up = (P(head) - P(hips)).normalized; float L = (P(lF) - P(lA)).magnitude;
             float drop = 0.2f * L, fade = 0.47f * L, reach = 0.24f * L, edge = 0.2f * L;
             var mesh = Object.Instantiate(src); mesh.name = src.name + " (arms apart)";
+            // The four v3 locals carry hang correctives. Keep those shapes on the separated mesh.
+            if (src.blendShapeCount > 0 && mesh.blendShapeCount != src.blendShapeCount) CopyBlendShapes(src, mesh);
             var v = mesh.vertices; var per = mesh.GetBonesPerVertex().ToArray(); var all = mesh.GetAllBoneWeights().ToArray();
             var outW = new System.Collections.Generic.List<BoneWeight1>(all.Length + 64); var outN = new byte[per.Length];
             int moved = 0, k = 0;
@@ -621,6 +623,24 @@ namespace StreetEmpire.EditorTools
             AssetDatabase.DeleteAsset(path); AssetDatabase.CreateAsset(mesh, path);
             Debug.Log($"[GameBuilder] {key}: {moved} flank vertices moved off the arm bones onto the spine (upper arm {L:0.000} mesh units)");
             armFixed[key] = mesh; return mesh;
+        }
+
+        static void CopyBlendShapes(Mesh src, Mesh dst)
+        {
+            dst.ClearBlendShapes();
+            var dv = new Vector3[src.vertexCount];
+            var dn = new Vector3[src.vertexCount];
+            var dt = new Vector3[src.vertexCount];
+            for (int s = 0; s < src.blendShapeCount; s++)
+            {
+                string name = src.GetBlendShapeName(s);
+                int frames = src.GetBlendShapeFrameCount(s);
+                for (int f = 0; f < frames; f++)
+                {
+                    src.GetBlendShapeFrameVertices(s, f, dv, dn, dt);
+                    dst.AddBlendShapeFrame(name, src.GetBlendShapeFrameWeight(s, f), dv, dn, dt);
+                }
+            }
         }
 
         public static float ModelBottom(GameObject model)

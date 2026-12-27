@@ -30,6 +30,7 @@ namespace StreetEmpire.Player
             cc = GetComponent<CharacterController>();
             // added at load, not saved in the scene
             if (animator != null) { upright = GetComponent<UprightBody>() ?? gameObject.AddComponent<UprightBody>(); upright.animator = animator; }
+            StreetEmpire.Game.ShoulderCorrective.Ensure(gameObject);
         }
 
         void Update()
