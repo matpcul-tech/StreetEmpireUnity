@@ -19,6 +19,8 @@ Status (Dec 2026): playable on Android as test prereleases. Port Calder is an op
 | Cab driver | Real fares at real places with moods (hurry, calm, errands), a star rating that brings premium fares; some skip out and have to be caught |
 | Bus driver | A four-stop route with riders waiting and getting off; now and then a rider starts a fight at the door |
 
+Every job plays its big moment as a 3D scene with your own character in it: the chop shop, the back of the ambulance, the driver's window, the cab, the bus, the interview room, the breach and the back room. Use still does the work.
+
 Incidents (fights, robberies, stolen cars, crashes) are shared by everyone in the room, so one player's crime is another player's call.
 
 ## Test builds

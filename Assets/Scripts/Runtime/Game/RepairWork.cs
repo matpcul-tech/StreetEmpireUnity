@@ -141,7 +141,9 @@ namespace StreetEmpire.Game
                 var c = PlayerControls.Instance; bool steering = c != null && c.Move.sqrMagnitude > 0.04f;
                 if (!steering && gap > arrived && cc != null && cc.enabled)
                 {
-                    float step = Mathf.Min(gap - arrived, 1.7f * Time.deltaTime);
+                    // on past the arrival line, not up to it: stopping at 0.08 exactly left him a rounding error short
+                    // some runs, still turned to the stand and not the hood for the whole repair (CI, 91009c7: 42 degrees off)
+                    float step = Mathf.Min(gap - arrived * 0.5f, 1.7f * Time.deltaTime);
                     cc.Move(d.normalized * step + Vector3.down * 0.5f * Time.deltaTime);
                     if (anim != null) anim.SetFloat(SpeedId, 1.7f);
                     gap -= step;
