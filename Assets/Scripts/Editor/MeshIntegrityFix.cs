@@ -242,10 +242,11 @@ namespace StreetEmpire.EditorTools
             c /= Mathf.Max(1, pts.Count);
             n = Vector3.up; u = Vector3.right; v = Vector3.forward;
             if (pts.Count < 3) return;
-            // covariance via two edges from the centroid
-            Vector3 e1 = pts[0] - c, e2 = pts[pts.Count / 2] - c;
-            n = Vector3.Cross(e1, e2);
-            if (n.sqrMagnitude < 1e-10f) n = Vector3.Cross(pts[1] - c, pts[pts.Count - 1] - c);
+            // pane points are stored three per triangle, so the face normals give a stable plane
+            n = Vector3.zero;
+            for (int i = 0; i + 2 < pts.Count; i += 3)
+                n += Vector3.Cross(pts[i + 1] - pts[i], pts[i + 2] - pts[i]);
+            if (n.sqrMagnitude < 1e-10f) n = Vector3.Cross(pts[1] - pts[0], pts[2] - pts[0]);
             if (n.sqrMagnitude < 1e-10f) n = Vector3.up;
             n.Normalize();
             u = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
@@ -264,7 +265,7 @@ namespace StreetEmpire.EditorTools
                 minx = Mathf.Min(minx, pts2[i].x); maxx = Mathf.Max(maxx, pts2[i].x);
                 miny = Mathf.Min(miny, pts2[i].y); maxy = Mathf.Max(maxy, pts2[i].y);
             }
-            int n = 16, inside = 0, filled = 0;
+            int n = 24, inside = 0, filled = 0;
             float w = Mathf.Max(1e-5f, maxx - minx), h = Mathf.Max(1e-5f, maxy - miny);
             for (int iy = 0; iy < n; iy++)
                 for (int ix = 0; ix < n; ix++)
