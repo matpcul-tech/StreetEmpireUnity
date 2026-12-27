@@ -287,13 +287,17 @@ namespace StreetEmpire.Game
             else EndDown();
         }
 
+        /// <summary>The most a fallen body is lifted to lie on what is under it (a curb, a step).</summary>
+        public const float MaxStepUp = 0.6f;
+
         void BeginDown()
         {
             pin = transform.position;
             groundY = pin.y;
             if (Physics.Raycast(pin + Vector3.up * 1.6f, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)
                 && (hit.collider == null || !hit.collider.transform.IsChildOf(transform)))
-                groundY = hit.point.y;
+                // a ledge, a porch roof or a wall over him is not the ground: that hung a patient chest high on a building
+                groundY = hit.point.y > pin.y + MaxStepUp ? pin.y : hit.point.y;
             pin.y = groundY;
             var c = Controller;
             if (c != null && c.enabled) c.enabled = false;

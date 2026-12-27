@@ -145,6 +145,15 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void ALongDriveNeverKillsHim()
+        {
+            var c = new TraumaCase(0);
+            for (int i = 0; i < 600; i++) c.Tick(1f, false, false);
+            Assert.AreEqual(TraumaStage.Enroute, c.Stage, "still waiting for you");
+            Assert.AreEqual(TraumaCase.EnrouteFloor, c.Condition, 0.01f, "bad, but there to be saved");
+        }
+
+        [Test]
         public void WaitTooLongAndHeIsLost()
         {
             var c = For(Injury.Bleeding);

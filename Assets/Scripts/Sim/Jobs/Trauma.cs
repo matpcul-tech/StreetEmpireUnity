@@ -67,6 +67,8 @@ namespace StreetEmpire.Sim.Jobs
     {
         // drain per second
         public const float EnrouteDrain = 0.35f;
+        /// <summary>The drive over never takes him below this: he is there to be saved when you get to him.</summary>
+        public const float EnrouteFloor = 40f;
         public const float StableDrain = 0.2f;
         public const float CrashCost = 8f;
         // bleeding
@@ -84,7 +86,7 @@ namespace StreetEmpire.Sim.Jobs
         public const float DropCost = 8f;
         // unconscious
         public const float VitalsSeconds = 1f;
-        public const float ChoiceSeconds = 1.4f;
+        public const float ChoiceSeconds = 2f;
         public const float WrongFixCost = 10f;
         public const float BadBeatCost = 2f;
         // cardiac arrest: charge, shock only on a shockable rhythm, twice
@@ -153,7 +155,7 @@ namespace StreetEmpire.Sim.Jobs
         {
             Event = TraumaEvent.None;
             if (Done) return;
-            if (Stage == TraumaStage.Enroute) Drain(EnrouteDrain * dt);
+            if (Stage == TraumaStage.Enroute) Condition = System.Math.Max(System.Math.Min(Condition, EnrouteFloor), Condition - EnrouteDrain * dt);
             else if (Stage == TraumaStage.Treat) Treat(dt, holding, tapped);
             else Drain(StableDrain * dt);
         }

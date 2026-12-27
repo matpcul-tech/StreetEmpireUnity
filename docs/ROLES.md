@@ -90,3 +90,5 @@ Matthew: "I like the cinematic I want that for every job." The mechanic's is the
 | Crew | Ryde: the cabin of his own car. The back room: the money for a hot car | Pickup and drop; selling at the chop bay |
 
 Use does the same work as before. Pushing the stick steps away from a scene that can be left. A finished scene stays up a moment and the shift waits for it; a tap on Use skips that.
+
+Dec 27, from the phone ("Everything I pull up he is in the wall"): people for EMS, cab, Ryde and bus stood 10.6 m from the street's center line, inside the building fronts. StreetSpot puts them in the middle of the sidewalk (8.1 m), slid along it until the spot is clear, and the car's spot moves with them. A fallen body is no longer lifted more than 0.6 m onto whatever is over it. The drive to a patient never takes him under 40 percent, and the fixes for an unconscious one change every 2 seconds (was 1.4).
