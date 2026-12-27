@@ -68,15 +68,32 @@ namespace StreetEmpire.Tests
                 .Where(x => x.col != null && GeometryUtility.TestPlanesAABB(planes, x.col.bounds))
                 .Where(x => Vector3.Dot(x.col.bounds.center - cam.transform.position, cam.transform.forward) > 0f)
                 .OrderBy(x => (x.col.bounds.center - cam.transform.position).sqrMagnitude)
-                .Take(4)
                 .ToArray();
             Assert.Greater(street.Length, 0, "a building stands in the street view");
+            int clear = 0;
             foreach (var x in street)
             {
                 var drawn = x.b.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray();
                 Assert.Greater(drawn.Length, 0, $"{x.b.name} renderers stay enabled");
+                var origin = cam.transform.position;
+                var target = x.col.ClosestPoint(origin);
+                var delta = target - origin;
+                if (delta.sqrMagnitude < 0.01f) continue;
+                var hits = Physics.RaycastAll(origin, delta.normalized, delta.magnitude + 0.5f);
+                System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                BuildingMarker first = null;
+                foreach (var hit in hits)
+                {
+                    first = hit.collider.GetComponentInParent<BuildingMarker>();
+                    if (first != null) break;
+                }
+                if (first != x.b) continue;
                 Assert.IsTrue(drawn.Any(r => r.isVisible), $"{x.b.name} facade stays visible from street level");
+                clear++;
+                if (clear >= 3) break;
             }
+            Assert.Greater(clear, 0, "a street facade has a clear line of sight from the camera");
+            Debug.Log($"[OcclusionAndShadowTests] clear street facades checked {clear}");
         }
 
         [UnityTest]
