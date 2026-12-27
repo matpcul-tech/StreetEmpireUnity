@@ -1783,22 +1783,30 @@ namespace StreetEmpire.Game
                 ShiftBoard.Prompt = "EMS: " + (many ? "They're stable" : "He's stable") + " and on the stretcher. Pull a vehicle up to load." + Vitals();
                 if (InCar() && Flat(pos, at) <= 7f + (many ? 3f : 0f))
                 {
-                    trauma.Load();
+                    LoadPatients();
                     medicHp = CarHp();
-                    for (int i = 0; i < trauma.Cases.Count; i++)
-                        if (trauma.Cases[i].Stage == TraumaStage.Transport && i < patients.Count && patients[i] != null && patients[i].Body != null) patients[i].Body.gameObject.SetActive(false);
                     session.Say("Loaded. Get to the clinic, easy on the bumps.", 3f);
                 }
             }
             else
             {
+                // treated in the back of the rig, that is where he is: get in and drive it
+                if (inTheRig && rig != null && !rig.Wrecked && !DrivingRig())
+                {
+                    Aim(rig.transform.position, "RIG");
+                    ShiftBoard.Prompt = "EMS: " + (many ? "They're" : "He's") + " in the back of your rig. Get in and drive to the clinic." + Vitals();
+                    medicHp = -1f;
+                    trauma.Tick(dt, -1, false, false);
+                    if (trauma.AllLost) { session.Say("Lost him. Faster next time.", 3.5f); EndMedicCall(); }
+                    return;
+                }
                 var clinic = Clinic();
                 Aim(clinic, "CLINIC");
                 float hp = CarHp();
                 if (medicHp >= 0f && hp >= 0f && hp < medicHp - 0.5f) { trauma.Crash(); session.Say("Easy! They're getting worse.", 2f); }
                 medicHp = hp;
                 ShiftBoard.Prompt = "EMS: Get to the clinic." + Vitals();
-                if (Flat(pos, clinic) <= Arrive + 4f)
+                if (InCar() && Flat(pos, clinic) <= Arrive + 4f)
                 {
                     bool was = Paramedic;
                     var pays = trauma.Deliver(hot != null && hot.WentInHot, was);
@@ -1838,7 +1846,36 @@ namespace StreetEmpire.Game
                     if (body != null) { body.gameObject.SetActive(true); Destroy(body.gameObject, 6f); patients[i] = null; }
                 }
             }
+            // the last one is stable and the scene is still up: the rig is at the curb with him in it when it closes
+            if (inRig && trauma.ReadyToLoad && BringRig())
+            {
+                LoadPatients();
+                inTheRig = true; medicHp = -1f;
+                session.Say((many ? "They're stable and in your rig." : "He's stable and in your rig.") + " Get in and drive to the clinic.", 4f);
+            }
             if (trauma.AllLost) EndMedicCall();
+        }
+
+        /// <summary>The patient was treated in the back of the rig and is still there.</summary>
+        bool inTheRig;
+
+        void LoadPatients()
+        {
+            trauma.Load();
+            for (int i = 0; i < trauma.Cases.Count; i++)
+                if (trauma.Cases[i].Stage == TraumaStage.Transport && i < patients.Count && patients[i] != null && patients[i].Body != null) patients[i].Body.gameObject.SetActive(false);
+        }
+
+        /// <summary>The rig pulled up at the curb by the patient, its back doors to him, and the medic beside it on the walk.</summary>
+        bool BringRig()
+        {
+            if (rig == null || rig.Wrecked || InCar()) return false;
+            var lane = Curb(medicAt, 5.6f, out var walk);
+            var along = StreetSpot.Along(lane, walk);
+            rig.Place(lane + along * 3.5f, Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg);
+            JobVehicleSpot.EnsureClear(rig);
+            session.player.Teleport(StreetSpot.Slide(walk, along) + Vector3.up * 0.1f, Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg);
+            return true;
         }
 
         /// <summary>The patient he is on, as the scene shows him. True while it is up.</summary>
@@ -2089,7 +2126,7 @@ namespace StreetEmpire.Game
             hot = null;
             foreach (var w in patients) if (w != null && w.Body != null) Destroy(w.Body.gameObject, 6f);
             patients.Clear();
-            medicCall = false;
+            medicCall = false; inTheRig = false;
             medicCalls++;
             medicWait = 5f;
             medicHp = -1f;
