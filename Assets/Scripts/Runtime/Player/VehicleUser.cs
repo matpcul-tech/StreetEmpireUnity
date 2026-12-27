@@ -52,6 +52,8 @@ namespace StreetEmpire.Player
             bool scripted = scriptUse;
             bool use = scriptUse || PlayerControls.Instance.UsePressed; scriptUse = false;
             if (!use) return;
+            // a job scene is up (JobStage): Use is the work in it, not the car door
+            if (!scripted && StreetEmpire.Game.JobStage.Active) return;
             // beside a contact with a job to give, Use talks to them
             if (Car == null && !scripted && StreetEmpire.Game.MissionRunner.TalkNear(transform.position)) return;
             // at a shift job in reach (a wreck to repair, a patient, a cuff or a clue), Use works the job: hold it, no car
@@ -162,7 +164,7 @@ namespace StreetEmpire.Player
 
         /// <summary>Bends a limb (shoulder, elbow, hand or hip, knee, ankle) so its end lands on the target, with the middle joint
         /// toward the pole direction. A limb too short for the target stretches straight toward it.</summary>
-        static void TwoBone(Transform root, Transform mid, Transform end, Vector3 target, Vector3 pole)
+        internal static void TwoBone(Transform root, Transform mid, Transform end, Vector3 target, Vector3 pole)
         {
             Vector3 a = root.position, b = mid.position, c = end.position;
             float l1 = (b - a).magnitude, l2 = (c - b).magnitude; if (l1 < 1e-4f || l2 < 1e-4f) return;

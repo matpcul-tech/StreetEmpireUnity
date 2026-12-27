@@ -74,3 +74,19 @@ Dec 25, 2026: SWAT breaches (Breach). A raid starts at the door: stack up, hold 
 Dec 26, 2026: street races, a crew side gig (StreetRace). Every third side-gig offer while driving is a rival crew throwing down a time instead of a Ryde fare. Stop at the start line, count down from three, hit four checkpoints at real places in order under their time (the straight course at 15 m/s plus 6 s). Winning pays $60 (verb RaceWin).
 
 Dec 27, 2026: the chop shop as a job and a cinematic. Three drops in four are boost orders, starting with the first (Dec 27 playtest: a car was already sitting at the bay when the shift began, so the steal never happened); every fourth an NPC crew drops one off, and the prompt says so. A boost order: a buyer wants a model, there is one parked in town, the mechanic steals it and drives it to the shop door. Any car he drives up to the door and stops goes in to be stripped; an ordered one pays $25 more (BoostOrder). Inside is the shop in 3D (ChopRoom, from the playtest ask for "an in-game play version that shows the mechanic character in the chop shop cutting the car down"): the car he brought rolls in and goes up on jacks, the mechanic in the body he wears walks round it on the stick with a grinder, and Use cuts the part he is at or walks him to the next one. The parts are cut out of the real car mesh (CarCut: doors, hood, wheels, shell), a cut glows along the edge as it runs (3.2 s a part), and a freed part goes to the wall. The camera ends on the shell. The room sits 45 m under the street and the player's own body stays at the shop door in town. Beside a hot car at the door, Use rolls it in and never puts him in the driver seat (the bug from the Dec 27 playtest). Towed cars now go to the fix bay, the first garage, not the chop bay.
+
+## Job scenes (Dec 27)
+
+Matthew: "I like the cinematic I want that for every job." The mechanic's is the chop shop (ChopRoom). Every other job plays its big moment on a small 3D set under the town (JobStage, StageActor), with the player in the body he wears and the real patient, fare or suspect across from him. The scene only shows the work: the rules, clocks and pay are the same as before.
+
+| Job | Scene | When |
+| --- | --- | --- |
+| EMS | The back of the rig: pressure, bandage, CPR on the beat, splint, paddles, the right fix | Treating a patient (not while a hot scene is still hot) |
+| Patrol | At the driver's window, lights behind: plate, call, search | On foot at a stopped car |
+| Cab | The cabin from the dash: the fare gets in, and pays at the end | Pickup and drop, in the cab |
+| Bus | The front of the bus: riders come up, pay and sit; a rowdy one goes out the door | At a stop with riders; trouble at the door |
+| Detective | The interview room, three crews on the board | Naming the crew |
+| SWAT | Stacked at the door: set the charge, tap Use for cover, the blast | The breach |
+| Crew | Ryde: the cabin of his own car. The back room: the money for a hot car | Pickup and drop; selling at the chop bay |
+
+Use does the same work as before. Pushing the stick steps away from a scene that can be left. A finished scene stays up a moment and the shift waits for it; a tap on Use skips that.

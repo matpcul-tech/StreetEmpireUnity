@@ -105,7 +105,7 @@ namespace StreetEmpire.Game
         /// If nobody reaches him in time he wakes at the turf as before.</summary>
         void OnPlayerDown(bool busted)
         {
-            ExitChop();
+            ExitChop(); JobStage.Close();
             if (busted || !SpawnBodies || session.player == null) return;
             var p = session.player.transform.position;
             medicRun = null; medicMade = false; medicHold = 0f;
@@ -161,6 +161,7 @@ namespace StreetEmpire.Game
             if (!Live || session == null || session.player == null)
             {
                 ExitChop();
+                JobStage.Close();
                 ShiftBoard.HasJob = false;
                 PublishHud();
                 return;
@@ -191,7 +192,7 @@ namespace StreetEmpire.Game
             if (hud == null) hud = Object.FindFirstObjectByType<StreetEmpire.UI.GameHud>();
             if (hud == null) return;
             string goals = Live && ShiftSync.DailyText != null ? ShiftSync.DailyText() : "";
-            string prompt = Live ? ShiftBoard.Prompt : "";
+            string prompt = Live && !JobStage.Active ? ShiftBoard.Prompt : "";   // a job scene shows its own line
             hud.ShowShift(goals, prompt);
         }
 
@@ -202,6 +203,8 @@ namespace StreetEmpire.Game
             int role = PlayingShift.Role();
             if (role != ShiftIds.Ems) { JobCar.Lights = null; if (rigLights != null) rigLights.on = false; }
             if (role != ShiftIds.Mechanic && chopInside) ExitChop();
+            // the end of a job scene is up: the shift waits for it
+            if (JobStage.Holding) { ClaimUse(); return; }
             var pos = session.player.transform.position;
             bool hold = Holding();
             // a hot car nobody strips (no mechanic on this side) is gone after a while: an NPC crew worked it
@@ -334,8 +337,11 @@ namespace StreetEmpire.Game
             ClaimUse();
             accuse.Tick(dt, UseDown());
             ShiftBoard.Prompt = "Detective: name the crew. Tap on " + accuse.ShowingName + ".";
+            Stage(new StageView { Set = StageView.Interview, Key = scene.Incident.Id, Choice = accuse.Showing, Leavable = true, Title = swat ? "SWAT  \u00b7  THE INTERVIEW" : "DETECTIVE  \u00b7  THE INTERVIEW",
+                Line = "Who did it? Tap USE when the right crew lights up.", Options = SceneSetup.Crews }, Look(SuspectLooks[Mathf.Abs(scene.Incident.Seed) % SuspectLooks.Length]));
             if (!accuse.Done) return;
             bool good = accuse.Good;
+            JobStage.Hold(2.4f, "", good);
             accuse = null;
             IncidentFeed.Close(scene.Incident, role);
             if (!good)
@@ -404,10 +410,12 @@ namespace StreetEmpire.Game
             if (playerCase.Phase == 5)
             {
                 Aim(spot, "RAID");
-                if (breach == null) breach = new Breach(raids);
+                if (breach == null) { breach = new Breach(raids); breachCover = false; breachBlown = false; }
                 if (Flat(pos, spot) > 6f) { ShiftBoard.Prompt = "Raid the " + crewName + " spot."; return; }
                 // stack up at the door and breach it (Sim/Jobs/Breach.cs)
                 bool atDoor = Flat(pos, spot) <= Breach.DoorMeters;
+                if (!breachBlown)
+                {
                 if (breach.State == BreachState.Stack)
                 {
                     if (atDoor) { ClaimUse(); if (UseDown()) breachLatch = Breach.ChargeSeconds + 0.3f; }
@@ -417,10 +425,23 @@ namespace StreetEmpire.Game
                 bool charging = hold || breachLatch > 0f;
                 if (breachLatch > 0f) breachLatch -= dt;
                 int was = breach.State;
+                // in the scene he cannot walk off from the charge: a tap on Use takes cover
+                if (breach.State == BreachState.Fuse && JobStage.Active) { ClaimUse(); if (UseDown()) breachCover = true; ShiftBoard.Prompt = breachCover ? "In cover. " + breach.FuseLeft : "Charge set. Tap USE to take cover! " + breach.FuseLeft; }
                 breach.Tick(dt, atDoor, charging, false);
+                bool staged = false;
+                if (atDoor && !InCar())
+                {
+                    var who = breach.Hostage == HostageState.Held ? new[] { Look(SuspectLooks[raids % SuspectLooks.Length]), Look(PatientLooks[raids % PatientLooks.Length]) } : new[] { Look(SuspectLooks[raids % SuspectLooks.Length]) };
+                    staged = Stage(new StageView { Set = StageView.Breach, Key = raids + 1, Step = breach.State, Choice = breachCover ? 1 : 0, Working = charging && breach.State == BreachState.Stack, Leavable = breach.State == BreachState.Stack,
+                        K = breach.State == BreachState.Stack ? breach.Charge / Breach.ChargeSeconds : breach.Fuse / Breach.FuseSeconds, Title = "SWAT  \u00b7  " + crewName.ToUpperInvariant() + " SPOT", Line = ShiftBoard.Prompt }, who);
+                }
                 if (was == BreachState.Stack && breach.State == BreachState.Fuse) { breachLatch = 0f; session.Say("Charge set. Back off the door!", 2f); }
                 if (breach.Event != Breach.Blown) return;
-                if (Flat(pos, spot) < Breach.BlastMeters) { var hp = session.player.GetComponent<Health>(); if (hp != null) hp.Damage(10f, null); session.Say("Too close! The blast rocks you.", 2f); }
+                if (staged ? !breachCover : Flat(pos, spot) < Breach.BlastMeters) { var hp = session.player.GetComponent<Health>(); if (hp != null) hp.Damage(10f, null); session.Say("Too close! The blast rocks you.", 2f); }
+                // the door goes in the scene first; the crew comes out once it is over
+                if (staged) { breachBlown = true; JobStage.Hold(1.8f, "", true); return; }
+                }
+                breachBlown = false;
                 playerCase.Arrive();
                 raidSuspects.Clear();
                 var turf = TurfWar.Instance;
@@ -493,6 +514,7 @@ namespace StreetEmpire.Game
         Breach breach;
         Worker hostage;
         float breachLatch;
+        bool breachCover, breachBlown;
         int raids;
 
         /// <summary>A hostage inside, on a clock: get to them and hold to lead them out. True while it takes the button.</summary>
@@ -655,6 +677,7 @@ namespace StreetEmpire.Game
                 if (nearMiss == null) nearMiss = FindFirstObjectByType<NearMiss>();
                 rydePasses = nearMiss != null ? nearMiss.Count : 0;
                 session.Say(RydeHello(), 3f);
+                if (Stage(new StageView { Set = StageView.Cab, Key = rydeSalt * 2, Act = 1, Title = "RYDE  \u00b7  " + rydeDropName.ToUpperInvariant() }, rydeRider.Body)) JobStage.Hold(3.4f, "", true);
                 return;
             }
             if (!driving) { session.Say("Ryde: your rider got out.", 2f); rydeStreak = 0; EndRyde(true); return; }
@@ -678,6 +701,7 @@ namespace StreetEmpire.Game
             bool streak = (rydeStreak + 1) % JobPay.RydeStreak == 0;
             var pay = ryde.Drop(streak);
             Pay(pay);
+            if (rydeRider != null && Stage(new StageView { Set = StageView.Cab, Key = rydeSalt * 2 + 1, Act = 1, Step = 1, Choice = 5, Title = "RYDE  \u00b7  DROPPED OFF" }, rydeRider.Body)) JobStage.Hold(3f, "", true);
             rydeStreak++;
             string done = "Ryde: five stars. $" + pay.Cash + (streak ? " with the streak bonus." : ".");
             if (rydeQuiet && rydeQuietBlock >= 0 && TurfWar.Instance != null && TurfWar.Instance.State != null)
@@ -832,6 +856,8 @@ namespace StreetEmpire.Game
             rydeNext = Time.time + 35f;
         }
 
+        int chopSales;
+
         /// <summary>Crew: a jacked car parked still in the chop bay is sold. The car stays for the mechanic to strip.</summary>
         void TickChopSale(float dt, Vector3 pos)
         {
@@ -853,6 +879,7 @@ namespace StreetEmpire.Game
             ChopShop.Since = Time.time;
             Pay(JobPay.For(JobVerb.ChopSale, 1));
             session.Say("Sold to the chop shop. $" + JobPay.ChopSaleCash + ".", 3f);
+            if (Stage(new StageView { Set = StageView.Money, Key = ++chopSales, Title = "THE BACK ROOM  \u00b7  $" + JobPay.ChopSaleCash }, Look(SuspectLooks[chopSales % SuspectLooks.Length]))) JobStage.Hold(4.6f, "", true);
             Debug.Log("[Chop] crew sold a jacked car");
         }
 
@@ -1245,6 +1272,7 @@ namespace StreetEmpire.Game
         }
 
         PlateCheck plate;
+        static readonly string[] CallNames = { StopCall.Name(0), StopCall.Name(1), StopCall.Name(2), StopCall.Name(3) };
         float plateLatch;
 
         void TickPlate(float dt, JobCar car, Vector3 window, bool hold)
@@ -1261,7 +1289,12 @@ namespace StreetEmpire.Game
             ShiftBoard.Prompt = "Patrol: " + plate.Instruction();
             if (plate.Event == PlateCheck.Revealed) { plateLatch = 0f; session.Say(Plate.Read(plate.Status), 3f); }
             else if (plate.Event == PlateCheck.RightCall && !plate.Done) { plateLatch = 0f; session.Say("Step out of the car.", 2f); }
+            if (!InCar())
+                Stage(new StageView { Set = StageView.Window, Key = stops, Act = plate.Status, Step = plate.Step, Choice = plate.Showing, Working = working && plate.Step != 1, Tapped = tapped, Leavable = true, Title = "PATROL  \u00b7  TRAFFIC STOP",
+                    K = plate.Step == 0 ? plate.Hold / PlateCheck.RunSeconds : plate.Step == 2 ? plate.Hold / PlateCheck.SearchSeconds : 0f,
+                    Line = plate.Step == 1 ? Plate.Read(plate.Status) + " Tap USE on your call." : plate.Instruction(), Options = plate.Step == 1 ? CallNames : null }, Look(CivilianLooks.At(stops)));
             if (!plate.Done) return;
+            JobStage.Hold(2.4f, "", plate.Good);
             foreach (var pay in plate.Pay()) Pay(pay);
             session.Say(plate.Outcome(), 3f);
             bool cuffed = plate.Good && (plate.Status == Plate.Warrant || plate.Status == Plate.Contraband);
@@ -1326,6 +1359,13 @@ namespace StreetEmpire.Game
                 onBoard.AddRange(riders); riders.Clear();
                 if (BusTrouble.Starts(busStopsDone) && SpawnBodies) StartBusTrouble(i);
             }
+            // from the front of the bus: they come up, pay and sit down
+            if (InCar() && onBoard.Count > 0 && !(playerBus.Waiting && busTrouble != null && busTrouble.State == BusTrouble.Brewing))
+            {
+                var up = new Transform[Mathf.Min(3, onBoard.Count)]; for (int r = 0; r < up.Length; r++) up[r] = onBoard[r] != null ? onBoard[r].transform : null;
+                Stage(new StageView { Set = StageView.Bus, Key = busStopsDone * 2, Title = "BUS  \u00b7  " + name.ToUpperInvariant() }, up);
+                if (pay.Verb != 0) JobStage.Hold(1.2f, "", true);
+            }
             if (pay.Verb == 0) return;
             busStopsDone++;
             Pay(pay);
@@ -1368,8 +1408,12 @@ namespace StreetEmpire.Game
             int left = Mathf.CeilToInt(BusTrouble.FuseSeconds - busTrouble.T);
             ShiftBoard.Prompt = door ? "Hold to put him off the bus." : inBus ? "Bus: get out and deal with him. " + left + "s" : "Bus: get to the door. " + left + "s";
             busTrouble.Tick(dt, Mathf.Abs(speed) < BusTrouble.StopSpeed, door, hold || (door && UseDown()));
+            if (door && rowdy != null && rowdy.Body != null)
+                Stage(new StageView { Set = StageView.Bus, Key = busStopsDone * 2 + 1, Act = 1, K = busTrouble.Hold / BusTrouble.HoldSeconds, Working = hold, Leavable = true, Title = "BUS  \u00b7  TROUBLE AT THE DOOR", Line = "Hold USE to put him off the bus. " + left + "s" }, rowdy.Body);
+            if (busTrouble.Event == BusTrouble.Spilled) JobStage.Close();
             if (busTrouble.Event == BusTrouble.Handled)
             {
+                JobStage.Hold(1.8f, "", true);
                 Pay(JobPay.For(JobVerb.BusTrouble, 1));
                 session.Say("He's off. The riders cheer.", 2.5f);
                 if (rowdy != null && rowdy.Body != null) walkers.Add((rowdy, at + (at - stop).normalized * 12f + Vector3.right * 4f, 6f));
@@ -1460,6 +1504,7 @@ namespace StreetEmpire.Game
                 if (cabRider != null && cabRider.Body != null && Flat(pos, cabPick) < 25f) { var b = cabRider.Body.GetComponent<NpcBody>(); if (b != null) b.Face(pos); }
                 if (Flat(pos, cabPick) > Arrive + 2f) return;
                 playerCab.ArrivePickup(); lastCab = pos; lastHp = CarHp();
+                if (InCar() && cabRider != null && Stage(new StageView { Set = StageView.Cab, Key = fares * 2, Title = "CAB  \u00b7  " + cabDropName.ToUpperInvariant() }, cabRider.Body)) JobStage.Hold(3.6f, "", true);
                 if (cabRider != null && cabRider.Body != null) cabRider.Body.gameObject.SetActive(false);
                 session.Say(cabLine, 3.5f);
                 return;
@@ -1499,6 +1544,7 @@ namespace StreetEmpire.Game
                 return;
             }
             Pay(pay);
+            if (InCar() && cabRider != null && Stage(new StageView { Set = StageView.Cab, Key = fares * 2 + 1, Step = 1, Choice = stars, Title = "CAB  \u00b7  $" + pay.Cash }, cabRider.Body)) JobStage.Hold(3f, "", true);
             int sum = CabStarSum + stars, rides = CabRides + 1;
             PlayerPrefs.SetInt(CabSumKey, sum); PlayerPrefs.SetInt(CabRidesKey, rides);
             session.Say((pay.Also == JobVerb.CabTip ? "Fare paid, with a tip. " : "Fare paid. ") + stars + " stars. Your rating " + CabRating.Average(sum, rides).ToString("0.0") + ".", 3f);
@@ -1748,7 +1794,7 @@ namespace StreetEmpire.Game
                 var at = PatientAt(0);
                 for (int i = 0; i < trauma.Cases.Count; i++) if (trauma.Cases[i].Stage == TraumaStage.Load) { at = PatientAt(i); break; }
                 Aim(at, "LOAD");
-                ShiftBoard.Prompt = "EMS: " + (many ? "They're stable." : "He's stable.") + " Pull a vehicle up to load." + Vitals();
+                ShiftBoard.Prompt = "EMS: " + (many ? "They're stable" : "He's stable") + " and on the stretcher. Pull a vehicle up to load." + Vitals();
                 if (InCar() && Flat(pos, at) <= 7f + (many ? 3f : 0f))
                 {
                     trauma.Load();
@@ -1783,6 +1829,8 @@ namespace StreetEmpire.Game
             }
             trauma.Tick(dt, active, hold && active >= 0, tapped);
             TickHot(dt, active >= 0);
+            // the work itself in the back of the rig (JobStage), unless somebody is still shooting at him
+            bool inRig = active >= 0 && !(hot != null && hot.Hot) && StageMedic(active, hold, tapped);
             for (int i = 0; i < trauma.Cases.Count; i++)
             {
                 var c = trauma.Cases[i];
@@ -1793,6 +1841,7 @@ namespace StreetEmpire.Game
                     Pay(JobPay.For(JobVerb.Revive, 1));
                     var b = body != null ? body.GetComponent<NpcBody>() : null;
                     if (b != null) b.SetDown(false);
+                    if (inRig && body != null) body.gameObject.SetActive(false);   // he is on the stretcher now
                     var health = body != null ? body.GetComponent<Health>() : null;
                     if (health != null) health.Restore();
                     session.Say(many ? "Stable. Next one." : "He's stable.", 2f);
@@ -1805,6 +1854,35 @@ namespace StreetEmpire.Game
             }
             if (trauma.AllLost) EndMedicCall();
         }
+
+        /// <summary>The patient he is on, as the scene shows him. True while it is up.</summary>
+        bool StageMedic(int i, bool hold, bool tapped)
+        {
+            var c = trauma.Cases[i];
+            float need = c.InjuryKind == Injury.Bleeding ? TraumaCase.PressureSeconds : c.InjuryKind == Injury.NotBreathing ? TraumaCase.BreathSeconds
+                : c.InjuryKind == Injury.BrokenLeg ? (c.Step == 0 ? TraumaCase.SplintSeconds : TraumaCase.LiftSeconds) : c.InjuryKind == Injury.Cardiac ? TraumaCase.ChargeSeconds : TraumaCase.VitalsSeconds;
+            bool pick = c.InjuryKind == Injury.Unconscious && c.Step > 0;
+            bool up = Stage(new StageView
+            {
+                Set = StageView.Rig, Key = medicCalls * 8 + i, Act = c.InjuryKind, Step = c.Step, Choice = pick ? c.Showing : c.Count, K = c.Hold / need, Health = c.Condition / 100f,
+                Working = hold, Tapped = tapped, Beat = c.InjuryKind == Injury.Cardiac ? c.Shockable : c.InjuryKind == Injury.NotBreathing ? c.OnBeat : true, Leavable = true,
+                Title = (Paramedic ? "PARAMEDIC" : "EMS") + "  \u00b7  " + Injury.Name(c.InjuryKind).ToUpperInvariant(), Line = c.Instruction(), Options = pick ? FixNames : null,
+            }, i < patients.Count && patients[i] != null ? patients[i].Body : null);
+            if (up && c.Event == TraumaEvent.Stable) JobStage.Hold(2f, "", true);
+            else if (up && c.Event == TraumaEvent.Lost) JobStage.Hold(2f, "", false);
+            return up;
+        }
+        static readonly string[] FixNames = { Cause.Fix(0), Cause.Fix(1), Cause.Fix(2) };
+
+        /// <summary>This frame of a job's scene (JobStage). Not without people in town (headless servers and the bare tests).</summary>
+        bool Stage(StageView v, params Transform[] others)
+        {
+            if (!SpawnBodies) return false;
+            v.Player = session.player; v.Others = others;
+            return JobStage.Show(v);
+        }
+
+        Transform Look(string slug) { var t = LookPool(slug); return t != null ? t.transform : null; }
 
         // the EMS rig: an ambulance parked near you when a call comes in and it is not close; lights on while you drive it
         // to a call or to the clinic, and traffic near it pulls to the curb (JobCar.Lights)

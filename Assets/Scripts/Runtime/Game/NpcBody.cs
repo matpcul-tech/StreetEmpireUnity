@@ -34,6 +34,8 @@ namespace StreetEmpire.Game
         public float Speed { get; private set; }
         public bool IsDown { get; private set; }
         Vector3 pin, modelRest;
+        /// <summary>Where the model sits on this body when it is standing (a knocked down one has it moved to the ground).</summary>
+        public Vector3 ModelRest => pinned || model == null ? modelRest : model.localPosition;
         float groundY;
         bool pinned, cullingSaved;
         AnimatorCullingMode cullingWas;
