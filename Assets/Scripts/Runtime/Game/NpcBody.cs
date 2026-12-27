@@ -287,13 +287,17 @@ namespace StreetEmpire.Game
             else EndDown();
         }
 
+        /// <summary>The most a fallen body is lifted to lie on what is under it (a curb, a step).</summary>
+        public const float MaxStepUp = 0.6f;
+
         void BeginDown()
         {
             pin = transform.position;
             groundY = pin.y;
             if (Physics.Raycast(pin + Vector3.up * 1.6f, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)
                 && (hit.collider == null || !hit.collider.transform.IsChildOf(transform)))
-                groundY = hit.point.y;
+                // a ledge, a porch roof or a wall over him is not the ground: that hung a patient chest high on a building
+                groundY = hit.point.y > pin.y + MaxStepUp ? pin.y : hit.point.y;
             pin.y = groundY;
             var c = Controller;
             if (c != null && c.enabled) c.enabled = false;
@@ -336,22 +340,30 @@ namespace StreetEmpire.Game
                 var d = new Vector3(pin.x - hips.position.x, 0f, pin.z - hips.position.z);
                 if (d.sqrMagnitude > 1e-6f) model.position += d;
             }
-            float need = groundY + 0.04f - Lowest();
+            float need = groundY + 0.01f - Lowest();
             if (Mathf.Abs(need) > 0.005f) model.position += Vector3.up * need;
         }
 
+        // Each bone and how much body is under it. The skin's own bounds cannot say where the body is: they are the bind pose
+        // grown 0.8 m each way so an arm thrown wide is not culled (GameBuilder), and laying that box on the ground held
+        // everyone who fell 0.8 m up in the air (phone, Dec 27: "He is still floating").
+        static readonly (HumanBodyBones bone, float under)[] Underside =
+        {
+            (HumanBodyBones.Hips, 0.11f), (HumanBodyBones.Spine, 0.11f), (HumanBodyBones.Chest, 0.12f), (HumanBodyBones.Head, 0.08f),
+            (HumanBodyBones.LeftLowerLeg, 0.06f), (HumanBodyBones.RightLowerLeg, 0.06f), (HumanBodyBones.LeftFoot, 0.05f), (HumanBodyBones.RightFoot, 0.05f),
+            (HumanBodyBones.LeftLowerArm, 0.04f), (HumanBodyBones.RightLowerArm, 0.04f), (HumanBodyBones.LeftHand, 0.03f), (HumanBodyBones.RightHand, 0.03f),
+        };
+
+        /// <summary>The lowest point of the body as it is posed now.</summary>
         float Lowest()
         {
-            float y = transform.position.y;
-            bool any = false;
-            var rends = model.GetComponentsInChildren<Renderer>();
-            for (int i = 0; i < rends.Length; i++)
+            float y = float.MaxValue;
+            foreach (var (bone, under) in Underside)
             {
-                var r = rends[i];
-                if (r == null || !r.enabled || r.GetComponent<ParticleSystem>() != null) continue;
-                if (!any || r.bounds.min.y < y) { y = r.bounds.min.y; any = true; }
+                var t = animator.GetBoneTransform(bone);
+                if (t != null) y = Mathf.Min(y, t.position.y - under);
             }
-            return any ? y : transform.position.y;
+            return y < float.MaxValue ? y : transform.position.y;
         }
     }
 }

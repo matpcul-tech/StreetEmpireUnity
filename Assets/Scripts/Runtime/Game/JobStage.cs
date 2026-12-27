@@ -42,8 +42,8 @@ namespace StreetEmpire.Game
     public class JobStage : MonoBehaviour
     {
         public const float Depth = 45f;
-        /// <summary>How long the stick has to be pushed to step away, and how long he stays away.</summary>
-        public const float LeaveSeconds = 0.35f, AwaySeconds = 2.5f;
+        /// <summary>How long he stays away at least after stepping out (Sim/Jobs/StepAway.cs has the push itself).</summary>
+        public const float AwaySeconds = 2.5f;
 
         public static JobStage Instance { get; private set; }
         public static bool Active => Instance != null && Instance.set != null;
@@ -54,7 +54,7 @@ namespace StreetEmpire.Game
         public readonly List<StageActor> Others = new List<StageActor>();
         public Transform Room => set;
 
-        StageView view; Transform set; int openSet, openKey, lastFrame, awaySet, awayKey; float awayUntil, pushT, holdT, holdAge, age, dt; bool good;
+        StageView view; Transform set; int openSet, openKey, lastFrame, awaySet, awayKey; float awayUntil, holdT, holdAge, age, dt; bool good; readonly Sim.Jobs.StepAway leaving = new Sim.Jobs.StepAway();
 
         // ---------------------------------------------------------------- what ShiftDirector calls
 
@@ -64,13 +64,14 @@ namespace StreetEmpire.Game
             if (v == null || v.Player == null) return false;
             var s = Ensure();
             if (s.holdT > 0f) return true;
+            // Use brings him back to one he stepped away from
+            if (PlayerControls.Instance != null && PlayerControls.Instance.UsePressed) s.awayUntil = 0f;
             if (s.awaySet == v.Set && s.awayKey == v.Key && Time.time < s.awayUntil) { s.awayUntil = Mathf.Max(s.awayUntil, Time.time + 0.2f); return false; }
             if (s.set == null || s.openSet != v.Set || s.openKey != v.Key) s.Open(v);
             s.view = v; s.lastFrame = Time.frameCount;
             var stick = PlayerControls.Instance != null ? PlayerControls.Instance.Move : Vector2.zero;
-            s.pushT = v.Leavable && !v.Working && stick.sqrMagnitude > 0.36f ? s.pushT + Time.deltaTime : 0f;
-            if (s.pushT < LeaveSeconds) return true;
-            s.awaySet = v.Set; s.awayKey = v.Key; s.awayUntil = Time.time + AwaySeconds; s.pushT = 0f;
+            if (!s.leaving.Tick(Time.deltaTime, stick.magnitude, v.Leavable && !v.Working)) return true;
+            s.awaySet = v.Set; s.awayKey = v.Key; s.awayUntil = Time.time + AwaySeconds;
             s.Shut();
             return false;
         }
@@ -103,7 +104,7 @@ namespace StreetEmpire.Game
         void Open(StageView v)
         {
             Shut();
-            view = v; openSet = v.Set; openKey = v.Key; age = 0f; good = false; camSet = false; clock = 0f; taps = 0; tapAt = -1f; blown = 0f; lastStep = v.Step;
+            leaving.Reset(); view = v; openSet = v.Set; openKey = v.Key; age = 0f; good = false; camSet = false; clock = 0f; taps = 0; tapAt = -1f; blown = 0f; lastStep = v.Step;
             set = new GameObject("Job Stage Set").transform; set.SetParent(transform, false);
             var p = v.Player.transform.position; set.position = new Vector3(p.x, -Depth, p.z);
             // his own body waits where it is in town
