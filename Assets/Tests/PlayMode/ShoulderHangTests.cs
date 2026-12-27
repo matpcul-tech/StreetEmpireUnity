@@ -1,5 +1,5 @@
-// Standing bodies drive the hang correctives, and the upper arms stay beside the torso
-// instead of sweeping behind a collapsed shoulder.
+// Standing bodies keep the upper arms beside the torso. The hang shapes stay identity,
+// and the skin weights hold the shoulder on the chest.
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
@@ -68,8 +68,8 @@ namespace StreetEmpire.Tests
             int right = skin.sharedMesh.GetBlendShapeIndex(ShoulderCorrective.RightShape);
             Assert.GreaterOrEqual(left, 0, label + " left hang shape");
             Assert.GreaterOrEqual(right, 0, label + " right hang shape");
-            Assert.Greater(skin.GetBlendShapeWeight(left), 40f, label + " left hang shape is on while the arm hangs");
-            Assert.Greater(skin.GetBlendShapeWeight(right), 40f, label + " right hang shape is on while the arm hangs");
+            Assert.Greater(skin.GetBlendShapeWeight(left), 40f, label + " left hang driver is on while the arm hangs");
+            Assert.Greater(skin.GetBlendShapeWeight(right), 40f, label + " right hang driver is on while the arm hangs");
         }
 
         static void CheckArms(GameObject go, string label)

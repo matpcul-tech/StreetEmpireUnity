@@ -14,7 +14,7 @@ namespace StreetEmpire.EditorTools
         // (2: cutout coverage, 4x4 ASTC alpha maps, anisotropic building walls)
         // (5: reduced streetwear rigs map Mixamo body bones only. The automatic pass was treating the
         // generic hand chains as fingers.)
-        public override uint GetVersion() => 8;   // 8: character hang correctives import as blend shapes
+        public override uint GetVersion() => 9;   // 9: character upper-back weights stay on the spine, hang shapes stay identity
         static bool IsCharacter(string p) => p.StartsWith("Assets/Art/Models/Characters/") && p.EndsWith(".fbx");
         static bool IsClips(string p) => p.StartsWith("Assets/Art/Animations/") && p.EndsWith(".fbx");
 

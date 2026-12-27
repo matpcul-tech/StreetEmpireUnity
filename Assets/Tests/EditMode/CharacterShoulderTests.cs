@@ -1,6 +1,6 @@
 // Shoulder and chest rig checks for every character body. The 28 older Mixamo files
-// carry hang correctives. Every file keeps a Humanoid rest pose, normalized weights,
-// and shoulder bones that stay with the chest.
+// keep identity hang shapes. Every file keeps a Humanoid rest pose, normalized weights,
+// a low arm weight on the upper back, and shoulder bones that stay with the chest.
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -44,9 +44,11 @@ namespace StreetEmpire.Tests
         {
             string rules = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Editor/ModelImportRules.cs"));
             StringAssert.Contains("m.importBlendShapes = IsCharacter(assetPath);", rules);
-            StringAssert.Contains("GetVersion() => 8;", rules);
-            string arms = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Editor/GameBuilder.cs"));
-            StringAssert.Contains("CopyBlendShapes(src, mesh)", arms);
+            StringAssert.Contains("GetVersion() => 9;", rules);
+            string convert = File.ReadAllText(Path.Combine(Application.dataPath, "../tools/convert_character.sh"));
+            StringAssert.Contains("tools/isolate_shoulder_weights.py", convert);
+            string isolate = File.ReadAllText(Path.Combine(Application.dataPath, "../tools/isolate_shoulder_weights.py"));
+            StringAssert.Contains("Upper back: almost no arm weight", isolate);
         }
 
         [Test]
@@ -72,16 +74,14 @@ namespace StreetEmpire.Tests
             var deltaN = new Vector3[mesh.vertexCount];
             var deltaT = new Vector3[mesh.vertexCount];
             mesh.GetBlendShapeFrameVertices(index, 0, deltaV, deltaN, deltaT);
-            int moved = 0;
             float max = 0f;
             for (int i = 0; i < deltaV.Length; i++)
             {
                 float d = deltaV[i].magnitude;
-                if (d > 0.0004f) moved++;
                 if (d > max) max = d;
             }
-            Assert.Greater(moved, 200, label + " corrective moves the shoulder");
-            Assert.Less(max, 0.050f, label + " corrective stays under 50 mm, max " + (max * 1000f).ToString("0.0"));
+            // The old hang shapes pulled the upper back rearward. Identity keeps that pull from returning.
+            Assert.Less(max, 0.0005f, label + " hang shape stays identity, max " + (max * 1000f).ToString("0.00") + " mm");
         }
 
         [Test]
@@ -124,6 +124,92 @@ namespace StreetEmpire.Tests
                         if (leftBack >= 0.12f) misses.Add(path + " left shoulder setback " + leftBack.ToString("0.000"));
                         if (rightBack >= 0.12f) misses.Add(path + " right shoulder setback " + rightBack.ToString("0.000"));
                     }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(inst);
+                }
+            }
+            Assert.IsEmpty(misses, string.Join("\n", misses));
+        }
+
+        [Test]
+        public void EveryCharacterKeepsUpperBackOffTheArmBones()
+        {
+            var misses = new System.Collections.Generic.List<string>();
+            foreach (var path in CharacterFbx())
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(prefab, path);
+                var inst = Object.Instantiate(prefab);
+                try
+                {
+                    var skin = inst.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                    Assert.IsNotNull(skin, path + " skin");
+                    var mesh = skin.sharedMesh;
+                    Assert.IsNotNull(mesh, path + " mesh");
+                    var anim = inst.GetComponentInChildren<Animator>(true);
+                    var chest = anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest);
+                    Assert.IsNotNull(chest, path + " chest");
+                    var leftArm = AssertBone(anim, HumanBodyBones.LeftUpperArm, path);
+                    var rightArm = AssertBone(anim, HumanBodyBones.RightUpperArm, path);
+                    Vector3 lateral = rightArm.position - leftArm.position;
+                    lateral.y = 0f;
+                    if (lateral.sqrMagnitude <= 1e-4f)
+                    {
+                        misses.Add(path + " shoulders span the chest");
+                        continue;
+                    }
+                    Vector3 forward = Vector3.Cross(lateral.normalized, Vector3.up).normalized;
+                    var bones = skin.bones;
+                    var bonesPer = mesh.GetBonesPerVertex();
+                    var weights = mesh.GetAllBoneWeights();
+                    var verts = mesh.vertices;
+                    var toWorld = skin.transform.localToWorldMatrix;
+                    int cursor = 0;
+                    int counted = 0;
+                    int heavy = 0;
+                    float sum = 0f;
+                    float max = 0f;
+                    for (int i = 0; i < bonesPer.Length; i++)
+                    {
+                        float arm = 0f;
+                        int influences = bonesPer[i];
+                        for (int k = 0; k < influences; k++)
+                        {
+                            var w = weights[cursor + k];
+                            if (w.boneIndex < 0 || w.boneIndex >= bones.Length || bones[w.boneIndex] == null) continue;
+                            string name = bones[w.boneIndex].name;
+                            if (name.Contains("Arm") || name.Contains("ForeArm") || name.Contains("Hand"))
+                            {
+                                if (name.Contains("Left") || name.Contains("Right")) arm += w.weight;
+                            }
+                        }
+                        cursor += influences;
+                        Vector3 world = toWorld.MultiplyPoint3x4(verts[i]);
+                        Vector3 fromChest = world - chest.position;
+                        if (fromChest.sqrMagnitude > 0.22f * 0.22f) continue;
+                        if (Mathf.Abs(fromChest.y) > 0.16f) continue;
+                        // Behind the chest, and not out on the sleeve.
+                        if (Vector3.Dot(fromChest, forward) > -0.01f) continue;
+                        float side = Mathf.Abs(Vector3.Dot(fromChest, lateral.normalized));
+                        float shoulder = lateral.magnitude * 0.5f;
+                        if (side > shoulder * 1.02f) continue;
+                        counted++;
+                        sum += arm;
+                        if (arm > max) max = arm;
+                        if (arm > 0.35f) heavy++;
+                    }
+                    if (counted < 8)
+                    {
+                        misses.Add(path + " upper back sample " + counted);
+                        continue;
+                    }
+                    float mean = sum / counted;
+                    // Measured after the hold, ped-m-2 sits at 0.06 mean and 0.13 max. 0.18 and 0.40 leave headroom.
+                    if (mean >= 0.18f) misses.Add(path + " upper back arm mean " + mean.ToString("0.000"));
+                    if (max >= 0.40f) misses.Add(path + " upper back arm max " + max.ToString("0.000"));
+                    if (heavy > 4) misses.Add(path + " upper back arm heavy " + heavy);
                 }
                 finally
                 {
