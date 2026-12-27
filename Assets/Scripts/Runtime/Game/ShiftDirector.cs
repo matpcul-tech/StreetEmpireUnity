@@ -1030,6 +1030,7 @@ namespace StreetEmpire.Game
             var car = ParkedCars.Take(mark);
             if (car == null || car.stats == null) return false;
             car.hasDriver = false;
+            JobVehicleSpot.EnsureClear(car);
             boostCar = car;
             boostName = place.name;
             boostUntil = Time.time + 240f;
@@ -1092,6 +1093,7 @@ namespace StreetEmpire.Game
             car.hasDriver = false;
             car.name = "Hot car";
             car.Place(bay, car.transform.eulerAngles.y);
+            JobVehicleSpot.EnsureClear(car);
             ChopShop.Waiting = car;
             ChopShop.Since = Time.time;
             session.Say("A crew dropped a hot car at the chop shop.", 3f);
@@ -1839,6 +1841,7 @@ namespace StreetEmpire.Game
             if (car == null) { Destroy(go); return null; }
             if (car.stats != null) car.hp = car.stats.hp;
             car.Place(at, yaw);
+            JobVehicleSpot.EnsureClear(car);
             return car;
         }
 
@@ -1876,7 +1879,7 @@ namespace StreetEmpire.Game
                 bool working = beside && (hold || towLatch > 0f);
                 if (towLatch > 0f) towLatch -= dt;
                 tow.Hook(dt, beside, working);
-                if (tow.Event == TowState.Hooked) { towFrom = towCar.transform.position; towCar.hasDriver = false; session.Say("Hooked. Get in and tow it to the garage.", 3f); }
+                if (tow.Event == TowState.Hooked) { towFrom = towCar.transform.position; towCar.hasDriver = false; towCar.hauled = true; session.Say("Hooked. Get in and tow it to the garage.", 3f); }
                 if (towTruck != null && driving == null && Flat(pos, towCar.transform.position) > 40f && Flat(pos, towTruck.transform.position) < Flat(pos, towCar.transform.position)) Aim(towTruck.transform.position, "TRUCK");
                 return true;
             }
@@ -1895,7 +1898,9 @@ namespace StreetEmpire.Game
             {
                 var pay = tow.Drop(Flat(towFrom, bay));
                 float yaw = Mathf.Atan2(driving.transform.forward.x, driving.transform.forward.z) * Mathf.Rad2Deg;
+                towCar.hauled = false;
                 towCar.Place(bay + driving.transform.right * 3.5f, yaw);
+                JobVehicleSpot.EnsureClear(towCar);
                 Pay(pay);
                 session.Say("Dropped in the bay. Tow paid $" + pay.Cash + ". Now fix it.", 3f);
                 playerWreck = towCar;
@@ -1917,6 +1922,7 @@ namespace StreetEmpire.Game
             if (car == null || car.stats == null) return false;
             car.hp = WreckRule.PlacedHp(car.stats.hp);
             car.hasDriver = false;
+            JobVehicleSpot.EnsureClear(car);
             towCar = car;
             towName = place.name;
             tow = new TowJob();
@@ -1925,13 +1931,23 @@ namespace StreetEmpire.Game
             return true;
         }
 
-        /// <summary>The towed car rides a car length behind the one he drives.</summary>
+        /// <summary>The towed car rides behind the lift arms. The pose is damped so a corner does not snap
+        /// the body through the arms or jitter off the hitch.</summary>
         void Haul(CarController truck)
         {
+            if (towCar == null || truck == null) return;
+            towCar.hauled = true;
             float back = HalfLength(truck) + HalfLength(towCar) + TowJob.Gap;
-            var f = truck.transform.forward; f.y = 0f; f.Normalize();
+            var f = truck.transform.forward; f.y = 0f; if (f.sqrMagnitude < 1e-6f) f = Vector3.forward; else f.Normalize();
             float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-            towCar.Place(truck.transform.position - f * back, yaw);
+            var want = truck.transform.position - f * back;
+            want.y = RoadGround.Height(want, towCar.transform);
+            float k = 1f - Mathf.Exp(-TowJob.Follow * Time.deltaTime);
+            var at = Vector3.Lerp(towCar.transform.position, want, k);
+            at.y = want.y;
+            float nowYaw = Mathf.LerpAngle(towCar.transform.eulerAngles.y, yaw, k);
+            towCar.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, nowYaw, 0f));
+            towCar.state.x = at.x; towCar.state.z = at.z; towCar.state.yaw = nowYaw * Mathf.Deg2Rad; towCar.state.heading = towCar.state.yaw; towCar.state.v = 0f;
         }
 
         static float HalfLength(CarController car)
@@ -1942,6 +1958,7 @@ namespace StreetEmpire.Game
 
         void EndTow()
         {
+            if (towCar != null) towCar.hauled = false;
             tow = null; towCar = null;
             towDoneFor = repaired.Count;
         }
@@ -2594,6 +2611,7 @@ namespace StreetEmpire.Game
                 {
                     taken.hp = WreckRule.PlacedHp(taken.stats.hp);
                     taken.hasDriver = false;
+                    JobVehicleSpot.EnsureClear(taken);
                     return playerWreck = taken;
                 }
             }
@@ -2624,21 +2642,30 @@ namespace StreetEmpire.Game
             return WreckRule.NeedsWork(car.hp, car.stats.hp);
         }
 
-        /// <summary>The nearest parked car to mark as a wreck: a plain car, and a bus, truck or limo only when no plain car is in reach.</summary>
+        /// <summary>The nearest parked car to mark as a wreck: a plain car, and a bus, truck or limo only when no plain car is in reach.
+        /// A car whose chassis or driver door is blocked is skipped when a clear one is in reach.</summary>
         PropMarker NextParked(Vector3 from)
         {
-            PropMarker best = null, bestBig = null;
-            float bd = 90f * 90f, bdBig = 90f * 90f;
+            PropMarker best = null, bestBig = null, blocked = null, blockedBig = null;
+            float bd = 90f * 90f, bdBig = 90f * 90f, xd = 90f * 90f, xdBig = 90f * 90f;
             var marks = FindObjectsByType<PropMarker>(FindObjectsSortMode.None);
             for (int i = 0; i < marks.Length; i++)
             {
                 var m = marks[i];
                 if (!ParkedCars.Drivable(m) || ParkedCars.IsBike(m.model)) continue;
                 float d = (m.transform.position - from).sqrMagnitude;
-                if (ParkedCars.IsBig(m.model)) { if (d < bdBig) { bdBig = d; bestBig = m; } }
-                else if (d < bd) { bd = d; best = m; }
+                bool clear = JobVehicleSpot.Clear(m);
+                if (ParkedCars.IsBig(m.model))
+                {
+                    if (clear) { if (d < bdBig) { bdBig = d; bestBig = m; } }
+                    else if (d < xdBig) { xdBig = d; blockedBig = m; }
+                }
+                else if (clear) { if (d < bd) { bd = d; best = m; } }
+                else if (d < xd) { xd = d; blocked = m; }
             }
-            return best != null ? best : bestBig;
+            if (best != null) return best;
+            if (bestBig != null) return bestBig;
+            return blocked != null ? blocked : blockedBig;
         }
 
         CarController NearestWreck() => NearestCar(true);

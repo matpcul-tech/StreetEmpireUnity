@@ -59,6 +59,11 @@ namespace StreetEmpire.Player
             }
             vy += gravity * Time.deltaTime;
             cc.Move((planar + Vector3.up * vy) * Time.deltaTime);
+            if (StreetEmpire.Vehicles.RoadGround.Below(transform.position, transform))
+            {
+                var up = StreetEmpire.Vehicles.RoadGround.Stand(transform.position, transform);
+                Teleport(up, transform.eulerAngles.y);
+            }
             var v = cc.velocity; PlanarSpeed = new Vector2(v.x, v.z).magnitude;
 
             if (animator)

@@ -192,6 +192,7 @@ namespace StreetEmpire.Player
             // nothing free: pull somebody out of the traffic
             if (best == null) { var theirs = StreetEmpire.Game.Carjack.Nearest(transform.position, enterRange); if (theirs != null) best = StreetEmpire.Game.Carjack.Take(theirs, transform); }
             if (best == null) return false;
+            best.SeatOnRoad();
             Car = best; Car.hasDriver = true;
             motor.enabled = false; cc.enabled = false;
             // in a car he is out of sight; on a motorcycle he is on show, seated with his hands out on the bars
@@ -215,11 +216,13 @@ namespace StreetEmpire.Player
             car.hasDriver = false; Car = null;
             Riding = false; Tuck = 0f; Forward = 0f; lean = null; if (motor.animator != null) motor.animator.SetBool(RidingId, false);
             var t = car.transform;
+            car.SeatOnRoad();
             Vector3 pos = t.position - t.right * exitOffset;
             if (Blocked(pos)) pos = t.position + t.right * exitOffset;
+            if (Blocked(pos)) pos = t.position - t.forward * (exitOffset + 0.6f);
             foreach (var r in renderers) r.enabled = true;
             motor.enabled = true;
-            motor.Teleport(pos + Vector3.up * 0.1f, t.eulerAngles.y);
+            motor.Teleport(StreetEmpire.Vehicles.RoadGround.Stand(pos, car.transform), t.eulerAngles.y);
             if (stepOut) StreetEmpire.Game.JobPose.On(motor).Door(false);
             SetCamera(footCameraTarget, footRadius, CameraRig.FootPitch);
         }
@@ -227,7 +230,7 @@ namespace StreetEmpire.Player
         static bool Blocked(Vector3 p)
         {
             foreach (var c in Physics.OverlapSphere(p + Vector3.up, 0.5f, ~0, QueryTriggerInteraction.Ignore))
-                if (c.GetComponent<BuildingMarker>() != null || c.GetComponentInParent<CarController>() != null) return true;
+                if (c.GetComponentInParent<BuildingMarker>() != null || c.GetComponentInParent<CarController>() != null) return true;
             return false;
         }
 
