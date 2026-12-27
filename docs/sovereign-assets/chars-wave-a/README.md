@@ -2,7 +2,8 @@
 
 Source: release `meshy-chars-wave-a-2026-11-22`, ten GLBs, all verified against MANIFEST.txt (SHA-256). Converted
 as delivered with the repo's tools (T-posed FBX, 1024 base color and normal JPEGs); no bone missing on any of the
-ten. converted-tpose.jpg shows all ten after conversion. Nothing in the files was changed.
+ten. converted-tpose.jpg shows all ten after conversion. Upper-back weights are held on the spine and the shoulder
+so a walk or a punch does not drag that skin with the arm.
 
 | File | Use |
 |---|---|
@@ -18,8 +19,7 @@ ten. converted-tpose.jpg shows all ten after conversion. Nothing in the files wa
   guard's 60, no bat. At the start each rival crew holds one block, so each boss is on his corner from the start.
   If the crew takes a second block he is not out; cut them back to one and he is.
 - Heights (the files all come at 1.80 m): pedestrians 1.60 to 1.80, bosses 1.84, 1.72, 1.78, fence 1.66.
-- The flank fix (GameBuilder.ArmFix) stays on the v3 four only. On the wave A files 13 to 25 percent of flank
-  vertices follow the arm bones, against 49 on ped-m-1.
+- The old runtime flank fix is gone. Wave A bodies use the same FBX upper-back hold as the rest of the roster.
 
 ## Not checked from here
 

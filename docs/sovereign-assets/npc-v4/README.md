@@ -12,8 +12,9 @@ Source: release `meshy-npc-v4-2026-11-22`, ten GLBs, all verified against MANIFE
 ## What was done
 
 - Converted from the delivered bytes with the repo's tools (tools/glb_to_fbx.py, tools/tpose_fbx.py,
-  tools/extract_textures.mjs): T-posed FBX plus 1024 base color and normal JPEGs. No bone was missing on any of the
-  ten. About 14,900 triangles each. converted-tpose.jpg shows all ten after conversion.
+  tools/isolate_shoulder_weights.py, tools/extract_textures.mjs): T-posed FBX plus 1024 base color and normal
+  JPEGs. No bone was missing on any of the ten. About 14,900 triangles each. converted-tpose.jpg shows all ten
+  after conversion. The upper back stays on the spine and the shoulder.
 - Nothing in the files was changed. Skin tones were fine as delivered, so the v3 skin grade was not run.
 - Crew bodies are under Assets/Art/Models/Characters/Crews, player choices under Characters/Player. Plain git files,
   not LFS (see .gitattributes).
@@ -27,9 +28,8 @@ Source: release `meshy-npc-v4-2026-11-22`, ten GLBs, all verified against MANIFE
 - Blue Hand vests and Gold Line coats also have derived color maps under Assets/Art/Textures/Characters. The
   delivered JPEGs next to the FBX files are unchanged.
 - Heights: every file is 1.80 m. In the game: reds 1.80 and 1.68, blues 1.76 and 1.64, golds 1.82 and 1.72.
-- The flank fix the pedestrians get (GameBuilder.ArmFix) is not applied. Measured on the files, the crews' torso
-  sides follow the arm bones about as much as the cops and the player do (8 to 37 percent of flank vertices, against
-  49 on ped-m-1), and those two are not fixed either.
+- The old runtime flank fix is gone. Upper-back and chest weights are held on the spine in the FBX, the same
+  hold the pedestrians use.
 
 ## Not checked from here
 

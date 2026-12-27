@@ -30,8 +30,10 @@ Mesh, rig, weights, normal and roughness maps are as delivered, apart from those
 
 ## In the game
 
-- Converted with the repo's tools (tools/glb_to_fbx.py, tools/tpose_fbx.py, tools/extract_textures.mjs): T-posed FBX
-  plus 1024 base color and normal JPEGs, same paths as before.
+- Converted with the repo's tools (tools/glb_to_fbx.py, tools/tpose_fbx.py, tools/isolate_shoulder_weights.py,
+  tools/extract_textures.mjs): T-posed FBX plus 1024 base color and normal JPEGs, same paths as before.
+  The upper back stays on the spine and the shoulder, so a walk, a fight stance, and a punch do not drag
+  that skin with the arm. GameBuilder no longer rebuilds a runtime flank mesh for these four pedestrians.
 - Heights: every v3 file is 1.80 m. GameBuilder now brings each to its own height (cops 1.82 and 1.76, peds 1.78,
   1.66, 1.72, 1.70); before it only rescaled a file more than a tenth off, which would have left all eight at 1.80.
 - The scripts used for the fixes are in tools/npc-v3.
