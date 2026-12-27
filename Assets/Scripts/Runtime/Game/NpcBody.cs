@@ -46,6 +46,7 @@ namespace StreetEmpire.Game
 
         void Awake()
         {
+            ShoulderCorrective.Ensure(gameObject);
             if (animator != null && animator.isHuman)
             {
                 spine = animator.GetBoneTransform(HumanBodyBones.Spine); neck = animator.GetBoneTransform(HumanBodyBones.Neck); head = animator.GetBoneTransform(HumanBodyBones.Head);

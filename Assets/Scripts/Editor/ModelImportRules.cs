@@ -14,7 +14,7 @@ namespace StreetEmpire.EditorTools
         // (2: cutout coverage, 4x4 ASTC alpha maps, anisotropic building walls)
         // (5: reduced streetwear rigs map Mixamo body bones only. The automatic pass was treating the
         // generic hand chains as fingers.)
-        public override uint GetVersion() => 7;   // 7: near car, prop, road and curb maps import at 8x anisotropic
+        public override uint GetVersion() => 8;   // 8: character hang correctives import as blend shapes
         static bool IsCharacter(string p) => p.StartsWith("Assets/Art/Models/Characters/") && p.EndsWith(".fbx");
         static bool IsClips(string p) => p.StartsWith("Assets/Art/Animations/") && p.EndsWith(".fbx");
 
@@ -65,7 +65,7 @@ namespace StreetEmpire.EditorTools
             if (IsReducedRig(assetPath)) MapReducedBody(m);
             m.materialImportMode = ModelImporterMaterialImportMode.None; // materials are made by PlayerBuilder
             m.importAnimation = IsClips(assetPath);
-            m.importBlendShapes = false;
+            m.importBlendShapes = IsCharacter(assetPath);
             m.importCameras = false; m.importLights = false;
             m.useFileScale = true; m.globalScale = 1f;
         }

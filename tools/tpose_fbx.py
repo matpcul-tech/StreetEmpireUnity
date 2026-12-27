@@ -2,6 +2,9 @@
 # Arms level; legs straight down under the hip joints with the feet forward (the Meshy ped and cop rigs were
 # bound mid stride, knees bent about 100 deg, which Humanoid took as straight and every clip came out as a
 # lunge or a squat); spine with the neck straight above the hips, the head keeping its own look.
+# The mesh is baked with dual quaternion skinning. Linear blend skinning collapses the armpit and
+# deltoid when the A-pose arms are raised, and that torn T-pose is what later hang and swing poses
+# inherit: shoulders sit back, the chest juts, and the arm attachment pinches.
 import bpy, sys
 from mathutils import Matrix, Vector
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -51,10 +54,13 @@ for o in bpy.data.objects:
     if o.type != 'MESH': continue
     mods = [m for m in o.modifiers if m.type == 'ARMATURE']
     for m in mods:
+        m.use_deform_preserve_volume = True
         bpy.context.view_layer.objects.active = o
         keep = o.modifiers.new('ArmatureKeep', 'ARMATURE'); keep.object = m.object
+        keep.use_deform_preserve_volume = True
         bpy.ops.object.modifier_apply(modifier=m.name)
         keep.name = 'Armature'
+        keep.use_deform_preserve_volume = False
 bpy.context.view_layer.objects.active = arm
 bpy.ops.object.mode_set(mode='POSE')
 bpy.ops.pose.armature_apply(selected=False)
