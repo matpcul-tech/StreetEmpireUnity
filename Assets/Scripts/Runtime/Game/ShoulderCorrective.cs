@@ -1,8 +1,9 @@
-// Hang shape driver for the 28 older Mixamo bodies. The upper back now stays on the
-// spine through the skin weights, so a walk, a fight stance, and a punch keep the
-// shoulder on the torso. ShoulderHangL and ShoulderHangR stay on those files as
-// identity shapes. The driver still sets their weight from the hanging arm, and a
-// later authored shape can use the same names without a runtime change.
+// Hang correctives for the 28 older Mixamo bodies. Those meshes were raised from an
+// A-pose into the Humanoid T-pose with linear blend skinning, which collapsed the
+// deltoid and armpit. The bind mesh keeps that T-pose. When an upper arm drops, the
+// matching shape, ShoulderHangL or ShoulderHangR, puts the authored hang volume back
+// so the shoulder stays on the arm and the chest does not jut past a sheared cap.
+// A raised arm leaves its shape off, so a punch or a forward swing is unchanged.
 using UnityEngine;
 
 namespace StreetEmpire.Game

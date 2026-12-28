@@ -1,6 +1,6 @@
 // Shoulder and chest rig checks for every character body. The 28 older Mixamo files
-// keep identity hang shapes. Every file keeps a Humanoid rest pose, normalized weights,
-// a low arm weight on the upper back, and shoulder bones that stay with the chest.
+// carry hang correctives. Every file keeps a Humanoid rest pose, normalized weights,
+// and shoulder bones that stay with the chest.
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -44,11 +44,9 @@ namespace StreetEmpire.Tests
         {
             string rules = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Editor/ModelImportRules.cs"));
             StringAssert.Contains("m.importBlendShapes = IsCharacter(assetPath);", rules);
-            StringAssert.Contains("GetVersion() => 9;", rules);
-            string convert = File.ReadAllText(Path.Combine(Application.dataPath, "../tools/convert_character.sh"));
-            StringAssert.Contains("tools/isolate_shoulder_weights.py", convert);
-            string isolate = File.ReadAllText(Path.Combine(Application.dataPath, "../tools/isolate_shoulder_weights.py"));
-            StringAssert.Contains("Upper back: almost no arm weight", isolate);
+            StringAssert.Contains("GetVersion() => 10;", rules);
+            string arms = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Editor/GameBuilder.cs"));
+            StringAssert.Contains("CopyBlendShapes(src, mesh)", arms);
         }
 
         [Test]
@@ -74,14 +72,16 @@ namespace StreetEmpire.Tests
             var deltaN = new Vector3[mesh.vertexCount];
             var deltaT = new Vector3[mesh.vertexCount];
             mesh.GetBlendShapeFrameVertices(index, 0, deltaV, deltaN, deltaT);
+            int moved = 0;
             float max = 0f;
             for (int i = 0; i < deltaV.Length; i++)
             {
                 float d = deltaV[i].magnitude;
+                if (d > 0.0004f) moved++;
                 if (d > max) max = d;
             }
-            // The old hang shapes pulled the upper back rearward. Identity keeps that pull from returning.
-            Assert.Less(max, 0.0005f, label + " hang shape stays identity, max " + (max * 1000f).ToString("0.00") + " mm");
+            Assert.Greater(moved, 200, label + " corrective moves the shoulder");
+            Assert.Less(max, 0.050f, label + " corrective stays under 50 mm, max " + (max * 1000f).ToString("0.0"));
         }
 
         [Test]
@@ -124,92 +124,6 @@ namespace StreetEmpire.Tests
                         if (leftBack >= 0.12f) misses.Add(path + " left shoulder setback " + leftBack.ToString("0.000"));
                         if (rightBack >= 0.12f) misses.Add(path + " right shoulder setback " + rightBack.ToString("0.000"));
                     }
-                }
-                finally
-                {
-                    Object.DestroyImmediate(inst);
-                }
-            }
-            Assert.IsEmpty(misses, string.Join("\n", misses));
-        }
-
-        [Test]
-        public void EveryCharacterKeepsUpperBackOffTheArmBones()
-        {
-            var misses = new System.Collections.Generic.List<string>();
-            foreach (var path in CharacterFbx())
-            {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                Assert.IsNotNull(prefab, path);
-                var inst = Object.Instantiate(prefab);
-                try
-                {
-                    var skin = inst.GetComponentInChildren<SkinnedMeshRenderer>(true);
-                    Assert.IsNotNull(skin, path + " skin");
-                    var mesh = skin.sharedMesh;
-                    Assert.IsNotNull(mesh, path + " mesh");
-                    var anim = inst.GetComponentInChildren<Animator>(true);
-                    var chest = anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest);
-                    Assert.IsNotNull(chest, path + " chest");
-                    var leftArm = AssertBone(anim, HumanBodyBones.LeftUpperArm, path);
-                    var rightArm = AssertBone(anim, HumanBodyBones.RightUpperArm, path);
-                    Vector3 lateral = rightArm.position - leftArm.position;
-                    lateral.y = 0f;
-                    if (lateral.sqrMagnitude <= 1e-4f)
-                    {
-                        misses.Add(path + " shoulders span the chest");
-                        continue;
-                    }
-                    Vector3 forward = Vector3.Cross(lateral.normalized, Vector3.up).normalized;
-                    var bones = skin.bones;
-                    var bonesPer = mesh.GetBonesPerVertex();
-                    var weights = mesh.GetAllBoneWeights();
-                    var verts = mesh.vertices;
-                    var toWorld = skin.transform.localToWorldMatrix;
-                    int cursor = 0;
-                    int counted = 0;
-                    int heavy = 0;
-                    float sum = 0f;
-                    float max = 0f;
-                    for (int i = 0; i < bonesPer.Length; i++)
-                    {
-                        float arm = 0f;
-                        int influences = bonesPer[i];
-                        for (int k = 0; k < influences; k++)
-                        {
-                            var w = weights[cursor + k];
-                            if (w.boneIndex < 0 || w.boneIndex >= bones.Length || bones[w.boneIndex] == null) continue;
-                            string name = bones[w.boneIndex].name;
-                            if (name.Contains("Arm") || name.Contains("ForeArm") || name.Contains("Hand"))
-                            {
-                                if (name.Contains("Left") || name.Contains("Right")) arm += w.weight;
-                            }
-                        }
-                        cursor += influences;
-                        Vector3 world = toWorld.MultiplyPoint3x4(verts[i]);
-                        Vector3 fromChest = world - chest.position;
-                        if (fromChest.sqrMagnitude > 0.22f * 0.22f) continue;
-                        if (Mathf.Abs(fromChest.y) > 0.16f) continue;
-                        // Behind the chest, and not out on the sleeve.
-                        if (Vector3.Dot(fromChest, forward) > -0.01f) continue;
-                        float side = Mathf.Abs(Vector3.Dot(fromChest, lateral.normalized));
-                        float shoulder = lateral.magnitude * 0.5f;
-                        if (side > shoulder * 1.02f) continue;
-                        counted++;
-                        sum += arm;
-                        if (arm > max) max = arm;
-                        if (arm > 0.35f) heavy++;
-                    }
-                    if (counted < 8)
-                    {
-                        misses.Add(path + " upper back sample " + counted);
-                        continue;
-                    }
-                    float mean = sum / counted;
-                    // Measured after the hold, ped-m-2 sits at 0.06 mean and 0.13 max. 0.18 and 0.40 leave headroom.
-                    if (mean >= 0.18f) misses.Add(path + " upper back arm mean " + mean.ToString("0.000"));
-                    if (max >= 0.40f) misses.Add(path + " upper back arm max " + max.ToString("0.000"));
-                    if (heavy > 4) misses.Add(path + " upper back arm heavy " + heavy);
                 }
                 finally
                 {
@@ -274,6 +188,178 @@ namespace StreetEmpire.Tests
                 }
             }
             Assert.IsEmpty(misses, string.Join("\n", misses));
+        }
+
+        [Test]
+        public void ConvertPipelineHasNoShoulderHold()
+        {
+            string tools = Path.Combine(Application.dataPath, "../tools");
+            string convert = File.ReadAllText(Path.Combine(tools, "convert_character.sh"));
+            StringAssert.Contains("tools/tpose_fbx.py", convert);
+            StringAssert.DoesNotContain("isolate_shoulder_weights", convert);
+            Assert.IsFalse(File.Exists(Path.Combine(tools, "isolate_shoulder_weights.py")), "the shoulder hold step stays out of the tools");
+            foreach (var tool in new[] { "tpose_fbx.py", "restore_shoulder_volume.py" })
+                StringAssert.DoesNotContain("isolate_torso", File.ReadAllText(Path.Combine(tools, tool)), tool);
+            StringAssert.DoesNotContain("identity hang shapes", File.ReadAllText(Path.Combine(tools, "shoulder_hang_shape.py")));
+        }
+
+        /// <summary>Hangs both upper arms down at the sides and skins every body there. The rear shoulder wrap has
+        /// to travel with the arm: pinned to the spine it stays behind as a point on the upper back. The shoulder
+        /// cap also may not spike rearward or outward, and the skin around the joint may not tear.</summary>
+        [Test]
+        public void HangingArmsKeepShouldersSmooth()
+        {
+            var files = CharacterFbx();
+            Assert.AreEqual(67, files.Length, "character roster");
+            var misses = new System.Collections.Generic.List<string>();
+            foreach (var path in files)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(prefab, path);
+                var inst = Object.Instantiate(prefab);
+                try
+                {
+                    var anim = inst.GetComponentInChildren<Animator>(true);
+                    var skin = inst.GetComponentsInChildren<SkinnedMeshRenderer>(true).OrderByDescending(r => r.sharedMesh != null ? r.sharedMesh.vertexCount : 0).First();
+                    var mesh = skin.sharedMesh;
+                    var leftArm = AssertBone(anim, HumanBodyBones.LeftUpperArm, path);
+                    var leftElbow = AssertBone(anim, HumanBodyBones.LeftLowerArm, path);
+                    var rightArm = AssertBone(anim, HumanBodyBones.RightUpperArm, path);
+                    var rightElbow = AssertBone(anim, HumanBodyBones.RightLowerArm, path);
+                    var foot = AssertBone(anim, HumanBodyBones.LeftFoot, path);
+                    var toes = AssertBone(anim, HumanBodyBones.LeftToes, path);
+
+                    var rest = SkinToWorld(skin, 0f);
+                    Vector3 la = leftArm.position, ra = rightArm.position;
+                    Vector3 lateral = ra - la; lateral.y = 0f;
+                    float half = lateral.magnitude * 0.5f;
+                    lateral.Normalize();
+                    Vector3 forward = Vector3.Cross(lateral, Vector3.up).normalized;
+                    if (Vector3.Dot(forward, toes.position - foot.position) < 0f) forward = -forward;
+                    float armLength = (leftElbow.position - la).magnitude;
+                    Vector3 center = (la + ra) * 0.5f;
+
+                    HangArm(leftArm, leftElbow, -lateral);
+                    HangArm(rightArm, rightElbow, lateral);
+                    var posed = SkinToWorld(skin, 1f);
+
+                    // Unity splits vertices along UV seams; count each surface point once
+                    var seen = new System.Collections.Generic.HashSet<Vector3Int>();
+                    float wrapMove = 0f; int wrapCount = 0;
+                    float torsoBack = float.MinValue, capBack = float.MinValue, capOut = 0f;
+                    var rearMoves = new System.Collections.Generic.List<float>();
+                    for (int i = 0; i < rest.Length; i++)
+                    {
+                        Vector3 r = rest[i] - center, q = posed[i] - center;
+                        float rl = Mathf.Abs(Vector3.Dot(r, lateral)), rf = Vector3.Dot(r, forward), ru = r.y;
+                        if (Mathf.Abs(ru) > 0.4f * armLength || rl > 1.5f * half) continue;
+                        var key = Vector3Int.RoundToInt(rest[i] * (2000f / armLength));
+                        if (!seen.Add(key)) continue;
+                        float ql = Mathf.Abs(Vector3.Dot(q, lateral)), qf = Vector3.Dot(q, forward);
+                        if (rl > 0.8f * half && rl < 1.3f * half && Mathf.Abs(ru) < 0.3f * armLength && rf < -0.03f * armLength)
+                        {
+                            wrapMove += (posed[i] - rest[i]).magnitude / armLength;
+                            wrapCount++;
+                        }
+                        if (rl < 0.5f * half && Mathf.Abs(ru) < 0.3f * armLength) torsoBack = Mathf.Max(torsoBack, -rf);
+                        if (rl > 0.7f * half && rl < 1.5f * half && Mathf.Abs(ru) < 0.4f * armLength)
+                        {
+                            capBack = Mathf.Max(capBack, -qf);
+                            rearMoves.Add((rf - qf) / armLength);
+                            if (q.y > 0f) capOut = Mathf.Max(capOut, (ql - half) / armLength);
+                        }
+                    }
+                    if (wrapCount < 10 || rearMoves.Count == 0 || torsoBack == float.MinValue) { misses.Add(path + " no shoulder sample"); continue; }
+                    wrapMove /= wrapCount;
+                    rearMoves.Sort();
+                    float rearMove = rearMoves[Mathf.Min(rearMoves.Count - 1, (int)(rearMoves.Count * 0.99f))];
+                    float rear = (capBack - torsoBack) / armLength;
+                    // Measured on the restored roster: wrap travel 0.067 and up (the PR 164 hold left it at 0.051 or less).
+                    if (wrapMove <= 0.058f) misses.Add(path + " rear shoulder wrap stays pinned while the arm hangs " + wrapMove.ToString("0.000"));
+                    // Measured tops: rear 0.096, rear move 0.156, outward 0.574 of the upper arm length.
+                    if (rear >= 0.16f) misses.Add(path + " shoulder spikes behind the upper back " + rear.ToString("0.000"));
+                    if (rearMove >= 0.24f) misses.Add(path + " shoulder skin moves rearward " + rearMove.ToString("0.000"));
+                    if (capOut >= 0.70f) misses.Add(path + " shoulder spikes outward " + capOut.ToString("0.000"));
+
+                    var tris = mesh.triangles;
+                    var stretch = new System.Collections.Generic.List<float>();
+                    float reach = 0.5f * armLength;
+                    bool Near(int i) => (rest[i] - la).sqrMagnitude < reach * reach || (rest[i] - ra).sqrMagnitude < reach * reach;
+                    for (int t = 0; t < tris.Length; t += 3)
+                    {
+                        int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+                        if (!Near(a) || !Near(b) || !Near(c)) continue;
+                        AddStretch(stretch, rest, posed, a, b, armLength);
+                        AddStretch(stretch, rest, posed, b, c, armLength);
+                        AddStretch(stretch, rest, posed, c, a, armLength);
+                    }
+                    if (stretch.Count == 0) { misses.Add(path + " no shoulder edges"); continue; }
+                    stretch.Sort();
+                    float p99 = stretch[Mathf.Min(stretch.Count - 1, (int)(stretch.Count * 0.99f))];
+                    // Measured top is 3.85 on cop-m-2. Past 4.5 the shoulder skin is tearing.
+                    if (p99 >= 4.5f) misses.Add(path + " shoulder skin stretch " + p99.ToString("0.00"));
+                }
+                finally
+                {
+                    Object.DestroyImmediate(inst);
+                }
+            }
+            Assert.IsEmpty(misses, string.Join("\n", misses));
+        }
+
+        static void HangArm(Transform arm, Transform elbow, Vector3 outward)
+        {
+            Vector3 current = (elbow.position - arm.position).normalized;
+            Vector3 target = (outward * 0.2f + Vector3.down).normalized;
+            arm.rotation = Quaternion.FromToRotation(current, target) * arm.rotation;
+        }
+
+        static void AddStretch(System.Collections.Generic.List<float> into, Vector3[] rest, Vector3[] posed, int a, int b, float armLength)
+        {
+            float before = (rest[a] - rest[b]).magnitude;
+            if (before <= 0.01f * armLength) return;
+            into.Add((posed[a] - posed[b]).magnitude / before);
+        }
+
+        /// <summary>Linear blend skinning into world space, with both hang shapes at the given weight.</summary>
+        static Vector3[] SkinToWorld(SkinnedMeshRenderer skin, float hang)
+        {
+            var mesh = skin.sharedMesh;
+            var verts = mesh.vertices;
+            if (hang > 0f)
+            {
+                var dv = new Vector3[verts.Length];
+                var dn = new Vector3[verts.Length];
+                var dt = new Vector3[verts.Length];
+                foreach (var shape in new[] { ShoulderCorrective.LeftShape, ShoulderCorrective.RightShape })
+                {
+                    int index = mesh.GetBlendShapeIndex(shape);
+                    if (index < 0) continue;
+                    mesh.GetBlendShapeFrameVertices(index, 0, dv, dn, dt);
+                    for (int i = 0; i < verts.Length; i++) verts[i] += dv[i] * hang;
+                }
+            }
+            var bones = skin.bones;
+            var bind = mesh.bindposes;
+            var mats = new Matrix4x4[bones.Length];
+            for (int i = 0; i < bones.Length; i++) mats[i] = (bones[i] != null ? bones[i].localToWorldMatrix : skin.transform.localToWorldMatrix) * bind[i];
+            var per = mesh.GetBonesPerVertex();
+            var weights = mesh.GetAllBoneWeights();
+            var world = new Vector3[verts.Length];
+            int cursor = 0;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 sum = Vector3.zero;
+                int count = per[i];
+                for (int k = 0; k < count; k++)
+                {
+                    var w = weights[cursor + k];
+                    sum += mats[w.boneIndex].MultiplyPoint3x4(verts[i]) * w.weight;
+                }
+                cursor += count;
+                world[i] = sum;
+            }
+            return world;
         }
 
         static Transform AssertBone(Animator anim, HumanBodyBones bone, string path)
