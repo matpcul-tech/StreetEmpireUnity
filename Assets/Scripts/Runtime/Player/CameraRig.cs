@@ -34,6 +34,7 @@ namespace StreetEmpire.Player
         {
             if (StreetEmpire.Game.JobCutscene.Blocking || StreetEmpire.Game.OpeningVideo.Blocking) { touchDelta = Vector2.zero; return; }
             if (orbit == null) return;
+            StreetEmpire.City.PropInstancer.ClearView = alignTo != null;
             var look = PlayerControls.Instance.LookStick * stickSpeed * Time.deltaTime;
             var mouse = Mouse.current;
             if (mouse != null)

@@ -179,6 +179,33 @@ namespace StreetEmpire.Tests
             Assert.Greater(checkedCols, 100, "props with colliders");
         }
 
+        /// <summary>Phone, build 07ddb9e: "Terrible setup for parking lots and most are this way". Every lot to drive into has a
+        /// driveway: nothing solid from the stalls out to the traffic lane, and no step in the floor for a car to jump.</summary>
+        [UnityTest]
+        public IEnumerator EveryLotHasAClearWayOut()
+        {
+            yield return Load();
+            Physics.SyncTransforms();
+            var ramps = Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None).Where(c => c.name == "Driveway ramp").ToArray();
+            Debug.Log($"[PropTests] {ramps.Length} lots with a driveway");
+            Assert.Greater(ramps.Length, 25, "lots with a driveway");
+            foreach (var ramp in ramps)
+            {
+                var n = ramp.transform.forward; n.y = 0f; n.Normalize(); var foot = ramp.transform.position; foot.y = 0f;
+                // from the aisle in front of the stalls (9.4 m in) out past the curb parking (2.6 m out), 4.2 m wide
+                foreach (var c in Physics.OverlapBox(foot - n * 3.4f + Vector3.up * 1.2f, new Vector3(2.1f, 0.8f, 6f), Quaternion.LookRotation(n), ~0, QueryTriggerInteraction.Ignore))
+                    if (c.GetComponentInParent<PropMarker>() != null || c.GetComponentInParent<BuildingMarker>() != null) Assert.Fail($"{c.name} at {c.transform.position} stands in the way out of the lot at {foot}");
+                float last = StreetEmpire.Vehicles.RoadGround.Height(foot - n * 3f + Vector3.up * 0.3f);
+                Assert.AreEqual(0.22f, last, 0.02f, "the lot side is at the sidewalk's height");
+                for (float d = -3f; d <= 1.5f; d += 0.1f)
+                {
+                    float y = StreetEmpire.Vehicles.RoadGround.Height(foot + n * d + Vector3.up * 0.3f);
+                    Assert.Less(Mathf.Abs(y - last), 0.05f, $"a step in the driveway at {foot}, {d:F1} m"); last = y;
+                }
+                Assert.AreEqual(0f, last, 0.02f, "and it ends on the street");
+            }
+        }
+
         [UnityTest]
         public IEnumerator TrafficLightsCycle()
         {
