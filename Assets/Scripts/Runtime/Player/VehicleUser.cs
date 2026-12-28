@@ -180,12 +180,25 @@ namespace StreetEmpire.Player
             mid.rotation = Quaternion.FromToRotation(end.position - m, a + dir * d - m) * mid.rotation;
         }
 
+        CarController wanted; int wantedFrame = -10;
+        /// <summary>The job wants him in this one: when its body is in reach it is the one he gets in, whatever stands nearer.
+        /// Called each frame it holds.</summary>
+        public void Prefer(CarController c) { wanted = c; wantedFrame = Time.frameCount; }
+
+        bool InReach(CarController c)
+        {
+            var b = c.GetComponent<BoxCollider>(); var p = b != null ? b.ClosestPoint(transform.position) : c.transform.position;
+            p.y = transform.position.y; return (p - transform.position).sqrMagnitude < enterRange * enterRange;
+        }
+
         public bool TryEnter()
         {
             CarController best = null; float bd = enterRange * enterRange;
+            if (wanted != null && Time.frameCount - wantedFrame <= 2 && !wanted.hasDriver && !wanted.hauled && InReach(wanted)) best = wanted;
+            else
             foreach (var c in FindObjectsByType<CarController>(FindObjectsSortMode.None))
             {
-                if (c.hasDriver) continue;
+                if (c.hasDriver || c.hauled) continue;   // a car on the hook is not one to drive (it chased its own tail backwards)
                 float d = (c.transform.position - transform.position).sqrMagnitude;
                 if (d < bd) { bd = d; best = c; }
             }

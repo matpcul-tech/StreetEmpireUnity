@@ -1944,38 +1944,66 @@ namespace StreetEmpire.Game
             if (towCar == null || towCar.hp <= 0f) { session.Say("The tow call fell through.", 2f); EndTow(); return false; }
             var user = session.player.GetComponent<VehicleUser>();
             var driving = user != null ? user.Car : null;
+            // never in the car on the hook: it would be towed behind itself
+            if (driving != null && driving == towCar) { user.Exit(); driving = null; }
+            // a lost or wrecked truck is replaced close by, and what was on its hook goes on the new one
+            if (session.towTemplate != null && (towTruck == null || towTruck.Wrecked) && driving == null)
+            {
+                towTruck = ParkWorkVehicle(session.towTemplate, "Tow truck");
+                if (towTruck != null && tow.State == TowState.Hooked) Haul(towTruck, true);
+            }
+            // the tow truck does the towing; with no truck in the game, whatever he drives does
+            var truck = towTruck != null ? towTruck : driving;
+            bool atWheel = driving != null && driving == truck;
+            if (driving == null && truck != null && user != null) user.Prefer(truck);
             if (tow.State == TowState.Called)
             {
+                float toCar = Flat(pos, towCar.transform.position);
+                bool truckHere = towTruck == null || Flat(towTruck.transform.position, towCar.transform.position) <= TowJob.TruckMeters;
+                if (atWheel)
+                {
+                    Aim(towCar.transform.position, "TOW");
+                    ShiftBoard.Prompt = toCar <= TowJob.TruckMeters - 3f ? "Mechanic: stop here and get out to hook it up." : "Mechanic: drive the tow truck to " + towName + ".";
+                    return true;
+                }
+                if (!truckHere)
+                {
+                    Aim(towTruck.transform.position, "TOW TRUCK");
+                    ShiftBoard.Prompt = driving != null ? "Mechanic: this one needs the tow truck. Follow the line to it." : "Mechanic: get in the tow truck.";
+                    return true;
+                }
                 Aim(towCar.transform.position, "TOW");
                 bool beside = driving == null && Beside(pos, towCar);
-                if (driving != null) ShiftBoard.Prompt = Flat(pos, towCar.transform.position) < 14f ? "Mechanic: get out and hook it up." : "Mechanic: tow call at " + towName + ".";
-                else if (!beside) ShiftBoard.Prompt = towTruck != null && Flat(pos, towTruck.transform.position) < Flat(pos, towCar.transform.position) && Flat(pos, towCar.transform.position) > 40f
-                    ? "Mechanic: take the tow truck to " + towName + "." : "Mechanic: tow call at " + towName + ".";
-                else
-                {
-                    ClaimUse();
-                    if (UseDown()) towLatch = TowJob.HookSeconds + 0.3f;
-                    ShiftBoard.Prompt = "Hold to hook it up.";
-                }
-                bool working = beside && (hold || towLatch > 0f);
+                if (!beside) { ShiftBoard.Prompt = driving != null ? "Mechanic: get out and hook it up." : "Mechanic: walk up to the car to hook it up."; return true; }
+                ClaimUse();
+                if (UseDown()) towLatch = TowJob.HookSeconds + 0.3f;
+                bool working = hold || towLatch > 0f;
                 if (towLatch > 0f) towLatch -= dt;
-                tow.Hook(dt, beside, working);
-                if (tow.Event == TowState.Hooked) { towFrom = towCar.transform.position; towCar.hasDriver = false; towCar.hauled = true; session.Say("Hooked. Get in and tow it to the garage.", 3f); }
-                if (towTruck != null && driving == null && Flat(pos, towCar.transform.position) > 40f && Flat(pos, towTruck.transform.position) < Flat(pos, towCar.transform.position)) Aim(towTruck.transform.position, "TRUCK");
+                tow.Hook(dt, true, working);
+                ShiftBoard.Prompt = "Hold to hook it up.";
+                Stage(new StageView { Set = StageView.Road, Key = towCar.GetInstanceID(), Act = StageView.RoadTow, K = tow.Hold / TowJob.HookSeconds, Working = working, Leavable = true, Car = towCar.transform, Truck = truck != null ? truck.transform : null,
+                    Title = "MECHANIC  \u00b7  TOW CALL", Line = tow.Hold < TowJob.HookSeconds * 0.5f ? "Hold USE to hook the chains." : "Hold USE to lift it." });
+                if (tow.Event != TowState.Hooked) return true;
+                towLatch = 0f;
+                towFrom = towCar.transform.position; towCar.hasDriver = false; towCar.hauled = true;
+                if (truck != null) Haul(truck, true);
+                JobStage.Hold(1.8f, "Hooked and lifted.", true);
+                session.Say("Hooked. Get in the tow truck and take it to the garage.", 5f);
                 return true;
             }
-            // hooked: it rides behind whatever he drives, to the fix bay (the first garage, not the chop bay)
+            // hooked: it rides behind the truck, parked or driven, to the fix bay (the first garage, not the chop bay)
             if (!ChopShop.FixBay(out var bay)) ChopShop.Spot(out bay);
-            if (driving == null)
+            if (truck != null) Haul(truck, false);
+            if (!atWheel)
             {
-                Aim(towTruck != null ? towTruck.transform.position : towCar.transform.position, "TRUCK");
-                ShiftBoard.Prompt = "Mechanic: get in and tow it to the garage.";
+                Aim(truck != null ? truck.transform.position : towCar.transform.position, "TOW TRUCK");
+                ShiftBoard.Prompt = driving != null ? "Mechanic: it's hooked to the tow truck. Take that one." : "Mechanic: get in the tow truck.";
                 return true;
             }
-            Haul(driving);
             Aim(bay, "GARAGE");
-            ShiftBoard.Prompt = "Mechanic: tow it to the garage.";
-            if (Flat(pos, bay) <= TowJob.DropMeters)
+            bool inBay = Flat(pos, bay) <= TowJob.DropMeters;
+            ShiftBoard.Prompt = inBay ? "Mechanic: stop here to drop it." : "Mechanic: tow it to the garage.";
+            if (inBay && Mathf.Abs(driving.state.v) <= TowJob.DropSpeed)
             {
                 var pay = tow.Drop(Flat(towFrom, bay));
                 float yaw = Mathf.Atan2(driving.transform.forward.x, driving.transform.forward.z) * Mathf.Rad2Deg;
@@ -2014,16 +2042,17 @@ namespace StreetEmpire.Game
 
         /// <summary>The towed car rides behind the lift arms. The pose is damped so a corner does not snap
         /// the body through the arms or jitter off the hitch.</summary>
-        void Haul(CarController truck)
+        void Haul(CarController truck, bool now)
         {
-            if (towCar == null || truck == null) return;
+            if (towCar == null || truck == null || truck == towCar) return;
             towCar.hauled = true;
             float back = HalfLength(truck) + HalfLength(towCar) + TowJob.Gap;
             var f = truck.transform.forward; f.y = 0f; if (f.sqrMagnitude < 1e-6f) f = Vector3.forward; else f.Normalize();
             float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
             var want = truck.transform.position - f * back;
             want.y = RoadGround.Height(want, towCar.transform);
-            float k = 1f - Mathf.Exp(-TowJob.Follow * Time.deltaTime);
+            // set on the hitch at once when it goes on, or when something moved the truck across town
+            float k = now || Flat(towCar.transform.position, want) > 9f ? 1f : 1f - Mathf.Exp(-TowJob.Follow * Time.deltaTime);
             var at = Vector3.Lerp(towCar.transform.position, want, k);
             at.y = want.y;
             float nowYaw = Mathf.LerpAngle(towCar.transform.eulerAngles.y, yaw, k);
@@ -2161,9 +2190,9 @@ namespace StreetEmpire.Game
                 return;
             }
             Aim(car.transform.position, "WRECK");
-            bool ready = Beside(pos, car);
+            bool beside = Beside(pos, car), ready = beside && !InCar();
             var call = IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, IncidentFeed.Now, 20f);
-            ShiftBoard.Prompt = ready ? "Hold to repair." : call != null ? "Reach the wreck. Crash call." : "Reach the wreck.";
+            ShiftBoard.Prompt = ready ? "Hold to repair." : beside ? "Mechanic: get out and fix it." : call != null ? "Reach the wreck. Crash call." : "Reach the wreck.";
             if (!ready) { wrenchLatch = 0f; playerWrench.Tick(dt, false, false); DropWrench(); return; }
             ClaimUse();
             // after the first repair of a shift, a repair is a real fault to find and fix (Sim/Jobs/Faults.cs)
@@ -2176,6 +2205,8 @@ namespace StreetEmpire.Game
             if (working && wrenchOn != car) { wrenchOn = car; wrenchFrom = car.hp; }
             var pay = playerWrench.Tick(dt, working, true);
             if (!working) DropWrench();
+            if (SpawnBodies) Stage(new StageView { Set = StageView.Road, Key = car.GetInstanceID(), Act = StageView.RoadEngine, K = Mathf.Clamp01(playerWrench.Held / playerWrench.Need), Working = working, Leavable = true, Car = car.transform,
+                Title = "MECHANIC  \u00b7  BREAKDOWN", Line = "Hold USE to fix the engine." });
             if (working && playerWrench.Held > 0f)
             {
                 float k = Mathf.Clamp01(playerWrench.Held / playerWrench.Need);
@@ -2186,6 +2217,7 @@ namespace StreetEmpire.Game
             }
             if (!pay.Paid) return;
             FinishRepair(car, pay, false);
+            JobStage.Hold(1.8f, "Running again.", true);
         }
 
         FaultJob fault;
@@ -2199,7 +2231,13 @@ namespace StreetEmpire.Game
                 faultCar = car;
                 wrenchFrom = car.hp;
             }
-            fault.Tick(dt, hold, UseDown());
+            bool tapped = UseDown();
+            fault.Tick(dt, hold, tapped);
+            int kind = fault.Kind;
+            Stage(new StageView { Set = StageView.Road, Key = car.GetInstanceID(), Act = kind, Step = fault.Step, Choice = fault.Count, Working = hold, Tapped = tapped, Leavable = true, Car = car.transform,
+                Beat = kind == Fault.Battery ? fault.CrankOn : fault.Gauge >= FaultJob.GreenLow && fault.Gauge <= FaultJob.GreenHigh,
+                K = fault.Step == 0 ? fault.Hold / FaultJob.DiagnoseSeconds : kind == Fault.Flat ? fault.Step == 1 ? fault.Count / (float)FaultJob.Lugs : fault.Hold / FaultJob.SpareSeconds : kind == Fault.Battery ? fault.Hold / FaultJob.ClampSeconds : fault.Gauge,
+                Title = "MECHANIC  \u00b7  " + (fault.Step == 0 ? "BREAKDOWN" : kind == Fault.Flat ? "FLAT TIRE" : kind == Fault.Battery ? "DEAD BATTERY" : "OVERHEATED"), Line = fault.Instruction() });
             ShiftBoard.Prompt = "Mechanic: " + fault.Instruction();
             wrenchOn = car;
             WrenchCar = car; WrenchProgress = fault.Progress; wrenchFrame = Time.frameCount;
@@ -2211,6 +2249,7 @@ namespace StreetEmpire.Game
             bool clean = fault.Clean;
             fault = null; faultCar = null;
             FinishRepair(car, JobPay.For(JobVerb.Repair, 1), clean);
+            JobStage.Hold(2f, kind == Fault.Flat ? "Spare's on." : kind == Fault.Battery ? "She turns over." : "Running cool.", true);
         }
 
         void FinishRepair(CarController car, PayLine pay, bool clean)

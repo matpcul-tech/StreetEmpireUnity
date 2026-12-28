@@ -267,12 +267,12 @@ namespace StreetEmpire.EditorTools
         {
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var holder = PlayerBuilder.Rect("Objective Marker", canvas, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            var root = PlayerBuilder.Rect("Marker", holder, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(160, 90));
-            var arrow = PlayerBuilder.Rect("Triangle", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(34, 30)).gameObject.AddComponent<Image>();
+            var root = PlayerBuilder.Rect("Marker", holder, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(320, 110));
+            var arrow = PlayerBuilder.Rect("Triangle", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(60, 54)).gameObject.AddComponent<Image>();
             arrow.color = new Color32(0xff, 0xcc, 0x33, 255); arrow.raycastTarget = false;
             var sh = arrow.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.7f); sh.effectDistance = new Vector2(1.5f, -1.5f);
-            var lr = PlayerBuilder.Rect("Label", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -16), new Vector2(220, 30));
-            var t = lr.gameObject.AddComponent<Text>(); t.font = font; t.fontSize = 20; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
+            var lr = PlayerBuilder.Rect("Label", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -28), new Vector2(320, 44));
+            var t = lr.gameObject.AddComponent<Text>(); t.font = font; t.fontSize = 32; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
             t.color = new Color32(0xff, 0xcc, 0x33, 255); t.raycastTarget = false;
             var ts = t.gameObject.AddComponent<Shadow>(); ts.effectColor = new Color(0, 0, 0, 0.8f); ts.effectDistance = new Vector2(1.5f, -1.5f);
             var oa = holder.gameObject.AddComponent<ObjectiveArrow>();

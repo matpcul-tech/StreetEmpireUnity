@@ -43,6 +43,9 @@ namespace StreetEmpire.Game
             return (bx, bi, on);
         }
 
+        /// <summary>The nearest point on a street center line.</summary>
+        public static Vector3 OnStreet(GameSession s, Vector3 p) => Snap(s, p).on;
+
         /// <summary>Way points along the streets from a car at `from` to the street point nearest `to`
         /// (Dijkstra over the crossings), ending with that street point. Stands in for findPath() in state.js.</summary>
         public static List<Vector3> Path(GameSession s, Vector3 from, Vector3 to)
