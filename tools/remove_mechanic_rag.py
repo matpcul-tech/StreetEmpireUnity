@@ -15,6 +15,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=src, automatic_bone_orientation=False)
 ob = next(o for o in bpy.data.objects if o.type == 'MESH'); M = ob.matrix_world; inv = M.inverted()
 im = bpy.data.images.load(pic); W, H = im.size; px = np.array(im.pixels[:]).reshape(H, W, 4)
+was = {tuple(round(c, 5) for c in p.center): p.normal.copy() for p in ob.data.polygons}
 bm = bmesh.new(); bm.from_mesh(ob.data); uv = bm.loops.layers.uv.active; bm.faces.ensure_lookup_table()
 at = lambda v: M @ v.co
 
@@ -69,8 +70,14 @@ def bled(f):
 for f in bm.faces:
     if near(f) and f not in tag and bled(f):
         for l in f.loops: l[uv].uv = spot
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+# only the patch is turned to face out, by the leg it copies. Never the whole body: it has open and doubled skin, and asking
+# Blender to work out its outside turned 5,933 of 14,225 faces inward, so the phone drew straight through him (build ec143d1)
+bm.normal_update()
+turn = [f for f in tag if (M.to_3x3() @ f.normal).dot(-other.find_nearest(M @ f.calc_center_median())[1]) < 0]
+bmesh.ops.reverse_faces(bm, faces=turn); bm.normal_update()
 print('patch faces', len(tag), 'still open', sum(e.is_boundary and all(box(v) for v in e.verts) for e in bm.edges))
 bm.to_mesh(ob.data); bm.free(); ob.data.update()
+turned = sum(1 for p in ob.data.polygons if (n := was.get(tuple(round(c, 5) for c in p.center))) and n.dot(p.normal) < 0)
+if turned: raise SystemExit(f'{turned} faces of the body were turned inside out')
 bpy.ops.export_scene.fbx(filepath=dst, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False, path_mode='STRIP', embed_textures=False, bake_anim=False,
                          apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y', use_armature_deform_only=False)

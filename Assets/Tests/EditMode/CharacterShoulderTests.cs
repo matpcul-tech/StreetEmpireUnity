@@ -39,6 +39,55 @@ namespace StreetEmpire.Tests
             return mesh;
         }
 
+        /// <summary>How much of a body, looked at from its six sides, shows the back of a face first. The game draws faces from the
+        /// front only, so that share of him is a hole.</summary>
+        static float InsideOut(Mesh mesh)
+        {
+            const int N = 96;
+            var v = mesh.vertices; var t = mesh.triangles; var lo = mesh.vertices[0]; var hi = lo;
+            foreach (var p in v) { lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p); }
+            int seen = 0, back = 0;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                int a = (axis + 1) % 3, b = (axis + 2) % 3;
+                float w = Mathf.Max(1e-6f, hi[a] - lo[a]) / N, h = Mathf.Max(1e-6f, hi[b] - lo[b]) / N;
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    var depth = new float[N * N]; var face = new sbyte[N * N];
+                    for (int i = 0; i < depth.Length; i++) depth[i] = float.NegativeInfinity;
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        Vector3 p = v[t[i]], q = v[t[i + 1]], r = v[t[i + 2]];
+                        float area = (q[a] - p[a]) * (r[b] - p[b]) - (q[b] - p[b]) * (r[a] - p[a]);
+                        if (Mathf.Abs(area) < 1e-12f) continue;
+                        sbyte front = (sbyte)(Vector3.Cross(q - p, r - p)[axis] * side > 0f ? 1 : -1);
+                        int x0 = Mathf.Max(0, (int)((Mathf.Min(p[a], Mathf.Min(q[a], r[a])) - lo[a]) / w)), x1 = Mathf.Min(N - 1, (int)((Mathf.Max(p[a], Mathf.Max(q[a], r[a])) - lo[a]) / w));
+                        int y0 = Mathf.Max(0, (int)((Mathf.Min(p[b], Mathf.Min(q[b], r[b])) - lo[b]) / h)), y1 = Mathf.Min(N - 1, (int)((Mathf.Max(p[b], Mathf.Max(q[b], r[b])) - lo[b]) / h));
+                        for (int y = y0; y <= y1; y++)
+                            for (int x = x0; x <= x1; x++)
+                            {
+                                float u = lo[a] + (x + 0.5f) * w, c = lo[b] + (y + 0.5f) * h;
+                                float k1 = ((u - p[a]) * (r[b] - p[b]) - (c - p[b]) * (r[a] - p[a])) / area;
+                                float k2 = ((q[a] - p[a]) * (c - p[b]) - (q[b] - p[b]) * (u - p[a])) / area;
+                                if (k1 < 0f || k2 < 0f || k1 + k2 > 1f) continue;
+                                float d = (p[axis] + k1 * (q[axis] - p[axis]) + k2 * (r[axis] - p[axis])) * side;
+                                if (d > depth[y * N + x]) { depth[y * N + x] = d; face[y * N + x] = front; }
+                            }
+                    }
+                    foreach (var f in face) { if (f != 0) seen++; if (f < 0) back++; }
+                }
+            }
+            return seen == 0 ? 1f : back / (float)seen;
+        }
+
+        [Test]
+        public void NoBodyIsInsideOut()
+        {
+            // phone, build ec143d1: the mechanic's skin was turned inward and the street showed through him (57%; every other body is under 2%)
+            foreach (var path in CharacterFbx())
+                Assert.Less(InsideOut(BodyMesh(path)), 0.08f, path + " shows the back of its skin");
+        }
+
         [Test]
         public void CharacterImportKeepsHangShapes()
         {
