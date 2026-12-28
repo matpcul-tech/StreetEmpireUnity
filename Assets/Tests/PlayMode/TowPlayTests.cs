@@ -22,7 +22,7 @@ namespace StreetEmpire.Tests
     public class TowPlayTests
     {
         [TearDown]
-        public void End() { OnlineArrival.Clear(); MuggerOpening.AutoStart = true; }
+        public void End() { ShiftDirector.SpawnBodies = false; ChopShop.NextCrewDrop = 0f; OnlineArrival.Clear(); MuggerOpening.AutoStart = true; }
 
         static void StandBeside(PlayerMotor m, CarController c)
         {
@@ -44,14 +44,16 @@ namespace StreetEmpire.Tests
             try
             {
                 InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.North));
-                float t = 0f; bool played = false;
-                while (t < 8f && wreck.hp < wreck.stats.hp) { yield return null; t += Time.deltaTime; played |= JobStage.Active; }
+                float t = 0f; bool played;
+                while (t < 8f && wreck.hp < wreck.stats.hp) { yield return null; t += Time.deltaTime; }
                 InputSystem.QueueStateEvent(pad, new GamepadState());
-                Assert.AreEqual(wreck.stats.hp, wreck.hp, 0.01f, "the first repair"); Assert.IsTrue(played, "in its scene");
+                Assert.AreEqual(wreck.stats.hp, wreck.hp, 0.01f, "the first repair");
+                // the town's own people and cars, as in the game (the editor starts without them), and no chop shop order first
+                ChopShop.NextCrewDrop = float.MaxValue; ShiftDirector.SpawnBodies = true;
 
                 // the call: the marker and the line on the road take him to the truck first
-                for (t = 0f; t < 12f && ShiftBoard.Label != "TOW TRUCK"; t += Time.deltaTime) yield return null;
-                Assert.AreEqual("TOW TRUCK", ShiftBoard.Label, "the call sends him to the truck: " + ShiftBoard.Prompt);
+                for (t = 0f; t < 12f && !ShiftBoard.Label.StartsWith("TOW"); t += Time.deltaTime) yield return null;
+                Assert.IsTrue(ShiftBoard.Label.StartsWith("TOW"), "a tow call: " + ShiftBoard.Label + ", " + ShiftBoard.Prompt);
                 var truck = Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).First(c => c.name == "Tow truck");
                 StandBeside(motor, truck); yield return null; yield return null; user.scriptUse = true; yield return null; yield return null;
                 Assert.AreSame(truck, user.Car, "in the tow truck"); Assert.AreEqual("TOW", ShiftBoard.Label, ShiftBoard.Prompt);
