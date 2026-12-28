@@ -8,6 +8,7 @@
 //   Detective the interview room, with the three crews on the board
 //   SWAT      stacked up at the door, the charge, the blast
 //   Crew      the back room, counting out the money for a hot car
+//   Mechanic  the broken down car itself, hood up or a wheel off, and the hook-up for a tow (JobStageRoad.cs)
 // It only shows: the rules, the clocks and the pay stay in Sim/Jobs and ShiftDirector. ShiftDirector calls Show every
 // frame the moment lasts, and the stage closes by itself the frame after it stops. Hold keeps the end of it up a little
 // longer (the shift waits meanwhile). Pushing the stick steps away from one that can be left.
@@ -24,7 +25,9 @@ namespace StreetEmpire.Game
     /// <summary>What a stage shows this frame.</summary>
     public sealed class StageView
     {
-        public const int Rig = 1, Window = 2, Cab = 3, Bus = 4, Interview = 5, Breach = 6, Money = 7;
+        public const int Rig = 1, Window = 2, Cab = 3, Bus = 4, Interview = 5, Breach = 6, Money = 7, Road = 8;
+        /// <summary>Act on the Road set: the faults (Sim/Jobs/Faults.cs: flat, battery, overheat), the first quick repair, a tow.</summary>
+        public const int RoadEngine = 3, RoadTow = 4;
         public int Set, Key;
         /// <summary>Which work, which step of it, and which choice is up (each set reads them its own way).</summary>
         public int Act, Step, Choice;
@@ -36,10 +39,12 @@ namespace StreetEmpire.Game
         public PlayerMotor Player;
         /// <summary>The others in it: people in town, or look templates.</summary>
         public Transform[] Others;
+        /// <summary>The car being worked on and the truck that takes it (Road).</summary>
+        public Transform Car, Truck;
     }
 
     [DefaultExecutionOrder(970)]
-    public class JobStage : MonoBehaviour
+    public partial class JobStage : MonoBehaviour
     {
         public const float Depth = 45f;
         /// <summary>How long he stays away at least after stepping out (Sim/Jobs/StepAway.cs has the push itself).</summary>
@@ -119,6 +124,7 @@ namespace StreetEmpire.Game
                 case StageView.Cab: BuildCabin(false); break;
                 case StageView.Bus: BuildBus(); break;
                 case StageView.Breach: BuildBreach(); break;
+                case StageView.Road: BuildRoad(); break;
                 default: BuildTable(v.Set == StageView.Interview); break;
             }
             Void();
@@ -169,6 +175,7 @@ namespace StreetEmpire.Game
                 case StageView.Cab: PlayCab(); break;
                 case StageView.Bus: PlayBus(); break;
                 case StageView.Breach: PlayBreach(); break;
+                case StageView.Road: PlayRoad(); break;
                 default: PlayTable(view.Set == StageView.Interview); break;
             }
             Me.Step(); foreach (var o in Others) o.Step();
@@ -182,7 +189,7 @@ namespace StreetEmpire.Game
         {
             if (set == null) return;
             Me.Pose(set, dt); foreach (var o in Others) o.Pose(set, dt);
-            Props();
+            Props(); if (view.Set == StageView.Road) RoadProps();
             Shoot();
         }
 
@@ -759,7 +766,7 @@ namespace StreetEmpire.Game
 
         readonly List<Object> made = new List<Object>(); readonly Dictionary<string, Material> mats = new Dictionary<string, Material>(); Shader lit;
 
-        void Palette() { inRight = inLeft = null; pointAt = null; cashIn = null; bandage = wound = splint = bag = monitor = cash = tablet = door = charge = far = null; fixes = cards = stacks = null; red = blue = flash = beyond = null; screen = hot = led = null; }
+        void Palette() { ClearRoad(); inRight = inLeft = null; pointAt = null; cashIn = null; bandage = wound = splint = bag = monitor = cash = tablet = door = charge = far = null; fixes = cards = stacks = null; red = blue = flash = beyond = null; screen = hot = led = null; }
 
         Shader Lit()
         {

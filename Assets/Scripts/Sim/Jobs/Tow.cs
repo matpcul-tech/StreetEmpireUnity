@@ -1,5 +1,5 @@
-// Tow calls for the mechanic: a car broken down out in town. Bring a vehicle (the tow truck is parked near you), get
-// out and hold Use by the car to hook it up, drive it to the garage and it is dropped in the bay; the tow pays by the
+// Tow calls for the mechanic: a car broken down out in town. Bring the tow truck (parked near you), stop it by the car,
+// get out and hold Use to hook it up, get back in the truck, and stop in the garage bay to drop it; the tow pays by the
 // distance, then it is a repair like any other. Every other job after the first repair is a tow call.
 namespace StreetEmpire.Sim.Jobs
 {
@@ -12,9 +12,12 @@ namespace StreetEmpire.Sim.Jobs
 
     public sealed class TowJob
     {
-        public const float HookSeconds = 1.5f;
+        public const float HookSeconds = 2.6f;
         public const float HookMeters = 3.5f;
-        public const float DropMeters = 10f;
+        public const float DropMeters = 12f;
+        /// <summary>The truck has to be stopped this close to the car to hook it up (m), and be under this speed in the bay to
+        /// drop it (m/s).</summary>
+        public const float TruckMeters = 18f, DropSpeed = 3f;
         /// <summary>The gap between the truck's back and the towed car's nose. The lift arms stick out past
         /// the body box, so 1.2 m left the towed car inside the arms.</summary>
         public const float Gap = 2.6f;
@@ -28,12 +31,12 @@ namespace StreetEmpire.Sim.Jobs
         public float Hold;
         public int Event { get; private set; }
 
-        /// <summary>On foot beside the car: hold to hook it up.</summary>
+        /// <summary>On foot beside the car: hold to hook it up. Letting go keeps the work done so far (it used to start over).</summary>
         public void Hook(float dt, bool beside, bool holding)
         {
             Event = -1;
             if (State != TowState.Called) return;
-            if (!beside || !holding) { Hold = 0f; return; }
+            if (!beside || !holding) return;
             Hold += dt;
             if (Hold < HookSeconds) return;
             State = TowState.Hooked;
