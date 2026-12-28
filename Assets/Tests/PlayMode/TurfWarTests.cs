@@ -31,6 +31,9 @@ namespace StreetEmpire.Tests
             Assert.AreEqual("reds", turf.State.Block(60).owner, "a rival on each far corner of the town");
             Assert.AreEqual("blues", turf.State.Block(6).owner); Assert.AreEqual("golds", turf.State.Block(54).owner);
             Assert.AreEqual(3, turf.templates.Length);
+            CollectionAssert.AreEqual(new[] { "locals-m-1", "locals-f-1", "locals-m-2" },
+                turf.templates.Select(t => t.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name).ToArray(),
+                "Locals turf defenders are the Locals bodies, not the grey ped-m-1 and ped-m-2");
             Assert.AreEqual(9, turf.crewTemplates.Length, "three bodies for each rival crew");
             CollectionAssert.AreEqual(new[] { "reds", "blues", "golds" }, turf.crewTemplateIds);
             Assert.IsTrue(turf.crewTemplates.All(x =>
