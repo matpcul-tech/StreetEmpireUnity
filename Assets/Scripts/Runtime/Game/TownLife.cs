@@ -119,6 +119,12 @@ namespace StreetEmpire.Game
             if (string.IsNullOrEmpty(model)) return null;
             if (model.Contains("barber")) return "barber-m-1";
             if (model.Contains("garage") || model.Contains("tire")) return i % 2 == 0 ? "mech-f-1" : "mech-m-1";
+            // Wave 2 workers: the chef at the takeout, the dock hand at the docks and the Gold Line harbor,
+            // the nurse and the paramedic at the clinic, the barista at the bodega.
+            if (model.Contains("takeout")) return "worker-chef-m-1";
+            if (model.StartsWith("dock-") || model.Contains("harbor")) return "worker-dock-m-1";
+            if (model.Contains("clinic")) return i % 2 == 0 ? "worker-nurse-f-1" : "worker-paramedic-f-1";
+            if (model.Contains("bodega")) return "worker-barista-f-1";
             return null;
         }
 

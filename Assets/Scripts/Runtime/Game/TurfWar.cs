@@ -48,6 +48,9 @@ namespace StreetEmpire.Game
         public GameObject[] youTemplates = new GameObject[0];
         // Wave A: each rival crew's boss, in crewTemplateIds order. He stands guard on his crew's last block.
         public GameObject[] crewBossTemplates = new GameObject[0];
+        // Wave 2: one more body for each rival crew, in crewTemplateIds order. It stands in for that crew's man
+        // every third time a rival guard or raider without a bat is picked. Your own guards keep their crew set.
+        public GameObject[] crewExtraTemplates = new GameObject[0];
         public float bossHp = 150f;
         public Text prompt;
         public GameHud hud; public Minimap radar; public MissionRunner job; public MuggerOpening opening; public ArmGuards arm;
@@ -63,7 +66,7 @@ namespace StreetEmpire.Game
 
         class Body { public GameObject go; public Health hp; public int block, slot; public string crew; public bool raider, friendly, gone; }
         readonly List<Body> bodies = new();
-        float syncT, saveT; int look;
+        float syncT, saveT; int look, crewExtraLook;
 
         void Awake()
         {
@@ -429,7 +432,14 @@ namespace StreetEmpire.Game
             }
             int k = crewTemplateIds != null ? System.Array.IndexOf(crewTemplateIds, wear) : -1;
             if (k >= 0 && crewTemplates != null && crewTemplates.Length >= (k + 1) * 3)
-                return bat ? crewTemplates[k * 3 + 2] : crewTemplates[k * 3 + (look++ % 2)];
+            {
+                if (bat) return crewTemplates[k * 3 + 2];
+                int slot = look++ % 2;
+                if (slot == 0 && crew != Turf.You && crewExtraTemplates != null && k < crewExtraTemplates.Length
+                    && crewExtraTemplates[k] != null && crewExtraLook++ % 3 == 2)
+                    return crewExtraTemplates[k];
+                return crewTemplates[k * 3 + slot];
+            }
             if (crew == Turf.You && youTemplates != null && youTemplates.Length > 0)
             {
                 int n = youTemplates.Length;

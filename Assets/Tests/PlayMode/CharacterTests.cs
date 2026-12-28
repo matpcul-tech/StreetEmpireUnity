@@ -66,9 +66,13 @@ namespace StreetEmpire.Tests
             CollectionAssert.AreEqual(new[] { "cab-m-1", "cab-f-1" }, drivers.cab.Select(MatOf).ToArray());
             var life = TownLife.Instance;
             Assert.IsNotNull(life, "town life");
-            Assert.AreEqual(36, life.templates.Length);
+            Assert.AreEqual(58, life.templates.Length);
             CollectionAssert.AreEqual(new[] { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1", "ems-f-1", "const-m-1", "ped-m-6", "ped-f-6", "ped-m-7", "ped-f-7",
-                "barber-m-1", "courier-m-1", "elder-m-1", "firefighter-m-1", "firefighter-f-1", "guard-m-1", "mech-f-1" }, life.templates.Skip(18).Select(MatOf).ToArray());
+                "barber-m-1", "courier-m-1", "elder-m-1", "firefighter-m-1", "firefighter-f-1", "guard-m-1", "mech-f-1",
+                "office-m-1", "ped-artist-f-1", "ped-biker-m-1", "ped-business-m-2", "ped-commuter-m-1", "ped-elder-f-1", "ped-jogger-f-1",
+                "ped-jogger-m-1", "ped-man-casual-1", "ped-nightlife-f-1", "ped-nightlife-m-1", "ped-skater-f-1", "ped-skater-m-1",
+                "ped-tourist-m-1", "ped-woman-casual-1", "ped-woman-office-1", "worker-barista-f-1", "worker-chef-m-1",
+                "worker-construction-m-1", "worker-dock-m-1", "worker-nurse-f-1", "worker-paramedic-f-1" }, life.templates.Skip(18).Select(MatOf).ToArray());
             CollectionAssert.AreEqual(new[] { "ems-m-1", "ems-f-1" }, cast.ems.Select(MatOf).ToArray());
             CollectionAssert.AreEqual(new[] { "mech-m-1", "mech-f-1" }, cast.mechanic.Select(MatOf).ToArray());
             CollectionAssert.AreEqual(new[] { "boss-chopshop", "contact-bondsman", "contact-harbor" }, life.contacts.Select(MatOf).ToArray());

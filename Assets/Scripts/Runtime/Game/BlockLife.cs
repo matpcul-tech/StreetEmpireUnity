@@ -76,6 +76,7 @@ namespace StreetEmpire.Game
         public static bool HangsOut(string slug)
         {
             if (string.IsNullOrEmpty(slug)) return false;
+            if (slug.Contains("elder")) return false;
             return slug.StartsWith("ped-") || slug.StartsWith("locals-");
         }
 

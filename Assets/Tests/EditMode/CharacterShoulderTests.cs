@@ -137,7 +137,7 @@ namespace StreetEmpire.Tests
         public void EveryCharacterKeepsHumanoidShouldersAndLevelArms()
         {
             var files = CharacterFbx();
-            Assert.AreEqual(79, files.Length, "character roster");
+            Assert.AreEqual(104, files.Length, "character roster");
             var misses = new System.Collections.Generic.List<string>();
             foreach (var path in files)
             {
@@ -253,6 +253,22 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void Wave2BodiesAreInTheRoster()
+        {
+            var files = CharacterFbx();
+            foreach (var slug in new[]
+            {
+                "Crews/blues-m-4", "Crews/golds-f-3", "Crews/reds-m-4",
+                "Peds/office-m-1", "Peds/ped-artist-f-1", "Peds/ped-biker-m-1", "Peds/ped-business-m-2", "Peds/ped-commuter-m-1",
+                "Peds/ped-elder-f-1", "Peds/ped-jogger-f-1", "Peds/ped-jogger-m-1", "Peds/ped-man-casual-1", "Peds/ped-nightlife-f-1",
+                "Peds/ped-nightlife-m-1", "Peds/ped-skater-f-1", "Peds/ped-skater-m-1", "Peds/ped-tourist-m-1", "Peds/ped-woman-casual-1",
+                "Peds/ped-woman-office-1", "Peds/worker-barista-f-1", "Peds/worker-chef-m-1", "Peds/worker-construction-m-1",
+                "Peds/worker-dock-m-1", "Peds/worker-nurse-f-1", "Peds/worker-paramedic-f-1",
+            })
+                CollectionAssert.Contains(files, "Assets/Art/Models/Characters/" + slug + ".fbx", slug);
+        }
+
+        [Test]
         public void ConvertPipelineHasNoShoulderHold()
         {
             string tools = Path.Combine(Application.dataPath, "../tools");
@@ -272,7 +288,7 @@ namespace StreetEmpire.Tests
         public void HangingArmsKeepShouldersSmooth()
         {
             var files = CharacterFbx();
-            Assert.AreEqual(79, files.Length, "character roster");
+            Assert.AreEqual(104, files.Length, "character roster");
             var misses = new System.Collections.Generic.List<string>();
             foreach (var path in files)
             {
