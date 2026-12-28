@@ -211,9 +211,9 @@ namespace StreetEmpire.EditorTools
             turf.crewExtraTemplates = Wave2CrewLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Wave 2 Template", new Vector3(15, -60, 6 + k * 3), look, false)).ToArray();
             // Wave 3: one more body for each rival crew, in crewTemplateIds order
             turf.crewWave3Templates = Wave3CrewLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Wave 3 Template", new Vector3(18, -60, 6 + k * 3), look, false)).ToArray();
-            // the player's own guards: the two streetwear bodies, then the man again with the bat.
-            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeLooks[0] }
-                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 2)).ToArray();
+            // the player's own guards: the two streetwear bodies, the orange hoodie body, then the man again with the bat.
+            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeHoodie, OrangeLooks[0] }
+                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 3)).ToArray();
             turf.prompt = pt; turf.hud = hud; turf.radar = radar; turf.job = runner; turf.opening = opening; turf.arm = arm;
             hud.turfTotal = turf.blockIds.Length;
 
@@ -406,6 +406,7 @@ namespace StreetEmpire.EditorTools
             list.AddRange(CrewWearLooks);
             list.AddRange(JobContactLooks);
             list.Add(DefaultPlayer);
+            list.Add(OrangeHoodie);
             return list.ToArray();
         }
 
@@ -485,8 +486,10 @@ namespace StreetEmpire.EditorTools
         {
             new("Named", "boss-chopshop", 1.82f), new("Named", "contact-bondsman", 1.78f), new("Named", "contact-harbor", 1.80f),
         };
-        /// <summary>The body a new game starts in (PlayerBuilder.PlayerFbx).</summary>
-        public static readonly Look DefaultPlayer = new("Crews", "orange-rp-m-3", 1.80f);
+        /// <summary>The body a new game starts in (PlayerBuilder.PlayerFbx): the original main character.</summary>
+        public static readonly Look DefaultPlayer = new("Player", "player", 1.80f);
+        /// <summary>The orange hoodie body. It is an extra member of the player's Orange crew, not the player.</summary>
+        public static readonly Look OrangeHoodie = new("Crews", "orange-rp-m-3", 1.80f);
 
         // Phase 2 Blue Hand and Gold Line streetwear. Two bespoke bodies each, under Crews, with their own
         // base color and normal next to the FBX (no derived dye). Files stand about 1.80 m. Women are brought

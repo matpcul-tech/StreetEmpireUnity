@@ -45,14 +45,12 @@ namespace StreetEmpire.Tests
             yield return new WaitForSeconds(2.5f);
             yield return null;
 
-            // The default player is the new orange hoodie body. It has no hang shapes, so its arms and
-            // shoulder outline are checked without them.
+            // The default player is the original main character again. It carries the hang shapes.
             var playerSkin = ActiveSkin(player.gameObject, "player");
             var playerMap = playerSkin.sharedMaterial.GetTexture("_BaseMap");
             Assert.IsNotNull(playerMap, "player color map");
-            Assert.AreEqual("orange-rp-m-3_basecolor", playerMap.name, "a new game starts in the orange hoodie body");
-            CheckArms(player.gameObject, "player");
-            CheckHangingShoulders(player.gameObject, playerSkin, "player");
+            Assert.AreEqual("player_basecolor", playerMap.name, "a new game starts in the original main character");
+            CheckStanding(player.gameObject, "player");
             CheckStanding(unc, "Unc");
 
             int checkedPeds = 0;
