@@ -399,6 +399,7 @@ namespace StreetEmpire.EditorTools
             if (name == "store-takeout") { HangBoard(inst, holder, "takeout-sign", 0.004f, 4.48f, 6.05f, 0.88f); StorefrontLight(inst, holder, new Color(1f, 0.35f, 0.15f)); }
             if (name == "store-check-cashing") { HangBoard(inst, holder, "check-cashing-sign", 0.055f, 3.50f, 8.20f, 0.72f); StorefrontLight(inst, holder, new Color(0.3f, 1f, 0.45f)); }
             if (name == "store-barber") { HangBoard(inst, holder, "barber-sign", -0.114f, 3.522f, 3.85f, 0.45f); StorefrontLight(inst, holder, new Color(0.85f, 0.9f, 1f)); }
+            if (name == "civic-clinic") HangBoard(inst, holder, "clinic-sign", -0.1f, 3.80f, 5.90f, 0.66f);   // its own sign band is blank
             if (name == "shop-auto-garage") { HangBoard(inst, holder, "auto-sign", -0.085f, 3.885f, 9.85f, 0.66f); StorefrontLight(inst, holder, new Color(1f, 0.7f, 0.2f)); }
             if (name == "shop-gas-station")
             {
@@ -511,11 +512,12 @@ namespace StreetEmpire.EditorTools
                 // carried the glTF emissiveFactor and emissive map over); its glass keeps its own maps too
                 if (finished && (part == "windows_lit" || part == "windows_dark"))
                 {
-                    // v75t: the wave A and B glass samples the file's one atlas: the extracted, compressed copy
+                    // flat dark glass on the wave A and B buildings, like the raw models: their panes were filled in over torn ones
+                    // and span the file's one atlas, so with it on, wall paint stretched across the clinic's windows in shards
+                    // (Matthew, Dec 28). windows_lit keeps its flat warm glow at night.
                     if (AtlasFinished.Contains(name))
                     {
-                        var abc = AssetDatabase.LoadAssetAtPath<Texture2D>($"{BuildingTextures}/{name}__Material_0_basecolor.jpg");
-                        if (abc != null) m.SetTexture("_BaseMap", abc);
+                        m.SetTexture("_BaseMap", null); m.SetColor("_BaseColor", new Color(0.06f, 0.07f, 0.08f)); m.SetFloat("_Smoothness", 0.75f);
                         m.SetTexture("_BumpMap", null); m.DisableKeyword("_NORMALMAP");
                         m.SetTexture("_MetallicGlossMap", null); m.DisableKeyword("_METALLICSPECGLOSSMAP");
                     }

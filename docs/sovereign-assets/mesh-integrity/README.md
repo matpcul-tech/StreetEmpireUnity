@@ -19,6 +19,7 @@ build in `MeshIntegrityFix`, then `VehicleMeshFix` welds and lifts car glass.
 - A glass shard longer than 8 cm
 - More than 2 percent of building glass triangles face inward
 - An atlas building pane whose UVs jump across the chart
+- A pane with its picture stretched out of shape over more than 10 percent of the glass (added Dec 28)
 
 ## Clinic and ambulance (this run)
 
@@ -30,6 +31,14 @@ the red `marking` stripe from 212 triangles to 63.
 
 Repair: fill the clinic panes, face the glass out, keep ambulance marking on LOD1, and seat the
 siren blocks on the box roof behind the cab.
+
+## Dec 28: what this pass got wrong
+
+The Dec 27 repair gave each corner of a rebuilt pane the UV of the nearest torn point. Those points sit on unrelated
+spots of the atlas, so wall paint was stretched over the clinic's glass in shards, and the check passed the file because
+every point was near the pane's median. A rebuilt pane now takes one glass texel, and the check fails stretched panes.
+The scene build also puts no picture on the glass of the wave A and B buildings. The clinic's panes, door strip and sign
+were redone by `tools/clinic_front.py`.
 
 ## Commands
 
