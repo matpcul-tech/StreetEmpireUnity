@@ -864,6 +864,7 @@ namespace StreetEmpire.Game
             if (car == null || car.stats == null || car.stats.id != "jacked" || !ChopShop.Spot(out var bay)) { sellT = 0f; return; }
             Aim(bay, "CHOP");
             float d = Flat(car.transform.position, bay);
+            if (SpawnBodies && d < 80f) JobStage.Warm();   // the back room's picture, before it is needed
             if (d > WeaponShop.BayReach) { sellT = 0f; ShiftBoard.Prompt = d < 60f ? "Stop in the bay. The chop shop pays $" + JobPay.ChopSaleCash + "." : ""; return; }
             if (Mathf.Abs(car.Speed) > 0.6f) { sellT = 0f; ShiftBoard.Prompt = "Stop in the bay. The chop shop pays $" + JobPay.ChopSaleCash + "."; return; }
             sellT += dt;
