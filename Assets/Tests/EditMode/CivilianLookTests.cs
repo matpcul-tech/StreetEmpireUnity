@@ -25,7 +25,7 @@ namespace StreetEmpire.Tests
         [Test]
         public void CivilianRosterIsEveryPedExceptTheEmsUniform()
         {
-            Assert.AreEqual(36, GameBuilder.PedLooks.Length);
+            Assert.AreEqual(58, GameBuilder.PedLooks.Length);
             Assert.AreEqual(22, CivilianLooks.Count);
             CollectionAssert.DoesNotContain(CivilianLooks.All, CivilianLooks.EmsUniform);
             var ped = new HashSet<string>();
