@@ -213,5 +213,74 @@ namespace StreetEmpire.Tests
             }
             Assert.IsFalse(Turf.Extend(w, s, new[] { 0, 1, 9 }), "a save with a block the town no longer has is not carried over");
         }
+
+        [Test]
+        public void TownStartsGivesSixRivalsContiguousNeighborhoodsAndLimitsLocals()
+        {
+            var town = Enumerable.Range(0, 49).Select(i => (i / 7) * 9 + i % 7).ToArray();
+            var s = Turf.Create(w, town, Turf.TownStarts(w, town), 1);
+            Assert.AreEqual(49, s.blocks.Count);
+            Assert.AreEqual(1, s.Owned(Turf.You), "player starts with home block 0");
+            Assert.AreEqual(Turf.You, s.Block(0).owner);
+            Assert.AreEqual(Turf.Locals, s.Block(1).owner, "Car Wash next door stays neutral for the opening capture");
+            Assert.AreEqual(Turf.Locals, s.Block(9).owner, "second adjacent starter block stays neutral");
+            Assert.AreEqual(6, Turf.Rivals.Length);
+            foreach (var k in Turf.Rivals)
+            {
+                var owned = s.blocks.Where(b => b.owner == k).ToList();
+                Assert.GreaterOrEqual(owned.Count, 4, $"{k} starts with a multi-block neighborhood");
+                Assert.IsTrue(s.Crew(k).alive, $"{k} is active at New Game");
+                var seen = new System.Collections.Generic.HashSet<int> { owned[0].id };
+                var q = new System.Collections.Generic.Queue<TurfBlock>();
+                q.Enqueue(owned[0]);
+                while (q.Count > 0)
+                {
+                    var cur = q.Dequeue();
+                    foreach (var n in Turf.Neighbors(s, cur))
+                        if (n.owner == k && seen.Add(n.id)) q.Enqueue(n);
+                }
+                Assert.AreEqual(owned.Count, seen.Count, $"{k} neighborhood is contiguous");
+            }
+            int locals = s.Owned(Turf.Locals);
+            Assert.Less(locals, s.blocks.Count / 2, $"Locals own {locals}/{s.blocks.Count}, well under half the map");
+            Assert.GreaterOrEqual(locals, 8, "still leaves a neutral buffer between crews");
+        }
+
+        [Test]
+        public void PickTemplateIndexNeverRepeatsOnSameBlockAndVariesAcrossNeighbors()
+        {
+            const int pool = 15;
+            var town = Enumerable.Range(0, 49).Select(i => (i / 7) * 9 + i % 7).ToArray();
+            var used = new System.Collections.Generic.HashSet<int>();
+            foreach (int id in town)
+            {
+                int a = StreetEmpire.Game.TurfWar.PickTemplateIndex(pool, id, 0);
+                int b = StreetEmpire.Game.TurfWar.PickTemplateIndex(pool, id, 1);
+                int c = StreetEmpire.Game.TurfWar.PickTemplateIndex(pool, id, 2);
+                Assert.AreNotEqual(a, b, $"block {id} slot 0 vs 1");
+                Assert.AreNotEqual(a, c, $"block {id} slot 0 vs 2");
+                Assert.AreNotEqual(b, c, $"block {id} slot 1 vs 2");
+                used.Add(a); used.Add(b);
+            }
+            Assert.AreEqual(pool, used.Count, "all 15 Locals bodies are used across the town");
+            Assert.AreNotEqual(
+                StreetEmpire.Game.TurfWar.PickTemplateIndex(pool, 1, 0),
+                StreetEmpire.Game.TurfWar.PickTemplateIndex(pool, 2, 0),
+                "adjacent horizontal blocks pick different bodies");
+            Assert.AreNotEqual(
+                StreetEmpire.Game.TurfWar.PickTemplateIndex(pool, 1, 0),
+                StreetEmpire.Game.TurfWar.PickTemplateIndex(pool, 10, 0),
+                "adjacent vertical blocks pick different bodies");
+        }
+
+        [Test]
+        public void EnsureCrewsMigratesOldThreeRivalSaves()
+        {
+            var s = Turf.CreateEastside(w, 1);
+            s.crews.RemoveAll(c => c.id == "greens" || c.id == "purples" || c.id == "teals");
+            Turf.EnsureCrews(s);
+            foreach (var k in Turf.Rivals) Assert.IsNotNull(s.Crew(k), k);
+            Assert.DoesNotThrow(() => Run(s, 5f));
+        }
     }
 }

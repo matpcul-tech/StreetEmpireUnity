@@ -50,3 +50,4 @@ Every prop below was finished, exported and checked in Sovereign Asset (/asset.h
 | Textures/Ground/worn_asphalt, concrete_pavement, sparse_grass, leafy_grass, park_dirt, cracked_concrete | Poly Haven textures of the same names, CC0 1.0 (1k diffuse and OpenGL normal maps). |
 
 Poly Haven assets are CC0: no attribution is required; it is given here anyway.
+| Models/Characters/Crews/green-f-1..2, green-m-1..3, purple-f-1..2, purple-m-1..3, teal-f-1..2, teal-m-1..3, locals-f-2..7, locals-m-4..8 (.fbx and textures) | Wave 4 characters, December 28, 2026: Meshy generations made for this project, converted from their rigged FBX by tools/convert_character.sh (52+ Mixamo bones, baseline RGB JPEG textures at 1024). Activates Green Street, Purple Crown, and Teal Dock rival crews and expands the Locals defender pool to 15 bodies. |

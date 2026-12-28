@@ -200,17 +200,22 @@ namespace StreetEmpire.EditorTools
             turf.crewIds = data.Crews.crews.Select(c => c.id).ToArray();
             turf.crewNames = data.Crews.crews.Select(c => c.name).ToArray();
             turf.crewColors = data.Crews.crews.Select(c => GameDataLoader.ParseColor(c.color)).ToArray();
-            turf.templates = opening.templates;
-            // NPC v4: the rival crews' own bodies, three each (man, woman, man with a bat)
+            // Locals turf defenders: all 15 Locals bodies unarmed, plus locals-m-2 with a bat at the end.
+            turf.templates = LocalsTurfLooks.Select((look, i) =>
+                Fighter($"Locals Template {i + 1}", new Vector3(i * 3, -60, -3), look, false))
+                .Append(Fighter("Locals Bat Template", new Vector3(LocalsTurfLooks.Length * 3, -60, -3), LocalsLooks[2], true))
+                .ToArray();
+            // Rival crews' own bodies, three each (man, woman, man with a bat) across all six rival crews.
             turf.crewTemplateIds = CrewLooks.Select(c => c.crew).ToArray();
-            // Blue Hand wears blue-rp, Gold Line wears gold-rp. Red Kings stay on the v4 bodies.
             turf.crewTemplates = CrewLooks.SelectMany((c, k) => new[] { c.man, c.woman, c.man }.Select((look, i) =>
                 Fighter($"{c.crew} Template {i + 1}", new Vector3(i * 3, -60, 6 + k * 3), look, i == 2))).ToArray();
             turf.crewBossTemplates = BossLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Boss Template", new Vector3(12, -60, 6 + k * 3), look, false)).ToArray();
-            // Wave 2: one more body for each rival crew, in crewTemplateIds order
+            // Wave 2/4 extra body for each rival crew, in crewTemplateIds order
             turf.crewExtraTemplates = Wave2CrewLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Wave 2 Template", new Vector3(15, -60, 6 + k * 3), look, false)).ToArray();
-            // Wave 3: one more body for each rival crew, in crewTemplateIds order
+            // Wave 3/4 extra body for each rival crew, in crewTemplateIds order
             turf.crewWave3Templates = Wave3CrewLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Wave 3 Template", new Vector3(18, -60, 6 + k * 3), look, false)).ToArray();
+            // Wave 4 fifth body for the three new rival crews (null entries for crews without a fifth guard body)
+            turf.crewWave4Templates = Wave4CrewLooks.Select((look, k) => look.prefix == null ? null : Fighter($"{CrewLooks[k].crew} Wave 4 Template", new Vector3(21, -60, 6 + k * 3), look, false)).ToArray();
             // the player's own guards: the two streetwear bodies, the orange hoodie body, then the man again with the bat.
             turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeHoodie, OrangeLooks[0] }
                 .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 3)).ToArray();
@@ -478,8 +483,16 @@ namespace StreetEmpire.EditorTools
         // only the v3 pedestrians get the flank fix; on the wave A files the sides follow the arms far less (13 to 25
         // percent of flank vertices against 49 on ped-m-1)
         static readonly string[] ArmFixed = { "ped-m-1", "ped-f-1", "ped-m-2", "ped-f-2" };
-        // Wave A: the crew bosses, in CrewLooks order, and the fence (in the project, no part in the game yet)
-        public static readonly Look[] BossLooks = { new("Named", "boss-redkings", 1.84f), new("Named", "boss-bluehand", 1.72f), new("Named", "boss-goldline", 1.78f) };
+        // Crew bosses in CrewLooks order (reds, blues, golds, greens, purples, teals), plus the fence.
+        public static readonly Look[] BossLooks =
+        {
+            new("Named", "boss-redkings", 1.84f),
+            new("Named", "boss-bluehand", 1.72f),
+            new("Named", "boss-goldline", 1.78f),
+            new("Crews", "green-m-3", 1.84f),
+            new("Crews", "purple-m-3", 1.84f),
+            new("Crews", "teal-m-3", 1.84f),
+        };
         public static readonly Look Fence = new("Named", "contact-fence", 1.66f);
         // Wave 1 named contacts. JobPerson puts each one in the job role that fits them.
         public static readonly Look[] JobContactLooks =
@@ -504,23 +517,27 @@ namespace StreetEmpire.EditorTools
             new("Crews", "gold-rp-m-1", 1.80f),
             new("Crews", "gold-rp-f-1", 1.68f),
         };
-        // Red Kings stay on the NPC v4 bodies. Blue Hand and Gold Line use the streetwear looks above.
+        // Six rival crews: Red Kings, Blue Hand, Gold Line, plus Wave 4 Green Street, Purple Crown, and Teal Dock.
         public static readonly (string crew, Look man, Look woman)[] CrewLooks =
         {
             ("reds", new Look("Crews", "reds-m-3", 1.80f), new Look("Crews", "reds-f-2", 1.68f)),
             ("blues", BlueLooks[0], BlueLooks[1]),
             ("golds", GoldLooks[0], GoldLooks[1]),
+            ("greens", new Look("Crews", "green-m-1", 1.80f), new Look("Crews", "green-f-1", 1.68f)),
+            ("purples", new Look("Crews", "purple-m-1", 1.80f), new Look("Crews", "purple-f-1", 1.68f)),
+            ("teals", new Look("Crews", "teal-m-1", 1.80f), new Look("Crews", "teal-f-1", 1.68f)),
         };
-        // Wave 2 crew bodies, one for each rival crew in CrewLooks order (reds, blues, golds). TurfWar puts each
-        // one in with its crew's guards and raiders.
+        // Extra guard body #1 per rival crew, in CrewLooks order.
         public static readonly Look[] Wave2CrewLooks =
         {
             new("Crews", "reds-m-4", 1.80f),
             new("Crews", "blues-m-4", 1.80f),
             new("Crews", "golds-f-3", 1.68f),
+            new("Crews", "green-m-2", 1.80f),
+            new("Crews", "purple-m-2", 1.80f),
+            new("Crews", "teal-m-2", 1.80f),
         };
-        // Wave 3 crew bodies, one for each rival crew in CrewLooks order (reds, blues, golds). TurfWar takes turns
-        // between the Wave 2 and Wave 3 body when a rival guard or raider gets an extra body.
+        // Extra guard body #2 per rival crew, in CrewLooks order.
         // The Wave 3 Red Kings woman was delivered as reds-f-2, a name the NPC v4 Red Kings woman already uses,
         // so she is saved as reds-f-3 and the NPC v4 body stays as it was.
         public static readonly Look[] Wave3CrewLooks =
@@ -528,6 +545,19 @@ namespace StreetEmpire.EditorTools
             new("Crews", "reds-f-3", 1.68f),
             new("Crews", "blues-f-3", 1.68f),
             new("Crews", "golds-m-4", 1.80f),
+            new("Crews", "green-f-2", 1.68f),
+            new("Crews", "purple-f-2", 1.68f),
+            new("Crews", "teal-f-2", 1.68f),
+        };
+        // Fifth guard body for the Wave 4 crews (greens, purples, teals), in CrewLooks order.
+        public static readonly Look[] Wave4CrewLooks =
+        {
+            default,
+            default,
+            default,
+            new("Crews", "green-m-3", 1.80f),
+            new("Crews", "purple-m-3", 1.80f),
+            new("Crews", "teal-m-3", 1.80f),
         };
         // NPC v4: the four other bodies a player can pick. In the project, not yet selectable in the game.
         public static readonly Look[] PlayerLooks =
@@ -542,6 +572,25 @@ namespace StreetEmpire.EditorTools
             new("Crews", "locals-m-1", 1.80f),
             new("Crews", "locals-f-1", 1.68f),
             new("Crews", "locals-m-2", 1.80f),
+        };
+        // Full 15-body Locals turf defender pool: the original 3, Wave 1 locals-m-3, and all 11 Wave 4 Locals.
+        public static readonly Look[] LocalsTurfLooks =
+        {
+            new("Crews", "locals-m-1", 1.80f),
+            new("Crews", "locals-f-1", 1.68f),
+            new("Crews", "locals-m-2", 1.80f),
+            new("Crews", "locals-m-3", 1.80f),
+            new("Crews", "locals-f-2", 1.68f),
+            new("Crews", "locals-f-3", 1.68f),
+            new("Crews", "locals-f-4", 1.68f),
+            new("Crews", "locals-f-5", 1.68f),
+            new("Crews", "locals-f-6", 1.68f),
+            new("Crews", "locals-f-7", 1.68f),
+            new("Crews", "locals-m-4", 1.80f),
+            new("Crews", "locals-m-5", 1.80f),
+            new("Crews", "locals-m-6", 1.80f),
+            new("Crews", "locals-m-7", 1.80f),
+            new("Crews", "locals-m-8", 1.80f),
         };
         // Phase 2 Orange streetwear. Two bespoke bodies under Crews, with their own base color and normal
         // next to the FBX (no derived dye). Both files stand about 1.80 m. She is brought to 1.68 m in the

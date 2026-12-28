@@ -64,7 +64,13 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(GameBuilder.DefaultPlayer.Normal, AssetDatabase.GetAssetPath(playerMat.GetTexture("_BumpMap")));
             string builder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Editor/GameBuilder.cs"));
             StringAssert.Contains("opening.templates = LocalsLooks.Select(", builder);
-            StringAssert.Contains("turf.templates = opening.templates;", builder);
+            // Turf defenders use the full 15-body Locals pool, not the three opening mugger templates.
+            Assert.AreEqual(15, GameBuilder.LocalsTurfLooks.Length, "Locals turf pool");
+            CollectionAssert.AllItemsAreUnique(GameBuilder.LocalsTurfLooks.Select(look => look.prefix).ToArray(), "Locals turf bodies do not repeat");
+            foreach (var look in GameBuilder.LocalsLooks)
+                CollectionAssert.Contains(GameBuilder.LocalsTurfLooks.Select(item => item.prefix).ToArray(), look.prefix, look.prefix);
+            StringAssert.Contains("turf.templates = LocalsTurfLooks.Select(", builder);
+            StringAssert.DoesNotContain("turf.templates = opening.templates;", builder);
         }
 
         [Test]
