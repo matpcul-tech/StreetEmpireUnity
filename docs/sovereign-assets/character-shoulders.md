@@ -40,6 +40,6 @@ Twelve more bodies came in from their Meshy rigged FBX through the FBX path of `
 
 - Peds: `barber-m-1`, `courier-m-1`, `elder-m-1`, `firefighter-m-1`, `firefighter-f-1`, `guard-m-1`, `mech-f-1`. They are on the end of `GameBuilder.PedLooks`, and `TownLife` gives them every other townie.
 - Named: `boss-chopshop`, `contact-bondsman`, `contact-harbor`. `JobPerson` uses them for the chop shop man, the buyer, and the dock hand or receiver.
-- Crews: `orange-rp-m-3` is the default player body (`PlayerBuilder.PlayerFbx`), fitted to 1.80 m. `locals-m-3` and `locals-m-1` replace the grey `ped-m-1` and `ped-m-2` on the sidewalks.
+- Crews: `orange-rp-m-3` is an extra member of the player's Orange crew guards, fitted to 1.80 m. The default player body is the original `Player/player.fbx` again (`PlayerBuilder.PlayerFbx`). `locals-m-3` and `locals-m-1` replace the grey `ped-m-1` and `ped-m-2` on the sidewalks.
 
 `barber-m-1` and `firefighter-m-1` had the missing finger chains added unweighted. Corner groups only draw `ped-` and `locals-` bodies (`BlockLife.HangoutPool`).

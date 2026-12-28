@@ -55,8 +55,10 @@ namespace StreetEmpire.Tests
             // the grey bodies are gone from the sidewalks too
             CheckBody(GameBuilder.PedLooks[0], "locals-m-3", 1.80f, helpers: false);
             Assert.AreEqual("locals-m-1", GameBuilder.PedLooks[2].prefix);
-            CheckBody(GameBuilder.DefaultPlayer, "orange-rp-m-3", 1.80f, helpers: false);
-            Assert.AreEqual(GameBuilder.DefaultPlayer.Fbx, PlayerBuilder.PlayerFbx, "New Game wears the orange hoodie body");
+            CheckBody(GameBuilder.DefaultPlayer, "player", 1.80f, helpers: false);
+            Assert.AreEqual("Assets/Art/Models/Characters/Player/player.fbx", GameBuilder.DefaultPlayer.Fbx);
+            Assert.AreEqual(GameBuilder.DefaultPlayer.Fbx, PlayerBuilder.PlayerFbx, "New Game wears the original main character");
+            CheckBody(GameBuilder.OrangeHoodie, "orange-rp-m-3", 1.80f, helpers: false);
             var playerMat = PlayerBuilder.PlayerMaterial();
             Assert.AreEqual(GameBuilder.DefaultPlayer.Albedo, AssetDatabase.GetAssetPath(playerMat.GetTexture("_BaseMap")));
             Assert.AreEqual(GameBuilder.DefaultPlayer.Normal, AssetDatabase.GetAssetPath(playerMat.GetTexture("_BumpMap")));

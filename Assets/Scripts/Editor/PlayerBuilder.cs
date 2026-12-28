@@ -1,4 +1,4 @@
-// M2: puts the player (the orange hoodie body orange-rp-m-3, Humanoid) into the Eastside scene with the Quaternius clips,
+// M2: puts the player (Meshy player v2, Humanoid) into the Eastside scene with the Quaternius clips,
 // the Cinemachine third person camera and the phone controls.
 using System.IO;
 using System.Linq;
@@ -19,8 +19,8 @@ namespace StreetEmpire.EditorTools
 {
     public static class PlayerBuilder
     {
-        // The default body on New Game. The older Player/player.fbx stays in the project but is no longer worn.
-        const string PlayerBody = "Assets/Art/Models/Characters/Crews/orange-rp-m-3";
+        // The default body on New Game: the original main character, Player/player.fbx.
+        const string PlayerBody = "Assets/Art/Models/Characters/Player/player";
         public const string PlayerFbx = PlayerBody + ".fbx";
         const string ClipsFbx = "Assets/Art/Animations/ual-clips.fbx";
         public const string ControllerPath = "Assets/Art/Animations/Player.controller";
