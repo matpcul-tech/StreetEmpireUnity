@@ -10,13 +10,14 @@ Checks (fail the asset when any fire):
   - a 1 triangle glass shard
   - more than 2 percent of glass triangles face inward
   - a window pane whose UVs scatter farther than 0.25 across the atlas
+  - a window pane with its picture stretched out of shape over more than 10 percent of the glass
   - a body, trim, marking or lamp triangle whose UV centroid samples near black
     while a neighbor on the same island does not (torn chart)
   - degenerate glass or lamp triangles
 
 Repair:
   - weld split glass verts, face panes out, rebuild torn panes from the hull
-  - give each pane one coherent UV chart
+  - give each rebuilt pane one glass texel
   - fill small body holes and snap torn body UVs to a neighbor
   - keep lamp and marking charts with the near mesh (LOD1 callers copy those prims)
 """
@@ -37,6 +38,7 @@ BODY_KEYS = ("paint", "trim", "marking", "body", "Material_0", "walls")
 HULL_COVER = 0.90
 UV_SCATTER = 0.35
 UV_OUTLIER_FRAC = 0.15
+STRETCH, STRETCH_SPAN, STRETCH_FRAC = 5.0, 0.08, 0.10
 INWARD_FRAC = 0.02
 BLACK = 22
 WELD = 0.0015
@@ -306,6 +308,22 @@ def uv_outlier_frac(uvs):
     return scatter, frac
 
 
+def uv_stretch_share(pts, uvs, tris):
+    """Share of a pane's area whose picture is pulled out of shape: a triangle that takes more than STRETCH times as much
+    of the atlas per meter along one edge as along another, over a real piece of the atlas. It reads as shards of wall
+    paint across the glass (the clinic, Dec 28), and the points can all sit near the pane's median while it happens."""
+    if not uvs or not tris:
+        return 0.0
+    p, u, t = np.array(pts, dtype=np.float64), np.array(uvs, dtype=np.float64), np.array(tris)
+    a = p[t]
+    area = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1) / 2
+    d = np.linalg.norm(a - np.roll(a, 1, 1), axis=2)
+    e = np.linalg.norm(u[t] - np.roll(u[t], 1, 1), axis=2)
+    per_m = e / np.maximum(d, 1e-6)
+    bad = (per_m.max(1) > STRETCH * np.maximum(per_m.min(1), 1e-6)) & (e.max(1) > STRETCH_SPAN)
+    return float(area[bad].sum() / max(area.sum(), 1e-9))
+
+
 def pane_report(pos, idx, uv, outward_hint, check_uv, vehicle=False):
     vehicle_mode = [vehicle]
     issues = []
@@ -365,6 +383,9 @@ def pane_report(pos, idx, uv, outward_hint, check_uv, vehicle=False):
             issues.append("pane hull cover %.2f" % cover)
         if check_uv and outlier > UV_OUTLIER_FRAC:
             issues.append("pane UV outliers %.0f%% scatter %.2f" % (100.0 * outlier, scatter))
+        stretch = uv_stretch_share(pts, uvs, local_tris) if check_uv else 0.0
+        if stretch > STRETCH_FRAC:
+            issues.append("pane picture stretched over %.0f%% of the glass" % (100.0 * stretch))
         if (not vehicle_mode[0]) and len(pane_faces) >= 2:
             acc = np.sum(pane_faces, axis=0)
             mixed = 0
@@ -454,7 +475,7 @@ def rebuild_pane(pos, idx_tris, uv, outward_hint, lift):
         else:
             src_uv = us
             src_p = np.array(pts2)
-        uv_c = src_uv.mean(axis=0)
+        uv_c = src_uv[int(np.argmin(np.linalg.norm(src_uv - np.median(src_uv, axis=0), axis=1)))]   # a real glass texel, not an average
         p_c = src_p.mean(axis=0)
     else:
         uv_c = np.array([0.5, 0.5])
@@ -464,14 +485,9 @@ def rebuild_pane(pos, idx_tris, uv, outward_hint, lift):
     for hx, hy in hull:
         p = c + uax * hx + vax * hy + n * lift
         hull3.append(p)
-        if src_uv is not None and len(src_p) >= 2:
-            # planar UV: nearest source point
-            d = np.linalg.norm(src_p - np.array([hx, hy]), axis=1)
-            j = int(np.argmin(d))
-            # blend toward chart center so a torn chart cannot jump islands
-            hull_uv.append(0.65 * src_uv[j] + 0.35 * uv_c)
-        else:
-            hull_uv.append(uv_c)
+        # one texel for the whole pane: each corner used to take the UV of the nearest torn point, and those sit on
+        # unrelated spots of the atlas, so wall paint was stretched between them
+        hull_uv.append(uv_c)
     # fan the hull
     new_tris = []
     for i in range(1, len(hull3) - 1):
@@ -517,7 +533,7 @@ def repair_glass_prim(js, blob, prim, vehicle):
         if len(pane) == 1:
             changed = True
             continue
-        torn = planar and (cover < HULL_COVER or ((not vehicle) and outlier > UV_OUTLIER_FRAC))
+        torn = planar and (cover < HULL_COVER or ((not vehicle) and (outlier > UV_OUTLIER_FRAC or uv_stretch_share(pts, uvs, local) > STRETCH_FRAC)))
         if torn:
             built = rebuild_pane(pos, idx_tris, uv, hint, lift)
             if built is None:

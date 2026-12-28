@@ -1964,6 +1964,33 @@
     0.85,
     0.55
    ]
+  },
+  {
+   "prop": "clinic-sign",
+   "material": "sign_lit",
+   "alpha": "OPAQUE",
+   "cutoff": 0.5,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metallic": 0,
+   "roughness": 1,
+   "tiling": [
+    1,
+    1
+   ],
+   "basecolor": "clinic-sign__sign_lit_basecolor.jpg",
+   "normal": "clinic-sign__sign_lit_normal.jpg",
+   "metalsmooth": "clinic-sign__sign_lit_metalsmooth.png",
+   "emission": "clinic-sign__sign_lit_emission.jpg",
+   "emissive": [
+    0.75,
+    0.95,
+    1
+   ]
   }
  ]
 }

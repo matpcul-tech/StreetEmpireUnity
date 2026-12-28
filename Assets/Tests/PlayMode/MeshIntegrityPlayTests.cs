@@ -39,6 +39,13 @@ namespace StreetEmpire.Tests
                 }
             }
             Assert.Greater(panes, 0, "clinic window materials");
+            Assert.IsTrue(clinic.GetComponentsInChildren<Renderer>().Any(r => r.transform.IsChildOf(clinic.transform.Find("clinic-sign"))), "the clinic has its sign");
+            // no wall paint stretched over the glass: the wave buildings' panes are plain glass
+            var wave = new[] { "civic-", "crew-", "dock-", "job-", "tower-", "warehouse-" }; int plain = 0;
+            foreach (var b in Object.FindObjectsByType<BuildingMarker>(FindObjectsSortMode.None).Where(x => wave.Any(w => x.model.StartsWith(w))))
+                foreach (var m in b.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Where(m => m != null && m.name.Contains("windows_")))
+                { plain++; Assert.IsNull(m.GetTexture("_BaseMap"), b.model + " glass has no picture on it: " + m.name); }
+            Assert.Greater(plain, 20, "window materials checked");
 
             var s = GameSession.Instance;
             Assert.IsNotNull(s.ambulanceTemplate, "EMS rig template");
