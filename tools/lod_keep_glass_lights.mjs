@@ -11,7 +11,7 @@ if (!nearPath || !farPath || !outPath) throw new Error("usage: node lod_keep_gla
 
 const keepMat = (name) => {
   const n = (name || "").toLowerCase();
-  return n === "glass" || n.endsWith("_glass") || n === "lights" || n.endsWith("_lights");
+  return n === "glass" || n.endsWith("_glass") || n === "lights" || n.endsWith("_lights") || n === "marking" || n.endsWith("_marking");
 };
 
 const near = await io.read(nearPath);

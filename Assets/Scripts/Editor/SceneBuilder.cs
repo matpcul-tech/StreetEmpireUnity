@@ -386,6 +386,7 @@ namespace StreetEmpire.EditorTools
             bounds = WorldBounds(inst);
             var col = holder.AddComponent<BoxCollider>(); col.center = bounds.center; col.size = bounds.size;
             BindTextures(inst, name);
+            MeshIntegrityFix.ApplyBuilding(inst);
             // v75j: no SplitWindows (the per pane lit and dark scatter, door glass rules and warm room UVs): it changed
             // Matthew's meshes and UVs, and lit raw models' window triangles
             // v75e: the white house's roof has its own material now, so it is washed again, the walls only and lightly

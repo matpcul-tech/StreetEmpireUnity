@@ -18,7 +18,7 @@ namespace StreetEmpire.EditorTools
         {
             if (m == null || m.name == null) return false;
             string n = m.name.ToLowerInvariant();
-            return n.Contains("glass") || n.Contains("lights") || n.EndsWith("_light");
+            return n.Contains("glass") || n.Contains("lights") || n.EndsWith("_light") || n.Contains("marking");
         }
 
         /// <summary>Fix glass and lamp submeshes on an imported car. Does not touch the body or wheels.</summary>
@@ -44,8 +44,8 @@ namespace StreetEmpire.EditorTools
             }
         }
 
-        /// <summary>LOD1 keeps the near glass and lamp meshes. The simplifier tears panes and can collapse
-        /// a lamp to a single triangle (tow-truck lights: 5 tris to 1).</summary>
+        /// <summary>LOD1 keeps the near glass, lamp and marking meshes. The simplifier tears panes and can collapse
+        /// a lamp to a single triangle (tow-truck lights: 5 tris to 1) or chew a painted stripe.</summary>
         public static void KeepNearPanes(GameObject far, GameObject near)
         {
             if (far == null || near == null) return;

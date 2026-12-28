@@ -26,7 +26,7 @@ fs.mkdirSync(`${out}/LOD1`, { recursive: true }); fs.mkdirSync(tex, { recursive:
 const tris = (d) => { let t = 0; for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) t += p.getIndices().getCount() / 3; return t; };
 const keep = { keepAttributes: true };
 function keepPanes(near, far) {
-  const pane = (n) => n === 'glass' || n === 'lights' || (n && (n.endsWith('_glass') || n.endsWith('_lights')));
+  const pane = (n) => n === 'glass' || n === 'lights' || n === 'marking' || (n && (n.endsWith('_glass') || n.endsWith('_lights') || n.endsWith('_marking')));
   const src = [];
   for (const m of near.getRoot().listMeshes()) for (const p of m.listPrimitives()) src.push({ mesh: m.getName(), mat: p.getMaterial()?.getName(), p });
   const buf = far.getRoot().listBuffers()[0];

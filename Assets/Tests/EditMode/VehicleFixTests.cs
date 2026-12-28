@@ -106,11 +106,13 @@ namespace StreetEmpire.Tests
             var glass = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default")) { name = "v2-coupe_glass" };
             var lights = new Material(glass) { name = "v2-tow-truck_lights" };
             var body = new Material(glass) { name = "v2-coupe_body" };
+            var marking = new Material(glass) { name = "v2-ambulance_marking" };
             Assert.IsTrue(StreetEmpire.EditorTools.VehicleMeshFix.IsPane(glass));
             Assert.IsTrue(StreetEmpire.EditorTools.VehicleMeshFix.IsPane(lights));
+            Assert.IsTrue(StreetEmpire.EditorTools.VehicleMeshFix.IsPane(marking));
             Assert.IsFalse(StreetEmpire.EditorTools.VehicleMeshFix.IsPane(body));
             Assert.AreEqual(0.006f, StreetEmpire.EditorTools.VehicleMeshFix.GlassLift, 0.0001f);
-            Object.DestroyImmediate(glass); Object.DestroyImmediate(lights); Object.DestroyImmediate(body);
+            Object.DestroyImmediate(glass); Object.DestroyImmediate(lights); Object.DestroyImmediate(body); Object.DestroyImmediate(marking);
         }
 
         [Test]

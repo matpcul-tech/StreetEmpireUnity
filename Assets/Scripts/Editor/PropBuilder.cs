@@ -636,7 +636,7 @@ namespace StreetEmpire.EditorTools
                     {
                         var far = VehicleBuilder.ParkedCar(kind, true);
                         VehicleMeshFix.KeepNearPanes(far, near);
-                        VehicleMeshFix.Apply(far);
+                        MeshIntegrityFix.ApplyVehicle(far);
                         lod1 = MeshMerge.Merge(far, m => m, order, false, $"{MeshDir}/Props/car-{kind}-lod1.asset", compress: false);
                         Object.DestroyImmediate(far);
                     }
