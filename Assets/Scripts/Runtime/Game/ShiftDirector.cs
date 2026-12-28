@@ -1969,7 +1969,7 @@ namespace StreetEmpire.Game
                 if (!truckHere)
                 {
                     Aim(towTruck.transform.position, "TOW TRUCK");
-                    ShiftBoard.Prompt = driving != null ? "Mechanic: this one needs the tow truck. Follow the line to it." : "Mechanic: get in the tow truck.";
+                    ShiftBoard.Prompt = driving != null ? "Mechanic: this one needs the tow truck. Follow the map to it." : "Mechanic: get in the tow truck.";
                     return true;
                 }
                 Aim(towCar.transform.position, "TOW");

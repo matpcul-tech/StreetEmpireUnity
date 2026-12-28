@@ -4,7 +4,7 @@ The Unity 6 port of Street Empire, an open city crime game: turf, crews, jobs, c
 
 **The current game is the Three.js version at [matpcul-tech/StreetEmpire](https://github.com/matpcul-tech/StreetEmpire), playable at https://matpcul-tech.github.io/StreetEmpire/. It stays live and stays the game people play until this port matches it.** Nothing here changes that repo.
 
-Status (Dec 2026): playable on Android as test prereleases. Port Calder is an open 3D town with turf, crews, cars, police and online rooms. You pick a job and every job feeds the others. A gold line on the road and the radar leads to the next goal. See [docs/ROLES.md](docs/ROLES.md) for the role design and [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+Status (Dec 2026): playable on Android as test prereleases. Port Calder is an open 3D town with turf, crews, cars, police and online rooms. You pick a job and every job feeds the others. A gold route on the map leads to the next goal. See [docs/ROLES.md](docs/ROLES.md) for the role design and [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Jobs
 

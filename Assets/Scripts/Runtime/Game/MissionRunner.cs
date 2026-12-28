@@ -97,7 +97,7 @@ namespace StreetEmpire.Game
                     if (Stage == State.GetBag || Stage == State.ReturnBag)
                     {
                         marker.position = new Vector3(Target.x, 0, Target.z);
-                        objective = (Stage == State.GetBag ? "Grab the bag at the yellow marker." : $"Bring the bag back to {contact.name}.") + $"   {Mathf.CeilToInt(TimeLeft)}s";
+                        objective = (Stage == State.GetBag ? "Grab the bag at the gold mark on the map." : $"Bring the bag back to {contact.name}.") + $"   {Mathf.CeilToInt(TimeLeft)}s";
                     }
                     break;
             }
