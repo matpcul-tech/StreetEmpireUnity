@@ -51,6 +51,12 @@ namespace StreetEmpire.Boot
                 case "blues": return "blues";
                 case "gold":
                 case "golds": return "golds";
+                case "green":
+                case "greens": return "greens";
+                case "purple":
+                case "purples": return "purples";
+                case "teal":
+                case "teals": return "teals";
                 case "orange": return "orange";
                 default: return "";
             }
@@ -62,6 +68,9 @@ namespace StreetEmpire.Boot
             if (slug.StartsWith("reds")) return "reds";
             if (slug.StartsWith("blue")) return "blues";
             if (slug.StartsWith("gold")) return "golds";
+            if (slug.StartsWith("green")) return "greens";
+            if (slug.StartsWith("purple")) return "purples";
+            if (slug.StartsWith("teal")) return "teals";
             if (slug.StartsWith("orange")) return "orange";
             return "";
         }
@@ -74,6 +83,9 @@ namespace StreetEmpire.Boot
                 case "reds": return "reds";
                 case "blues": return "blues";
                 case "golds": return "golds";
+                case "greens": return "greens";
+                case "purples": return "purples";
+                case "teals": return "teals";
                 default: return "";
             }
         }
@@ -85,6 +97,9 @@ namespace StreetEmpire.Boot
                 case "reds": return "reds-";
                 case "blues": return "blue-rp-";
                 case "golds": return "gold-rp-";
+                case "greens": return "green-";
+                case "purples": return "purple-";
+                case "teals": return "teal-";
                 default: return "orange-rp-";
             }
         }
@@ -97,6 +112,9 @@ namespace StreetEmpire.Boot
                 case "reds": return new Color32(0xdd, 0x33, 0x33, 255);
                 case "blues": return new Color32(0x33, 0x77, 0xee, 255);
                 case "golds": return new Color32(0xb8, 0x92, 0x5a, 255);
+                case "greens": return new Color32(0x2e, 0xa8, 0x4e, 255);
+                case "purples": return new Color32(0x8c, 0x44, 0xcc, 255);
+                case "teals": return new Color32(0x1e, 0xa6, 0xa6, 255);
                 default: return new Color32(0xff, 0x8a, 0x1a, 255);
             }
         }

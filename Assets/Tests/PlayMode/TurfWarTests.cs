@@ -30,16 +30,22 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(49, turf.State.blocks.Count); Assert.AreEqual(1, turf.State.Owned(Turf.You));
             Assert.AreEqual("reds", turf.State.Block(60).owner, "a rival on each far corner of the town");
             Assert.AreEqual("blues", turf.State.Block(6).owner); Assert.AreEqual("golds", turf.State.Block(54).owner);
-            Assert.AreEqual(3, turf.templates.Length);
-            CollectionAssert.AreEqual(new[] { "locals-m-1", "locals-f-1", "locals-m-2" },
-                turf.templates.Select(t => t.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name).ToArray(),
-                "Locals turf defenders are the Locals bodies, not the grey ped-m-1 and ped-m-2");
-            Assert.AreEqual(9, turf.crewTemplates.Length, "three bodies for each rival crew");
-            CollectionAssert.AreEqual(new[] { "reds", "blues", "golds" }, turf.crewTemplateIds);
+            Assert.AreEqual(16, turf.templates.Length, "15 unarmed Locals bodies plus the bat template");
+            var localMats = turf.templates.Take(15).Select(t => t.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name).ToArray();
+            CollectionAssert.AreEqual(new[] {
+                "locals-m-1", "locals-f-1", "locals-m-2", "locals-m-3",
+                "locals-f-2", "locals-f-3", "locals-f-4", "locals-f-5", "locals-f-6", "locals-f-7",
+                "locals-m-4", "locals-m-5", "locals-m-6", "locals-m-7", "locals-m-8",
+            }, localMats, "all 15 Locals turf defenders are wired");
+            Assert.AreEqual(18, turf.crewTemplates.Length, "three bodies for each of the six rival crews");
+            CollectionAssert.AreEqual(new[] { "reds", "blues", "golds", "greens", "purples", "teals" }, turf.crewTemplateIds);
+            foreach (var k in Turf.Rivals)
+                Assert.GreaterOrEqual(turf.State.Owned(k), 4, $"{k} starts with a multi-block neighborhood");
+            Assert.Less(turf.State.Owned(Turf.Locals), turf.State.blocks.Count / 2, "grey Locals own well under half the map");
             Assert.IsTrue(turf.crewTemplates.All(x =>
             {
                 string id = turf.crewTemplateIds[System.Array.IndexOf(turf.crewTemplates, x) / 3];
-                string prefix = id == "blues" ? "blue-rp-" : id == "golds" ? "gold-rp-" : id + "-";
+                string prefix = id == "blues" ? "blue-rp-" : id == "golds" ? "gold-rp-" : id == "greens" ? "green-" : id == "purples" ? "purple-" : id == "teals" ? "teal-" : id + "-";
                 return x != null && x.GetComponent<Brawler>() != null && x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name.StartsWith(prefix);
             }), "each crew wears its own bodies");
             var streetCrew = turf.crewTemplates.Where(x => { var n = x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name; return n.StartsWith("blue-rp-") || n.StartsWith("gold-rp-"); }).Select(x => x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial).ToArray();
@@ -69,6 +75,8 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(1, turf.NearBlock);
             Assert.AreEqual(2, turf.GuardBodies, "two guards on the block");
             Assert.AreEqual(2, Brawler.All.Count(b => b.posted));
+            var carWashMats = Brawler.All.Where(b => b.posted).Select(b => b.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name).ToArray();
+            Assert.AreEqual(2, carWashMats.Distinct().Count(), "the two Locals guards on the same block are distinct people");
             yield return new WaitForSeconds(0.5f);
             Assert.IsFalse(Brawler.All.Any(b => b.Alerted), "they hold their posts while you stay off the middle");
             Assert.AreEqual(Turf.Locals, turf.State.Block(1).owner);
@@ -101,7 +109,7 @@ namespace StreetEmpire.Tests
             var redGuards = Brawler.All.Where(b => b.posted && b.name.StartsWith("Red Kings")).ToArray();
             Assert.Greater(redGuards.Length, 0, "Red Kings guards on their block");
             // wave A: it is their only block, so the first of them is the boss, and he takes more knocking down
-            Assert.AreEqual(3, turf.crewBossTemplates.Length, "a boss for each rival crew");
+            Assert.AreEqual(6, turf.crewBossTemplates.Length, "a boss for each of the six rival crews");
             var boss = redGuards.FirstOrDefault(b => b.name.StartsWith("Red Kings boss"));
             // (the sim has been running: if the Red Kings took a second block by now, he is not out)
             Assert.AreEqual(turf.State.Owned("reds") == 1, boss != null, "the Red Kings boss is out exactly when this is their last block");

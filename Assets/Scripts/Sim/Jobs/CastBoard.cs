@@ -54,6 +54,9 @@ namespace StreetEmpire.Sim.Jobs
             if (slug.StartsWith("reds")) return 0xc23b3b;
             if (slug.StartsWith("blue")) return 0x3d5a80;
             if (slug.StartsWith("gold")) return 0xd4a017;
+            if (slug.StartsWith("green")) return 0x2ea84e;
+            if (slug.StartsWith("purple")) return 0x8c44cc;
+            if (slug.StartsWith("teal")) return 0x1ea6a6;
             return 0xe07a2f;
         }
 

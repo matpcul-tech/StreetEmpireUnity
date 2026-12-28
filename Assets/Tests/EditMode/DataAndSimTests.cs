@@ -23,7 +23,7 @@ namespace StreetEmpire.Tests
         [Test]
         public void DataCountsMatchJs()
         {
-            Assert.AreEqual(7, data.Crews.crews.Count);
+            Assert.AreEqual(10, data.Crews.crews.Count);
             Assert.AreEqual(5, data.Weapons.weapons.Count);
             Assert.AreEqual(12, data.Vehicles.vehicles.Count); // 9 CAR_TYPES + 3 BIKE_MODELS
             Assert.AreEqual(19, data.Jobs.missions.Count);

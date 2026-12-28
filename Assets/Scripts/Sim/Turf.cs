@@ -84,7 +84,7 @@ namespace StreetEmpire.Sim
         // over twenty minutes with nobody home.
         public const float AwayExchange = 6f, HelpExchange = 5f, RegrowSeconds = 50f, GraceSeconds = 300f;
         public const float RaidRest = 75f, RaidRestSpread = 45f, TravelSeconds = 20f, DefenderEdge = 0.6f, BatEdge = 0.1f;
-        public static readonly string[] Rivals = { "reds", "blues", "golds" };
+        public static readonly string[] Rivals = { "reds", "blues", "golds", "greens", "purples", "teals" };
 
         internal static double R(TurfState s)
         {
@@ -104,12 +104,20 @@ namespace StreetEmpire.Sim
         /// </summary>
         public static TurfState Create(WorldFile w, IList<int> blockIds, IDictionary<string, int> rivalStarts, long seed = 1, float playerCash = 150)
         {
+            var owners = new Dictionary<int, string>();
+            if (rivalStarts != null) foreach (var kv in rivalStarts) owners[kv.Value] = kv.Key;
+            return Create(w, blockIds, owners, seed, playerCash);
+        }
+
+        /// <summary>New turf game with explicit multi-block starting territories. blockIds[0] is always yours.</summary>
+        public static TurfState Create(WorldFile w, IList<int> blockIds, IDictionary<int, string> blockOwners, long seed = 1, float playerCash = 150)
+        {
             var s = new TurfState { grid = w.grid, rng = SimRng.Seed(seed) };
             foreach (int id in blockIds)
             {
                 string owner = Locals;
                 if (id == blockIds[0]) owner = You;
-                else if (rivalStarts != null) foreach (var kv in rivalStarts) if (kv.Value == id) owner = kv.Key;
+                else if (blockOwners != null && blockOwners.TryGetValue(id, out var o) && !string.IsNullOrEmpty(o)) owner = o;
                 s.blocks.Add(NewBlock(w, id, owner));
             }
             s.crews.Add(new TurfCrew { id = Locals });
@@ -117,6 +125,79 @@ namespace StreetEmpire.Sim
             foreach (var k in Rivals)
                 s.crews.Add(new TurfCrew { id = k, cash = 140, aiT = 10 + (float)R(s) * 10, alive = s.Owned(k) > 0 });
             return s;
+        }
+
+        /// <summary>Contiguous multi-block starting neighborhoods for all six rival crews across the town grid,
+        /// leaving the player's home block plus adjacent neutral Locals blocks for the opening capture flow and a
+        /// natural Locals buffer (~20-30 percent of the map) between crew neighborhoods.</summary>
+        public static Dictionary<int, string> TownStarts(WorldFile w, IList<int> blockIds)
+        {
+            var owners = new Dictionary<int, string>();
+            if (blockIds == null || blockIds.Count < 4) return owners;
+            int g = w.grid;
+            var present = new HashSet<int>(blockIds);
+            int home = blockIds[0];
+            int minX = blockIds.Min(i => i % g), maxX = blockIds.Max(i => i % g);
+            int minZ = blockIds.Min(i => i / g), maxZ = blockIds.Max(i => i / g);
+            int spanX = maxX - minX + 1, spanZ = maxZ - minZ + 1;
+            int Id(int x, int z) => z * g + x;
+
+            void PaintRect(string crew, int x0, int x1, int z0, int z1)
+            {
+                for (int z = z0; z <= z1; z++)
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        int id = Id(x, z);
+                        if (id != home && present.Contains(id) && !owners.ContainsKey(id))
+                            owners[id] = crew;
+                    }
+            }
+
+            if (spanX >= 7 && spanZ >= 7)
+            {
+                // Keep a 2x2 starter corner around home (0,0): home is You, (1,0), (0,1), (1,1) stay Locals.
+                // Scale six contiguous rectangular neighborhoods cleanly across 7x7 and larger city grids.
+                int wide = Math.Max(3, (spanX - 1) / 2);      // 3 on 7x7
+                int tall = Math.Max(2, (spanZ - 3) / 2);      // 2 on 7x7
+                int sideW = Math.Max(2, (spanX - 3) / 2);     // 2 on 7x7
+                int midZ0 = minZ + tall;                      // 2 on 7x7
+                int midZ1 = maxZ - tall;                      // 4 on 7x7
+
+                // NE: Red Kings (includes far corner maxX, maxZ)
+                PaintRect("reds", maxX - wide + 1, maxX, maxZ - tall + 1, maxZ);
+                // SE: Blue Hand (includes corner maxX, minZ)
+                PaintRect("blues", maxX - wide + 1, maxX, minZ, minZ + tall - 1);
+                // NW: Gold Line (includes corner minX, maxZ)
+                PaintRect("golds", minX, minX + wide - 1, maxZ - tall + 1, maxZ);
+                // West mid: Purple Crown
+                PaintRect("purples", minX, minX + sideW - 1, midZ0, midZ1);
+                // East mid: Teal Dock
+                PaintRect("teals", maxX - sideW + 1, maxX, midZ0, midZ1);
+                // South-center: Green Street (starts east of the 2x2 home/Locals starter corner)
+                int greenX0 = minX + 2;
+                int greenX1 = Math.Min(maxX - wide, greenX0 + sideW - 1);
+                int greenZ1 = Math.Min(midZ0, minZ + tall);
+                PaintRect("greens", greenX0, greenX1, minZ, greenZ1);
+            }
+            else
+            {
+                var corners = new[] { Id(maxX, maxZ), Id(maxX, minZ), Id(minX, maxZ), Id(minX, minZ) }
+                    .Where(i => i != home && present.Contains(i)).ToArray();
+                for (int i = 0; i < corners.Length && i < Rivals.Length; i++) owners[corners[i]] = Rivals[i];
+            }
+            return owners;
+        }
+
+        /// <summary>Make sure every rival crew exists in a loaded save (backward compatible with pre-Wave 4 saves).</summary>
+        public static void EnsureCrews(TurfState s)
+        {
+            if (s == null) return;
+            if (s.crews == null) s.crews = new List<TurfCrew>();
+            if (s.Crew(Locals) == null) s.crews.Add(new TurfCrew { id = Locals });
+            if (s.Crew(You) == null) s.crews.Add(new TurfCrew { id = You, cash = 150 });
+            foreach (var k in Rivals)
+                if (s.Crew(k) == null)
+                    s.crews.Add(new TurfCrew { id = k, cash = 140, aiT = 12f, alive = s.Owned(k) > 0 });
         }
 
         /// <summary>The Eastside slice: nine blocks, you on block 0, a rival on each of the other three corners.</summary>
@@ -133,6 +214,7 @@ namespace StreetEmpire.Sim
         {
             foreach (var b in s.blocks) if (!blockIds.Contains(b.id)) return false;
             foreach (int id in blockIds) if (s.Block(id) == null) s.blocks.Add(NewBlock(w, id, Locals));
+            EnsureCrews(s);
             return true;
         }
 
@@ -212,6 +294,7 @@ namespace StreetEmpire.Sim
         static void Think(TurfState s, WorldFile w, string k, float dt)
         {
             var cr = s.Crew(k);
+            if (cr == null) return;
             var own = s.blocks.Where(b => b.owner == k).ToList();
             cr.alive = own.Count > 0;
             if (!cr.alive) return;

@@ -51,9 +51,10 @@ namespace StreetEmpire.Game
         // Wave 2: one more body for each rival crew, in crewTemplateIds order. It stands in for that crew's man
         // every third time a rival guard or raider without a bat is picked. Your own guards keep their crew set.
         public GameObject[] crewExtraTemplates = new GameObject[0];
-        // Wave 3: one more body for each rival crew, in crewTemplateIds order. When a rival guard or raider gets
-        // an extra body, it takes turns with that crew's Wave 2 extra body.
+        // Wave 3: one more body for each rival crew, in crewTemplateIds order.
         public GameObject[] crewWave3Templates = new GameObject[0];
+        // Wave 4: fifth body for the new rival crews (greens, purples, teals), in crewTemplateIds order.
+        public GameObject[] crewWave4Templates = new GameObject[0];
         public float bossHp = 150f;
         public Text prompt;
         public GameHud hud; public Minimap radar; public MissionRunner job; public MuggerOpening opening; public ArmGuards arm;
@@ -69,7 +70,7 @@ namespace StreetEmpire.Game
 
         class Body { public GameObject go; public Health hp; public int block, slot; public string crew; public bool raider, friendly, gone; }
         readonly List<Body> bodies = new();
-        float syncT, saveT; int look, crewExtraLook, crewWave3Look;
+        float syncT, saveT; int look;
 
         void Awake()
         {
@@ -84,7 +85,7 @@ namespace StreetEmpire.Game
         {
             var s = GameSession.Instance;
             State = Persist ? Load() : null;
-            if (State == null) State = Turf.Create(world, blockIds, RivalStarts(), seed, s != null ? s.cash : 150);
+            if (State == null) State = Turf.Create(world, blockIds, Turf.TownStarts(world, blockIds), seed, s != null ? s.cash : 150);
             else if (s != null) { s.cash = State.Crew(Turf.You).cash; s.rep = State.Crew(Turf.You).rep; }
             NameBlocks(); Paint();
         }
@@ -107,7 +108,7 @@ namespace StreetEmpire.Game
             foreach (var b in bodies) if (b.go != null) Destroy(b.go);
             bodies.Clear();
             var s = GameSession.Instance;
-            State = Turf.Create(world, blockIds, RivalStarts(), seed, s != null ? s.cash : 150);
+            State = Turf.Create(world, blockIds, Turf.TownStarts(world, blockIds), seed, s != null ? s.cash : 150);
             PlayerPrefs.DeleteKey(SaveKey); NameBlocks(); Paint();
             if (JobBoard.Instance != null) JobBoard.Instance.NewGame();
             if (SideHustles.Instance != null) SideHustles.Instance.NewGame();
@@ -158,6 +159,7 @@ namespace StreetEmpire.Game
                 if (st.Crew(Turf.You) == null) return null;
                 st.events = new List<TurfEvent>();
                 foreach (var b in st.blocks) if (string.IsNullOrEmpty(b.capBy)) b.capBy = null;   // JSON keeps no nulls
+                Turf.EnsureCrews(st);
                 return st;
             }
             catch (System.Exception) { return null; }
@@ -411,9 +413,18 @@ namespace StreetEmpire.Game
 
         public void ApplyCrewColors() => Paint();
 
-        GameObject Make(Vector3 at, Vector3 face, float hp, bool bat, string name, string crew, GameObject forced = null)
+        /// <summary>Deterministic per-block, per-slot template index. Guarantees distinct templates for slots on the
+        /// same block (for slot &lt; poolSize) and spreads choices across adjacent blocks.</summary>
+        public static int PickTemplateIndex(int poolSize, int blockId, int slot)
         {
-            var pick = ChooseBody(crew, bat, forced);
+            if (poolSize <= 1) return 0;
+            int start = ((blockId * 5 + (blockId / 9) * 3) % poolSize + poolSize) % poolSize;
+            return (start + Mathf.Abs(slot)) % poolSize;
+        }
+
+        GameObject Make(Vector3 at, Vector3 face, float hp, bool bat, string name, string crew, GameObject forced = null, int blockId = -1, int slot = 0)
+        {
+            var pick = ChooseBody(crew, bat, forced, blockId, slot);
             if (pick == null) return null;
             face.y = 0;
             var go = Instantiate(pick, new Vector3(at.x, 0.3f, at.z), face.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(face) : Quaternion.identity);
@@ -423,8 +434,8 @@ namespace StreetEmpire.Game
         }
 
         // A rival crew wears its own bodies. Your guards wear the crew you picked.
-        // Orange, and a new game that has not picked a crew, keep the orange set. Anyone else uses the plain ones.
-        GameObject ChooseBody(string crew, bool bat, GameObject forced)
+        // Orange, and a new game that has not picked a crew, keep the orange set. Locals pull across all 15 Locals bodies.
+        GameObject ChooseBody(string crew, bool bat, GameObject forced, int blockId = -1, int slot = 0)
         {
             if (forced != null) return forced;
             string wear = crew;
@@ -437,24 +448,30 @@ namespace StreetEmpire.Game
             if (k >= 0 && crewTemplates != null && crewTemplates.Length >= (k + 1) * 3)
             {
                 if (bat) return crewTemplates[k * 3 + 2];
-                int slot = look++ % 2;
-                if (slot == 0 && crew != Turf.You && crewExtraTemplates != null && k < crewExtraTemplates.Length
-                    && crewExtraTemplates[k] != null && crewExtraLook++ % 3 == 2)
+                var pool = new List<GameObject>(5) { crewTemplates[k * 3], crewTemplates[k * 3 + 1] };
+                if (crew != Turf.You)
                 {
-                    if (crewWave3Templates != null && k < crewWave3Templates.Length && crewWave3Templates[k] != null
-                        && crewWave3Look++ % 2 == 1)
-                        return crewWave3Templates[k];
-                    return crewExtraTemplates[k];
+                    if (crewExtraTemplates != null && k < crewExtraTemplates.Length && crewExtraTemplates[k] != null)
+                        pool.Add(crewExtraTemplates[k]);
+                    if (crewWave3Templates != null && k < crewWave3Templates.Length && crewWave3Templates[k] != null)
+                        pool.Add(crewWave3Templates[k]);
+                    if (crewWave4Templates != null && k < crewWave4Templates.Length && crewWave4Templates[k] != null)
+                        pool.Add(crewWave4Templates[k]);
                 }
-                return crewTemplates[k * 3 + slot];
+                int idx = blockId >= 0 ? PickTemplateIndex(pool.Count, blockId, slot) : (look++ % pool.Count);
+                return pool[idx];
             }
             if (crew == Turf.You && youTemplates != null && youTemplates.Length > 0)
             {
                 int n = youTemplates.Length;
-                return bat || n == 1 ? youTemplates[n - 1] : youTemplates[look++ % (n - 1)];
+                if (bat || n == 1) return youTemplates[n - 1];
+                int idx = blockId >= 0 ? PickTemplateIndex(n - 1, blockId, slot) : (look++ % (n - 1));
+                return youTemplates[idx];
             }
             if (templates == null || templates.Length == 0) return null;
-            return bat || templates.Length == 1 ? templates[templates.Length - 1] : templates[look++ % (templates.Length - 1)];
+            if (bat || templates.Length == 1) return templates[templates.Length - 1];
+            int localIdx = blockId >= 0 ? PickTemplateIndex(templates.Length - 1, blockId, slot) : (look++ % (templates.Length - 1));
+            return templates[localIdx];
         }
 
         static readonly Vector3[] Posts = { new Vector3(2.6f, 0, 2f), new Vector3(-2.8f, 0, -1.6f), new Vector3(-2.8f, 0, 6f) };
@@ -470,8 +487,8 @@ namespace StreetEmpire.Game
             // the first man on a crew's last block is its boss: more to knock down, and no bat
             var boss = !friendly && slot == 0 ? BossOn(b) : null;
             var go = boss != null
-                ? Make(post, dir, bossHp, false, $"{CrewName(b.owner)} boss ({b.hustle})", b.owner, boss)
-                : Make(post, dir, 60f + (b.armed ? world.upgradeHp : 0f), bat, $"{CrewName(b.owner)} guard ({b.hustle})", b.owner);
+                ? Make(post, dir, bossHp, false, $"{CrewName(b.owner)} boss ({b.hustle})", b.owner, boss, b.id, slot)
+                : Make(post, dir, 60f + (b.armed ? world.upgradeHp : 0f), bat, $"{CrewName(b.owner)} guard ({b.hustle})", b.owner, null, b.id, slot);
             if (go == null) return;
             var body = new Body { go = go, hp = go.GetComponent<Health>(), block = b.id, slot = slot, crew = b.owner, friendly = friendly };
             var br = go.GetComponent<Brawler>();

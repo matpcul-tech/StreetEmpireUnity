@@ -47,6 +47,33 @@
       "legacyModel": "Casual2_Male"
     },
     {
+      "id": "greens",
+      "name": "Green Street",
+      "color": "#2ea84e",
+      "uiColor": "#2ea84e",
+      "shirt": "#227a3a",
+      "pants": "#1e2a22",
+      "legacyModel": "Casual2_Male"
+    },
+    {
+      "id": "purples",
+      "name": "Purple Crown",
+      "color": "#8c44cc",
+      "uiColor": "#9955dd",
+      "shirt": "#6a2fa0",
+      "pants": "#221a2e",
+      "legacyModel": "Casual3_Male"
+    },
+    {
+      "id": "teals",
+      "name": "Teal Dock",
+      "color": "#1ea6a6",
+      "uiColor": "#22bbbb",
+      "shirt": "#187a7a",
+      "pants": "#1a282c",
+      "legacyModel": "Casual2_Male"
+    },
+    {
       "id": "police",
       "name": "Police",
       "color": "#2244aa",
