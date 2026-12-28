@@ -46,6 +46,43 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void LocalsBodiesAreHumanoidAndReplaceTheGreyMuggers()
+        {
+            Assert.AreEqual(3, GameBuilder.LocalsLooks.Length);
+            CheckBody(GameBuilder.LocalsLooks[0], "locals-m-1", 1.80f, helpers: false);
+            CheckBody(GameBuilder.LocalsLooks[1], "locals-f-1", 1.68f, helpers: false);
+            CheckBody(GameBuilder.LocalsLooks[2], "locals-m-2", 1.80f, helpers: false);
+            // the grey bodies stay ambient pedestrians: the first four PedLooks are used by index
+            Assert.AreEqual("ped-m-1", GameBuilder.PedLooks[0].prefix);
+            Assert.AreEqual("ped-m-2", GameBuilder.PedLooks[2].prefix);
+            string builder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Editor/GameBuilder.cs"));
+            StringAssert.Contains("opening.templates = LocalsLooks.Select(", builder);
+            StringAssert.Contains("turf.templates = opening.templates;", builder);
+        }
+
+        [Test]
+        public void LocalsTexturesAreBaselineRgbJpegs()
+        {
+            foreach (var name in new[] { "locals-m-1", "locals-f-1", "locals-m-2" })
+            {
+                foreach (var suffix in new[] { "_basecolor.jpg", "_normal.jpg" })
+                {
+                    string asset = Crews + name + suffix;
+                    var bytes = File.ReadAllBytes(Path.Combine(Application.dataPath, "Art/Models/Characters/Crews", name + suffix));
+                    var info = JpegInfo(bytes);
+                    Assert.IsTrue(info.baseline, name + suffix + " baseline SOF0");
+                    Assert.AreEqual(3, info.components, name + suffix);
+                    Assert.AreEqual(1024, info.w, name + suffix);
+                    Assert.AreEqual(1024, info.h, name + suffix);
+                    var imp = (TextureImporter)AssetImporter.GetAtPath(asset);
+                    Assert.IsNotNull(imp, asset);
+                    if (suffix.Contains("normal")) Assert.AreEqual(TextureImporterType.NormalMap, imp.textureType, asset);
+                    else Assert.IsTrue(imp.sRGBTexture, asset);
+                }
+            }
+        }
+
+        [Test]
         public void OrangePilotTexturesAreBaselineRgbJpegs()
         {
             foreach (var name in new[] { "orange-rp-m-1", "orange-rp-f-1" })

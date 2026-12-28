@@ -30,6 +30,9 @@ namespace StreetEmpire.Tests
             Assert.IsNotNull(s, "session"); Assert.IsNotNull(o, "opening");
             Assert.AreEqual(3, o.templates.Length, "two plain bodies and one with a bat");
             Assert.IsNotNull(o.templates.Last().transform.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Bat"), "bat in hand");
+            CollectionAssert.AreEqual(new[] { "locals-m-1", "locals-f-1", "locals-m-2" },
+                o.templates.Select(t => t.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name).ToArray(),
+                "the opening muggers are the Locals bodies, not the grey ped-m-1 and ped-m-2");
 
             // the HUD from the web game
             var hud = Object.FindFirstObjectByType<GameHud>();

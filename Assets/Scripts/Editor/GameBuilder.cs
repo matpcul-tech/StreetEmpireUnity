@@ -166,7 +166,9 @@ namespace StreetEmpire.EditorTools
                 m.SetActive(false);
                 return m;
             }
-            opening.templates = new[] { PedLooks[2], PedLooks[0], PedLooks[0] }.Select((look, i) =>
+            // Locals: locals-m-1, locals-f-1, then locals-m-2 with the bat. The grey ped-m-1 and ped-m-2 stay
+            // ambient pedestrians only (the first four PedLooks are used by index).
+            opening.templates = LocalsLooks.Select((look, i) =>
                 Fighter($"Mugger Template {i + 1}", new Vector3(i * 3, -60, 0), look, i == 2)).ToArray();
 
             var hud = Hud(runner, opening);
@@ -486,6 +488,15 @@ namespace StreetEmpire.EditorTools
         public static readonly Look[] PlayerLooks =
         {
             new("Player", "player-f-1", 1.68f), new("Player", "player-m-2", 1.78f), new("Player", "player-m-3", 1.80f), new("Player", "player-f-4", 1.66f),
+        };
+        // Locals (neutral turf): three bespoke bodies under Crews, converted through Sovereign Assets.
+        // They replace the grey ped-m-2, ped-m-1, ped-m-1 as the opening muggers and the Locals turf
+        // defenders. The last one holds the bat. Files stand about 1.90 m and are fitted to these heights.
+        public static readonly Look[] LocalsLooks =
+        {
+            new("Crews", "locals-m-1", 1.80f),
+            new("Crews", "locals-f-1", 1.68f),
+            new("Crews", "locals-m-2", 1.80f),
         };
         // Phase 2 Orange streetwear. Two bespoke bodies under Crews, with their own base color and normal
         // next to the FBX (no derived dye). Both files stand about 1.80 m. She is brought to 1.68 m in the
