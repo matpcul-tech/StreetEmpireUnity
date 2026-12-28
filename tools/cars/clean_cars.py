@@ -524,7 +524,7 @@ def far(near, src, out, angle=16.0):
     j, b = read(near); j1, b1 = read(src); mats = [m['name'] for m in j['materials']]; body = {}
     for p in next(m for m in j['meshes'] if m['name'] == 'body')['primitives']: body[mats[p['material']]] = soup(j, b, p)
     for n, T in body.items():
-        if n in ('wheel', 'well') or len(T) < 50: continue
+        if n in ('wheel', 'well', 'marking', 'lights') or len(T) < 50: continue
         V, I = np.unique(np.round(T[:, :, :3].reshape(-1, 3), 4), axis=0, return_inverse=True); I = I.reshape(-1, 3); ok = (I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])
         keys, col = np.unique(np.round(T[:, 0, 6:], 3), axis=0, return_inverse=True); flat = (np.abs(T[:, :, 6:] - T[:, :1, 6:]).max((1, 2)) < 1e-4)
         me = bpy.data.meshes.new(n); me.from_pydata(V.tolist(), [], I[ok & flat].tolist()); fc = col.ravel()[ok & flat]
