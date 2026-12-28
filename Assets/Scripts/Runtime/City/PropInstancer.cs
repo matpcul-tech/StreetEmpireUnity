@@ -21,6 +21,10 @@ namespace StreetEmpire.City
         public bool shotHide;
         public Vector3 shotHideA, shotHideB;
         public float shotHideRadius = 2f;
+        /// <summary>While he drives, the camera hangs 7 m and more behind the car: what stands in a back yard right in front of the
+        /// lens (a shed roof, the wash on a line, a fence) is left undrawn, since only buildings pull the camera in.</summary>
+        public static bool ClearView;
+        public const float ClearWithin = 5f;
         const int Chunk = 500;
 
         readonly Plane[] planes = new Plane[6];
@@ -42,13 +46,14 @@ namespace StreetEmpire.City
                 if (b == null || b.lod0 == null || b.matrices == null) continue;
                 for (int k = 0; k < 4; k++) { lists[k].Clear(); has[k] = false; }
                 float cull = b.cullDistance * distanceScale, sw = b.lod1Distance * distanceScale;
+                bool yard = ClearView && YardBlocker(b.name);
                 float sh = b.castShadows ? b.shadowDistance * distanceScale : -1f;
                 foreach (var m in b.matrices)
                 {
                     var c = m.MultiplyPoint3x4(b.center);
                     if (shotHide && StreetBlocker(b.name) && OnSegment(c, shotHideA, shotHideB, shotHideRadius)) continue;
                     float d = Vector3.Distance(eye, c);
-                    if (d > cull) continue;
+                    if (d > cull || yard && d < ClearWithin) continue;
                     var s = m.lossyScale; float r = b.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
                     var box = new Bounds(c, Vector3.one * (2 * r));
                     if ((d > shadowKeep + r || d > sh) && !GeometryUtility.TestPlanesAABB(planes, box)) continue;
@@ -94,6 +99,8 @@ namespace StreetEmpire.City
             }
             return n;
         }
+
+        public static bool YardBlocker(string name) => name is "yard-shed" or "washing-line" or "wood-fence" or "covered-car" or "bus-shelter" or "chainlink-panel";
 
         static bool StreetBlocker(string name)
         {
