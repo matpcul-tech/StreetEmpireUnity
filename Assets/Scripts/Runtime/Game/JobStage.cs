@@ -675,6 +675,7 @@ namespace StreetEmpire.Game
         {
             var him = Extra(0, "Buyer", new Vector3(0f, 0f, 0.8f), 180f); him.Seat = 0.53f;
             Me = new StageActor(set, "Crew", view.Player.transform, new Vector3(-0.1f, 0f, -0.86f), 0f) { Seat = 0.53f };
+            Dim(Me, new Color(0.34f, 0.37f, 0.42f)); Dim(him, new Color(0.72f, 0.7f, 0.7f));
             BackRoomCamera();
         }
 

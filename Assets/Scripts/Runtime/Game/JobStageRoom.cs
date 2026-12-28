@@ -192,11 +192,29 @@ namespace StreetEmpire.Game
             RenderSettings.ambientSkyColor = new Color(0.05f, 0.05f, 0.06f); RenderSettings.ambientEquatorColor = new Color(0.04f, 0.04f, 0.045f); RenderSettings.ambientGroundColor = new Color(0.035f, 0.028f, 0.02f); RenderSettings.reflectionIntensity = 0.04f;
         }
 
+        /// <summary>Clothes made for the street's light are too bright under one lamp: this body's own copies of its materials, taken
+        /// down, with any glow of theirs off.</summary>
+        void Dim(StageActor who, Color tint)
+        {
+            foreach (var r in who.Root.GetComponentsInChildren<Renderer>(true))
+            {
+                var ms = r.sharedMaterials;
+                for (int i = 0; i < ms.Length; i++)
+                {
+                    if (ms[i] == null) continue;
+                    var m = new Material(ms[i]); made.Add(m); ms[i] = m;
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", m.GetColor("_BaseColor") * tint);
+                    if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
+                }
+                r.sharedMaterials = ms;
+            }
+        }
+
         /// <summary>Over the player's shoulder, and slowly in on the money.</summary>
         void BackRoomCamera()
         {
             float k = Mathf.SmoothStep(0f, 1f, age / 5f);
-            Look(Vector3.Lerp(new Vector3(0.74f, 1.33f, -2.15f), new Vector3(0.5f, 1.25f, -1.82f), k), new Vector3(0.04f, 1.02f, 0.2f), 36f);
+            Look(Vector3.Lerp(new Vector3(0.74f, 1.33f, -2.15f), new Vector3(0.62f, 1.3f, -1.98f), k), new Vector3(0.04f, 1.02f, 0.2f), 36f);
         }
     }
 }
