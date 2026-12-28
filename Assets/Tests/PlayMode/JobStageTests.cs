@@ -8,6 +8,7 @@ using StreetEmpire.City;
 using StreetEmpire.Game;
 using StreetEmpire.Player;
 using StreetEmpire.Sim.Jobs;
+using StreetEmpire.Vehicles;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -78,6 +79,37 @@ namespace StreetEmpire.Tests
             JobStage.Hold(0.8f, "", true); Assert.IsTrue(JobStage.Holding);
             yield return new WaitForSeconds(0.4f); Assert.IsTrue(JobStage.Active, "still up");
             yield return new WaitForSeconds(0.8f); Assert.IsFalse(JobStage.Active, "and closed");
+        }
+
+        // the mechanic's breakdowns: the very car he is at, its hood up or its nose off the road, and him in the picture
+        [UnityTest, Timeout(300000)]
+        public IEnumerator EveryBreakdownPlaysOnTheCarItself()
+        {
+            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            var s = GameSession.Instance; var player = s.player; var cam = Camera.main; int key = 500;
+            var car = Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).FirstOrDefault(c => !c.bike && c.stats != null && c.stats.hp < StreetEmpire.Sim.CarPhysics.BigHp);
+            Assert.IsNotNull(car, "a car to break down"); Assert.IsNotNull(s.towTemplate, "the tow truck"); s.towTemplate.SetActive(true); s.towTemplate.GetComponent<CarController>().enabled = false;
+            var views = new[]
+            {
+                new StageView { Act = Fault.Flat, K = 0.5f, Working = true }, new StageView { Act = Fault.Flat, Step = 1, Choice = 2 }, new StageView { Act = Fault.Flat, Step = 2, K = 0.5f, Working = true },
+                new StageView { Act = Fault.Battery, Step = 1, K = 0.5f, Working = true }, new StageView { Act = Fault.Battery, Step = 2, Beat = true },
+                new StageView { Act = Fault.Overheat, Step = 1, K = 0.6f, Working = true }, new StageView { Act = StageView.RoadEngine, K = 0.4f, Working = true },
+                new StageView { Act = StageView.RoadTow, K = 0.3f, Working = true }, new StageView { Act = StageView.RoadTow, K = 0.95f, Working = true },
+            };
+            foreach (var v in views)
+            {
+                string what = "act " + v.Act + " step " + v.Step + " at " + v.K; v.Set = StageView.Road; v.Key = key++; v.Player = player; v.Car = car.transform; v.Truck = s.towTemplate.transform; v.Title = v.Line = what;
+                for (float t = 0f; t < 2.2f; t += Time.deltaTime) { Assert.IsTrue(JobStage.Show(v), what + " shows"); yield return null; }
+                var stage = JobStage.Instance; Assert.IsTrue(JobStage.Active, what + " is up"); Assert.IsTrue(stage.Me.Posed, what + ": his own rig");
+                Assert.IsTrue(InPicture(cam, stage.Me.Head), what + ": he is in the picture"); Assert.Less(cam.transform.position.y, -JobStage.Depth + 4f, what + ": the camera is on the set");
+                bool hood = v.Act == Fault.Battery || v.Act == Fault.Overheat || v.Act == StageView.RoadEngine;
+                if (hood) { Assert.IsTrue(stage.HasHood, what + ": the hood is its own piece"); Assert.Greater(stage.HoodOpen, 50f, what + ": and it is up"); }
+                if (v.Act == Fault.Flat && v.Step > 0) Assert.Greater(stage.CarLift, 0.08f, what + ": up on the jack");
+                if (v.Act == StageView.RoadTow) Assert.AreEqual(v.K > 0.5f ? 0.42f : 0f, stage.CarLift, 0.03f, what + ": the nose lifts once the chains are on");
+                yield return null; yield return null; yield return null;
+                Assert.IsFalse(JobStage.Active, what + " closed by itself");
+            }
         }
     }
 }

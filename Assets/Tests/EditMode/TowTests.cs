@@ -23,8 +23,8 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(0f, t.Hold, "not from a distance");
             t.Hook(0.5f, true, true);
             t.Hook(0.1f, true, false);
-            Assert.AreEqual(0f, t.Hold, "letting go starts over");
-            t.Hook(TowJob.HookSeconds + 0.05f, true, true);
+            Assert.AreEqual(0.5f, t.Hold, 1e-4f, "letting go keeps the work done so far");
+            t.Hook(TowJob.HookSeconds - 0.45f, true, true);
             Assert.AreEqual(TowState.Hooked, t.Event);
             Assert.AreEqual(TowState.Hooked, t.State);
         }

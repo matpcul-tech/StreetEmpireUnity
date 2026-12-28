@@ -4,7 +4,7 @@ The Unity 6 port of Street Empire, an open city crime game: turf, crews, jobs, c
 
 **The current game is the Three.js version at [matpcul-tech/StreetEmpire](https://github.com/matpcul-tech/StreetEmpire), playable at https://matpcul-tech.github.io/StreetEmpire/. It stays live and stays the game people play until this port matches it.** Nothing here changes that repo.
 
-Status (Dec 2026): playable on Android as test prereleases. Port Calder is an open 3D town with turf, crews, cars, police and online rooms. You pick a job and every job feeds the others. See [docs/ROLES.md](docs/ROLES.md) for the role design and [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+Status (Dec 2026): playable on Android as test prereleases. Port Calder is an open 3D town with turf, crews, cars, police and online rooms. You pick a job and every job feeds the others. A gold line on the road and the radar leads to the next goal. See [docs/ROLES.md](docs/ROLES.md) for the role design and [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Jobs
 
@@ -15,7 +15,7 @@ Status (Dec 2026): playable on Android as test prereleases. Port Calder is an op
 | Detective | Work crime scenes (tape, evidence, witnesses, a lookout to cuff), then name the crew the evidence points to |
 | SWAT | Serve warrants from worked scenes: breach the door, take down the crew, get any hostage out |
 | EMS | Calls on a clock: treat the injury (pressure and bandage, CPR on the beat, splint and lift, vitals and the right fix), load the patient, drive him to the clinic; pay is by his condition on arrival |
-| Mechanic | Fix wrecks for cash, tow breakdowns to the garage, boost ordered cars and strip them in the chop shop before the beat cop arrives |
+| Mechanic | Fix breakdowns with the hood up or a wheel off (flat, battery, overheating), bring the tow truck for tow calls, boost ordered cars and strip them in the chop shop before the beat cop arrives |
 | Cab driver | Real fares at real places with moods (hurry, calm, errands), a star rating that brings premium fares; some skip out and have to be caught |
 | Bus driver | A four-stop route with riders waiting and getting off; now and then a rider starts a fight at the door |
 

@@ -115,6 +115,13 @@ namespace StreetEmpire.Game
             Instance.Burst(Instance.sparks, at, n, 1.8f, new Color(1f, 0.78f, 0.4f), Vector3.up, 0.5f);
         }
 
+        /// <summary>A puff of steam or smoke off an engine (the breakdown scene, JobStageRoad).</summary>
+        public static void Steam(Vector3 at, Color c)
+        {
+            if (Instance == null) return;
+            Instance.Burst(Instance.dust, at, 1, 0.5f, c, Vector3.up, 2.2f);
+        }
+
         /// <summary>Dust where a vehicle hits a solid prop. No blood.</summary>
         public static void Bump(Vector3 at)
         {

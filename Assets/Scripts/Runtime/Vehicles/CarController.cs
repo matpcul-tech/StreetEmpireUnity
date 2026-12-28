@@ -133,7 +133,8 @@ namespace StreetEmpire.Vehicles
             if (other is CharacterController) return false;
             if (other.GetComponentInParent<NpcBody>() != null) return false;
             if (other.GetComponentInParent<BuildingMarker>() != null) return true;
-            if (other.GetComponentInParent<CarController>() != null) return true;
+            // the car on his own hook does not stop him backing up
+            var car = other.GetComponentInParent<CarController>(); if (car != null) return !(car.hauled && hasDriver && !aiDriven);
             if (!aiDriven && other.GetComponentInParent<JobCar>() != null) return true;
             var prop = other.GetComponentInParent<PropMarker>();
             if (prop == null) return false;

@@ -15,12 +15,17 @@ namespace StreetEmpire.UI
         public MissionRunner job; public MuggerOpening opening;
         public RectTransform canvas, root; public Image arrow; public Text label;
         public float edge = 70f, hideWithin = 2.5f;
-        /// <summary>Marker extent around its anchor (the 220 px label and the triangle): half width, below, above.</summary>
-        public Vector3 extent = new(112f, 33f, 31f);
+        /// <summary>Marker extent around its anchor (the 320 px label and the triangle): half width, below, above.</summary>
+        public Vector3 extent = new(160f, 52f, 50f);
         /// <summary>Keep-out boxes in canvas pixels from a top corner: x = width, y = height, z = 1 for the right corner.</summary>
         public Vector3[] keepOut = { new(480f, 252f, 1f), new(340f, 340f, 0f), new(790f, 445f, 0f) };
 
-        void Start() { if (arrow) arrow.sprite = HudArt.Arrow(); }
+        /// <summary>Where the current goal is: the marker, the line on the road (RouteLine) and the radar all follow this one.</summary>
+        public static bool HasGoal { get; private set; }
+        public static Vector3 Goal { get; private set; }
+
+        void Start() { if (arrow) arrow.sprite = HudArt.Arrow(); RouteLine.Ensure(); }
+        void OnDisable() { HasGoal = false; }
 
         void LateUpdate()
         {
@@ -30,7 +35,8 @@ namespace StreetEmpire.UI
             bool mission = !shiftJob && !onlineBeam && job != null && job.Stage != MissionRunner.State.Passed
                 && (opening == null || opening.Stage == MuggerOpening.Beat.Done || opening.Stage == MuggerOpening.Beat.Waiting && opening.Step < 0);
             bool show = !ChopScene.Active && !JobStage.Active && s != null && s.player != null && cam != null && (shiftJob || onlineBeam || mission);
-            Vector3 at = Vector3.zero; string name = "";
+            Vector3 at = Vector3.zero; string name = ""; 
+            HasGoal = show && (!mission || job.Stage != MissionRunner.State.Offered);   // a job on offer gets the marker, not a line on the road
             if (show)
             {
                 if (shiftJob) { at = ShiftBoard.Point + Vector3.up * 1.2f; name = ShiftBoard.Label; }
@@ -38,7 +44,7 @@ namespace StreetEmpire.UI
                 else if (job.Stage == MissionRunner.State.GetBag) { at = job.Target + Vector3.up * 1.2f; name = job.TargetName; }
                 else { at = job.giver.position + Vector3.up * 2.3f; name = job.contact != null ? job.contact.name.ToUpperInvariant() : "UNC"; }
                 float d = Vector2.Distance(new Vector2(at.x, at.z), new Vector2(s.player.transform.position.x, s.player.transform.position.z));
-                show = d > hideWithin;
+                Goal = at; show = d > hideWithin;
                 label.text = $"{name} {Mathf.RoundToInt(d)} m";
             }
             root.gameObject.SetActive(show);

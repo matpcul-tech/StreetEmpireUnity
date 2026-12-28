@@ -16,10 +16,10 @@ namespace StreetEmpire.Sim.Jobs
 
     public sealed class FaultJob
     {
-        public const float DiagnoseSeconds = 1f;
+        public const float DiagnoseSeconds = 1.4f;
         public const int Lugs = 5;
-        public const float SpareSeconds = 1.5f;
-        public const float ClampSeconds = 1f;
+        public const float SpareSeconds = 1.9f;
+        public const float ClampSeconds = 1.4f;
         public const float CrankCycle = 1.2f;
         public const float CrankWindow = 0.35f;
         public const float FillRate = 0.45f;
@@ -99,7 +99,7 @@ namespace StreetEmpire.Sim.Jobs
 
         bool HoldFor(float dt, bool holding, float need)
         {
-            if (!holding) { Hold = 0f; return false; }
+            if (!holding) return false;   // letting go keeps what is done
             Hold += dt;
             if (Hold < need) return false;
             Hold = 0f;

@@ -119,6 +119,28 @@ namespace StreetEmpire.UI
             var d = Dot(); d.color = col; d.rectTransform.anchoredPosition = at; d.rectTransform.sizeDelta = Vector2.one * size; d.transform.SetAsLastSibling();
         }
 
+        readonly List<Image> strokes = new();
+        /// <summary>The way to the goal over the streets (RouteLine), and the goal itself held on the rim.</summary>
+        void DrawRoute(Vector3 player, float yaw)
+        {
+            var way = RouteLine.Way; int n = 0; float reach = frame.rect.width * 0.6f;
+            if (ObjectiveArrow.HasGoal)
+                for (int i = 0; i + 1 < way.Count; i++)
+                {
+                    Vector2 a = ToRadar(way[i], player, yaw), b = ToRadar(way[i + 1], player, yaw), d = b - a; float len = d.magnitude;
+                    if (len < 0.5f) continue;
+                    float near = Mathf.Clamp(-Vector2.Dot(a, d) / (len * len), 0f, 1f); if ((a + d * near).magnitude > reach) continue;
+                    if (n == strokes.Count)
+                    {
+                        var r = (RectTransform)new GameObject("Route", typeof(RectTransform)).transform; r.SetParent(frame, false); r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+                        r.SetSiblingIndex(map.GetSiblingIndex() + 1); var img = r.gameObject.AddComponent<Image>(); img.color = Gold; img.raycastTarget = false; strokes.Add(img);
+                    }
+                    var s = strokes[n++]; s.enabled = true; s.rectTransform.anchoredPosition = (a + b) * 0.5f; s.rectTransform.sizeDelta = new Vector2(len + 8f, 8f);
+                    s.rectTransform.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+                }
+            for (; n < strokes.Count; n++) strokes[n].enabled = false;
+        }
+
         void LateUpdate()
         {
             var s = GameSession.Instance; var cam = Camera.main;
@@ -131,6 +153,7 @@ namespace StreetEmpire.UI
 
             for (int i = 0; i < used; i++) dots[i].enabled = false;
             used = 0;
+            DrawRoute(p, yaw);
             if ((scanT -= Time.deltaTime) <= 0)
             {
                 scanT = 0.5f; people.Clear();
@@ -150,6 +173,7 @@ namespace StreetEmpire.UI
             if (unc != null && offer) Put(ToRadar(unc.position, p, yaw), Gold, 20f, false, true);
             if (job != null && (job.Stage == MissionRunner.State.GetBag || job.Stage == MissionRunner.State.ReturnBag))
                 Put(ToRadar(job.Target, p, yaw), Gold, 26f, true, true);
+            else if (ObjectiveArrow.HasGoal && !offer) Put(ToRadar(ObjectiveArrow.Goal, p, yaw), Gold, 26f, true, true);
             // a corner call: a mark flashing orange and white where it is, held on the rim when it is off the map
             var calls = StreetCalls.Instance;
             if (calls != null && calls.Now != StreetCalls.Phase.None) Put(ToRadar(calls.Spot, p, yaw), flash ? CallOrange : CallDim, 22f, true, true);
