@@ -140,10 +140,12 @@ namespace StreetEmpire.EditorTools
                 float ph = 0.86f + ((deal * 5 + i * 3 + k) % 7) * 0.05f, pw = 0.92f + ((deal * 3 + i + k * 2) % 5) * 0.045f;
                 Place((deal + i) % 3 == 0 ? "palm-short" : "palm-tall", "tree", b.id, At(b, k, CurbLine, s, SidewalkTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.Pole, 0f, new Vector3(pw, ph, pw), pole: 0.25f);
             }
-            if (k == b.id % 4) Place(b.id % 3 == 0 ? "hydrant-aged" : "hydrant", "hydrant", b.id, At(b, k, CurbLine, 3.2f, SidewalkTop), Face(-n) * Quaternion.Euler(0, Jit(25), 0), parent, Col.Bounds, 0.01f);
+            if (k == b.id % 4) Place(b.id % 3 == 0 ? "hydrant-aged" : "hydrant", "hydrant", b.id, At(b, k, CurbLine, Drive(b, k) ? 4.6f : 3.2f, SidewalkTop), Face(-n) * Quaternion.Euler(0, Jit(25), 0), parent, Col.Bounds, 0.01f);
 
-            bool bus = (b.id == 1 && k == 3) || (b.id == 19 && k == 2) || (b.id == 9 && k == 1);
-            if (bus)
+            bool drive = Drive(b, k);
+            // a lot's driveway runs out through the middle of the gap: what stands there moves out to the sides of it
+            float In(float s) => drive ? (s < 0f ? s - 3f : s + 3f) : s;
+            if (BusSide(b.id, k))
             {
                 Place("bus-shelter", "bus stop", b.id, At(b, k, InnerLine, 0, SidewalkTop), Face(n), parent, Col.Bounds, 0.01f);
                 Place("bus-stop-sign", "bus stop sign", b.id, At(b, k, CurbLine, -3.2f, SidewalkTop), Face(t), parent, Col.Pole, 0.01f, pole: 0.05f);
@@ -151,23 +153,24 @@ namespace StreetEmpire.EditorTools
             else switch (deal % 5)
             {
                 case 0: case 4:
-                    Place("bench", "bench", b.id, At(b, k, InnerLine, -2.2f, SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
-                    Place("trash-can", "trash can", b.id, At(b, k, InnerLine, -0.2f, SidewalkTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.Bounds, 0.012f);
+                    Place("bench", "bench", b.id, At(b, k, InnerLine, In(-2.2f), SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
+                    Place("trash-can", "trash can", b.id, At(b, k, InnerLine, In(-0.2f), SidewalkTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.Bounds, 0.012f);
                     break;
                 case 1:
-                    Place("newspaper-box", "newspaper box", b.id, At(b, k, InnerLine, -1.6f, SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
-                    Place("newspaper-box", "newspaper box", b.id, At(b, k, InnerLine, -1.0f, SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
-                    Place("mailbox", "mailbox", b.id, At(b, k, InnerLine, 1.4f, SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
+                    Place("newspaper-box", "newspaper box", b.id, At(b, k, InnerLine, In(-1.6f), SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
+                    Place("newspaper-box", "newspaper box", b.id, At(b, k, InnerLine, In(-1.0f), SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
+                    Place("mailbox", "mailbox", b.id, At(b, k, InnerLine, In(1.4f), SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
                     break;
                 case 2:
-                    Place("trash-can-rust", "trash can", b.id, At(b, k, InnerLine, -3f, SidewalkTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.Bounds, 0.012f);
+                    Place("trash-can-rust", "trash can", b.id, At(b, k, InnerLine, In(-3f), SidewalkTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.Bounds, 0.012f);
                     break;
                 case 3:
-                    Place("utility-box-2", "utility box", b.id, At(b, k, InnerLine, 2.4f, SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
+                    Place("utility-box-2", "utility box", b.id, At(b, k, InnerLine, In(2.4f), SidewalkTop), Face(n), parent, Col.Bounds, 0.012f);
                     break;
             }
 
             Lot(b, k, deal, parent, marks);
+            if (drive) Driveway(b, k, parent, marks);
 
             // parked cars on about half the sides, in the curb lane, nose either way
             if ((b.id + k) % 2 == 0)
@@ -176,21 +179,22 @@ namespace StreetEmpire.EditorTools
                 var dir = deal % 2 == 0 ? t : -t;
                 // cars v2: the curb is a mix of all nine, a cruiser now and then
                 string kind = deal % 7 == 0 ? "police" : StreetCar(deal + b.id * 3 + k);
+                if (drive) s = OffDrive(s, VehicleBuilder.V2Length(kind));
                 Car(kind, b, At(b, k, ParkLine, s, 0), Face(dir), parent);
-                if (deal % 4 == 1) Car(StreetCar(deal + b.id * 5 + k + 4), b, At(b, k, ParkLine, s + (deal % 2 == 0 ? -6.4f : 6.4f), 0), Face(dir), parent);
+                if (deal % 4 == 1) Car(StreetCar(deal + b.id * 5 + k + 4), b, At(b, k, ParkLine, s + (drive ? Mathf.Sign(s) * 6.4f : deal % 2 == 0 ? -6.4f : 6.4f), 0), Face(dir), parent);
             }
             // motorcycles v2: one at the curb on some of the sides without cars, leaned over as if on its stand
             else if (b.id % 2 == 0)
             {
                 string bike = VehicleBuilder.V2Bikes[(b.id / 2 + k) % VehicleBuilder.V2Bikes.Length];
-                Car(bike, b, At(b, k, ParkLine, (deal % 3 - 1) * 6f, 0), Face(deal % 2 == 0 ? t : -t), parent, 0f, 9f);
+                Car(bike, b, At(b, k, ParkLine, drive ? OffDrive((deal % 3 - 1) * 6f, 2.2f) : (deal % 3 - 1) * 6f, 0), Face(deal % 2 == 0 ? t : -t), parent, 0f, 9f);
             }
             // wave C: a bus, a truck or the like along some of the sides that are still empty, one to a side
             else if (deal % 2 == 0)
             {
                 int bigs = VehicleBuilder.V2Big.Length;
                 string big = VehicleBuilder.V2Big[((deal / 2 + b.id * 3 + k) % bigs + bigs) % bigs];
-                Car(big, b, At(b, k, ParkLine + 0.35f, 0, 0), Face(deal % 4 == 0 ? t : -t), parent);
+                Car(big, b, At(b, k, ParkLine + 0.35f, drive ? OffDrive(deal % 4 == 0 ? 1f : -1f, VehicleBuilder.V2Length(big)) : 0f, 0), Face(deal % 4 == 0 ? t : -t), parent);
             }
         }
 
@@ -211,14 +215,16 @@ namespace StreetEmpire.EditorTools
                     Place("dry-shrub", "bush", b.id, L(8.4f, -5f), Quaternion.Euler(0, Jit(180), 0), parent, Col.None, 0.01f);
                     LotClumps(b, k, parent, 10);
                     break;
-                case 1: // parking lot: cracked concrete pad, stalls, two cars, a barrier at the mouth
+                case 1: // parking lot: cracked concrete pad, four stalls along the back, an aisle in front of them, two cars
+                    // Matthew, build 07ddb9e: "Terrible setup for parking lots and most are this way". Two concrete barriers stood
+                    // in the mouth, the bus shelter in the middle of it, a wall light on the floor, and no way down to the street.
                     marks.Pad("Lot", L(13f, 0, 0), t, n, 12.6f, 11.6f, LotTop);
-                    for (int i = 0; i < 4; i++) marks.Line(L(10.5f, -6f + i * 4f, 0), t, n, 0.12f, 5f, LotTop + 0.002f);
-                    Car(StreetCar(deal + b.id), b, L(10.5f, -4f, LotTop), Face(n), parent);
-                    Car(deal % 3 == 0 ? "police" : StreetCar(deal + b.id + 5), b, L(10.5f, 4f, LotTop), Face(-n), parent, 0.5f);
-                    Place("road-barrier", "barrier", b.id, L(18.4f, -5.2f), Face(n), parent, Col.Bounds, 0.01f);
-                    Place("road-barrier", "barrier", b.id, L(18.4f, 5.2f), Face(n) * Quaternion.Euler(0, Jit(8), 0), parent, Col.Bounds, 0.01f);
-                    Place("security-light", "security light", b.id, L(7.6f, 0f, LotTop), Face(n), parent, Col.Bounds, 0.015f);
+                    for (int i = 0; i < 5; i++) marks.Line(L(9.9f, -5.6f + i * 2.8f, 0), t, n, 0.12f, 5f, LotTop + 0.002f);
+                    WheelStopModel();
+                    for (int i = 0; i < 4; i++) Place("wheel-stop", "wheel stop", b.id, L(7.75f, -4.2f + i * 2.8f, LotTop), Face(n), parent, Col.None, 0f);
+                    // both backed in, nose to the street: whoever takes one drives straight out
+                    Car(StreetCar(deal + b.id), b, L(9.9f, -4.2f, LotTop), Face(n), parent);
+                    Car(deal % 3 == 0 ? "police" : StreetCar(deal + b.id + 5), b, L(9.9f, 4.2f, LotTop), Face(n), parent, 0.35f);
                     break;
                 case 2: // fenced vacant lot: dirt, chain link along the walk, junk inside
                     marks.Pad("Dirt", L(13f, 0, 0), t, n, 12.6f, 11.6f, LotTop);
@@ -255,14 +261,63 @@ namespace StreetEmpire.EditorTools
                     Place("crate", "junk", b.id, L(12.8f, 3.6f, LotTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.None, 0.02f);
                     Place("crate", "junk", b.id, L(12.8f, 3.6f, LotTop + 0.25f), Quaternion.Euler(0, Jit(180), 0), parent, Col.None, 0.02f);
                     Place("utility-box-1", "utility box", b.id, L(15.8f, 5.6f, LotTop), Face(n), parent, Col.Bounds, 0.012f);
-                    Place("road-barrier", "barrier", b.id, L(18.4f, 0f), Face(n), parent, Col.Bounds, 0.01f);
                     break;
             }
         }
 
         /// <summary>Lot type per side: five kinds dealt so the four sides of a block are all different and
         /// the same kind does not repeat across a street as often.</summary>
-        public static int Pick(int blockId, int side) => (blockId * 2 + side * 3 + blockId / 9) % 5;
+        /// A side with a bus stop is a pocket park: its shelter stands in the middle, where a lot has its way out.</summary>
+        public static int Pick(int blockId, int side) => BusSide(blockId, side) ? 0 : (blockId * 2 + side * 3 + blockId / 9) % 5;
+
+        static bool BusSide(int id, int k) => (id == 1 && k == 3) || (id == 19 && k == 2) || (id == 9 && k == 1);
+
+        /// <summary>Half the width of a driveway (m).</summary>
+        public const float DriveHalf = 2.6f;
+        const float DriveTop = SidewalkTop + 0.014f, RampFrom = 22.1f, RampTo = 23.05f;
+
+        /// <summary>Whether this side's lot is one to drive into (parking lot, service yard) with a clear way through to it.</summary>
+        public static bool Drive(BlockInfo b, int k) => Pick(b.id, k) is 1 or 4 && !InLandmark(At(b, k, 15f, 0f, 0f), DriveHalf) && !InLandmark(At(b, k, 18.5f, 0f, 0f), DriveHalf);
+
+        /// <summary>A place along the curb for something this long that leaves the driveway and a meter beside it open.</summary>
+        static float OffDrive(float s, float length) => (s < 0f ? -1f : 1f) * Mathf.Max(Mathf.Abs(s), DriveHalf + 1f + length * 0.5f);
+
+        /// <summary>The way out of a lot: concrete across the sidewalk, a dropped curb down to the street (with a floor of its own,
+        /// so a car rolls over it instead of jumping the 22 cm step), an arrow each way, and low stops along the rest of the front.</summary>
+        static void Driveway(BlockInfo b, int k, Transform parent, Marks marks)
+        {
+            Vector3 n = N(k), t = T(k);
+            Vector3 P(float d, float s, float y) => At(b, k, d, s, y);
+            const float W = DriveHalf, Flare = 0.6f, Foot = 0.008f;
+            marks.Pad("Drive", P((18.7f + RampFrom) * 0.5f, 0, 0), t, n, W * 2f, RampFrom - 18.7f, DriveTop);
+            marks.Face("Drive", P(RampFrom, -W, DriveTop), P(RampFrom, W, DriveTop), P(RampTo, W, Foot), P(RampTo, -W, Foot));
+            foreach (float s in new[] { -1f, 1f })
+            {
+                marks.Face("Drive", P(RampFrom, s * W, DriveTop), P(RampFrom + 0.06f, s * (W + Flare), Foot), P(RampTo, s * W, Foot), P(RampTo, s * W, Foot));
+                // in on the right, out on the left, as seen from the street
+                float a = s * 1.3f, dir = s > 0f ? -1f : 1f, d = 16.2f, y = LotTop + 0.002f;
+                marks.Line(P(d - dir * 0.35f, a, 0), t, n, 0.14f, 1.1f, y);
+                marks.Face("White", P(d + dir * 0.85f, a, y), P(d + dir * 0.2f, a - 0.36f, y), P(d + dir * 0.2f, a + 0.36f, y), P(d + dir * 0.2f, a + 0.36f, y));
+            }
+            WheelStopModel();
+            foreach (float s in new[] { -5.4f, -3.6f, 3.6f, 5.4f }) Place("wheel-stop", "wheel stop", b.id, P(18.5f, s, LotTop), Face(n), parent, Col.None, 0f);
+            // the floor of the dropped curb
+            var ramp = new GameObject("Driveway ramp"); ramp.transform.SetParent(parent, false);
+            const float From = 21.95f;   // a little under the slab's edge (22 m), so there is no gap between them
+            float run = RampTo - From, rise = SidewalkTop, len = Mathf.Sqrt(run * run + rise * rise);
+            var rot = Face(n) * Quaternion.Euler(Mathf.Atan2(rise, run) * Mathf.Rad2Deg, 0f, 0f);
+            ramp.transform.SetPositionAndRotation(P((From + RampTo) * 0.5f, 0f, rise * 0.5f) - rot * Vector3.up * 0.05f, rot);
+            ramp.AddComponent<BoxCollider>().size = new Vector3(W * 2f, 0.1f, len);
+        }
+
+        /// <summary>A concrete wheel stop, 1.7 m long.</summary>
+        static void WheelStopModel()
+        {
+            if (batches.ContainsKey("wheel-stop")) return;
+            var temp = new GameObject("wheel-stop parts"); var concrete = Plain("wheel-stop__concrete", new Color(0.58f, 0.57f, 0.53f), 0.1f);
+            Part(temp, concrete, new Vector3(0, 0.05f, 0), new Vector3(1.7f, 0.1f, 0.17f)); Part(temp, concrete, new Vector3(0, 0.11f, 0), new Vector3(1.62f, 0.03f, 0.11f));
+            Built("wheel-stop", temp, 45f, false);
+        }
 
         /// <summary>The middle of the block behind the buildings: back fences, two trees, some clutter.</summary>
         static void Backyards(BlockInfo b, Transform parent)
@@ -1154,6 +1209,7 @@ namespace StreetEmpire.EditorTools
                 if (r.Next(5) < 3)
                 {
                     float s = new[] { -15.6f, 0.5f, 15.6f }[r.Next(3)] + J(0.3f);
+                    if (Mathf.Abs(s) < DriveHalf + 1f && Drive(b, k)) s = 15.6f;
                     var at = At(b, k, Curb, s, SidewalkTop);
                     switch (r.Next(5))
                     {
@@ -1223,7 +1279,9 @@ namespace StreetEmpire.EditorTools
                     for (int i = 0; i < 6; i++)
                     {
                         float w = 0.42f + U() * 0.3f, s = -5.5f + i * 2.2f + (U() - 0.5f) * 0.5f;
-                        if (U() < 0.15f) continue;
+                        bool gone = U() < 0.15f;
+                        if (gone) continue;
+                        if (Mathf.Abs(s) < DriveHalf + 1.2f && Drive(b, k)) { U(); continue; }   // not over the driveway
                         marks.Decal(set, At(b, k, Yard + w * 0.5f - 0.02f, s, SidewalkTop + 0.008f), U() < 0.5f ? t : -t, n, Vector3.up, 2.3f, w, WetOvergrowth);
                     }
                     int type = Pick(b.id, k); if (type == 0 || type == 3) continue;
@@ -1235,6 +1293,7 @@ namespace StreetEmpire.EditorTools
                         {
                             float w = 0.4f + U() * 0.3f, a = -len * 0.5f + (i + 0.5f) * len / count;
                             if (U() < 0.2f) continue;
+                            if (side == 3 && Mathf.Abs(a) < DriveHalf + 1.2f && Drive(b, k)) { U(); continue; }
                             Vector3 grow = side == 0 ? -t : side == 1 ? t : side == 2 ? n : -n, along = ends ? n : t;
                             var c = ends ? At(b, k, 13f + a, (side == 0 ? 1f : -1f) * (6.3f - w * 0.5f + 0.02f), LotTop + 0.006f)
                                          : At(b, k, 13f + (side == 2 ? -1f : 1f) * (5.8f - w * 0.5f + 0.02f), a, LotTop + 0.006f);
@@ -1592,6 +1651,20 @@ namespace StreetEmpire.EditorTools
 
             /// <summary>A flat rectangle centered on c, `along` meters along a and `across` along b, at height y.</summary>
             public void Line(Vector3 c, Vector3 a, Vector3 b, float along, float across, float y, string set = "White") => Quad(set, c, a, b, along, across, y, 1f);
+            /// <summary>A flat face through four points (the last two may be one), turned to face up.</summary>
+            public void Face(string set, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
+            {
+                set = Cell(set, p0);
+                if (!sets.TryGetValue(set, out var s)) sets[set] = s = (new List<Vector3>(), new List<Vector2>(), new List<int>());
+                int i = s.v.Count;
+                foreach (var p in new[] { p0, p1, p2, p3 }) { s.v.Add(p); s.uv.Add(new Vector2(p.x, p.z) * 0.25f); }
+                foreach (var (a, b, c) in new[] { (0, 1, 2), (0, 2, 3) })
+                {
+                    var pa = s.v[i + a]; var pb = s.v[i + b]; var pc = s.v[i + c]; float up = Vector3.Cross(pb - pa, pc - pa).y;
+                    if (Mathf.Abs(up) < 1e-6f) continue;
+                    s.t.Add(i + a); s.t.Add(i + (up > 0f ? b : c)); s.t.Add(i + (up > 0f ? c : b));
+                }
+            }
             public void Pad(string set, Vector3 c, Vector3 a, Vector3 b, float along, float across, float y) => Quad(set, c, a, b, along, across, y, 0.25f);
 
             /// <summary>v76z31: the lot pads (concrete and dirt) are cut into cells this wide (m), a mesh each. As one mesh for the
@@ -1602,7 +1675,7 @@ namespace StreetEmpire.EditorTools
 
             static string Cell(string set, Vector3 c)
             {
-                if (set != "Lot" && set != "Dirt") return set;
+                if (set != "Lot" && set != "Dirt" && set != "Drive") return set;
                 return set + CellMark + Mathf.FloorToInt(c.x / PadCell) + "x" + Mathf.FloorToInt(c.z / PadCell);
             }
 
@@ -1632,6 +1705,7 @@ namespace StreetEmpire.EditorTools
                     ["Joint"] = Plain("SidewalkJoint", new Color(0.30f, 0.30f, 0.30f), 0.05f),   // v75c: neutral (the joints read as orange stripes under per vertex lamp light)
                     ["CurbEdge"] = Plain("CurbEdge", new Color(0.72f, 0.71f, 0.68f), 0.1f),
                     ["Lot"] = Textured("LotConcrete", "Assets/Art/Textures/Ground/cracked_concrete_basecolor.jpg", "Assets/Art/Textures/Ground/cracked_concrete_normal.jpg", 1f, 0.1f, Color.white),
+                    ["Drive"] = Textured("Driveway", "Assets/Art/Textures/Ground/concrete_pavement_basecolor.jpg", "Assets/Art/Textures/Ground/concrete_pavement_normal.jpg", 1f, 0.08f, new Color(0.84f, 0.83f, 0.8f)),
                     ["Decal"] = DecalMat("Decal Ground"),
                     ["Graffiti"] = DecalMat("Decal Graffiti"),
                     ["Dirt"] = Textured("LotDirt", "Assets/Art/Textures/Ground/park_dirt_basecolor.jpg", "Assets/Art/Textures/Ground/park_dirt_normal.jpg", 1f, 0.05f, Color.white),

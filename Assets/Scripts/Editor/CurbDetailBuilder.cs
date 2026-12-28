@@ -32,26 +32,29 @@ namespace StreetEmpire.EditorTools
                 {
                     Vector3 n = N(k), t = T(k);
                     var face = Quaternion.LookRotation(n, Vector3.up);
+                    // no curb stones, gutter slots or seams across a lot's driveway (the dice still roll, so the rest stays put)
+                    float open = PropBuilder.Drive(b, k) ? PropBuilder.DriveHalf + 0.8f : 0f;
                     for (float s = -18f; s <= 18.01f; s += 2.4f)
                     {
                         float sc = 0.88f + (float)rng.NextDouble() * 0.28f;
                         var at = b.center + n * (PropBuilder.CurbLine + 0.22f) + t * (s + Jit(0.12f));
                         at.y = PropBuilder.SidewalkTop + 0.01f;
-                        chips.Add(Matrix4x4.TRS(at, face, new Vector3(sc, 1f, 0.92f + (float)rng.NextDouble() * 0.16f)));
+                        var chipAt = Matrix4x4.TRS(at, face, new Vector3(sc, 1f, 0.92f + (float)rng.NextDouble() * 0.16f));
+                        if (Mathf.Abs(s) >= open) chips.Add(chipAt);
                     }
                     for (float s = -17.5f; s <= 17.51f; s += 3.6f)
                     {
                         float sc = 0.9f + (float)rng.NextDouble() * 0.22f;
                         var at = b.center + n * (PropBuilder.CurbLine + 0.62f) + t * (s + Jit(0.18f));
                         at.y = 0.012f;
-                        slots.Add(Matrix4x4.TRS(at, face, new Vector3(sc, 1f, 1f)));
+                        if (Mathf.Abs(s) >= open) slots.Add(Matrix4x4.TRS(at, face, new Vector3(sc, 1f, 1f)));
                     }
                     for (float s = -18f; s <= 18.01f; s += 3f)
                     {
                         float sc = 0.92f + (float)rng.NextDouble() * 0.18f;
                         var at = b.center + n * 20.55f + t * (s + Jit(0.08f));
                         at.y = PropBuilder.SidewalkTop + 0.006f;
-                        seams.Add(Matrix4x4.TRS(at, face * Quaternion.Euler(0f, 90f, 0f), new Vector3(sc, 1f, 1f)));
+                        if (Mathf.Abs(s) >= open) seams.Add(Matrix4x4.TRS(at, face * Quaternion.Euler(0f, 90f, 0f), new Vector3(sc, 1f, 1f)));
                     }
                 }
             }
