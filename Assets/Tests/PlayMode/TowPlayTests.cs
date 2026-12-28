@@ -4,6 +4,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using StreetEmpire.Boot;
 using StreetEmpire.City;
 using StreetEmpire.Game;
 using StreetEmpire.Player;
