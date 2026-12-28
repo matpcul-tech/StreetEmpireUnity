@@ -84,13 +84,20 @@ namespace StreetEmpire.Tests
                 Assert.AreSame(truck, user.Car, "in the tow truck");
 
                 // it follows the truck, and no faster than a car goes
-                truck.scriptThrottle = 1f; var last = broken.transform.position; float top = 0f, far = 0f;
+                // out on open street, not nose to tail at the curb where the call was
+                var s = GameSession.Instance; Assert.IsTrue(s.SpawnPoint(out var open, 20f, 90f, 7f), "open street");
+                bool alongZ = s.streetX.Any(x => Mathf.Abs(x - open.x) < 0.5f); truck.Place(open, alongZ ? 0f : 90f); for (int i = 0; i < 20; i++) yield return null;
+                for (t = 0f; t < 10f && JobCutscene.Blocking; t += Time.deltaTime) yield return null;
+                Assert.IsFalse(JobCutscene.Blocking, "nothing holds the truck");
+                Vector3 began = truck.transform.position, towedFrom = broken.transform.position; truck.scriptThrottle = 1f; var last = broken.transform.position; float top = 0f, far = 0f;
                 for (t = 0f; t < 3f; t += Time.deltaTime)
                 {
                     yield return null; float went = (broken.transform.position - last).magnitude / Mathf.Max(1e-3f, Time.deltaTime); last = broken.transform.position;
                     if (t > 0.5f) top = Mathf.Max(top, went); far = Mathf.Max(far, Vector3.Distance(broken.transform.position, truck.transform.position));
                 }
-                truck.scriptThrottle = null; Debug.Log($"[Tow] towed at up to {top:F1} m/s, {far:F1} m behind at most");
+                truck.scriptThrottle = null; float went3 = Vector3.Distance(began, truck.transform.position), came = Vector3.Distance(towedFrom, broken.transform.position);
+                Debug.Log($"[Tow] truck went {went3:F1} m, the car {came:F1} m at up to {top:F1} m/s, {far:F1} m behind at most");
+                Assert.Greater(went3, 8f, "the truck drives with it on"); Assert.Greater(came, 6f, "and it comes along"); Assert.Greater(Vector3.Dot(truck.transform.position - broken.transform.position, truck.transform.forward), 3f, "behind the truck");
                 Assert.Less(top, 60f, "it does not shoot off"); Assert.Less(far, 16f, "it stays on the hitch");
 
                 Assert.IsTrue(ChopShop.FixBay(out var bay)); truck.Place(bay, truck.transform.eulerAngles.y); truck.state.v = 0f;
