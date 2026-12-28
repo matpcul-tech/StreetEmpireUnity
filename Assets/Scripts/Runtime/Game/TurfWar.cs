@@ -51,6 +51,9 @@ namespace StreetEmpire.Game
         // Wave 2: one more body for each rival crew, in crewTemplateIds order. It stands in for that crew's man
         // every third time a rival guard or raider without a bat is picked. Your own guards keep their crew set.
         public GameObject[] crewExtraTemplates = new GameObject[0];
+        // Wave 3: one more body for each rival crew, in crewTemplateIds order. When a rival guard or raider gets
+        // an extra body, it takes turns with that crew's Wave 2 extra body.
+        public GameObject[] crewWave3Templates = new GameObject[0];
         public float bossHp = 150f;
         public Text prompt;
         public GameHud hud; public Minimap radar; public MissionRunner job; public MuggerOpening opening; public ArmGuards arm;
@@ -66,7 +69,7 @@ namespace StreetEmpire.Game
 
         class Body { public GameObject go; public Health hp; public int block, slot; public string crew; public bool raider, friendly, gone; }
         readonly List<Body> bodies = new();
-        float syncT, saveT; int look, crewExtraLook;
+        float syncT, saveT; int look, crewExtraLook, crewWave3Look;
 
         void Awake()
         {
@@ -437,7 +440,12 @@ namespace StreetEmpire.Game
                 int slot = look++ % 2;
                 if (slot == 0 && crew != Turf.You && crewExtraTemplates != null && k < crewExtraTemplates.Length
                     && crewExtraTemplates[k] != null && crewExtraLook++ % 3 == 2)
+                {
+                    if (crewWave3Templates != null && k < crewWave3Templates.Length && crewWave3Templates[k] != null
+                        && crewWave3Look++ % 2 == 1)
+                        return crewWave3Templates[k];
                     return crewExtraTemplates[k];
+                }
                 return crewTemplates[k * 3 + slot];
             }
             if (crew == Turf.You && youTemplates != null && youTemplates.Length > 0)
