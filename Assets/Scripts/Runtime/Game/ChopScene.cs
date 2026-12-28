@@ -2,6 +2,7 @@
 // camera), and this is what ShiftDirector talks to, with the strip of text over it: which car, which parts are off, and
 // the cut in hand. The HUD's stick and buttons stay on top (their canvas sorts above this one).
 using StreetEmpire.Player;
+using StreetEmpire.Sim.Jobs;
 using StreetEmpire.Vehicles;
 using UnityEngine;
 using UnityEngine.UI;
@@ -56,21 +57,21 @@ namespace StreetEmpire.Game
 
         /// <summary>One frame of the shop. True when he is at a part, so the cut counts. Without the 3D shop (a car whose mesh
         /// cannot be read) the parts come in order and always count.</summary>
-        public static bool Step(float dt, Vector2 stick, bool working, float progress, bool[] done, out int part)
+        public static bool Step(float dt, Vector2 stick, bool working, float progress, bool[] done, int wheels, out int part)
         {
             part = -1;
-            if (Room != null) { Room.Step(dt, stick, working, progress, done); part = Room.Part; return Room.Ready; }
+            if (Room != null) { Room.Step(dt, stick, working, progress, done, wheels); part = Room.Part; return Room.Ready; }
             for (int i = 0; done != null && i < done.Length; i++) if (!done[i]) { part = i; return true; }
             return false;
         }
 
         /// <summary>The parts with the stripped ones checked, the cut in hand (0 to 1), and the line over the bar.</summary>
-        public static void Draw(string[] parts, bool[] done, int working, float hold, string say)
+        public static void Draw(string[] parts, bool[] done, int working, float hold, string say, int wheels = 0)
         {
             if (!Active) return;
             var s = Instance; var sb = new System.Text.StringBuilder();
             for (int i = 0; i < parts.Length; i++)
-                sb.Append(i > 0 ? "     " : "").Append(done[i] ? "<color=#7fd6a0>[x] " : i == working ? "<color=#ffc34d>> " : "<color=#ffffff>[ ] ").Append(parts[i]).Append("</color>");
+                sb.Append(i > 0 ? "     " : "").Append(done[i] ? "<color=#7fd6a0>[x] " : i == working ? "<color=#ffc34d>> " : "<color=#ffffff>[ ] ").Append(parts[i]).Append(i == ChopWork.Wheels && wheels > 0 && !done[i] ? " " + wheels + "/" + ChopWork.WheelCount : "").Append("</color>");
             s.list.text = sb.ToString();
             bool inYet = Room == null || Room.RolledIn;
             s.line.text = inYet ? say : "";
@@ -82,7 +83,7 @@ namespace StreetEmpire.Game
         public static void Finish(string[] parts, bool[] done)
         {
             if (!Active) return;
-            if (Room != null) { Room.Step(0f, Vector2.zero, false, 0f, done); Room.Finish(); }
+            if (Room != null) { Room.Step(0f, Vector2.zero, false, 0f, done, ChopWork.WheelCount); Room.Finish(); }
             Draw(parts, done, -1, 0f, "Nothing left but the shell.");
         }
 

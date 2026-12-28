@@ -16,6 +16,13 @@ namespace StreetEmpire.Tests
             int total = 0;
             for (int i = 0; i < ChopWork.Parts.Length; i++)
             {
+                // the wheels are four cuts and pay with the last
+                if (i == ChopWork.Wheels)
+                    for (int w = 1; w < ChopWork.WheelCount; w++)
+                    {
+                        Assert.IsFalse(work.Tick(ChopWork.HoldWheel + 0.1f, i, true).Paid, "wheel " + w);
+                        Assert.AreEqual(w, work.WheelsOff); Assert.IsFalse(work.Done[i]);
+                    }
                 var pay = work.Tick(ChopWork.HoldPart + 0.1f, i, true);
                 Assert.IsTrue(pay.Paid, ChopWork.Parts[i]);
                 Assert.AreEqual(JobVerb.Chop, pay.Verb);

@@ -70,7 +70,6 @@ namespace StreetEmpire.Game
         ChopWork chop;
         CarController chopCar;
         float chopLatch;
-        readonly List<GameObject> partPile = new List<GameObject>();
         TrafficStop stop;
         JobCar stopCar;
         float stopSpeed;
@@ -890,7 +889,7 @@ namespace StreetEmpire.Game
             if (chopOutro > 0f)
             {
                 chopOutro -= dt; ClaimUse(); ShiftBoard.Prompt = "";
-                ChopScene.Step(dt, Vector2.zero, false, 0f, null, out _);
+                ChopScene.Step(dt, Vector2.zero, false, 0f, null, ChopWork.WheelCount, out _);
                 if (chopOutro <= 0f) { ExitChop(); chop = null; chopCar = null; }
                 return true;
             }
@@ -920,19 +919,19 @@ namespace StreetEmpire.Game
             // inside the shop (ChopRoom): he walks round the car on the stick, and Use cuts the part he is at or walks him to
             // the next one. Each is a hold; a tap keeps it going. The seconds count only once he is at the part.
             ClaimUse();
-            if (UseDown()) chopLatch = ChopWork.HoldPart + 0.4f;
+            if (UseDown()) chopLatch = ChopWork.SecondsFor(chopNear) + 0.4f;
             bool working = hold || chopLatch > 0f;
             var move = PlayerControls.Instance != null ? PlayerControls.Instance.Move : Vector2.zero;
-            bool ready = ChopScene.Step(dt, move, working, chop.Hold / ChopWork.HoldPart, chop.Done, out int near);
+            bool ready = ChopScene.Step(dt, move, working, chop.Share, chop.Done, chop.WheelsOff, out int near);
+            if (near != chopNear) { chopNear = near; if (chopLatch > 0f && near >= 0) chopLatch = ChopWork.SecondsFor(near) + 0.4f; }   // a tap does the whole part he walks to
             if (chopLatch > 0f && ready) chopLatch -= dt;
             string say = near >= 0 ? "Hold USE to cut the " + ChopWork.Parts[near] + " off." : "Walk round the car, or hold USE for the next part.";
             ShiftBoard.Prompt = "";
             var pay = chop.Tick(dt, near, working && ready);
-            ChopScene.Draw(ChopWork.Parts, chop.Done, near, chop.Hold / ChopWork.HoldPart, chopCop != null ? say + "  A beat cop is on his way." : say);
+            ChopScene.Draw(ChopWork.Parts, chop.Done, near, chop.Share, chopCop != null ? say + "  A beat cop is on his way." : say, chop.WheelsOff);
             if (!pay.Paid) return true;
             chopLatch = 0f;
             Pay(pay);
-            Pile(car, chop.Finished);
             if (car.stats != null) car.hp = Mathf.Max(1f, car.hp - car.stats.hp * 0.2f);
             if (!chop.Complete) { session.Say("Stripped the " + ChopWork.Parts[chop.Finished] + ".", 1.5f); return true; }
             session.Say(chopCop != null ? "Stripped, and gone before the cop got here." : "Stripped. That car is parts now.", 3f);
@@ -957,6 +956,7 @@ namespace StreetEmpire.Game
         Worker chopCop;
         float chopCopT;
         bool chopInside;
+        int chopNear = -1;
         PlayerMotor chopMotor;
         bool chopMotorWas;
 
@@ -964,7 +964,7 @@ namespace StreetEmpire.Game
         {
             if (chopInside) return;
             chopInside = true;
-            chopLatch = 0f;
+            chopLatch = 0f; chopNear = -1;
             chopMotor = session.player.GetComponent<PlayerMotor>();
             if (chopMotor != null) { chopMotorWas = chopMotor.enabled; chopMotor.enabled = false; }
             ChopScene.Open(car, CarName(car), chopMotor);
@@ -1021,24 +1021,6 @@ namespace StreetEmpire.Game
             return p;
         }
 
-        /// <summary>Each part comes off as a box on the stack beside the bay, gone a while after.</summary>
-        void Pile(CarController car, int part)
-        {
-            for (int i = partPile.Count - 1; i >= 0; i--) if (partPile[i] == null) partPile.RemoveAt(i);
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "Stripped " + ChopWork.Parts[part];
-            Destroy(go.GetComponent<Collider>());
-            var side = -car.transform.right * 3.2f - car.transform.forward * 1.2f;
-            go.transform.position = car.transform.position + side + new Vector3(0.3f * (partPile.Count % 2), 0.18f + 0.3f * (partPile.Count / 2 % 3), 0f);
-            go.transform.rotation = Quaternion.Euler(0f, car.transform.eulerAngles.y + 12f * partPile.Count, 0f);
-            go.transform.localScale = part == 3 ? new Vector3(0.7f, 0.28f, 0.7f) : new Vector3(1.1f, 0.12f, 0.8f);
-            var r = go.GetComponent<MeshRenderer>();
-            var src = car.GetComponentInChildren<MeshRenderer>();
-            if (r != null && src != null) r.sharedMaterial = src.sharedMaterial;
-            partPile.Add(go);
-            Destroy(go, 60f);
-        }
-
         /// <summary>No crew player brought a car: an NPC crew leaves a parked car from near the garage in the bay.</summary>
         // boost orders: the mechanic steals the ordered car and drives it into the bay
         int chopDrops;
@@ -1051,7 +1033,7 @@ namespace StreetEmpire.Game
             if (!ChopShop.Spot(out var bay) || cabPlaces == null && (cabPlaces = CabPlaces()) == null) return false;
             if (cabPlaces.Count == 0) return false;
             var place = PickPlace(bay, 60f, 200f, chopDrops * 7 + 3);
-            var mark = NextParked(place.at);
+            var mark = ChopMark(place.at);
             if (mark == null) return false;
             var car = ParkedCars.Take(mark);
             if (car == null || car.stats == null) return false;
@@ -1112,7 +1094,7 @@ namespace StreetEmpire.Game
         {
             ChopShop.NextCrewDrop = Time.time + 20f;
             if (!ChopShop.Spot(out var bay)) return;
-            var mark = NextParked(bay);
+            var mark = ChopMark(bay);
             if (mark == null) return;
             var car = ParkedCars.Take(mark);
             if (car == null) return;
@@ -2743,7 +2725,11 @@ namespace StreetEmpire.Game
 
         /// <summary>The nearest parked car to mark as a wreck: a plain car, and a bus, truck or limo only when no plain car is in reach.
         /// A car whose chassis or driver door is blocked is skipped when a clear one is in reach.</summary>
-        PropMarker NextParked(Vector3 from)
+        /// <summary>A car for the chop shop: one of the cleaned models when one is parked near, since the shop looks at it from an
+        /// arm's length and cuts it open; else any car.</summary>
+        PropMarker ChopMark(Vector3 from) { var m = NextParked(from, true); return m != null ? m : NextParked(from); }
+
+        PropMarker NextParked(Vector3 from, bool clean = false)
         {
             PropMarker best = null, bestBig = null, blocked = null, blockedBig = null;
             float bd = 90f * 90f, bdBig = 90f * 90f, xd = 90f * 90f, xdBig = 90f * 90f;
@@ -2751,7 +2737,7 @@ namespace StreetEmpire.Game
             for (int i = 0; i < marks.Length; i++)
             {
                 var m = marks[i];
-                if (!ParkedCars.Drivable(m) || ParkedCars.IsBike(m.model)) continue;
+                if (!ParkedCars.Drivable(m) || ParkedCars.IsBike(m.model) || clean && !ParkedCars.IsClean(m.model)) continue;
                 float d = (m.transform.position - from).sqrMagnitude;
                 bool clear = JobVehicleSpot.Clear(m);
                 if (ParkedCars.IsBig(m.model))
