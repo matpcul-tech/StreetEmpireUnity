@@ -118,7 +118,7 @@ namespace StreetEmpire.Game
             motor = v.Player; motorWas = motor.enabled; motor.enabled = false;
             var user = motor.GetComponent<VehicleUser>(); car = user != null ? user.Car : null;
             if (car != null) { carWas = car.enabled; car.state.v = 0f; car.enabled = false; }
-            Palette();
+            Palette(); plated = false;
             switch (v.Set)
             {
                 case StageView.Rig: BuildRig(); break;
@@ -127,6 +127,7 @@ namespace StreetEmpire.Game
                 case StageView.Bus: BuildBus(); break;
                 case StageView.Breach: BuildBreach(); break;
                 case StageView.Road: BuildRoad(); break;
+                case StageView.Money: if (!BuildBackRoom()) BuildTable(false); else SeatTwo(); break;
                 default: BuildTable(v.Set == StageView.Interview); break;
             }
             Void();
@@ -216,7 +217,7 @@ namespace StreetEmpire.Game
             brain = cam.GetComponent<CinemachineBrain>(); if (brain != null) { brainWas = brain.enabled; brain.enabled = false; }
             fovWas = cam.fieldOfView; farWas = cam.farClipPlane; nearWas = cam.nearClipPlane; taken = true; shake = 0f;
             suns.Clear(); sunsWere.Clear();
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { suns.Add(l); sunsWere.Add(l.enabled); }
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional && !l.transform.IsChildOf(set)) { suns.Add(l); sunsWere.Add(l.enabled); }
         }
 
         void GiveCamera()
@@ -234,6 +235,7 @@ namespace StreetEmpire.Game
             if (!taken || cam == null) return;
             foreach (var l in suns) if (l != null && l.enabled) l.enabled = false;
             if (brain != null && brain.enabled) brain.enabled = false;
+            if (plated) RoomAir();
             float e = camSet ? 1f - Mathf.Exp(-2.6f * dt) : 1f; camSet = true;
             camAt = Vector3.Lerp(camAt, wantAt, e); camLook = Vector3.Lerp(camLook, wantLook, e);
             shake = Mathf.MoveTowards(shake, 0f, dt * 0.25f);
@@ -669,6 +671,13 @@ namespace StreetEmpire.Game
             }
         }
 
+        void SeatTwo()
+        {
+            var him = Extra(0, "Buyer", new Vector3(0f, 0f, 0.8f), 180f); him.Seat = 0.53f;
+            Me = new StageActor(set, "Crew", view.Player.transform, new Vector3(-0.1f, 0f, -0.86f), 0f) { Seat = 0.53f };
+            BackRoomCamera();
+        }
+
         void PlayTable(bool interview)
         {
             var v = view; var him = Others[0]; bool done = holdT > 0f;
@@ -693,6 +702,7 @@ namespace StreetEmpire.Game
             if (dealing) { var c = Vector3.Lerp(new Vector3(0.36f, 0.86f, 0.2f), stacks[n].localPosition, Mathf.SmoothStep(0f, 1f, u)); cash.localPosition = c; him.Left = c + new Vector3(0.02f, 0.06f, 0.08f); } else him.Left = new Vector3(0.3f, 0.82f, 0.3f);
             him.Right = new Vector3(-0.14f, 0.82f, 0.34f); him.Lean = 10f; him.Nod = 12f; Me.Lean = 8f; Me.Nod = 14f; Me.Left = new Vector3(-0.44f, 0.82f, -0.3f); Me.Right = n >= 6 ? new Vector3(-0.2f, 0.9f, -0.16f) : new Vector3(0.05f, 0.82f, -0.32f);
             if (n >= 6) { him.Nod = 4f; Me.Nod = 2f + 8f * Mathf.Sin(age * 6f) * Mathf.Exp(-(t - 3f)); }
+            if (plated) { BackRoomCamera(); return; }
             Look(new Vector3(1.5f - age * 0.05f, 1.55f, -1.35f), new Vector3(-0.08f, 0.98f, 0.12f), 50f);
         }
 
