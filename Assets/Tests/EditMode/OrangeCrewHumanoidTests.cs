@@ -130,9 +130,12 @@ namespace StreetEmpire.Tests
         static void CheckBody(GameBuilder.Look look, string name, float gameHeight, bool helpers)
         {
             Assert.AreEqual(gameHeight, look.height, 0.001f, name);
-            Assert.AreEqual(Crews + name + ".fbx", look.Fbx);
-            Assert.AreEqual(Crews + name + "_basecolor.jpg", look.Albedo);
-            Assert.AreEqual(Crews + name + "_normal.jpg", look.Normal);
+            // Crew bodies live under Crews. The original main character lives under Player.
+            string folder = "Assets/Art/Models/Characters/" + look.dir + "/";
+            Assert.AreEqual(name, look.prefix, name);
+            Assert.AreEqual(folder + name + ".fbx", look.Fbx);
+            Assert.AreEqual(folder + name + "_basecolor.jpg", look.Albedo);
+            Assert.AreEqual(folder + name + "_normal.jpg", look.Normal);
             StringAssert.DoesNotContain("Textures/Characters", look.Albedo);
 
             var importer = (ModelImporter)AssetImporter.GetAtPath(look.Fbx);
