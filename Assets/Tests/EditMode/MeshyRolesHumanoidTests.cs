@@ -52,7 +52,7 @@ namespace StreetEmpire.Tests
             string[] crowd = { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1" };
             for (int i = 0; i < crowd.Length; i++)
                 Assert.AreEqual(crowd[i], GameBuilder.PedLooks[18 + i].prefix);
-            Assert.AreEqual(58, GameBuilder.PedLooks.Length);
+            Assert.AreEqual(78, GameBuilder.PedLooks.Length);
             string[] extra = { "ems-f-1", "const-m-1", "ped-m-6", "ped-f-6", "ped-m-7", "ped-f-7" };
             for (int i = 0; i < extra.Length; i++)
                 Assert.AreEqual(extra[i], GameBuilder.PedLooks[23 + i].prefix);
@@ -87,7 +87,7 @@ namespace StreetEmpire.Tests
             // Extra civilians (Dec 21) import the same way.
             for (int i = 23; i < GameBuilder.PedLooks.Length; i++) all.Add(GameBuilder.PedLooks[i]);
             all.AddRange(GameBuilder.JobContactLooks);
-            Assert.AreEqual(54, all.Count);
+            Assert.AreEqual(74, all.Count);
 
             foreach (var look in all)
             {

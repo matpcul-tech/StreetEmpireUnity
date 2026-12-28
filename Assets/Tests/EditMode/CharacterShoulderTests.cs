@@ -137,7 +137,7 @@ namespace StreetEmpire.Tests
         public void EveryCharacterKeepsHumanoidShouldersAndLevelArms()
         {
             var files = CharacterFbx();
-            Assert.AreEqual(104, files.Length, "character roster");
+            Assert.AreEqual(127, files.Length, "character roster");
             var misses = new System.Collections.Generic.List<string>();
             foreach (var path in files)
             {
@@ -269,6 +269,22 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void Wave3BodiesAreInTheRoster()
+        {
+            var files = CharacterFbx();
+            foreach (var slug in new[]
+            {
+                "Crews/blues-f-3", "Crews/golds-m-4", "Crews/reds-f-3",
+                "Peds/ped-elder-m-2", "Peds/ped-delivery-f-1", "Peds/ped-elder-f-2", "Peds/ped-gym-m-1", "Peds/ped-hiphop-m-1",
+                "Peds/ped-mechanic-m-2", "Peds/ped-punk-f-1", "Peds/ped-shopper-f-1", "Peds/ped-streetwear-m-1",
+                "Peds/ped-student-f-1", "Peds/ped-student-m-1", "Peds/ped-suit-f-1", "Peds/ped-teen-f-1", "Peds/ped-teen-m-1",
+                "Peds/worker-janitor-m-1", "Peds/worker-postal-m-1", "Peds/worker-security-f-1", "Peds/worker-vendor-f-1",
+                "Peds/worker-waitress-f-1", "Peds/worker-warehouse-m-1",
+            })
+                CollectionAssert.Contains(files, "Assets/Art/Models/Characters/" + slug + ".fbx", slug);
+        }
+
+        [Test]
         public void ConvertPipelineHasNoShoulderHold()
         {
             string tools = Path.Combine(Application.dataPath, "../tools");
@@ -288,7 +304,7 @@ namespace StreetEmpire.Tests
         public void HangingArmsKeepShouldersSmooth()
         {
             var files = CharacterFbx();
-            Assert.AreEqual(104, files.Length, "character roster");
+            Assert.AreEqual(127, files.Length, "character roster");
             var misses = new System.Collections.Generic.List<string>();
             foreach (var path in files)
             {

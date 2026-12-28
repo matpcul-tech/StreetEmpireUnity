@@ -209,6 +209,8 @@ namespace StreetEmpire.EditorTools
             turf.crewBossTemplates = BossLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Boss Template", new Vector3(12, -60, 6 + k * 3), look, false)).ToArray();
             // Wave 2: one more body for each rival crew, in crewTemplateIds order
             turf.crewExtraTemplates = Wave2CrewLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Wave 2 Template", new Vector3(15, -60, 6 + k * 3), look, false)).ToArray();
+            // Wave 3: one more body for each rival crew, in crewTemplateIds order
+            turf.crewWave3Templates = Wave3CrewLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Wave 3 Template", new Vector3(18, -60, 6 + k * 3), look, false)).ToArray();
             // the player's own guards: the two streetwear bodies, then the man again with the bat.
             turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeLooks[0] }
                 .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 2)).ToArray();
@@ -452,6 +454,15 @@ namespace StreetEmpire.EditorTools
             new("Peds", "ped-woman-office-1", 1.68f), new("Peds", "worker-barista-f-1", 1.68f), new("Peds", "worker-chef-m-1", 1.80f),
             new("Peds", "worker-construction-m-1", 1.80f), new("Peds", "worker-dock-m-1", 1.82f), new("Peds", "worker-nurse-f-1", 1.68f),
             new("Peds", "worker-paramedic-f-1", 1.68f),
+            // Wave 3 (Dec 28): more street faces, elders, teens and students, and the janitor, postal, security,
+            // vendor, waitress and warehouse workers. They join the townie templates on the end, after Wave 2.
+            new("Peds", "ped-elder-m-2", 1.72f), new("Peds", "ped-delivery-f-1", 1.68f), new("Peds", "ped-elder-f-2", 1.60f),
+            new("Peds", "ped-gym-m-1", 1.80f), new("Peds", "ped-hiphop-m-1", 1.80f), new("Peds", "ped-mechanic-m-2", 1.78f),
+            new("Peds", "ped-punk-f-1", 1.68f), new("Peds", "ped-shopper-f-1", 1.68f), new("Peds", "ped-streetwear-m-1", 1.80f),
+            new("Peds", "ped-student-f-1", 1.68f), new("Peds", "ped-student-m-1", 1.78f), new("Peds", "ped-suit-f-1", 1.68f),
+            new("Peds", "ped-teen-f-1", 1.62f), new("Peds", "ped-teen-m-1", 1.70f),
+            new("Peds", "worker-janitor-m-1", 1.78f), new("Peds", "worker-postal-m-1", 1.78f), new("Peds", "worker-security-f-1", 1.68f),
+            new("Peds", "worker-vendor-f-1", 1.68f), new("Peds", "worker-waitress-f-1", 1.68f), new("Peds", "worker-warehouse-m-1", 1.82f),
         };
         /// <summary>Where the Wave 1 bodies start in PedLooks.</summary>
         public const int Wave1Start = 29;
@@ -504,6 +515,16 @@ namespace StreetEmpire.EditorTools
             new("Crews", "reds-m-4", 1.80f),
             new("Crews", "blues-m-4", 1.80f),
             new("Crews", "golds-f-3", 1.68f),
+        };
+        // Wave 3 crew bodies, one for each rival crew in CrewLooks order (reds, blues, golds). TurfWar takes turns
+        // between the Wave 2 and Wave 3 body when a rival guard or raider gets an extra body.
+        // The Wave 3 Red Kings woman was delivered as reds-f-2, a name the NPC v4 Red Kings woman already uses,
+        // so she is saved as reds-f-3 and the NPC v4 body stays as it was.
+        public static readonly Look[] Wave3CrewLooks =
+        {
+            new("Crews", "reds-f-3", 1.68f),
+            new("Crews", "blues-f-3", 1.68f),
+            new("Crews", "golds-m-4", 1.80f),
         };
         // NPC v4: the four other bodies a player can pick. In the project, not yet selectable in the game.
         public static readonly Look[] PlayerLooks =
