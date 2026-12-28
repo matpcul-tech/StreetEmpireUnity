@@ -51,6 +51,7 @@ namespace StreetEmpire.Game
             var mesh = new Mesh { name = "Plate " + name, vertices = v, uv = uv, triangles = tri }; mesh.RecalculateNormals(); mesh.RecalculateBounds(); made.Add(mesh);
             var go = new GameObject(name); go.transform.SetParent(set, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            r.renderingLayerMask = 2u;   // the second layer (GraphicsSetup names it): the lamps here light the first, so none of them fogs the picture
         }
 
         Material Skin(string name, Texture2D tex, Color tint, float smooth)
@@ -79,7 +80,7 @@ namespace StreetEmpire.Game
             // the live things
             var dark = M("dark", 0.05f, 0.05f, 0.06f, 0.3f); var steel = M("chair steel", 0.13f, 0.13f, 0.14f, 0.45f);
             var woodTex = Plate(ref plateWood, "plate-wood"); var cashTex = Plate(ref plateCash, "plate-cash");
-            var wood = woodTex != null ? Skin("table", woodTex, Color.white, 0.38f) : M("wood", 0.32f, 0.2f, 0.11f, 0.3f); var bills = cashTex != null ? Skin("bills", cashTex, new Color(0.85f, 0.85f, 0.85f), 0.08f) : M("cash", 0.28f, 0.5f, 0.28f, 0.1f);
+            var wood = woodTex != null ? Skin("table", woodTex, new Color(0.5f, 0.52f, 0.55f), 0.3f) : M("wood", 0.32f, 0.2f, 0.11f, 0.3f); var bills = cashTex != null ? Skin("bills", cashTex, new Color(0.85f, 0.85f, 0.85f), 0.08f) : M("cash", 0.28f, 0.5f, 0.28f, 0.1f);
             Solid(Box("Table", set, new Vector3(0f, 0.745f, 0f), new Vector3(1.5f, 0.04f, 0.8f), wood)); Solid(Box("Table skirt", set, new Vector3(0f, 0.69f, 0f), new Vector3(1.36f, 0.07f, 0.66f), dark));
             foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { -0.3f, 0.3f }) Solid(Box("Table leg", set, new Vector3(s * 0.66f, 0.36f, z), new Vector3(0.05f, 0.72f, 0.05f), dark));
             Chair(new Vector3(-0.1f, 0f, -0.92f), 1f, steel); Chair(new Vector3(0f, 0f, 0.86f), -1f, steel);
@@ -89,19 +90,68 @@ namespace StreetEmpire.Game
             for (int i = 0; i < 6; i++) { stacks[i] = Solid(Box("Stack", set, new Vector3(-0.42f + 0.18f * (i % 3), 0.785f + 0.042f * (i / 3), -0.14f), new Vector3(0.156f, 0.04f, 0.068f), bills, Quaternion.Euler(0f, (i * 37 % 11 - 5) * 1.6f, 0f))); stacks[i].gameObject.SetActive(false); }
             cash = Solid(Box("Cash", set, Vector3.zero, new Vector3(0.156f, 0.04f, 0.068f), bills));
             // the bag it comes out of, open, with more in it
-            var cloth = M("bag cloth", 0.035f, 0.037f, 0.04f, 0.12f);
-            Solid(Shape(PrimitiveType.Capsule, "Bag", set, new Vector3(0.5f, 0.86f, 0.12f), new Vector3(0.24f, 0.27f, 0.27f), cloth, Quaternion.Euler(0f, 12f, 90f)));
-            for (int i = 0; i < 5; i++) Solid(Box("Bag cash", set, new Vector3(0.36f + 0.07f * i, 0.985f + 0.012f * (i % 2), 0.1f + 0.03f * (i % 3)), new Vector3(0.156f, 0.04f, 0.068f), bills, Quaternion.Euler(i * 9f - 16f, 40f * i, 14f - 7f * i)));
+            Solid(Duffel(new Vector3(0.47f, 0.765f, 0.16f), M("bag cloth", 0.045f, 0.048f, 0.052f, 0.18f)));
+            for (int i = 0; i < 6; i++) Solid(Box("Bag cash", set, new Vector3(0.35f + 0.082f * (i % 4), 0.945f + 0.022f * (i / 4) + 0.006f * (i % 2), 0.15f + 0.035f * (i % 2)), new Vector3(0.156f, 0.04f, 0.068f), bills, Quaternion.Euler(i % 2 * 9f - 4f, 68f + 23f * i, i % 3 * 6f - 6f)));
 
             // the light: the lamp overhead (the one with shadows, so a cap darkens a face), its glow near by, and the door's blue on the edges
-            var key = new GameObject("Lamp light").AddComponent<Light>(); key.transform.SetParent(set, false); key.transform.localRotation = Quaternion.LookRotation(new Vector3(0.1f, -1f, 0.42f));
-            key.type = LightType.Directional; key.color = new Color(1f, 0.74f, 0.44f); key.intensity = 1.5f; key.shadows = LightShadows.Soft; key.shadowStrength = 0.92f;
+            var key = new GameObject("Lamp light").AddComponent<Light>(); key.transform.SetParent(set, false); key.transform.localRotation = Quaternion.LookRotation(new Vector3(0.08f, -1f, 0.16f));
+            key.type = LightType.Directional; key.color = new Color(1f, 0.78f, 0.52f); key.intensity = 1.15f; key.shadows = LightShadows.Soft; key.shadowStrength = 0.92f;
+            key.GetUniversalAdditionalLightData().usePipelineSettings = false; key.shadowBias = 1.4f; key.shadowNormalBias = 1.8f;   // so close up, the street's bias leaves specks on a sleeve
             Spot(new Vector3(0f, 1.9f, 0f), new Color(1f, 0.72f, 0.42f), 1.5f).range = 3.2f;
             Spot(new Vector3(-2.1f, 1.7f, 0.9f), new Color(0.16f, 0.45f, 1f), 3.4f).range = 5f;
             Grade();
             Motes();
+            Hud(false);
             return true;
         }
+
+        /// <summary>A soft open bag standing on its base: a squared-off lump, sagging and creased, with the top left open.</summary>
+        Transform Duffel(Vector3 at, Material m)
+        {
+            const int n = 48, k = 14; const float hx = 0.23f, hz = 0.125f, h = 0.19f;
+            var v = new Vector3[(n + 1) * (k + 1)]; var tri = new int[n * k * 6];
+            float Pow(float x, float e) => Mathf.Sign(x) * Mathf.Pow(Mathf.Abs(x), e);
+            for (int j = 0, q = 0; j <= k; j++) for (int i = 0; i <= n; i++, q++)
+            {
+                float a = i % n / (float)n * Mathf.PI * 2f, u = j / (float)k;
+                // out from the base, up the side, then the lip rolls in over the money
+                float wide = j < 3 ? Mathf.Lerp(0.82f, 1f, j / 3f) : Mathf.Lerp(1f, 0.8f, Mathf.InverseLerp(0.55f, 1f, u)), y = u * h;
+                float crease = 0.007f * Mathf.Sin(a * 9f + u * 5f) * Mathf.Sin(u * Mathf.PI) + 0.004f * Mathf.Sin(a * 17f - u * 11f);
+                float sag = 0.018f * u * u * (1f - Mathf.Cos(a * 2f));
+                v[q] = new Vector3(Pow(Mathf.Cos(a), 0.55f) * (hx * wide + crease), y - sag + 0.006f * Mathf.Sin(a * 5f) * u, Pow(Mathf.Sin(a), 0.6f) * (hz * wide + crease));
+            }
+            for (int j = 0, q = 0; j < k; j++) for (int i = 0; i < n; i++)
+            {
+                int a = j * (n + 1) + i; tri[q++] = a; tri[q++] = a + n + 1; tri[q++] = a + 1; tri[q++] = a + 1; tri[q++] = a + n + 1; tri[q++] = a + n + 2;
+            }
+            var mesh = new Mesh { name = "Duffel", vertices = v, triangles = tri }; mesh.RecalculateNormals(); mesh.RecalculateBounds(); made.Add(mesh);
+            var go = new GameObject("Bag"); go.transform.SetParent(set, false); go.transform.localPosition = at; go.transform.localRotation = Quaternion.Euler(0f, 10f, 0f);
+            m.SetFloat("_Cull", 0f); go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = m;
+            Box("Bag inside", go.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.34f, 0.01f, 0.17f), M("bag dark", 0.01f, 0.01f, 0.01f, 0f));
+            // a strap over the near side
+            var strap = M("strap", 0.09f, 0.085f, 0.075f, 0.25f);
+            foreach (float s in new[] { -1f, 1f }) Box("Strap", go.transform, new Vector3(s * 0.1f, 0.085f, -hz - 0.004f), new Vector3(0.026f, 0.17f, 0.008f), strap);
+            Box("Handle", go.transform, new Vector3(0f, 0.165f, -hz - 0.012f), new Vector3(0.226f, 0.02f, 0.01f), strap, Quaternion.Euler(20f, 0f, 0f));
+            return go.transform;
+        }
+
+        CanvasGroup hudGroup; float hudWas = 1f;
+
+        /// <summary>The map, the buttons and the prompts go clear while the scene plays by itself. They are still there under a
+        /// finger, so a held stick lets go as usual and Use still skips.</summary>
+        void Hud(bool shown)
+        {
+            if (!shown)
+            {
+                var fx = CombatFx.Instance; var c = fx != null && fx.canvas != null ? fx.canvas.GetComponentInParent<Canvas>() : null; if (c == null || hudGroup != null) return;
+                var top = c.rootCanvas.gameObject; hudGroup = top.GetComponent<CanvasGroup>(); if (hudGroup == null) hudGroup = top.AddComponent<CanvasGroup>();
+                hudWas = hudGroup.alpha; hudGroup.alpha = 0f; return;
+            }
+            if (hudGroup != null) hudGroup.alpha = hudWas; hudGroup = null;
+        }
+
+        /// <summary>Have the pictures ready before the scene, so the room is there in its first frame.</summary>
+        public static void Warm() { Plate(ref plateRoom, "plate-backroom"); Plate(ref plateWood, "plate-wood"); Plate(ref plateCash, "plate-cash"); }
 
         /// <summary>A steel folding chair; side is which way its back is (1 toward the camera).</summary>
         void Chair(Vector3 at, float side, Material m)
@@ -119,6 +169,7 @@ namespace StreetEmpire.Game
             var wb = Add<WhiteBalance>(); wb.temperature.Override(0f); wb.tint.Override(0f);
             var sp = Add<SplitToning>(); sp.shadows.Override(Color.grey); sp.highlights.Override(Color.grey); sp.balance.Override(0f);
             var lgg = Add<LiftGammaGain>(); lgg.lift.Override(new Vector4(1f, 1f, 1f, 0f)); lgg.gamma.Override(new Vector4(1f, 1f, 1f, 0f)); lgg.gain.Override(new Vector4(1f, 1f, 1f, 0f));
+            var vig = Add<Vignette>(); vig.intensity.Override(0.38f); vig.smoothness.Override(0.6f); vig.color.Override(Color.black);
             var v = new GameObject("Stage grade").AddComponent<Volume>(); v.transform.SetParent(set, false); v.isGlobal = true; v.priority = 100f; v.weight = 1f; v.sharedProfile = p;
         }
 
@@ -145,7 +196,7 @@ namespace StreetEmpire.Game
         void BackRoomCamera()
         {
             float k = Mathf.SmoothStep(0f, 1f, age / 5f);
-            Look(Vector3.Lerp(new Vector3(0.95f, 1.42f, -2.72f), new Vector3(0.58f, 1.34f, -2.3f), k), new Vector3(0f, 1f, 0.1f), 37f);
+            Look(Vector3.Lerp(new Vector3(0.74f, 1.33f, -2.15f), new Vector3(0.5f, 1.25f, -1.82f), k), new Vector3(0.04f, 1.02f, 0.2f), 36f);
         }
     }
 }

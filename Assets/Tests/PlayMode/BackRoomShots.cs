@@ -27,13 +27,14 @@ namespace StreetEmpire.Tests
             wasFrozen = GameClock.Frozen; wasHour = GameClock.FrozenHour; held = true;
             var player = GameSession.Instance.player; var cam = Camera.main;
             var look = TownLife.Instance.templates.Where(t => t != null).Select(t => t.transform).ToArray();
-            var boss = look.FirstOrDefault(t => t.name.Contains("boss-chopshop")) ?? look[0]; Debug.Log("[BackRoom] buyer " + boss.name);
+            var boss = Resources.FindObjectsOfTypeAll<NpcBody>().Where(n => n.gameObject.scene.IsValid()).Select(n => n.transform).FirstOrDefault(t => t.name.ToLower().Contains("boss")) ?? look[0]; Debug.Log("[BackRoom] buyer " + boss.name);
+            JobStage.Warm(); for (int i = 0; i < 5; i++) yield return null;
             const int w = 1170, h = 540; var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false); int key = 900;
             foreach (var (when, hour) in new[] { ("night", 22f), ("day", 13f) })
             {
                 GameClock.Frozen = true; GameClock.FrozenHour = hour; for (int i = 0; i < 20; i++) yield return null;
                 var v = new StageView { Set = StageView.Money, Key = key++, Player = player, Others = new[] { boss }, Title = "THE BACK ROOM" }; float t = 0f; int shot = 0;
-                foreach (float at in when == "night" ? new[] { 0.7f, 2.3f, 4.4f } : new[] { 2.3f })
+                foreach (float at in when == "night" ? new[] { 0.7f, 2.3f, 4.4f } : new[] { 0.05f })
                 {
                     for (; t < at; t += Time.deltaTime) { Assert.IsTrue(JobStage.Show(v)); yield return null; }
                     var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt;

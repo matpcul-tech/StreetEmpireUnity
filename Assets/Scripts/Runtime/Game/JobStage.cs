@@ -140,7 +140,7 @@ namespace StreetEmpire.Game
         {
             holdT = 0f; if (set == null) return;
             if (!dying) CamFlow.Dissolve();
-            GiveCamera();
+            GiveCamera(); Hud(true);
             if (motor != null) motor.enabled = motorWas; motor = null;
             if (car != null) { car.state.v = 0f; car.enabled = carWas; } car = null;
             Destroy(set.gameObject); set = null; Me = null; Others.Clear();
