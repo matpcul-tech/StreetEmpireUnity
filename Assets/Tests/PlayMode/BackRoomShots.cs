@@ -11,14 +11,6 @@ using UnityEngine.TestTools;
 
 namespace StreetEmpire.Tests
 {
-    // after JobStage (970), which sets the camera, the light and the poses last
-    [DefaultExecutionOrder(2000)]
-    public class LastSnap : MonoBehaviour
-    {
-        public Camera cam; public RenderTexture rt; public bool done;
-        void LateUpdate() { if (done) return; cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; done = true; }
-    }
-
     // A photo class: left out of every run and run only when asked for by name.
     [Category("Photos")]
     [PrebuildSetup(typeof(SceneSetup))]
