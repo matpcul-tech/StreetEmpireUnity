@@ -137,7 +137,7 @@ namespace StreetEmpire.Tests
         public void EveryCharacterKeepsHumanoidShouldersAndLevelArms()
         {
             var files = CharacterFbx();
-            Assert.AreEqual(127, files.Length, "character roster");
+            Assert.AreEqual(153, files.Length, "character roster");
             var misses = new System.Collections.Generic.List<string>();
             foreach (var path in files)
             {
@@ -319,7 +319,7 @@ namespace StreetEmpire.Tests
         public void HangingArmsKeepShouldersSmooth()
         {
             var files = CharacterFbx();
-            Assert.AreEqual(127, files.Length, "character roster");
+            Assert.AreEqual(153, files.Length, "character roster");
             var misses = new System.Collections.Generic.List<string>();
             foreach (var path in files)
             {
