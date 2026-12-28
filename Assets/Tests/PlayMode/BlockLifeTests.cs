@@ -34,6 +34,14 @@ namespace StreetEmpire.Tests
                 Assert.IsFalse(who.GetComponentsInChildren<Renderer>(true).Any(r => r.sharedMaterial != null && r.sharedMaterial.mainTexture != null && r.sharedMaterial.mainTexture.name.Contains("ped-f-3")), "the woman in teal does not stand on corners until she is re-rigged");
                 Assert.Less(Vector3.Distance(who.transform.position, near.at), 2.5f, "standing together");
             }
+            var pool = BlockLife.HangoutPool(TownLife.Instance.templates).Select(LookId.Of).ToArray();
+            Assert.GreaterOrEqual(pool.Length, 12, "enough street faces for the corners");
+            CollectionAssert.Contains(pool, "locals-m-3");
+            foreach (var off in new[] { "ems-m-1", "ems-f-1", "mech-m-1", "mech-f-1", "const-m-1", "firefighter-m-1", "firefighter-f-1", "guard-m-1", "elder-f-1", "elder-m-1", "ped-f-3" })
+                CollectionAssert.DoesNotContain(pool, off, off + " stays off the corners");
+            foreach (var g in life.groups)
+                foreach (var who in g.people)
+                    Assert.IsTrue(BlockLife.HangsOut(LookId.Of(who)), who.name + " wears " + LookId.Of(who));
             // a group far from the player is not out
             var far = life.groups.OrderByDescending(g => Vector3.Distance(g.at, player.transform.position)).First();
             Assert.IsFalse(far.on, "the far side of town sleeps");

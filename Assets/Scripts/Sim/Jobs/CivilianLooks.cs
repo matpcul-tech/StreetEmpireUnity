@@ -9,7 +9,7 @@ namespace StreetEmpire.Sim.Jobs
         /// <summary>Every pedestrian model except the EMS uniform. Order follows GameBuilder.PedLooks, minus ems-m-1.</summary>
         public static readonly string[] All =
         {
-            "ped-m-1", "ped-f-1", "ped-m-2", "ped-f-2", "ped-m-3", "ped-f-3",
+            "locals-m-3", "ped-f-1", "locals-m-1", "ped-f-2", "ped-m-3", "ped-f-3",
             "ped-m-4", "ped-f-4", "ped-m-5", "ped-f-5",
             "ped-rp-m-1", "ped-rp-f-1", "ped-rp-m-2", "ped-rp-f-2",
             "ped-rp-m-3", "ped-rp-f-3", "ped-rp-m-4", "ped-rp-f-4",

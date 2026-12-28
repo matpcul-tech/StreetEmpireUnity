@@ -25,13 +25,19 @@ namespace StreetEmpire.Tests
         [Test]
         public void CivilianRosterIsEveryPedExceptTheEmsUniform()
         {
-            Assert.AreEqual(29, GameBuilder.PedLooks.Length);
+            Assert.AreEqual(36, GameBuilder.PedLooks.Length);
             Assert.AreEqual(22, CivilianLooks.Count);
             CollectionAssert.DoesNotContain(CivilianLooks.All, CivilianLooks.EmsUniform);
             var ped = new HashSet<string>();
             foreach (var look in GameBuilder.PedLooks) ped.Add(look.prefix);
             foreach (var slug in AllPeds)
             {
+                if (slug == "ped-m-1" || slug == "ped-m-2")
+                {
+                    Assert.IsFalse(ped.Contains(slug), slug + " is off the sidewalks");
+                    CollectionAssert.DoesNotContain(CivilianLooks.All, slug);
+                    continue;
+                }
                 Assert.IsTrue(ped.Contains(slug), slug + " is in PedLooks");
                 if (slug == CivilianLooks.EmsUniform) continue;
                 CollectionAssert.Contains(CivilianLooks.All, slug);

@@ -18,6 +18,7 @@ namespace StreetEmpire.Tests
         public IEnumerator StandingShouldersKeepHangVolumeAndStayForward()
         {
             MuggerOpening.AutoStart = false;
+            StreetEmpire.Boot.LookChoice.Clear();
             SceneManager.LoadScene("Eastside");
             yield return null;
             yield return null;
@@ -44,7 +45,14 @@ namespace StreetEmpire.Tests
             yield return new WaitForSeconds(2.5f);
             yield return null;
 
-            CheckStanding(player.gameObject, "player");
+            // The default player is the new orange hoodie body. It has no hang shapes, so its arms and
+            // shoulder outline are checked without them.
+            var playerSkin = ActiveSkin(player.gameObject, "player");
+            var playerMap = playerSkin.sharedMaterial.GetTexture("_BaseMap");
+            Assert.IsNotNull(playerMap, "player color map");
+            Assert.AreEqual("orange-rp-m-3_basecolor", playerMap.name, "a new game starts in the orange hoodie body");
+            CheckArms(player.gameObject, "player");
+            CheckHangingShoulders(player.gameObject, playerSkin, "player");
             CheckStanding(unc, "Unc");
 
             int checkedPeds = 0;
@@ -52,7 +60,11 @@ namespace StreetEmpire.Tests
             {
                 var skin = ped.GetComponentsInChildren<SkinnedMeshRenderer>().FirstOrDefault(r => r.enabled && r.gameObject.activeInHierarchy);
                 if (skin == null || skin.sharedMesh == null) continue;
-                if (skin.sharedMesh.GetBlendShapeIndex(ShoulderCorrective.LeftShape) < 0) continue;
+                if (skin.sharedMesh.GetBlendShapeIndex(ShoulderCorrective.LeftShape) < 0)
+                {
+                    CheckArms(ped.gameObject, ped.name + " " + LookId.Of(ped.gameObject));
+                    continue;
+                }
                 Assert.IsNotNull(ped.GetComponent<ShoulderCorrective>(), ped.name + " drives the hang correctives");
                 CheckArms(ped.gameObject, ped.name);
                 checkedPeds++;

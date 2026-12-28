@@ -180,6 +180,20 @@ namespace StreetEmpire.Game
             }
         }
 
+        /// <summary>The body made for a job role, or null for anyone off the street.</summary>
+        public static string Look(string role)
+        {
+            switch (role)
+            {
+                case "Chop shop man": return "boss-chopshop";
+                case "Courier": return "courier-m-1";
+                case "Buyer": return "contact-bondsman";
+                case "Dock hand":
+                case "Receiver": return "contact-harbor";
+                default: return null;
+            }
+        }
+
         static readonly string[] Corner =
         {
             "Tell Unc we are square this month.",
@@ -256,7 +270,7 @@ namespace StreetEmpire.Game
             var life = TownLife.Instance;
             var tpls = life != null ? life.templates : null;
             if (tpls == null || tpls.Length == 0) return null;
-            GameObject tpl = null;
+            GameObject tpl = life.TemplateFor(JobLines.Look(role));
             for (int k = 0; k < tpls.Length && tpl == null; k++) tpl = tpls[pick++ % tpls.Length];
             if (tpl == null) return null;
             var go = Instantiate(tpl, sp.at + Vector3.up * 0.05f, Quaternion.LookRotation(sp.face));   // inactive, like the template

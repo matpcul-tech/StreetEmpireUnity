@@ -44,7 +44,7 @@ namespace StreetEmpire.Tests
             var peds = Object.FindObjectsByType<Ped>(FindObjectsSortMode.None);
             Assert.AreEqual(4, peds.Length);
             Assert.AreEqual(4, peds.Select(p => MatOf(p.gameObject)).Distinct().Count(), "four different pedestrian models");
-            Assert.IsTrue(peds.All(p => MatOf(p.gameObject).StartsWith("ped-")), "pedestrians wear the Locals models: " + string.Join(",", peds.Select(p => MatOf(p.gameObject))));
+            CollectionAssert.AreEquivalent(new[] { "locals-m-3", "ped-f-1", "locals-m-1", "ped-f-2" }, peds.Select(p => MatOf(p.gameObject)).ToArray(), "the sidewalk pedestrians, without the grey bodies");
 
             var officers = s.copTemplates.Select(MatOf).ToArray();
             CollectionAssert.AreEquivalent(new[]
@@ -66,9 +66,19 @@ namespace StreetEmpire.Tests
             CollectionAssert.AreEqual(new[] { "cab-m-1", "cab-f-1" }, drivers.cab.Select(MatOf).ToArray());
             var life = TownLife.Instance;
             Assert.IsNotNull(life, "town life");
-            Assert.AreEqual(29, life.templates.Length);
-            CollectionAssert.AreEqual(new[] { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1", "ems-f-1", "const-m-1", "ped-m-6", "ped-f-6", "ped-m-7", "ped-f-7" }, life.templates.Skip(18).Select(MatOf).ToArray());
+            Assert.AreEqual(36, life.templates.Length);
+            CollectionAssert.AreEqual(new[] { "ems-m-1", "mech-m-1", "vendor-m-1", "office-f-1", "elder-f-1", "ems-f-1", "const-m-1", "ped-m-6", "ped-f-6", "ped-m-7", "ped-f-7",
+                "barber-m-1", "courier-m-1", "elder-m-1", "firefighter-m-1", "firefighter-f-1", "guard-m-1", "mech-f-1" }, life.templates.Skip(18).Select(MatOf).ToArray());
             CollectionAssert.AreEqual(new[] { "ems-m-1", "ems-f-1" }, cast.ems.Select(MatOf).ToArray());
+            CollectionAssert.AreEqual(new[] { "mech-m-1", "mech-f-1" }, cast.mechanic.Select(MatOf).ToArray());
+            CollectionAssert.AreEqual(new[] { "boss-chopshop", "contact-bondsman", "contact-harbor" }, life.contacts.Select(MatOf).ToArray());
+            foreach (var role in new[] { "Chop shop man", "Courier", "Buyer", "Dock hand", "Receiver" })
+            {
+                var contact = life.TemplateFor(JobLines.Look(role));
+                Assert.IsNotNull(contact, role + " has its own body");
+                Assert.IsNotNull(contact.GetComponent<NpcBody>(), role);
+                Assert.IsNotNull(contact.GetComponent<Health>(), role);
+            }
             Assert.IsNotNull(s.cruiserTemplate, "police cruiser template");
             Assert.IsNotNull(s.cruiserTemplate.GetComponent<PoliceCruiser>());
             Assert.IsNotNull(s.ambulanceTemplate, "EMS rig template");

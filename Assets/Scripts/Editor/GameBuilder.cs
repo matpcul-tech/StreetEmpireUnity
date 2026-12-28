@@ -142,7 +142,7 @@ namespace StreetEmpire.EditorTools
             cast.cabDriver = CabLooks.Select((look, i) => ParkedBody($"Cab Shift Body {i + 1}", look, -134f - i * 3f)).ToArray();
             // EMS bodies: the man, then the woman (extra civilians, Dec 21). The shift menu offers both.
             cast.ems = new[] { ParkedBody("EMS Body", PedLooks[18], -142f), ParkedBody("EMS Body 2", Ped("ems-f-1"), -164f) };
-            cast.mechanic = new[] { ParkedBody("Mechanic Body", PedLooks[19], -146f) };
+            cast.mechanic = new[] { ParkedBody("Mechanic Body", PedLooks[19], -146f), ParkedBody("Mechanic Body 2", Ped("mech-f-1"), -200f) };
             cast.crowd = new[]
             {
                 ParkedBody("Vendor Body", PedLooks[20], -150f),
@@ -166,8 +166,8 @@ namespace StreetEmpire.EditorTools
                 m.SetActive(false);
                 return m;
             }
-            // Locals: locals-m-1, locals-f-1, then locals-m-2 with the bat. The grey ped-m-1 and ped-m-2 stay
-            // ambient pedestrians only (the first four PedLooks are used by index).
+            // Locals: locals-m-1, locals-f-1, then locals-m-2 with the bat. The grey ped-m-1 and ped-m-2 are
+            // gone from the sidewalks too.
             opening.templates = LocalsLooks.Select((look, i) =>
                 Fighter($"Mugger Template {i + 1}", new Vector3(i * 3, -60, 0), look, i == 2)).ToArray();
 
@@ -389,7 +389,7 @@ namespace StreetEmpire.EditorTools
             if (role == "BusDriver") return BusLooks;
             if (role == "CabDriver") return CabLooks;
             if (role == "Ems") return new[] { PedLooks[18], Ped("ems-f-1") };
-            if (role == "Mechanic") return new[] { PedLooks[19] };
+            if (role == "Mechanic") return new[] { PedLooks[19], Ped("mech-f-1") };
             return null;
         }
 
@@ -418,6 +418,8 @@ namespace StreetEmpire.EditorTools
             list.Add(PedLooks[22]);
             for (int i = 23; i < PedLooks.Length; i++) list.Add(PedLooks[i]);
             list.AddRange(CrewWearLooks);
+            list.AddRange(JobContactLooks);
+            list.Add(DefaultPlayer);
             return list.ToArray();
         }
 
@@ -439,7 +441,8 @@ namespace StreetEmpire.EditorTools
         // New ones go on the end. The first four are used by index, so they stay put.
         public static readonly Look[] PedLooks =
         {
-            new("Peds", "ped-m-1", 1.78f), new("Peds", "ped-f-1", 1.66f), new("Peds", "ped-m-2", 1.72f), new("Peds", "ped-f-2", 1.70f),
+            // Slots 0 and 2 were the grey ped-m-1 and ped-m-2. The clean Locals bodies walk there now.
+            new("Crews", "locals-m-3", 1.80f), new("Peds", "ped-f-1", 1.66f), new("Crews", "locals-m-1", 1.80f), new("Peds", "ped-f-2", 1.70f),
             new("Peds", "ped-m-3", 1.72f), new("Peds", "ped-f-3", 1.62f), new("Peds", "ped-m-4", 1.80f), new("Peds", "ped-f-4", 1.60f), new("Peds", "ped-m-5", 1.74f), new("Peds", "ped-f-5", 1.68f),
             new("Peds", "ped-rp-m-1", 1.80f), new("Peds", "ped-rp-f-1", 1.68f), new("Peds", "ped-rp-m-2", 1.80f), new("Peds", "ped-rp-f-2", 1.68f),
             new("Peds", "ped-rp-m-3", 1.80f), new("Peds", "ped-rp-f-3", 1.68f), new("Peds", "ped-rp-m-4", 1.80f), new("Peds", "ped-rp-f-4", 1.68f),
@@ -451,7 +454,13 @@ namespace StreetEmpire.EditorTools
             new("Peds", "ems-f-1", 1.68f), new("Peds", "const-m-1", 1.80f),
             new("Peds", "ped-m-6", 1.80f), new("Peds", "ped-f-6", 1.68f),
             new("Peds", "ped-m-7", 1.74f), new("Peds", "ped-f-7", 1.68f),
+            // Wave 1 (Dec 28): city workers and one more elder. They join the townie templates on the end.
+            new("Peds", "barber-m-1", 1.78f), new("Peds", "courier-m-1", 1.76f), new("Peds", "elder-m-1", 1.72f),
+            new("Peds", "firefighter-m-1", 1.82f), new("Peds", "firefighter-f-1", 1.68f),
+            new("Peds", "guard-m-1", 1.82f), new("Peds", "mech-f-1", 1.68f),
         };
+        /// <summary>Where the Wave 1 bodies start in PedLooks.</summary>
+        public const int Wave1Start = 29;
 
         /// <summary>A pedestrian look by slug.</summary>
         public static Look Ped(string slug)
@@ -466,6 +475,13 @@ namespace StreetEmpire.EditorTools
         // Wave A: the crew bosses, in CrewLooks order, and the fence (in the project, no part in the game yet)
         public static readonly Look[] BossLooks = { new("Named", "boss-redkings", 1.84f), new("Named", "boss-bluehand", 1.72f), new("Named", "boss-goldline", 1.78f) };
         public static readonly Look Fence = new("Named", "contact-fence", 1.66f);
+        // Wave 1 named contacts. JobPerson puts each one in the job role that fits them.
+        public static readonly Look[] JobContactLooks =
+        {
+            new("Named", "boss-chopshop", 1.82f), new("Named", "contact-bondsman", 1.78f), new("Named", "contact-harbor", 1.80f),
+        };
+        /// <summary>The body a new game starts in (PlayerBuilder.PlayerFbx).</summary>
+        public static readonly Look DefaultPlayer = new("Crews", "orange-rp-m-3", 1.80f);
 
         // Phase 2 Blue Hand and Gold Line streetwear. Two bespoke bodies each, under Crews, with their own
         // base color and normal next to the FBX (no derived dye). Files stand about 1.80 m. Women are brought

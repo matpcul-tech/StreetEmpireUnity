@@ -71,14 +71,34 @@ namespace StreetEmpire.Game
         public static readonly string[] BadStanders = { "Townie Template 6" };
         public static bool StandsBadly(GameObject template) => template != null && System.Array.Exists(BadStanders, n => template.name.StartsWith(n));
 
+        /// <summary>Only street and local characters hang out on a corner. Uniformed workers (police, firefighters,
+        /// guards, mechanics, EMS, construction), shop staff, office workers and elders stay off it.</summary>
+        public static bool HangsOut(string slug)
+        {
+            if (string.IsNullOrEmpty(slug)) return false;
+            return slug.StartsWith("ped-") || slug.StartsWith("locals-");
+        }
+
+        /// <summary>The bodies a corner group is drawn from.</summary>
+        public static GameObject[] HangoutPool(GameObject[] templates)
+        {
+            if (templates == null) return new GameObject[0];
+            return templates.Where(t => t != null && !StandsBadly(t) && HangsOut(LookId.Of(t))).ToArray();
+        }
+
+        GameObject[] pool;
+
         void Spawn(Group g, TownLife life)
         {
+            if (pool == null || pool.Length == 0) pool = HangoutPool(life.templates);
+            if (pool.Length == 0) return;
             for (int i = 0; i < perGroup; i++)
             {
                 float a = i * Mathf.PI * 2f / perGroup + g.blockId * 0.7f;
-                var off = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * ring;
-                var tpl = life.templates[look++ % life.templates.Length];
-                for (int k = 0; k < life.templates.Length && StandsBadly(tpl); k++) tpl = life.templates[look++ % life.templates.Length];
+                // a card table can land on the group's own spot: stand clear of its collider
+                float r = CornerScenes.Kind(g.blockId) == "cards" ? Mathf.Max(ring, 1.15f) : ring;
+                var off = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * r;
+                var tpl = pool[look++ % pool.Length];
                 var who = Instantiate(tpl, g.at + off, Quaternion.LookRotation(-off), transform);
                 who.name = $"Corner {g.blockId}.{i + 1}";
                 // a townie that stays where it is: no errands

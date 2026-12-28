@@ -877,7 +877,7 @@ namespace StreetEmpire.Game
             ChopShop.Since = Time.time;
             Pay(JobPay.For(JobVerb.ChopSale, 1));
             session.Say("Sold to the chop shop. $" + JobPay.ChopSaleCash + ".", 3f);
-            if (Stage(new StageView { Set = StageView.Money, Key = ++chopSales, Title = "THE BACK ROOM  \u00b7  $" + JobPay.ChopSaleCash }, Look(SuspectLooks[chopSales % SuspectLooks.Length]))) JobStage.Hold(4.6f, "", true);
+            if (Stage(new StageView { Set = StageView.Money, Key = ++chopSales, Title = "THE BACK ROOM  \u00b7  $" + JobPay.ChopSaleCash }, Look("boss-chopshop") ?? Look(SuspectLooks[chopSales % SuspectLooks.Length]))) JobStage.Hold(4.6f, "", true);
             Debug.Log("[Chop] crew sold a jacked car");
         }
 
@@ -1636,7 +1636,7 @@ namespace StreetEmpire.Game
 
         // EMS calls (Sim/Jobs/Trauma.cs): a different person at a different place each time, on a clock from the moment
         // the call comes in. Treat the injury, load him into a vehicle, get him to the clinic. Pay is by how he arrives.
-        static readonly string[] PatientLooks = { "ped-m-1", "ped-f-1", "ped-m-2", "ped-f-2", "ped-m-3", "ped-f-3", "ped-m-4", "ped-f-4", "ped-m-5", "ped-f-5", "elder-f-1", "office-f-1" };
+        static readonly string[] PatientLooks = { "locals-m-3", "ped-f-1", "locals-m-1", "ped-f-2", "ped-m-3", "ped-f-3", "ped-m-4", "ped-f-4", "ped-m-5", "ped-f-5", "elder-f-1", "office-f-1", "elder-m-1" };
         int medicCalls;
         bool medicCall;
         Vector3 medicAt;
@@ -2413,7 +2413,7 @@ namespace StreetEmpire.Game
             suspect = SpawnNamed(LookPool(SuspectLooks[caseCalls % SuspectLooks.Length]), "Shift Suspect", at + new Vector3(2f, 0f, 2f));
         }
 
-        static readonly string[] SuspectLooks = { "ped-m-1", "ped-m-3", "ped-rp-m-1", "ped-m-4", "ped-rp-m-2", "ped-m-2", "ped-rp-m-3", "ped-m-5" };
+        static readonly string[] SuspectLooks = { "locals-m-3", "ped-m-3", "ped-rp-m-1", "ped-m-4", "ped-rp-m-2", "locals-m-1", "ped-rp-m-3", "ped-m-5" };
         Vector3 caseGoal;
         bool caseGoalSet;
         int caseCalls;
@@ -2650,7 +2650,7 @@ namespace StreetEmpire.Game
             var life = TownLife.Instance;
             if (life != null && life.templates != null)
             {
-                var ped = Match(life.templates, slug);
+                var ped = Match(life.templates, slug) ?? Match(life.contacts, slug);
                 if (ped != null) return ped;
             }
             return null;
