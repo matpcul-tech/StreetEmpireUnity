@@ -1,7 +1,7 @@
 // Every job after Unc's first, in the order of jobs.json (state.js startMission and missionStep in the web game):
 // Unc, then Dee, Rook and Sal, each standing in the town, each handing you on to the next. One job is on offer at a
 // time; talk to its contact to start it. The board speaks through MissionRunner (Present), so the HUD line, the
-// yellow marker, the arrow and the radar that already follow Bag Back follow these too.
+// yellow ring on the ground and the radar that already follow Bag Back follow these too.
 //
 // What each kind asks, as this town can run it (the web game spread these over four districts; this is one):
 //   collect  pick up N drops on the streets, back to the contact, on a clock
@@ -296,7 +296,7 @@ namespace StreetEmpire.Game
                                 string who = person.role.ToLowerInvariant();
                                 Go(person.transform.position, person.label, (need > 1 ? $"Collect from the {who} on the marker. {Collected(count, need)}." : $"Meet the {who} on the marker.") + clock);
                             }
-                            else Go(target, "DROP", (need > 1 ? $"Pick up the drop. {Collected(count, need)}." : "Pick up the drop at the yellow marker.") + clock);
+                            else Go(target, "DROP", (need > 1 ? $"Pick up the drop. {Collected(count, need)}." : "Pick up the drop at the gold mark on the map.") + clock);
                             break;
                         }
                     }

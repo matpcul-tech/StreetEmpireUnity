@@ -51,16 +51,16 @@ namespace StreetEmpire.Tests
                 // the town's own people and cars, as in the game (the editor starts without them), and no chop shop order first
                 ChopShop.NextCrewDrop = float.MaxValue; ShiftDirector.SpawnBodies = true;
 
-                // the call: the marker and the line on the road take him to the truck first
+                // the call: the map takes him to the truck first
                 for (t = 0f; t < 12f && !ShiftBoard.Label.StartsWith("TOW"); t += Time.deltaTime) yield return null;
                 Assert.IsTrue(ShiftBoard.Label.StartsWith("TOW"), "a tow call: " + ShiftBoard.Label + ", " + ShiftBoard.Prompt);
                 var truck = Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).First(c => c.name == "Tow truck");
                 StandBeside(motor, truck); yield return null; yield return null; user.scriptUse = true; yield return null; yield return null;
                 Assert.AreSame(truck, user.Car, "in the tow truck"); Assert.AreEqual("TOW", ShiftBoard.Label, ShiftBoard.Prompt);
                 for (int i = 0; i < 30; i++) yield return null;
-                var goal = ShiftBoard.Point; var way = RouteLine.Way;
-                Assert.Greater(way.Count, 1, "a line on the road to the call"); Assert.Less(Vector2.Distance(new Vector2(way[way.Count - 1].x, way[way.Count - 1].z), new Vector2(goal.x, goal.z)), 25f, "and it ends there");
-                Assert.IsTrue(RouteLine.Instance.Drawn, "drawn");
+                var goal = ShiftBoard.Point; var way = JobRoute.Way;
+                Assert.Greater(way.Count, 1, "the way to the call is on the map"); Assert.Less(Vector2.Distance(new Vector2(way[way.Count - 1].x, way[way.Count - 1].z), new Vector2(goal.x, goal.z)), 25f, "and it ends there");
+                Assert.IsNull(GameObject.Find("Objective Marker"), "and no floating marker"); Assert.IsNull(GameObject.Find("Route Line"), "nor a line on the road");
 
                 var broken = Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).Where(c => c != truck).OrderBy(c => (c.transform.position - goal).sqrMagnitude).First();
                 truck.Place(broken.transform.position + broken.transform.forward * 9f, broken.transform.eulerAngles.y); truck.state.v = 0f;

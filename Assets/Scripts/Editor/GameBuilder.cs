@@ -172,7 +172,7 @@ namespace StreetEmpire.EditorTools
                 Fighter($"Mugger Template {i + 1}", new Vector3(i * 3, -60, 0), look, i == 2)).ToArray();
 
             var hud = Hud(runner, opening);
-            ObjectiveMarker(hud.transform, runner, opening);
+            { var way = new GameObject("Job Route").AddComponent<JobRoute>(); way.job = runner; way.opening = opening; }
             var radar = Radar(hud.transform, unc.transform, runner);
             float lo = Mathf.Min(WorldSpace.FromSource(min, 0).x, WorldSpace.FromSource(max, 0).x) - 120f, size = max - min + 240f;
             radar.worldMin = new Vector2(lo, min - 120f); radar.worldSize = new Vector2(size, size);
@@ -262,24 +262,6 @@ namespace StreetEmpire.EditorTools
             bat.transform.SetParent(hand, true);
             foreach (var r in bat.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             return bat;
-        }
-
-        /// <summary>The yellow objective triangle with "UNC 18 m" under it (ObjectiveArrow).</summary>
-        static void ObjectiveMarker(Transform canvas, MissionRunner job, MuggerOpening opening)
-        {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var holder = PlayerBuilder.Rect("Objective Marker", canvas, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            var root = PlayerBuilder.Rect("Marker", holder, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(320, 110));
-            var arrow = PlayerBuilder.Rect("Triangle", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(60, 54)).gameObject.AddComponent<Image>();
-            arrow.color = new Color32(0xff, 0xcc, 0x33, 255); arrow.raycastTarget = false;
-            var sh = arrow.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.7f); sh.effectDistance = new Vector2(1.5f, -1.5f);
-            var lr = PlayerBuilder.Rect("Label", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -28), new Vector2(320, 44));
-            var t = lr.gameObject.AddComponent<Text>(); t.font = font; t.fontSize = 32; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
-            t.color = new Color32(0xff, 0xcc, 0x33, 255); t.raycastTarget = false;
-            var ts = t.gameObject.AddComponent<Shadow>(); ts.effectColor = new Color(0, 0, 0, 0.8f); ts.effectDistance = new Vector2(1.5f, -1.5f);
-            var oa = holder.gameObject.AddComponent<ObjectiveArrow>();
-            oa.job = job; oa.opening = opening; oa.canvas = (RectTransform)canvas; oa.root = root; oa.arrow = arrow; oa.label = t;
-            root.gameObject.SetActive(false);
         }
 
         static Minimap Radar(Transform canvas, Transform unc, MissionRunner job)

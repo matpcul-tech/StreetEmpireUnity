@@ -120,11 +120,11 @@ namespace StreetEmpire.UI
         }
 
         readonly List<Image> strokes = new();
-        /// <summary>The way to the goal over the streets (RouteLine), and the goal itself held on the rim.</summary>
+        /// <summary>The way to the goal over the streets (JobRoute), and the goal itself held on the rim.</summary>
         void DrawRoute(Vector3 player, float yaw)
         {
-            var way = RouteLine.Way; int n = 0; float reach = frame.rect.width * 0.6f;
-            if (ObjectiveArrow.HasGoal)
+            var way = JobRoute.Way; int n = 0; float reach = frame.rect.width * 0.6f;
+            if (JobRoute.HasGoal)
                 for (int i = 0; i + 1 < way.Count; i++)
                 {
                     Vector2 a = ToRadar(way[i], player, yaw), b = ToRadar(way[i + 1], player, yaw), d = b - a; float len = d.magnitude;
@@ -173,7 +173,7 @@ namespace StreetEmpire.UI
             if (unc != null && offer) Put(ToRadar(unc.position, p, yaw), Gold, 20f, false, true);
             if (job != null && (job.Stage == MissionRunner.State.GetBag || job.Stage == MissionRunner.State.ReturnBag))
                 Put(ToRadar(job.Target, p, yaw), Gold, 26f, true, true);
-            else if (ObjectiveArrow.HasGoal && !offer) Put(ToRadar(ObjectiveArrow.Goal, p, yaw), Gold, 26f, true, true);
+            else if (JobRoute.HasGoal && !offer) Put(ToRadar(JobRoute.Goal, p, yaw), Gold, 26f, true, true);
             // a corner call: a mark flashing orange and white where it is, held on the rim when it is off the map
             var calls = StreetCalls.Instance;
             if (calls != null && calls.Now != StreetCalls.Phase.None) Put(ToRadar(calls.Spot, p, yaw), flash ? CallOrange : CallDim, 22f, true, true);
