@@ -1,6 +1,8 @@
 // In-engine job shots. Each kind on the board, and Unc's Bag Back, gets a short intro and a short outro
-// filmed with the game camera on the real street: the giver first, then a sweep onto the real target
-// (the marked car, the drop, the chop shop, the bag, the block). A tap skips. A retry from the seat
+// filmed with the game camera on the real street, as one move from where that camera already is: over his shoulder at the
+// giver, then round toward the real target (the marked car, the drop, the chop shop, the bag, the block). It stays with the
+// player and hands the camera back facing the job (CamFlow). A tap or a push of the stick ends it. A job that ends while
+// he is driving or on the move shows its title and pay over the play and takes nothing from him. A retry from the seat
 // (JobBoard againT) does not play the intro again.
 //
 // The first intro of each kind is a lip-synced clip instead (JobVideo): Show hands every intro to JobVideo.TryPlay first, and
@@ -23,7 +25,9 @@ namespace StreetEmpire.Game
     [DefaultExecutionOrder(-50)]
     public class JobCutscene : MonoBehaviour
     {
-        public const float IntroSeconds = 4.2f, OutroSeconds = 3.6f, FailSeconds = 2.4f;
+        public const float IntroSeconds = 3.4f, OutroSeconds = 3f, FailSeconds = 2f;
+        /// <summary>How long the title and pay stay up when the play goes on under them.</summary>
+        public const float BannerSeconds = 2.8f;
 
         /// <summary>Every kind the board and Bag Back can start. Shot names are intro-KIND, outro-KIND, fail-KIND.</summary>
         public static readonly string[] Kinds = {
@@ -158,7 +162,10 @@ namespace StreetEmpire.Game
         CinemachineBrain brain;
         Quaternion giverHome;
         bool haveGiverHome;
-        GameObject canvas;
+        GameObject canvas, skipHit, skipHint;
+        CanvasGroup group;
+        float banner;
+        bool armed, seated;
         Text titleText, subText;
         RectTransform safe;
 
@@ -203,35 +210,68 @@ namespace StreetEmpire.Game
             }
             player = GameSession.Instance != null ? GameSession.Instance.player : null;
             session = GameSession.Instance;
-            savedScale = Time.timeScale;
-            haveClock = true;
-            if (player != null) { savedInput = player.inputEnabled; player.inputEnabled = false; haveInput = true; }
-            var cam = Camera.main;
-            brain = cam != null ? cam.GetComponent<CinemachineBrain>() : null;
-            if (brain != null) { brainWas = brain.enabled; brain.enabled = false; haveBrain = true; }
-            if (giver != null) { giverHome = giver.rotation; haveGiverHome = true; }
             age = 0f; posed = "";
             dur = asIntro ? IntroSeconds : ok ? OutroSeconds : FailSeconds;
             title = m.title ?? "";
             sub = asIntro || ok ? JobBoard.Pay(m.reward) : "Failed";
             if (titleText != null) titleText.text = title;
             if (subText != null) subText.text = sub;
-            if (canvas != null) canvas.SetActive(true);
-            on = true; held = false;
             if (asIntro) Intros++;
             else if (ok) Outros++;
             else FailShots++;
-            Debug.Log($"[JobCutscene] {(asIntro ? "intro" : ok ? "outro" : "fail")} {m.kind}");
+            // driving, or already moving: the play goes on, and only the words come up
+            var seat = player != null ? player.GetComponent<VehicleUser>() : null;
+            seated = seat != null && seat.Car != null;
+            bool live = !asIntro && !hold && (seated || Stick() > 0.35f);
+            Debug.Log($"[JobCutscene] {(asIntro ? "intro" : ok ? "outro" : "fail")} {m.kind}{(live ? " over the play" : "")}");
+            banner = live ? BannerSeconds : 0f;
+            ShowUi(!live);
+            if (live) return;
+            armed = false;
+            savedScale = Time.timeScale;
+            haveClock = true;
+            if (player != null) { savedInput = player.inputEnabled; player.inputEnabled = false; haveInput = true; }
+            var cam = Camera.main;
+            MarkStart(cam);
+            brain = cam != null ? cam.GetComponent<CinemachineBrain>() : null;
+            if (brain != null) { brainWas = brain.enabled; brain.enabled = false; haveBrain = true; }
+            if (giver != null) { giverHome = giver.rotation; haveGiverHome = true; }
+            on = true; held = false;
             ApplyPose(0f);
+        }
+
+        static float Stick() => PlayerControls.Instance.Move.magnitude;
+
+        void ShowUi(bool taps)
+        {
+            if (canvas == null) return;
+            canvas.SetActive(true);
+            skipHit.SetActive(taps); skipHint.SetActive(taps);
+            if (hold) group.alpha = 1f;
+        }
+
+        /// <summary>The words fade in and out; they never pop.</summary>
+        void TickUi()
+        {
+            if (canvas == null || !canvas.activeSelf) return;
+            if (banner > 0f) banner -= Time.unscaledDeltaTime;
+            bool up = on || held || banner > 0f;
+            group.alpha = up && hold ? 1f : Mathf.MoveTowards(group.alpha, up ? 1f : 0f, 4f * Time.unscaledDeltaTime);
+            if (!up && group.alpha <= 0f) canvas.SetActive(false);
         }
 
         void Update()
         {
             AtePointer = false;
+            TickUi();
             if (!on && !held) return;
             if (Tapped()) { AtePointer = true; End(true); return; }
             if (held) return;
-            age += Time.unscaledDeltaTime;
+            // the stick is the play: let go of it once and push again, and he is off, in this same frame
+            float stick = Stick();
+            if (stick < 0.2f) armed = true;
+            else if (armed && !hold && stick > 0.35f) { End(true); return; }
+            age += Mathf.Min(0.1f, Time.unscaledDeltaTime);   // a hitch must not jump the move
             float u = dur <= 0.01f ? 1f : Mathf.Clamp01(age / dur);
             ApplyPose(u);
             if (age >= dur) End(false);
@@ -239,8 +279,8 @@ namespace StreetEmpire.Game
 
         void LateUpdate()
         {
+            if (canvas != null && canvas.activeSelf) ApplySafe();
             if (!on && !held) return;
-            ApplySafe();
             ApplyCamera(held ? 1f : (dur <= 0.01f ? 1f : Mathf.Clamp01(age / dur)));
         }
 
@@ -256,7 +296,8 @@ namespace StreetEmpire.Game
             GiveInput();
             GiveCamera();
             GiveClock();
-            if (canvas != null) canvas.SetActive(false);
+            if (skipHit != null) skipHit.SetActive(false);
+            if (skipHint != null) skipHint.SetActive(false);
         }
 
         void GiveInput()
@@ -274,6 +315,16 @@ namespace StreetEmpire.Game
             if (!haveBrain || brain == null) { haveBrain = false; return; }
             haveBrain = false;
             brain.enabled = brainWas;
+            var cam = brain.GetComponent<Camera>();
+            if (cam == null || quitting) return;
+            if (brainWas)
+            {
+                // the game camera picks up facing the way the shot left off, so nothing swings back
+                var rig = FindFirstObjectByType<CameraRig>();
+                if (rig != null && rig.orbit != null && rig.alignTo == null) rig.orbit.HorizontalAxis.Value = Mathf.DeltaAngle(0f, cam.transform.eulerAngles.y);
+                CamFlow.Glide(cam, player != null ? player.transform : null);
+            }
+            cam.fieldOfView = startLens;
         }
 
         void GiveClock()
@@ -328,16 +379,6 @@ namespace StreetEmpire.Game
             return aim;
         }
 
-        Vector3 Subject()
-        {
-            if (!intro && !success && player != null) return player.transform.position;
-            if (!intro && success && player != null && HandsOff())
-                return Vector3.Lerp(giver != null ? giver.position : LiveAim(), player.transform.position, 0.4f);
-            return LiveAim();
-        }
-
-        bool HandsOff() => job != null && (job.kind == "hook" || job.kind == "fetch" || job.kind == "collect" || job.kind == "chop");
-
         float Pad()
         {
             var cam = Camera.main;
@@ -346,59 +387,68 @@ namespace StreetEmpire.Game
             return Mathf.Lerp(1.12f, 1.65f, Mathf.Clamp01((1f - aspect) / 0.55f));
         }
 
+        // The shot is one move of the camera the player already has: it swings round him and never leaves him.
+        // startYaw, startPitch, startOff and startLens are where the game camera was (startOff is measured from his feet, in the camera's heading).
+        float startYaw, startPitch, startLens; Vector3 startOff;
+        const float EaseIn = 0.9f;
+
+        void MarkStart(Camera cam)
+        {
+            if (cam == null) return;
+            var e = cam.transform.eulerAngles;
+            startYaw = e.y; startPitch = Mathf.DeltaAngle(0f, e.x); startLens = cam.fieldOfView;
+            startOff = Quaternion.Euler(0f, -startYaw, 0f) * (cam.transform.position - Feet());
+        }
+
+        Vector3 Feet() => player != null ? player.transform.position : aim;
+
+        /// <summary>The heading from the player to a point; the fallback when he is standing on it.</summary>
+        float YawTo(Vector3 at, float otherwise)
+        {
+            var d = at - Feet(); d.y = 0f;
+            return d.sqrMagnitude < 0.25f ? otherwise : Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        }
+
         void ApplyCamera(float u)
         {
             var cam = Camera.main; if (cam == null) return;
             if (brain != null) brain.enabled = false;
-            float pad = Pad();
-            Vector3 lookA, posA, lookB, posB;
-            if (!intro && !success) FailFrame(pad, out posA, out lookA, out posB, out lookB);
-            else if (intro) { GiverFrame(pad, out posA, out lookA); TargetFrame(pad, u, out posB, out lookB); }
-            else { TargetFrame(pad, 0f, out posA, out lookA); TargetFrame(pad, 1f, out posB, out lookB); posA += (posA - lookA).normalized * (1.6f * pad); }
-            float sweep = intro ? Mathf.InverseLerp(0.40f, 1f, u) : u;
-            sweep = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(sweep));
-            Vector3 pos = Vector3.Lerp(posA, posB, sweep);
-            Vector3 look = Vector3.Lerp(lookA, lookB, sweep);
-            var dir = look - pos; if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward;
-            cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(dir.normalized, Vector3.up));
+            float into = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u * dur / EaseIn));
+            float yaw, pitch = startPitch, lens = startLens; Vector3 off;
+            if (intro)
+            {
+                // over his shoulder at the man talking, then round to where the job is, with a lean of the lens toward it
+                float atGiver = giver != null ? YawTo(giver.position, startYaw) : startYaw, atJob = YawTo(LiveAim(), atGiver);
+                yaw = Mathf.LerpAngle(startYaw, atGiver, into);
+                yaw = Mathf.LerpAngle(yaw, atJob, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 0.78f, u)));
+                off = seated ? startOff : Vector3.Lerp(startOff, new Vector3(0.65f, 1.75f, -3f * Pad()), into);   // at the wheel it keeps the chase camera's distance
+                if (!seated) pitch = Mathf.LerpAngle(startPitch, 7f, into);
+                lens -= 12f * Mathf.Sin(Mathf.InverseLerp(0.5f, 1f, u) * Mathf.PI);
+            }
+            else
+            {
+                // a slow drift round him from where the camera was: closer on a payoff, back a little on a loss
+                bool two = success && giver != null && (giver.position - Feet()).sqrMagnitude < 36f;
+                float round = two ? Mathf.LerpAngle(startYaw, YawTo(giver.position, startYaw), into) : startYaw;
+                yaw = round + (success ? 24f : -14f) * Mathf.SmoothStep(0f, 1f, u);
+                off = startOff; float reach = Mathf.Lerp(1f, success ? 0.84f : 1.1f, Mathf.SmoothStep(0f, 1f, u)); off.x *= reach; off.z *= reach;
+            }
+            Vector3 chest = Feet() + Vector3.up * 1.5f, pos = Clear(chest, Feet() + Quaternion.Euler(0f, yaw, 0f) * off);
+            cam.fieldOfView = lens;
+            cam.transform.SetPositionAndRotation(pos, Quaternion.Euler(pitch, yaw, 0f));
         }
 
-        void GiverFrame(float pad, out Vector3 pos, out Vector3 look)
-        {
-            look = (giver != null ? giver.position : (player != null ? player.transform.position : aim)) + Vector3.up * 1.35f;
-            Vector3 feet = player != null ? player.transform.position : look + Vector3.back * 2f;
-            Vector3 dir = look - (feet + Vector3.up * 1.2f); dir.y = 0f;
-            if (dir.sqrMagnitude < 0.05f) dir = giver != null ? giver.forward : Vector3.forward;
-            dir.Normalize();
-            Vector3 right = Vector3.Cross(Vector3.up, dir);
-            pos = feet - dir * (2.5f * pad) + right * 0.75f + Vector3.up * 1.7f;
-        }
+        static readonly RaycastHit[] walls = new RaycastHit[16];
 
-        void TargetFrame(float pad, float close, out Vector3 pos, out Vector3 look)
+        /// <summary>Pull the camera in when a building stands between it and him, as CameraRig does.</summary>
+        static Vector3 Clear(Vector3 from, Vector3 to)
         {
-            Vector3 at = Subject();
-            float lift = 1.05f;
-            if (job != null && (job.kind == "hook" || job.kind == "fetch" || job.kind == "collect")) lift = 0.55f;
-            else if (job != null && Drives(job.kind)) lift = 0.85f;
-            look = at + Vector3.up * lift;
-            Vector3 back = look - (giver != null ? giver.position : look + Vector3.back);
-            back.y = 0f;
-            if (back.sqrMagnitude < 1f) back = Vector3.forward * 4f;
-            back.Normalize();
-            float dist = Mathf.Lerp(8.2f, 5.4f, close) * pad;
-            if (job != null && (job.kind == "hook" || job.kind == "fetch" || job.kind == "collect")) dist *= 0.78f;
-            pos = look + back * dist + Vector3.up * (2.15f * pad);
-        }
-
-        void FailFrame(float pad, out Vector3 posA, out Vector3 lookA, out Vector3 posB, out Vector3 lookB)
-        {
-            Vector3 feet = player != null ? player.transform.position : aim;
-            Vector3 fwd = player != null ? player.transform.forward : Vector3.forward; fwd.y = 0f;
-            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
-            fwd.Normalize();
-            lookA = lookB = feet + Vector3.up * 1.15f;
-            posA = feet + fwd * (5.4f * pad) + Vector3.up * 2.1f;
-            posB = feet + fwd * (3.8f * pad) + Vector3.up * 1.7f;
+            var d = to - from; float far = d.magnitude; if (far < 0.01f) return to;
+            d /= far; float best = far;
+            int n = Physics.SphereCastNonAlloc(from, 0.25f, d, walls, far, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                if (walls[i].distance > 0f && walls[i].collider.GetComponent<StreetEmpire.City.BuildingMarker>() != null) best = Mathf.Min(best, walls[i].distance);
+            return from + d * Mathf.Max(0.8f, best);
         }
 
         void ApplySafe()
@@ -421,6 +471,7 @@ namespace StreetEmpire.Game
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
             canvas.AddComponent<GraphicRaycaster>();
+            group = canvas.AddComponent<CanvasGroup>(); group.alpha = 0f;
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
             var root = NewRect("Safe", canvas.transform, Vector2.zero, Vector2.one);
@@ -430,11 +481,13 @@ namespace StreetEmpire.Game
             var img = hit.gameObject.AddComponent<Image>(); img.color = new Color(0f, 0f, 0f, 0.01f);
             var btn = hit.gameObject.AddComponent<Button>(); btn.targetGraphic = img;
             btn.onClick.AddListener(Skip);
+            skipHit = hit.gameObject;
 
             titleText = Label("Title", root, font, 64, new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(1400f, 90f), new Color(1f, 0.86f, 0.55f, 1f));
             subText = Label("Pay", root, font, 44, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(900f, 64f), Color.white);
             var skip = Label("Hint", root, font, 32, new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(700f, 52f), new Color(1f, 1f, 1f, 0.92f));
             skip.text = "Tap to skip";
+            skipHint = skip.gameObject;
             canvas.SetActive(false);
         }
 

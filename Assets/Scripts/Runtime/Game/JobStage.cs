@@ -100,7 +100,8 @@ namespace StreetEmpire.Game
             return Instance;
         }
 
-        void OnDestroy() { Shut(); if (Instance == this) Instance = null; }
+        bool dying;
+        void OnDestroy() { dying = true; Shut(); if (Instance == this) Instance = null; }
 
         // ---------------------------------------------------------------- open and close
 
@@ -108,6 +109,7 @@ namespace StreetEmpire.Game
 
         void Open(StageView v)
         {
+            bool soft = CamFlow.Dissolve();   // the street melts into the scene; black only when there is no picture to hold
             Shut();
             leaving.Reset(); view = v; openSet = v.Set; openKey = v.Key; age = 0f; good = false; camSet = false; clock = 0f; taps = 0; tapAt = -1f; blown = 0f; lastStep = v.Step;
             set = new GameObject("Job Stage Set").transform; set.SetParent(transform, false);
@@ -129,13 +131,14 @@ namespace StreetEmpire.Game
             }
             Void();
             TakeCamera();
-            root.SetActive(true); fadeT = 1f; fade.color = Color.black;
+            root.SetActive(true); fadeT = soft ? 0f : 1f; fade.color = new Color(0f, 0f, 0f, fadeT);
             Debug.Log("[JobStage] open " + v.Set + " " + v.Title);
         }
 
         void Shut()
         {
             holdT = 0f; if (set == null) return;
+            if (!dying) CamFlow.Dissolve();
             GiveCamera();
             if (motor != null) motor.enabled = motorWas; motor = null;
             if (car != null) { car.state.v = 0f; car.enabled = carWas; } car = null;
@@ -235,7 +238,7 @@ namespace StreetEmpire.Game
             camAt = Vector3.Lerp(camAt, wantAt, e); camLook = Vector3.Lerp(camLook, wantLook, e);
             shake = Mathf.MoveTowards(shake, 0f, dt * 0.25f);
             float t = Time.time; var hand = new Vector3(Mathf.Sin(t * 0.9f), Mathf.Sin(t * 1.3f), 0f) * 0.008f + new Vector3(Mathf.Sin(t * 61f), Mathf.Sin(t * 73f), 0f) * shake;
-            cam.fieldOfView = fov; cam.nearClipPlane = 0.05f; cam.farClipPlane = 60f;
+            cam.fieldOfView = fov + 6f * Mathf.Exp(-3.5f * age); cam.nearClipPlane = 0.05f; cam.farClipPlane = 60f;
             cam.transform.SetPositionAndRotation(set.TransformPoint(camAt + hand), Quaternion.LookRotation(camLook - camAt));
         }
 
