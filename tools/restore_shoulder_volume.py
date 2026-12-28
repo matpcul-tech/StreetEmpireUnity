@@ -1,27 +1,19 @@
 # Restore shoulder and armpit volume on the 28 older Mixamo characters.
-# Those bodies were authored in an A-pose. Raising the arms into the Humanoid T-pose
-# with the A-pose weights pulls chest, armpit, and upper-back vertices along with the
-# arm. Dual quaternion skinning keeps more volume than linear blend skinning, but the
-# weights still drag that torso skin when a walk, a fight stance, or a punch moves
-# the arm. Bodies delivered already in a T-pose, such as mech-m-1, keep the upper
-# back on the spine.
-# This script holds the torso on the spine and the shoulder, rebakes the source GLB
-# into the T-pose with dual quaternion skinning, then copies the corrected vertex
-# positions and the cleaned weights onto the shipped FBX. Bones, bone rolls, UVs,
-# and the 52-bone skeleton stay as they are. Run tools/isolate_shoulder_weights.py
-# after this script so the shipped T-pose bind gets the same upper-back hold.
+# The first A-pose to T-pose bake used linear blend skinning, which collapsed the
+# deltoid and pulled the armpit up into the arm. Dual quaternion skinning keeps that
+# volume. This script rebakes each source GLB with the same T-pose, then copies only
+# the corrected vertex positions onto the shipped FBX. Bones, bone rolls, weights,
+# UVs, and the 52-bone skeleton stay as they are.
 #
 # Usage:
-#   blender -b -P tools/restore_shoulder_volume.py -- <source_root> <repo_root> [slug]
+#   blender -b -P tools/restore_shoulder_volume.py -- <source_root> <repo_root>
 import bpy
 import os
 import sys
 from mathutils import Matrix, Vector
-from mathutils.kdtree import KDTree
 
 argv = sys.argv[sys.argv.index("--") + 1 :]
 source_root, repo_root = argv[0], argv[1]
-only = argv[2] if len(argv) > 2 else None
 
 # slug -> (source folder under source_root, character folder under Assets/Art/Models/Characters)
 BODIES = {
@@ -73,97 +65,6 @@ def export_fbx(path):
         axis_up="Y",
         use_armature_deform_only=True,
     )
-
-
-def weight_map(mesh, vert):
-    return {mesh.vertex_groups[g.group].name: g.weight for g in vert.groups}
-
-
-def set_weights(mesh, vert, weights):
-    for g in list(vert.groups):
-        mesh.vertex_groups[g.group].remove([vert.index])
-    items = sorted(((n, w) for n, w in weights.items() if w > 1e-5), key=lambda item: -item[1])[:4]
-    total = sum(w for _, w in items)
-    if total <= 1e-8:
-        return
-    for name, weight in items:
-        group = mesh.vertex_groups.get(name) or mesh.vertex_groups.new(name=name)
-        group.add([vert.index], weight / total, "REPLACE")
-
-
-def isolate_torso(arm, mesh):
-    """Keep arm weights on the sleeve and outer deltoid. Move torso and upper-back arm weight onto the spine and shoulder."""
-    mw = mesh.matrix_world
-    chest = arm.matrix_world @ arm.data.bones["mixamorig:Spine2"].head_local
-    neck = arm.matrix_world @ arm.data.bones["mixamorig:Neck"].head_local
-    hips = arm.matrix_world @ arm.data.bones["mixamorig:Hips"].head_local
-    up = (neck - hips).normalized()
-    forward = Vector((0.0, -1.0, 0.0))
-    sides = []
-    for side in ("Left", "Right"):
-        shoulder = arm.matrix_world @ arm.data.bones[f"mixamorig:{side}Arm"].head_local
-        elbow = arm.matrix_world @ arm.data.bones[f"mixamorig:{side}ForeArm"].head_local
-        outward = shoulder - chest
-        outward = outward - outward.project(up)
-        outward.normalize()
-        sides.append((side, shoulder, elbow, outward, (shoulder - chest).dot(outward)))
-    changed = 0
-    for vert in mesh.data.vertices:
-        point = mw @ vert.co
-        old = weight_map(mesh, vert)
-        if not old:
-            continue
-        side, shoulder, elbow, outward, joint_lat = max(sides, key=lambda item: (point - chest).dot(item[3]))
-        lat = (point - chest).dot(outward)
-        arm_w = sum(
-            weight
-            for name, weight in old.items()
-            if side in name and ("Arm" in name or "ForeArm" in name or "Hand" in name)
-        )
-        if arm_w < 0.03:
-            continue
-        axis = elbow - shoulder
-        axis_n = axis.normalized() if axis.length > 1e-6 else outward
-        along = (point - shoulder).dot(axis_n)
-        radial = ((point - shoulder) - axis_n * along).length
-        behind = (point - chest).dot(forward) < 0.005
-        if not behind and lat > joint_lat * 1.06:
-            continue
-        if behind and lat > joint_lat * 1.70:
-            continue
-        if not behind and along > 0.01 and radial < 0.10 and lat > joint_lat * 0.90:
-            continue
-        if not behind:
-            if lat > joint_lat * 0.92:
-                continue
-            keep = 0.0 if lat < joint_lat * 0.70 else max(0.0, min(1.0, (lat - joint_lat * 0.70) / (joint_lat * 0.28)))
-        else:
-            if lat < joint_lat * 0.78:
-                keep = 0.0
-            else:
-                t = max(0.0, min(1.0, (lat - joint_lat * 0.78) / (joint_lat * 0.28)))
-                keep = 0.28 * t
-        if keep > 0.98:
-            continue
-        new = {}
-        moved = 0.0
-        for name, weight in old.items():
-            if side in name and ("Arm" in name or "ForeArm" in name or "Hand" in name):
-                stay = weight * keep
-                moved += weight - stay
-                if stay > 1e-5:
-                    new[name] = stay
-            else:
-                new[name] = new.get(name, 0.0) + weight
-        if moved <= 1e-5:
-            continue
-        dest = f"mixamorig:{side}Shoulder" if lat > joint_lat * 0.86 else "mixamorig:Spine2"
-        if arm.data.bones.get(dest) is None:
-            dest = "mixamorig:Spine2"
-        new[dest] = new.get(dest, 0.0) + moved
-        set_weights(mesh, vert, new)
-        changed += 1
-    return changed
 
 
 def pose_tpose(arm):
@@ -255,60 +156,13 @@ def bake_source(glb, dst):
     reset()
     bpy.ops.import_scene.fbx(filepath=raw, automatic_bone_orientation=False)
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-    mesh = max((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: len(o.data.vertices))
-    held = isolate_torso(arm, mesh)
     pose_tpose(arm)
     bake_dqs()
-    held += isolate_torso(arm, mesh)
     export_fbx(dst)
     try:
         os.remove(raw)
     except OSError:
         pass
-    return held
-
-
-def shipped_name(parents, dst_arm, name):
-    if dst_arm.data.bones.get(name) is not None:
-        return name
-    walk = parents.get(name)
-    while walk:
-        if dst_arm.data.bones.get(walk) is not None:
-            return walk
-        walk = parents.get(walk)
-    return "mixamorig:Spine2" if dst_arm.data.bones.get("mixamorig:Spine2") else None
-
-
-def torso_arm_mean(arm, mesh):
-    mw = mesh.matrix_world
-    chest = arm.matrix_world @ arm.data.bones["mixamorig:Spine2"].head_local
-    neck = arm.matrix_world @ arm.data.bones["mixamorig:Neck"].head_local
-    hips = arm.matrix_world @ arm.data.bones["mixamorig:Hips"].head_local
-    up = (neck - hips).normalized()
-    total = 0.0
-    count = 0
-    for side in ("Left", "Right"):
-        shoulder = arm.matrix_world @ arm.data.bones[f"mixamorig:{side}Arm"].head_local
-        outward = shoulder - chest
-        outward = outward - outward.project(up)
-        if outward.length < 1e-5:
-            continue
-        outward.normalize()
-        joint_lat = (shoulder - chest).dot(outward)
-        for vert in mesh.data.vertices:
-            point = mw @ vert.co
-            if (point - shoulder).length > 0.22:
-                continue
-            if (point - chest).dot(outward) >= joint_lat - 0.01:
-                continue
-            weights = weight_map(mesh, vert)
-            total += sum(
-                weight
-                for name, weight in weights.items()
-                if side in name and ("Arm" in name or "ForeArm" in name or "Hand" in name)
-            )
-            count += 1
-    return (total / count) if count else 0.0, count
 
 
 def restore(slug, folder, group):
@@ -320,43 +174,44 @@ def restore(slug, folder, group):
         raise SystemExit("missing fbx " + current)
     baked = os.path.join("/tmp/shoulder-restore", slug + ".fbx")
     os.makedirs("/tmp/shoulder-restore", exist_ok=True)
-    held = bake_source(glb, baked)
-    src_arm, src_mesh = load_fbx(baked)
-    src_pos = world_positions(src_mesh)
-    src_weights = [weight_map(src_mesh, vert) for vert in src_mesh.data.vertices]
-    parents = {bone.name: bone.parent.name if bone.parent else None for bone in src_arm.data.bones}
+    bake_source(glb, baked)
+    _, dqs_mesh = load_fbx(baked)
+    dqs_pos = world_positions(dqs_mesh)
     arm, mesh = load_fbx(current)
     if len([b for b in arm.data.bones if b.name.startswith("mixamorig:")]) != 52:
         raise SystemExit(f"{slug}: expected 52 mixamo bones")
-    before, before_n = torso_arm_mean(arm, mesh)
     inv = mesh.matrix_world.inverted()
-    # The rebake moves shoulder vertices, so a same-count file keeps vertex order.
-    # ped-m-1 has two extra seam vertices, so that file matches by nearest position.
-    same_count = len(mesh.data.vertices) == len(src_pos)
+    same_count = len(mesh.data.vertices) == len(dqs_pos)
+    index_ok = False
+    if same_count:
+        close = 0
+        for i, vert in enumerate(mesh.data.vertices):
+            if ((mesh.matrix_world @ vert.co) - dqs_pos[i]).length < 0.002:
+                close += 1
+        index_ok = close > len(dqs_pos) * 0.8
     moved = 0
     max_mm = 0.0
-    if same_count:
-        index = list(range(len(src_pos)))
+    if index_ok:
         for i, vert in enumerate(mesh.data.vertices):
             world = mesh.matrix_world @ vert.co
-            delta = (world - src_pos[i]).length
+            delta = (world - dqs_pos[i]).length
             if delta > 0.0005:
                 moved += 1
                 max_mm = max(max_mm, delta * 1000.0)
-            vert.co = inv @ src_pos[i]
+            vert.co = inv @ dqs_pos[i]
         how = "index"
     else:
-        tree = KDTree(len(src_pos))
-        for i, point in enumerate(src_pos):
-            tree.insert(point, i)
+        # ped-m-1 has two extra seam vertices from the crotch UV fix, so match by position.
+        from mathutils.kdtree import KDTree
+        tree = KDTree(len(dqs_pos))
+        for i, p in enumerate(dqs_pos):
+            tree.insert(p, i)
         tree.balance()
-        index = []
         missed = 0
         for vert in mesh.data.vertices:
             world = mesh.matrix_world @ vert.co
             co, idx, dist = tree.find(world)
-            index.append(idx)
-            if dist > 0.08:
+            if dist > 0.045:
                 missed += 1
                 continue
             if dist > 0.0005:
@@ -364,36 +219,13 @@ def restore(slug, folder, group):
                 max_mm = max(max_mm, dist * 1000.0)
             vert.co = inv @ co
         if missed:
-            raise SystemExit(f"{slug}: {missed} vertices had no baked match within 80mm")
+            raise SystemExit(f"{slug}: {missed} vertices had no baked match within 45mm")
         how = "nearest"
     mesh.data.update()
-    # Reload the baked mesh weights through the saved maps. The source file stays
-    # loaded only as positions after the shipped import, so copy from the saved maps.
-    for group_name in {name for weights in src_weights for name in weights}:
-        mapped = shipped_name(parents, arm, group_name)
-        if mapped and mesh.vertex_groups.get(mapped) is None:
-            mesh.vertex_groups.new(name=mapped)
-    for i, vert in enumerate(mesh.data.vertices):
-        folded = {}
-        for name, weight in src_weights[index[i]].items():
-            mapped = shipped_name(parents, arm, name)
-            if mapped is None:
-                continue
-            folded[mapped] = folded.get(mapped, 0.0) + weight
-        if folded:
-            set_weights(mesh, vert, folded)
-    after, after_n = torso_arm_mean(arm, mesh)
     export_fbx(current)
-    print(
-        f"{slug}: {how} held {held}, moved {moved} verts, max {max_mm:.1f}mm, "
-        f"torso arm {before:.3f} -> {after:.3f} ({before_n}/{after_n}), wrote {current}"
-    )
+    print(f"{slug}: {how} moved {moved} verts, max {max_mm:.1f}mm, wrote {current}")
 
 
-count = 0
 for slug, (folder, group) in BODIES.items():
-    if only and slug != only:
-        continue
     restore(slug, folder, group)
-    count += 1
-print("restored", count, "bodies")
+print("restored", len(BODIES), "bodies")

@@ -14,7 +14,7 @@ namespace StreetEmpire.EditorTools
         // (2: cutout coverage, 4x4 ASTC alpha maps, anisotropic building walls)
         // (5: reduced streetwear rigs map Mixamo body bones only. The automatic pass was treating the
         // generic hand chains as fingers.)
-        public override uint GetVersion() => 9;   // 9: character upper-back weights stay on the spine, hang shapes stay identity
+        public override uint GetVersion() => 10;   // 10: character hang correctives are back, PR 164 shoulder hold undone
         // Building and vehicle GLBs are finished by Sovereign Assets (tools/sa_mesh_integrity.py) and by
         // MeshIntegrityFix at scene build: welded glass, outward panes, no torn window or lamp triangles.
         // Mesh compression stays off for those files (SceneBuilder.Compress, MeshMerge.Save compress false).
