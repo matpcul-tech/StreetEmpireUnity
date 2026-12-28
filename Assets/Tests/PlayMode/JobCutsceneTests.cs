@@ -126,6 +126,50 @@ namespace StreetEmpire.Tests
             Time.timeScale = 1f;
         }
 
+        /// <summary>Matthew, Dec 28: "like the game play never stopped". The shot starts where the game camera is, stays with the
+        /// player however far the job is, and a job that ends at the wheel takes nothing from him.</summary>
+        [UnityTest, Timeout(180000)]
+        public IEnumerator ShotsMoveFromTheGameCameraAndNeverStopADriver()
+        {
+            MuggerOpening.AutoStart = false;
+            SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime) yield return null;
+            var player = GameSession.Instance.player;
+            var cam = Camera.main; var brain = cam.GetComponent<Unity.Cinemachine.CinemachineBrain>();
+            var m = JobBoard.Instance.missions.Find(x => x.kind == "tail");
+            Assert.IsNotNull(m);
+            var p = player.transform;
+            Vector3 was = cam.transform.position;
+            {
+                JobCutscene.Show(m, true, true, null, p.position + p.right * 200f, null);
+                yield return null;
+                Assert.IsTrue(JobCutscene.IsIntro);
+                Assert.Less(Vector3.Distance(was, cam.transform.position), 1.5f, "no cut at the start");
+                for (int i = 0; i < 600 && JobCutscene.Blocking; i++)
+                {
+                    Assert.Less(Vector3.Distance(cam.transform.position, p.position), 9f, "the camera stays with him");
+                    yield return null;
+                }
+                Assert.IsFalse(JobCutscene.Blocking); Assert.IsTrue(brain.enabled); Assert.IsTrue(player.inputEnabled);
+            }
+
+            CarController ride = null;
+            foreach (var c in Object.FindObjectsByType<CarController>(FindObjectsSortMode.None))
+                if (!c.hasDriver && (ride == null || c.name == "Sedan")) ride = c;
+            Assert.IsNotNull(ride);
+            player.Teleport(ride.transform.position + ride.transform.right * 2.2f, ride.transform.eulerAngles.y);
+            yield return null;
+            Assert.IsTrue(player.GetComponent<VehicleUser>().TryEnter());
+            int outros = JobCutscene.Outros;
+            JobCutscene.Show(m, false, true, null, p.position, null);
+            Assert.AreEqual(outros + 1, JobCutscene.Outros);
+            Assert.IsFalse(JobCutscene.Blocking, "the wheel stays his");
+            Assert.IsTrue(brain.enabled, "the chase camera stays on");
+            Assert.AreEqual(m.title, JobCutscene.TitleLine);
+            Assert.IsNotNull(GameObject.Find("Job Shot UI"), "the title and pay are up");
+        }
+
         static IEnumerator RetryFromTheSeat(GameSession s, JobBoard board, PlayerMotor player, float scale)
         {
             s.heat = 0f;

@@ -37,17 +37,19 @@ namespace StreetEmpire.Game
         public static void Open(CarController car, string name, PlayerMotor player)
         {
             var s = Ensure();
+            bool soft = CamFlow.Dissolve();   // the street melts into the shop
             if (s.room != null) s.room.Close();
             s.room = ChopRoom.Open(car, player);
             s.root.SetActive(true);
             s.title.text = "CHOP SHOP  \u00b7  " + name.ToUpperInvariant();
             s.list.text = ""; s.line.text = ""; s.track.SetActive(false);
-            s.fadeT = 1f; s.fade.color = Color.black;
+            s.fadeT = soft ? 0f : 1f; s.fade.color = new Color(0f, 0f, 0f, s.fadeT);
         }
 
         public static void Close()
         {
             if (Instance == null) return;
+            if (Active) CamFlow.Dissolve();
             if (Instance.room != null) Instance.room.Close();
             Instance.room = null;
             if (Instance.root != null) Instance.root.SetActive(false);
