@@ -1,4 +1,4 @@
-// M2: puts the player (Meshy player v2, Humanoid) into the Eastside scene with the Quaternius clips,
+// M2: puts the player (the orange hoodie body orange-rp-m-3, Humanoid) into the Eastside scene with the Quaternius clips,
 // the Cinemachine third person camera and the phone controls.
 using System.IO;
 using System.Linq;
@@ -19,7 +19,9 @@ namespace StreetEmpire.EditorTools
 {
     public static class PlayerBuilder
     {
-        public const string PlayerFbx = "Assets/Art/Models/Characters/Player/player.fbx";
+        // The default body on New Game. The older Player/player.fbx stays in the project but is no longer worn.
+        const string PlayerBody = "Assets/Art/Models/Characters/Crews/orange-rp-m-3";
+        public const string PlayerFbx = PlayerBody + ".fbx";
         const string ClipsFbx = "Assets/Art/Animations/ual-clips.fbx";
         public const string ControllerPath = "Assets/Art/Animations/Player.controller";
 
@@ -145,9 +147,9 @@ namespace StreetEmpire.EditorTools
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
             if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, p); }
             m.shader = shader;
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Characters/Player/player_basecolor.jpg"));
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(PlayerBody + "_basecolor.jpg"));
             m.SetColor("_BaseColor", Color.white);
-            var n = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Characters/Player/player_normal.jpg");
+            var n = AssetDatabase.LoadAssetAtPath<Texture2D>(PlayerBody + "_normal.jpg");
             m.SetTexture("_BumpMap", n);
             m.SetFloat("_BumpScale", n != null ? 1f : 0f);
             m.SetFloat("_Smoothness", GameBuilder.ClothSmoothness);

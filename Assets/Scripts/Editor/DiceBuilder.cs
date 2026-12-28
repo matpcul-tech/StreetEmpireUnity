@@ -83,6 +83,9 @@ namespace StreetEmpire.EditorTools
             }
             for (int k = 0; k < 7; k++)
                 DicePart(root, $"Chip {k + 1}", k % 2 == 1 ? red : blue, new Vector3(0.22f + SceneRnd(30 + k) * 0.14f, 0.727f + (k % 3) * 0.012f, 0.2f + SceneRnd(40 + k) * 0.14f), new Vector3(0.044f, 0.006f, 0.044f), false, PrimitiveType.Cylinder);
+            // solid from the ground to the table top, so players and NPCs walk round it instead of through it
+            var solid = root.AddComponent<BoxCollider>();
+            solid.center = new Vector3(0f, 0.363f, 0f); solid.size = new Vector3(0.894f, 0.726f, 0.894f);
             // the seats: two milk crates turned over (open lattice sides, MilkCrate), not plain cubes
             MilkCrate(root, "Crate 1", Mat("CrateBlue", new Color(0.13f, 0.25f, 0.44f), 0.32f), new Vector3(-0.2f, MilkCrateHeight / 2f, 0.95f), Quaternion.Euler(180f, 11f, 0f));
             MilkCrate(root, "Crate 2", Mat("CrateRed", new Color(0.52f, 0.13f, 0.1f), 0.32f), new Vector3(1.0f, MilkCrateHeight / 2f, 0.7f), Quaternion.Euler(180f, -23f, 0f));

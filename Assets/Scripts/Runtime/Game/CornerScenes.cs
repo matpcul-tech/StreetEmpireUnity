@@ -20,6 +20,20 @@ namespace StreetEmpire.Game
         float scanT;
 
         public IEnumerable<GameObject> Scenes => live.Values;
+
+        /// <summary>A card table stands close ahead of a walker, who steps round it.</summary>
+        public bool TableAhead(Vector3 pos, Vector3 forward)
+        {
+            foreach (var kv in live)
+            {
+                if (kv.Value == null || Kind(kv.Key) != "cards") continue;
+                var d = kv.Value.transform.position - pos; d.y = 0f;
+                float m = d.magnitude;
+                if (m > 0.01f && m < 2.2f && Vector3.Dot(d / m, forward) > 0.5f) return true;
+            }
+            return false;
+        }
+
         /// <summary>'dice', 'cards' or 'stoop': sceneOf(b) on the web.</summary>
         public static string Kind(int blockId) => (blockId % 3) switch { 0 => "dice", 1 => "cards", _ => "stoop" };
 

@@ -98,7 +98,14 @@ namespace StreetEmpire.Tests
             var scenes = CornerScenes.Instance; Assert.IsNotNull(scenes, "corner scenes");
             Assert.AreEqual(17, scenes.cards.GetComponentsInChildren<MeshRenderer>(true).Length, "a table top and its frame (one mesh), six cards, seven chips and two milk crates");
             Assert.AreEqual(7, scenes.stoop.GetComponentsInChildren<MeshRenderer>(true).Length, "a crate, the box with two speakers and a handle, a cooler and its lid");
-            Assert.AreEqual(0, scenes.cards.GetComponentsInChildren<Collider>(true).Length + scenes.stoop.GetComponentsInChildren<Collider>(true).Length, "nothing to trip over");
+            Assert.AreEqual(0, scenes.stoop.GetComponentsInChildren<Collider>(true).Length, "nothing to trip over at the stoop");
+            var table = scenes.cards.GetComponentsInChildren<Collider>(true);
+            Assert.AreEqual(1, table.Length, "one collider on the card table");
+            var box = table[0] as BoxCollider; Assert.IsNotNull(box, "a box around the card table");
+            Assert.IsFalse(box.isTrigger, "the card table is solid");
+            Assert.AreEqual(0f, box.center.y - box.size.y / 2f, 0.01f, "it reaches the ground");
+            Assert.AreEqual(0.72f, box.center.y + box.size.y / 2f, 0.02f, "and the table top");
+            Assert.GreaterOrEqual(box.size.x, 0.86f); Assert.GreaterOrEqual(box.size.z, 0.86f);
             Assert.AreEqual("dice", CornerScenes.Kind(9)); Assert.AreEqual("cards", CornerScenes.Kind(1)); Assert.AreEqual("stoop", CornerScenes.Kind(2));
             foreach (var (blk, name) in new[] { (1, "Card Game 1"), (2, "Stoop 2") })
             {
@@ -109,6 +116,12 @@ namespace StreetEmpire.Tests
                 var go = GameObject.Find(name); Assert.IsNotNull(go, name);
                 Assert.Less(Vector3.Distance(go.transform.position, at), 0.05f);
                 Assert.AreEqual(-1, dice.Table, "no bets at a card table or a boombox");
+                if (blk == 1)
+                {
+                    Physics.SyncTransforms();
+                    var hits = Physics.RaycastAll(at + away * 1.5f + Vector3.up * 0.5f, -away, 1.5f);
+                    Assert.IsTrue(System.Array.Exists(hits, h => h.collider.gameObject == go), "walking at the card table meets its collider");
+                }
             }
             var cone = GameObject.Find("Stoop 2").transform.Find("Boombox/Speaker"); Assert.IsNotNull(cone, "a speaker");
             float lo = 9f, hi = 0f;

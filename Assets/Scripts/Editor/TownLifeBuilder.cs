@@ -150,9 +150,21 @@ namespace StreetEmpire.EditorTools
             life.templates = GameBuilder.PedLooks.Select((look, i) =>
             {
                 var tpl = GameBuilder.Character($"Townie Template {i + 1}", new Vector3(i * 3, -70, 0), 0, look, true);
+                tpl.AddComponent<LookId>().slug = look.prefix;
                 var hp = tpl.AddComponent<Health>(); hp.max = hp.hp = 30;
                 tpl.AddComponent<HitReaction>();
                 tpl.AddComponent<Townie>();
+                tpl.SetActive(false);
+                return tpl;
+            }).ToArray();
+            life.waveStart = GameBuilder.Wave1Start;
+            // the named job contacts JobPerson copies, kept out of the street crowd
+            life.contacts = GameBuilder.JobContactLooks.Select((look, i) =>
+            {
+                var tpl = GameBuilder.Character($"Job Contact Template {i + 1}", new Vector3(i * 3, -80, 0), 0, look, true);
+                tpl.AddComponent<LookId>().slug = look.prefix;
+                var hp = tpl.AddComponent<Health>(); hp.max = hp.hp = 30;
+                tpl.AddComponent<HitReaction>();
                 tpl.SetActive(false);
                 return tpl;
             }).ToArray();

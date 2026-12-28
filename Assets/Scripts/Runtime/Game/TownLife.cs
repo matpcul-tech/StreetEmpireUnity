@@ -15,6 +15,10 @@ namespace StreetEmpire.Game
         [Header("Baked when the scene is built (TownLifeBuilder)")]
         public GameObject[] templates = new GameObject[0];
         public ActivitySpot[] spots = new ActivitySpot[0];
+        /// <summary>Named job contacts JobPerson copies. Not part of the street crowd.</summary>
+        public GameObject[] contacts = new GameObject[0];
+        /// <summary>Index of the first Wave 1 body in templates. Every other townie comes from there on.</summary>
+        public int waveStart;
 
         [Header("How many people")]
         public int workersPerShop = 2;
@@ -33,7 +37,7 @@ namespace StreetEmpire.Game
         readonly Dictionary<int, Vector3> centers = new();
         readonly Dictionary<int, bool> asleep = new();
         static readonly List<ActivitySpot> none = new();
-        float checkT; int look;
+        float checkT; int look, waveLook;
 
         void Awake() { Instance = this; }
         void OnDestroy() { if (Instance == this) Instance = null; }
@@ -97,10 +101,55 @@ namespace StreetEmpire.Game
             }
         }
 
+        /// <summary>The template wearing this slug, from the street crowd or the job contacts.</summary>
+        public GameObject TemplateFor(string slug)
+        {
+            if (string.IsNullOrEmpty(slug)) return null;
+            foreach (var pool in new[] { contacts, templates })
+            {
+                if (pool == null) continue;
+                foreach (var t in pool) if (t != null && LookId.Of(t) == slug) return t;
+            }
+            return null;
+        }
+
+        /// <summary>Who works a shop: the barber at the barber, the two mechanics at the garage.</summary>
+        public static string StaffFor(string model, int i)
+        {
+            if (string.IsNullOrEmpty(model)) return null;
+            if (model.Contains("barber")) return "barber-m-1";
+            if (model.Contains("garage") || model.Contains("tire")) return i % 2 == 0 ? "mech-f-1" : "mech-m-1";
+            return null;
+        }
+
+        /// <summary>The next street body. The cap on townies is smaller than the roster, so the Wave 1 bodies
+        /// take every other turn and are seen in town.</summary>
+        GameObject NextLook()
+        {
+            int n = templates.Length;
+            if (waveStart > 0 && waveStart < n)
+            {
+                bool wave = townies.Count % 2 == 1;
+                int from = wave ? waveStart : 0, count = wave ? n - waveStart : waveStart;
+                for (int k = 0; k < count; k++)
+                {
+                    int i = from + (wave ? waveLook++ : look++) % count;
+                    if (templates[i] != null) return templates[i];
+                }
+            }
+            for (int k = 0; k < n; k++) { var t = templates[look++ % n]; if (t != null) return t; }
+            return null;
+        }
+
         Townie Spawn(int blockId, Townie.Role role, ActivitySpot home, ActivitySpot[] work)
         {
             GameObject tpl = null;
-            for (int k = 0; k < templates.Length && tpl == null; k++) tpl = templates[look++ % templates.Length];
+            if (role == Townie.Role.Worker && work != null && work.Length > 0 && work[0] != null && work[0].building != null)
+            {
+                int staff = townies.Count(o => o != null && o.role == Townie.Role.Worker && o.work != null && o.work.Length > 0 && o.work[0] == work[0]);
+                tpl = TemplateFor(StaffFor(work[0].building.model, staff));
+            }
+            if (tpl == null) tpl = NextLook();
             if (tpl == null) return null;
             var go = Instantiate(tpl);   // the template is inactive, so the copy is too until it walks out
             go.name = $"Townie {townies.Count + 1} ({role})";
@@ -186,6 +235,8 @@ namespace StreetEmpire.Game
                 if (t == null || t == self || !t.gameObject.activeSelf) continue;
                 if (Ahead(t.transform.position - pos, forward)) return true;
             }
+            var corners = CornerScenes.Instance;
+            if (corners != null && corners.TableAhead(pos, forward)) return true;
             var s = GameSession.Instance;
             return s != null && s.player != null && Ahead(s.player.transform.position - pos, forward);
         }
