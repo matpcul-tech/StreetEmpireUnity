@@ -118,12 +118,29 @@ namespace StreetEmpire.City
                 if (c is not BoxCollider b) continue;
                 var t = c.transform;
                 bool car = t.GetComponent<CarController>() != null || t.GetComponent<JobCar>() != null;
+                if (car && !Seen(t)) continue;   // a car that is not drawn leaves no dark block on the road
                 if (!car) { var mk = t.GetComponent<PropMarker>(); car = mk != null && mk.kind == "parked car"; }
                 if (car && seen.Add(t)) near.Add(((t.position - eye).sqrMagnitude, new Body { t = t, c = c, car = true, center = b.center, size = b.size }));
             }
             // the nearest Max bodies, not the first Max the physics query happened to list
             near.Sort((x, z) => x.d.CompareTo(z.d));
             for (int i = 0; i < near.Count && bodies.Count < Max; i++) bodies.Add(near[i].b);
+        }
+
+        static bool Seen(Transform car)
+        {
+            foreach (var r in car.GetComponentsInChildren<MeshRenderer>()) if (r.enabled) return true;
+            return false;
+        }
+
+        /// <summary>A car's patch comes in over the last stretch of the range instead of all at once.</summary>
+        public const float FadeFrom = 42f;
+        MaterialPropertyBlock faint;
+        void Fade(MeshRenderer r, float distance)
+        {
+            float k = 1f - Mathf.Clamp01((distance - FadeFrom) / (Range - 4f - FadeFrom));
+            if (k >= 1f) { if (r.HasPropertyBlock()) r.SetPropertyBlock(null); return; }
+            faint ??= new MaterialPropertyBlock(); faint.SetColor(BaseColor, new Color(0f, 0f, 0f, CarShade * CarStrength * k)); r.SetPropertyBlock(faint);
         }
 
         /// <summary>The player's body, found every frame: his patch never depends on the sweep.</summary>
@@ -187,14 +204,14 @@ namespace StreetEmpire.City
                     q.SetPositionAndRotation(new Vector3(mid.x, y + Lift, mid.z), Quaternion.Euler(0f, b.t.eulerAngles.y, 0f));
                     float grow = 1f + Mathf.Clamp01(up / 2f) * 0.5f;
                     q.localScale = new Vector3((b.size.x + CarMarginX) * grow, 1f, (b.size.z + CarMarginZ) * grow);
-                    poolR[used - 1].sharedMaterial = carMat; cars++;
+                    poolR[used - 1].sharedMaterial = carMat; Fade(poolR[used - 1], Vector3.Distance(eye, mid)); cars++;
                 }
                 else
                 {
                     q.SetPositionAndRotation(new Vector3(mid.x, y + Lift, mid.z), Quaternion.identity);
                     float w = Mathf.Max(PersonMin, b.size.x * 3.4f);
                     q.localScale = new Vector3(w, 1f, w);
-                    poolR[used - 1].sharedMaterial = personMat;
+                    poolR[used - 1].sharedMaterial = personMat; Fade(poolR[used - 1], 0f);
                 }
             }
             Hide(used); Drawn = used; UnderCars = cars;

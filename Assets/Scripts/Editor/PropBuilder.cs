@@ -1639,7 +1639,7 @@ namespace StreetEmpire.EditorTools
                 // block pass: that block's ground wear, a mesh per side and kind so each is in reach of its own lamps
                 if (sets.Keys.Any(key => key.StartsWith("Pass")))
                 {
-                    var patch = Textured("AsphaltPatch", "Assets/Art/Textures/Ground/worn_asphalt_basecolor.jpg", "Assets/Art/Textures/Ground/worn_asphalt_normal.jpg", 1f, 0.2f, new Color(0.46f, 0.46f, 0.48f));
+                    var patch = Textured("AsphaltPatch", "Assets/Art/Textures/Ground/worn_asphalt_basecolor.jpg", "Assets/Art/Textures/Ground/worn_asphalt_normal.jpg", 1f, 0.2f, new Color(0.69f, 0.69f, 0.71f));   // a shade under the road's 0.78: at 0.46 a patch read at night as a black block on the street (clip and phone, Dec 27)
                     var (wet, puddle) = WetMats();
                     // the pass block a mesh per side, every other block one per kind
                     foreach (var key in sets.Keys)

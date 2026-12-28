@@ -116,6 +116,28 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void ALampKeepsItsColorsApart()
+        {
+            // a red square and a white one sharing an edge, and a body corner at the same place that reads black
+            Vector2 black = new(0.1f, 0.1f), red = new(0.5f, 0.1f), white = new(0.9f, 0.1f);
+            var mesh = new Mesh
+            {
+                vertices = new[] { new Vector3(1, 0, 0), new Vector3(1, 1, 0), new Vector3(2, 0, 0),
+                    new Vector3(0, 0, 0), new Vector3(0, 1, 0), new Vector3(1, 1, 0), new Vector3(1, 0, 0),
+                    new Vector3(1, 0, 0), new Vector3(1, 1, 0), new Vector3(2, 1, 0), new Vector3(2, 0, 0) },
+                normals = new Vector3[11],
+                uv = new[] { black, black, black, red, red, red, red, white, white, white, white },
+                subMeshCount = 2,
+            };
+            mesh.SetTriangles(new[] { 0, 1, 2 }, 0); mesh.SetTriangles(new[] { 3, 4, 5, 3, 5, 6, 7, 8, 9, 7, 9, 10 }, 1);
+            StreetEmpire.EditorTools.VehicleMeshFix.SmoothSubmesh(mesh, 1, false);
+            var uv = mesh.uv; var t = mesh.GetTriangles(1);
+            Assert.AreEqual(12, t.Length);
+            for (int i = 0; i < t.Length; i++) Assert.AreEqual(i < 6 ? red.x : white.x, uv[t[i]].x, 0.001f, "corner " + i);
+            Object.DestroyImmediate(mesh);
+        }
+
+        [Test]
         public void ReverseDustSitsAtTheRearAxle()
         {
             var go = new GameObject("Dust car");

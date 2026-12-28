@@ -19,6 +19,10 @@ namespace StreetEmpire.Vehicles
         static readonly string[] Big = { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
         public static bool IsBig(string model) => model != null && System.Array.IndexOf(Big, model) >= 0;
 
+        /// <summary>The cars whose bodies have been rebuilt clean (tools/cars/clean_cars.py): whole panes, sharp lamps, no torn paint.</summary>
+        static readonly string[] Cleaned = { "sedan-clean", "minivan" };
+        public static bool IsClean(string model) => System.Array.IndexOf(Cleaned, model) >= 0;
+
         public static bool Drivable(PropMarker m) => m != null && m.kind == "parked car" && System.Array.IndexOf(Fixed, m.model) < 0 && m.GetComponent<CarController>() == null;
 
         /// <summary>The nearest parked vehicle the player can take within range of p, or null.</summary>

@@ -41,15 +41,17 @@ namespace StreetEmpire.Tests
             Assert.IsNotNull(room.Mechanic, "the mechanic is in the shop");
             Assert.IsTrue(room.Mechanic.isHuman, "on his own rig");
 
-            var work = new ChopWork(); float t = 0f; bool checkedTool = false;
+            var work = new ChopWork(); float t = 0f; bool checkedTool = false; int wheels = 0, most = 0; var sides = new System.Collections.Generic.HashSet<(bool, bool)>();
             while (!work.Complete && t < 60f)
             {
                 float dt = Time.deltaTime; t += dt;
-                bool ready = ChopScene.Step(dt, Vector2.zero, true, work.Hold / ChopWork.HoldPart, work.Done, out int near);
+                bool ready = ChopScene.Step(dt, Vector2.zero, true, work.Share, work.Done, work.WheelsOff, out int near);
                 if (!room.RolledIn) Assert.IsFalse(ready, "no cutting before the car is in");
                 work.Tick(dt, near, ready);
-                ChopScene.Draw(ChopWork.Parts, work.Done, near, work.Hold / ChopWork.HoldPart, "test");
+                ChopScene.Draw(ChopWork.Parts, work.Done, near, work.Share, "test", work.WheelsOff);
                 yield return null;
+                most = Mathf.Max(most, room.WheelsOff - wheels); wheels = room.WheelsOff;
+                if (near == CarCut.Wheels && ready) sides.Add((room.MechanicAt.x > 0f, room.MechanicAt.z > 0f));
                 if (ready && work.Hold > 1.2f && !checkedTool)
                 {
                     checkedTool = true;
@@ -61,6 +63,9 @@ namespace StreetEmpire.Tests
                 }
             }
             Assert.IsTrue(work.Complete, "every part came off in " + t.ToString("0") + " s");
+            Assert.AreEqual(1, most, "the wheels come off one at a time");
+            Assert.AreEqual(4, sides.Count, "he goes round to each wheel");
+            Assert.IsNull(GameObject.Find("Stripped wheels"), "no parts left on the street");
             Assert.IsTrue(checkedTool, "the cut was looked at");
             ChopScene.Finish(ChopWork.Parts, work.Done);
             yield return null;

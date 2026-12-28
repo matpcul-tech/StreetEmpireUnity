@@ -18,7 +18,7 @@ namespace StreetEmpire.Game
     public class ChopRoom : MonoBehaviour
     {
         /// <summary>How far under the street the shop is, and how high the car stands on its jacks.</summary>
-        public const float Depth = 45f, Lift = 0.24f;
+        public const float Depth = 45f, Lift = 0.3f;
         public const float RollSeconds = 1.8f, Reach = 0.6f, Walk = 2.4f, WallHeight = 3.7f;
 
         /// <summary>The car is in and up on its jacks: he can work.</summary>
@@ -39,12 +39,17 @@ namespace StreetEmpire.Game
         const float ToolLength = 0.3f;
         const int L = CarCut.LeftDoor, R = CarCut.RightDoor, H = CarCut.Hood, W = CarCut.Wheels;
 
-        sealed class Loose { public Transform t; public Vector3 from, to; public Quaternion turn; public float at, wait; public Vector3 pop; }
+        sealed class Loose { public Transform t; public Vector3 from, to; public Quaternion turn; public float at; public Vector3 pop; }
 
         readonly List<Object> made = new List<Object>();
         readonly List<Loose> loose = new List<Loose>();
         readonly List<Transform>[] pieces = { new List<Transform>(), new List<Transform>(), new List<Transform>(), new List<Transform>() };
         readonly bool[] off = new bool[4];
+        // the wheels come off one at a time: which are gone, and the one he is at
+        readonly List<bool> wheelOff = new List<bool>(); int wheel, wheelsGone;
+        readonly List<Transform> jacks = new List<Transform>();
+        /// <summary>How many wheels are on the stack.</summary>
+        public int WheelsOff => wheelsGone;
         readonly Dictionary<Material, Material> twoSided = new Dictionary<Material, Material>();
         Transform car, man, door, tool, disc, engine;
         Animator anim; UprightBody upright;
@@ -87,16 +92,17 @@ namespace StreetEmpire.Game
             BuildMan(player);
             BuildTool();
             TakeCamera();
-            Step(0f, Vector2.zero, false, 0f, null);
+            Step(0f, Vector2.zero, false, 0f, null, 0);
         }
 
         // ---------------------------------------------------------------- each frame
 
         /// <summary>One frame of play: the stick, whether he is working, how far the cut is (0 to 1) and which parts are off.</summary>
-        public void Step(float dt, Vector2 move, bool working, float progress, bool[] done)
+        public void Step(float dt, Vector2 move, bool working, float progress, bool[] done, int wheels)
         {
             stick = move; wantWork = working && !Finished; hold = Mathf.Clamp01(progress);
             age += dt;
+            while (wheelsGone < wheels && wheelsGone < wheelOff.Count) TakeWheel();
             if (done != null) for (int i = 0; i < 4 && i < done.Length; i++) if (done[i] && !off[i]) TakeOff(i);
             RollIn();
             MovePieces(dt);
@@ -111,6 +117,7 @@ namespace StreetEmpire.Game
             float k = Mathf.Clamp01(age / (RollSeconds * 0.7f)); k = 1f - (1f - k) * (1f - k);
             float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RollSeconds * 0.72f, RollSeconds, age));
             car.localPosition = new Vector3(0f, Lift * up, Mathf.Lerp(-halfZ - 1.5f, 0f, k));
+            foreach (var j in jacks) j.localScale = new Vector3(1f, Mathf.Max(0.01f, up), 1f);
             // the roll door comes down behind it
             float shut = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RollSeconds * 0.45f, RollSeconds, age));
             door.localPosition = new Vector3(0f, doorHeight * 0.5f + (1f - shut) * doorHeight, -halfZ + 0.02f);
@@ -119,7 +126,8 @@ namespace StreetEmpire.Game
         void TakeOff(int part)
         {
             off[part] = true;
-            float side = part == L ? -1f : 1f; int n = 0;
+            if (part == W) { while (wheelsGone < wheelOff.Count) TakeWheel(); return; }
+            float side = part == L ? -1f : 1f;
             foreach (var t in pieces[part])
             {
                 Vector3 now = transform.InverseTransformPoint(t.position);
@@ -133,7 +141,7 @@ namespace StreetEmpire.Game
                     l.to = new Vector3(side * (halfX - 0.3f - size.x * 0.5f), size.y * 0.5f + 0.02f, now.z);
                     l.turn = Quaternion.Euler(0f, 0f, side * -9f);
                 }
-                else if (part == H)
+                else
                 {
                     if (engine != null) engine.gameObject.SetActive(true);
                     // up off the engine and stood against the front wall
@@ -141,16 +149,35 @@ namespace StreetEmpire.Game
                     l.to = new Vector3(-halfX * 0.45f, size.z * 0.5f + 0.02f, halfZ - 0.45f);
                     l.turn = Quaternion.Euler(-80f, 0f, 0f);
                 }
-                else
-                {
-                    // the wheels, one after another, laid on a stack in the corner
-                    l.pop = new Vector3(Mathf.Sign(now.x) * 0.45f, 0f, 0f); l.wait = n * 0.18f;
-                    l.to = new Vector3(-halfX + 0.75f, size.x * (n + 0.5f), halfZ - 1.5f);
-                    l.turn = Quaternion.Euler(0f, 0f, 90f);
-                }
-                loose.Add(l); n++;
+                loose.Add(l);
             }
             CombatFx.Sparks(CutPoint, 14);
+        }
+
+        /// <summary>The wheel he is at comes off its hub and goes on the stack in the corner.</summary>
+        void TakeWheel()
+        {
+            int i = wheel; if (i < 0 || i >= wheelOff.Count || wheelOff[i]) i = wheelOff.IndexOf(false);
+            if (i < 0) return;
+            wheelOff[i] = true;
+            var t = pieces[W][i]; Vector3 now = transform.InverseTransformPoint(t.position);
+            t.SetParent(transform, true);
+            float wide = t.GetComponent<MeshFilter>().sharedMesh.bounds.size.x;
+            loose.Add(new Loose { t = t, from = now, at = age, pop = new Vector3(Mathf.Sign(now.x) * 0.45f, 0f, 0f), to = new Vector3(-halfX + 0.75f, wide * (wheelsGone + 0.5f), halfZ - 1.5f), turn = Quaternion.Euler(0f, 0f, 90f) });
+            wheelsGone++;
+            CombatFx.Sparks(CutPoint, 14);
+        }
+
+        /// <summary>The nearest wheel still on the car.</summary>
+        int NearWheel(Vector3 from)
+        {
+            int best = wheel; float bd = 1e6f; int was = wheel;
+            for (int i = 0; i < wheelOff.Count; i++)
+            {
+                if (wheelOff[i]) continue;
+                wheel = i; float d = (Spot(W, 0f) - from).magnitude; if (d < bd) { bd = d; best = i; }
+            }
+            wheel = was; return best;
         }
 
         void MovePieces(float dt)
@@ -158,17 +185,19 @@ namespace StreetEmpire.Game
             foreach (var l in loose)
             {
                 if (l.t == null) continue;
-                float t = age - l.at - l.wait; if (t < 0f) continue;
+                float t = age - l.at; if (t < 0f) continue;
                 float pop = Mathf.SmoothStep(0f, 1f, t / 0.25f), go = Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 0.8f);
                 var p = Vector3.Lerp(l.from + l.pop * pop, l.to, go); p.y += Mathf.Sin(go * Mathf.PI) * 0.35f;
                 l.t.localPosition = p; l.t.localRotation = Quaternion.Slerp(Quaternion.identity, l.turn, go);
             }
         }
 
+        Vector3[] Path(int part) => part == W && wheel >= 0 && wheel < Car.WheelPaths.Count ? Car.WheelPaths[wheel] : Car.Paths[part];
+
         /// <summary>Where the cut is on a part's edge, in the shop's space.</summary>
         Vector3 On(int part, float k)
         {
-            var path = Car.Paths[part]; float f = Mathf.Clamp01(k) * (path.Length - 1); int i = Mathf.Min((int)f, path.Length - 2);
+            var path = Path(part); float f = Mathf.Clamp01(k) * (path.Length - 1); int i = Mathf.Min((int)f, path.Length - 2);
             return Vector3.Lerp(path[i], path[i + 1], f - i) + Vector3.up * Lift;
         }
 
@@ -177,7 +206,7 @@ namespace StreetEmpire.Game
         {
             var p = On(part, k);
             if (part == H) return new Vector3(Mathf.Clamp(p.x, -a * 0.6f, a * 0.6f), 0f, front + 0.5f);
-            float side = part == R ? 1f : -1f;
+            float side = p.x > 0f ? 1f : -1f;
             return new Vector3(side * (Mathf.Abs(p.x) + Reach), 0f, p.z);
         }
 
@@ -199,6 +228,7 @@ namespace StreetEmpire.Game
             if (RolledIn && !Finished)
             {
                 bool steering = stick.sqrMagnitude > 0.04f && !(wantWork && hold > 0f);
+                if (hold <= 0f && wheelOff.Count > 0 && (Part != W || steering || wheelOff[wheel])) wheel = NearWheel(at);
                 if (steering)
                 {
                     var f = Vector3.ProjectOnPlane(cam != null ? cam.transform.forward : Vector3.forward, Vector3.up).normalized;
@@ -331,7 +361,7 @@ namespace StreetEmpire.Game
         {
             if (seam == null) return;
             bool show = Part >= 0 && !off[Part] && hold > 0.01f; seam.enabled = show; if (!show) return;
-            var path = Car.Paths[Part]; int n = Mathf.Clamp(Mathf.FloorToInt(hold * (path.Length - 1)) + 1, 1, path.Length);
+            var path = Path(Part); int n = Mathf.Clamp(Mathf.FloorToInt(hold * (path.Length - 1)) + 1, 1, path.Length);
             seam.positionCount = n + 1;
             for (int i = 0; i < n; i++) seam.SetPosition(i, path[i] + Vector3.up * Lift);
             seam.SetPosition(n, On(Part, hold));
@@ -568,6 +598,17 @@ namespace StreetEmpire.Game
                 var mats = new Material[p.Materials.Length]; for (int i = 0; i < mats.Length; i++) mats[i] = TwoSided(p.Materials[i]);   // cut open, the inside of the sheet shows
                 r.sharedMaterials = mats;
                 if (p.Part < 4) pieces[p.Part].Add(go.transform);
+                if (p.Part == W) wheelOff.Add(false);
+            }
+            // a jack stand under each corner of the floor: they rise with the car and hold the shell up once the wheels are gone
+            var post = Mat("jack", new Color(0.62f, 0.07f, 0.05f), 0.4f); var foot = Mat("jack foot", new Color(0.09f, 0.09f, 0.1f), 0.3f);
+            float jy = Lift + Car.Sill - 0.03f;
+            foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { Car.DoorFront - 0.2f, back * 0.42f })
+            {
+                var j = new GameObject("Jack stand").transform; j.SetParent(transform, false); j.localPosition = new Vector3(s * Car.Half * 0.62f, 0f, z); jacks.Add(j);
+                Box("Foot", j, new Vector3(0f, 0.02f, 0f), new Vector3(0.26f, 0.04f, 0.26f), foot);
+                Box("Post", j, new Vector3(0f, jy * 0.5f, 0f), new Vector3(0.09f, jy, 0.09f), post);
+                Box("Saddle", j, new Vector3(0f, jy - 0.02f, 0f), new Vector3(0.17f, 0.04f, 0.1f), foot);
             }
             // what a stripped car has inside: floor, seats, dash and wheel, and the engine under the hood
             var pan = Mat("pan", new Color(0.07f, 0.07f, 0.075f), 0.2f); var cloth = Mat("seat", new Color(0.17f, 0.14f, 0.12f), 0.12f);

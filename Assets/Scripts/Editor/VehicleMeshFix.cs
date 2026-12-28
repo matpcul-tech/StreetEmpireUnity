@@ -35,7 +35,8 @@ namespace StreetEmpire.EditorTools
                 var mats = rend.sharedMaterials;
                 for (int s = 0; s < mesh.subMeshCount && s < mats.Length; s++)
                 {
-                    if (!IsPane(mats[s])) continue;
+                    // markings (stripes, lettering, bezels) are panes for the far car only: their flat faces keep their own shading
+                    if (!IsPane(mats[s]) || mats[s].name.ToLowerInvariant().Contains("marking")) continue;
                     SmoothSubmesh(mesh, s, mats[s].name.ToLowerInvariant().Contains("glass"));
                     any = true;
                 }
@@ -74,7 +75,9 @@ namespace StreetEmpire.EditorTools
 
         static string Key(MeshFilter mf) => mf.gameObject.name + "/" + mf.sharedMesh.subMeshCount;
 
-        /// <summary>Weld a pane, rebuild smooth normals, and lift glass off the body so the triangles do not z-fight.</summary>
+        /// <summary>Weld a pane, rebuild smooth normals, and lift glass off the body so the triangles do not z-fight. Corners that
+        /// meet at one point but read different colors stay apart: they used to take the first one's color, which could even be the
+        /// body's, and black and red ran across the lamps (phone, build 9d02170: "head and tail lights look busted").</summary>
         public static void SmoothSubmesh(Mesh mesh, int sub, bool liftGlass)
         {
             var verts = mesh.vertices;
@@ -82,35 +85,41 @@ namespace StreetEmpire.EditorTools
             var uv = mesh.uv;
             var tris = mesh.GetTriangles(sub);
             if (tris.Length < 3) return;
-            var map = new Dictionary<long, int>();
+            var map = new Dictionary<(long, int, int), int>();
+            var place = new Dictionary<long, int>();   // the shading is shared by everything at a point, whatever its color
+            var at = new List<int>();
             var remap = new int[verts.Length];
             var nv = new List<Vector3>();
             var nn = new List<Vector3>();
             var nu = new List<Vector2>();
-            for (int i = 0; i < verts.Length; i++)
+            foreach (int i in new HashSet<int>(tris))
             {
-                long key = Pack(verts[i]);
+                long spot = Pack(verts[i]);
+                var c = uv != null && uv.Length == verts.Length ? uv[i] : Vector2.zero;
+                var key = (spot, Mathf.RoundToInt(c.x * 4096f), Mathf.RoundToInt(c.y * 4096f));
                 if (!map.TryGetValue(key, out int id))
                 {
                     id = nv.Count; map[key] = id;
+                    if (!place.TryGetValue(spot, out int p)) place[spot] = p = place.Count;
+                    at.Add(p);
                     nv.Add(verts[i]);
                     nn.Add(norms != null && norms.Length == verts.Length ? norms[i] : Vector3.up);
                     nu.Add(uv != null && uv.Length == verts.Length ? uv[i] : Vector2.zero);
                 }
                 remap[i] = id;
             }
-            var acc = new Vector3[nv.Count];
+            var acc = new Vector3[place.Count];
             var nt = new int[tris.Length];
             for (int i = 0; i < tris.Length; i++) nt[i] = remap[tris[i]];
             for (int i = 0; i < nt.Length; i += 3)
             {
                 var a = nv[nt[i]]; var b = nv[nt[i + 1]]; var c = nv[nt[i + 2]];
                 var fn = Vector3.Cross(b - a, c - a);
-                acc[nt[i]] += fn; acc[nt[i + 1]] += fn; acc[nt[i + 2]] += fn;
+                acc[at[nt[i]]] += fn; acc[at[nt[i + 1]]] += fn; acc[at[nt[i + 2]]] += fn;
             }
             for (int i = 0; i < nv.Count; i++)
             {
-                if (acc[i].sqrMagnitude > 1e-10f) nn[i] = acc[i].normalized;
+                if (acc[at[i]].sqrMagnitude > 1e-10f) nn[i] = acc[at[i]].normalized;
                 if (liftGlass) nv[i] += nn[i] * GlassLift;
             }
             // write back: keep unused body verts, replace pane verts through the submesh

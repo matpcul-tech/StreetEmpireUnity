@@ -19,6 +19,8 @@ namespace StreetEmpire.Vehicles
         public readonly List<Piece> Pieces = new List<Piece>();
         /// <summary>Where the tool runs to free each part (LeftDoor to Wheels), on the car's surface in the car's own space.</summary>
         public readonly Vector3[][] Paths = new Vector3[4][];
+        /// <summary>The same for each wheel, in the order the wheels are in Pieces: a ring round the hub on its outer face.</summary>
+        public readonly List<Vector3[]> WheelPaths = new List<Vector3[]>();
         /// <summary>The car in its own space: x right, y up, z forward, the wheels on 0.</summary>
         public float Height, Half, Front, Back, DoorFront, DoorBack, HoodBack, HoodTop, HoodLow, Sill, WheelRadius;
         public Vector3 WheelAt;
@@ -188,8 +190,15 @@ namespace StreetEmpire.Vehicles
             for (int i = 0; i <= 24; i++) { float a = i / 24f * Mathf.PI * 2f; ring.Add(new Vector3(WheelAt.x - 0.01f, WheelAt.y + Mathf.Cos(a) * WheelRadius * 0.45f, WheelAt.z + Mathf.Sin(a) * WheelRadius * 0.45f)); }
             Paths[Wheels] = ring.ToArray();
             for (int i = 0; i < 3; i++) Add(i, parts[i]);
-            for (int i = 0; i < 4; i++) Add(Wheels, wheel[i]);
+            for (int i = 0; i < 4; i++) { int had = Pieces.Count; Add(Wheels, wheel[i]); if (Pieces.Count > had) WheelPaths.Add(Ring(Pieces[had].Box)); }
             Add(Shell, parts[Shell]);
+        }
+
+        Vector3[] Ring(Bounds b)
+        {
+            var o = new Vector3[25]; float x = Mathf.Sign(b.center.x) * (Mathf.Abs(b.center.x) + b.extents.x + 0.01f), r = Mathf.Min(b.extents.y, b.extents.z) * 0.45f;
+            for (int i = 0; i < o.Length; i++) { float a = i / 24f * Mathf.PI * 2f; o[i] = new Vector3(x, b.center.y + Mathf.Cos(a) * r, b.center.z + Mathf.Sin(a) * r); }
+            return o;
         }
 
         /// <summary>Triangles inside every plane and the rest. A triangle across a plane is cut along it.</summary>
