@@ -48,7 +48,7 @@ namespace StreetEmpire.Game
                 {
                     Swings++;
                     var pp = p.position - transform.position; pp.y = 0;
-                    if (car == null && pp.magnitude < hitRange) s.playerHealth.Damage(damage, gameObject);
+                    if (car == null && pp.magnitude < hitRange) { s.PoliceContact(); s.playerHealth.Damage(damage, gameObject); }
                 }
                 return;
             }
