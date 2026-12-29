@@ -141,7 +141,7 @@ namespace StreetEmpire.Game
             Box("Engine bay", auto, new Vector3(0f, low + 0.02f, engineZ), new Vector3(wide * 2f, 0.04f, room + 0.2f), dark); Box("Firewall", auto, new Vector3(0f, (low + engineTop) * 0.5f, e0 - 0.04f), new Vector3(wide * 2f, engineTop - low, 0.04f), dark);
             nut = new GameObject("Engine").transform; nut.SetParent(auto, false); nut.localPosition = new Vector3(0f, engineTop, engineZ);
             // the motor itself; plain shapes only when it is not there
-            if (MotorModel.Place(nut, new Vector3(0f, rHoodLow - 0.035f - engineTop, -0.02f), room * 0.94f, wide * 1.24f, rHoodLow - 0.18f) == null)
+            if (MotorModel.Place(nut, new Vector3(0f, rHoodLow - 0.035f - engineTop, -0.02f), room * 0.94f, wide * 1.24f, (rHoodLow - 0.18f) * 1.35f) == null)
             {
                 Box("Block", nut, new Vector3(0f, -(engineTop - low) * 0.5f, 0f), new Vector3(wide * 0.8f, engineTop - low, room * 0.72f), iron);
                 foreach (float s in new[] { -1f, 1f }) { Box("Valve cover", nut, new Vector3(s * wide * 0.25f, 0.02f, 0f), new Vector3(wide * 0.24f, 0.08f, room * 0.62f), red, Quaternion.Euler(0f, 0f, s * -16f)); for (int i = 0; i < 4; i++) Can("Plug lead", nut, new Vector3(s * wide * 0.41f, -0.02f, (i - 1.5f) * room * 0.15f), 0.022f, 0.12f, dark, Quaternion.Euler(0f, 0f, s * 60f)); }

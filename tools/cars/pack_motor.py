@@ -14,6 +14,8 @@ p = j['meshes'][0]['primitives'][0]; P, Q, U, I = [read(p['attributes'][k]).asty
 assert not any(k in j['nodes'][0] for k in ('rotation', 'scale', 'matrix')), 'the node turns the mesh: bake that in first'
 turn = lambda v: v[:, [2, 1, 0]]          # glTF is right handed with the pulleys at +x; this is left handed with them at +z, and not mirrored
 P, Q = turn(P), turn(Q); lo, hi = P.min(0), P.max(0); s = 1 / (hi[2] - lo[2]); P = (P - [(lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2]) * s
+# swapping two axes turns every face over: turn them back, so the outside is the side that shows
+I = I.reshape(-1, 3)[:, ::-1].copy(); f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); good = (np.einsum('ij,ij->i', f, Q[I].mean(1)) > 0).mean(); print('faces out', round(good, 3)); assert good > 0.95; I = I.reshape(-1)
 V = np.concatenate([P, Q, U[:, :1], 1 - U[:, 1:]], 1).astype('<f4'); print(len(V), 'corners', len(I) // 3, 'triangles', 'size', np.ptp(P, 0).round(3))
 open(out + '/motor-v8.bytes', 'wb').write(struct.pack('<ii', len(V), len(I)) + V.tobytes() + I.astype('<i4').tobytes())
 def picture(slot): v = j['bufferViews'][j['images'][j['textures'][slot['index']]['source']]['bufferView']]; return cv2.imdecode(np.frombuffer(b, np.uint8, v['byteLength'], v.get('byteOffset', 0)), 1)
