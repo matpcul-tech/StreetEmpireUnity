@@ -2,7 +2,8 @@
 """A car finished (Matthew, Dec 29: "take every vehicle and clean it up to look as real as your code will allow"): its body gets a
 sheet of its own, one place for every face, with its colors cleaned of blotches, the shade of its seams, sills and underside baked in,
 road dirt low down, and a second sheet that says what shines: lacquer, chrome, lamps, dull trim. Its normals are evened out so that a
-reflection runs over a panel without breaking. Near and far model share the sheet.
+reflection runs over a panel without breaking. The far model is made anew from the finished near one,
+and shares its sheet.
   python3 tools/cars/finish_car.py coupe [more kinds]      (from the project's root; run once on the files as git has them)
 Writes over V2/<kind>.glb and LOD1, V2/<kind>_body*.jpg, and adds <kind>_gloss.png (red metal, alpha smoothness)."""
 import bpy, bmesh, sys, os, json, math, struct, numpy as np, cv2
@@ -97,7 +98,7 @@ def finish(kind):
             for k in ('P', 'N', 'U'): q[k] = q[k][q['I']].reshape(-1, q[k].shape[1])
             q['I'] = np.arange(len(q['P'])).reshape(-1, 3); q['U'][np.repeat(fin, 3)] = .5 / 8; print('fin faces', int(fin.sum()))
         return parts
-    files = [f'{M}{kind}.glb', f'{M}LOD1/{kind}.glb']; models = [load(f) for f in files]; [tidy(ps) for _, ps in models]; obs = [mesh_of(f'lod{i}', j, [q for q in parts if painted(q['mat'])]) for i, (j, parts) in enumerate(models)]; [(as_was if kind in KEEP else lambda o: (outward(o), even(o)))(o) for o in obs]
+    files = [f'{M}{kind}.glb', f'{M}LOD1/{kind}.glb']; models = [load(f) for f in files]; [tidy(ps) for _, ps in models]; obs = [mesh_of(f'lod{i}', j, [q for q in parts if painted(q['mat'])]) for i, (j, parts) in enumerate(models[:1])]; [(as_was if kind in KEEP else lambda o: (outward(o), even(o)))(o) for o in obs]
     for o in obs: o.data.uv_layers.new(name='sheet'); o.data.uv_layers.active = o.data.uv_layers['sheet']; o.select_set(True)
     # a place for every face; the far model's at half the size
     for i, o in enumerate(obs):
@@ -131,7 +132,13 @@ def finish(kind):
         a = np.empty(S * S * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(S, S, 4)[::-1, :, :3].copy(); bpy.data.images.remove(im); return a
     color = bake('EMIT', 1, 2)[..., ::-1] * 255; shade = bake('AO', 40)[..., 0]
     # where each spot is on the car, for the dirt
-    geo = nt.nodes.new('ShaderNodeNewGeometry'); nt.links.new(geo.outputs['Position'], em.inputs[0]); place = bake('EMIT', 1); H = place[..., 2]; shade = cv2.GaussianBlur(shade, (0, 0), 1.2)
+    geo = nt.nodes.new('ShaderNodeNewGeometry'); nt.links.new(geo.outputs['Position'], em.inputs[0]); place = bake('EMIT', 1); H = place[..., 2]
+    info = nt.nodes.new('ShaderNodeValue'); info.outputs[0].default_value = 1; nt.links.new(info.outputs[0], em.inputs[0]); who = np.round(bake('EMIT', 1)[..., 0]).astype(int)
+    # and what no face uses takes the color of the closest one, so that nothing dark creeps in over an edge from afar
+    _, label = cv2.distanceTransformWithLabels((who == 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); spot = np.zeros(label.max() + 1, np.int64); used = np.nonzero((who > 0).ravel())[0]; spot[label.ravel()[used]] = used; fill = spot[label.ravel()]
+    def whole(v):
+        return v.reshape(SIZE * SIZE, -1)[fill].reshape(v.shape)
+    shade = cv2.GaussianBlur(shade, (0, 0), 1.2)
     spec = CARS[kind]; lum = lambda c: c[..., 0] * .1 + c[..., 1] * .6 + c[..., 2] * .3
     if spec:
         p = np.array(spec[0][::-1], np.float32); cos = (color @ p) / (np.linalg.norm(color, axis=2) * np.linalg.norm(p) + 1e-3); l = lum(color) / lum(p); lo, hi = spec[2]; c0 = spec[1]
@@ -146,17 +153,22 @@ def finish(kind):
     dirt = np.clip((0.52 - H) / 0.40, 0, 1) ** 1.6 * (0.35 + 0.65 * n) * 0.55; dust = np.array((62, 74, 84), np.float32); dark = 0.10 + 0.90 * np.clip(shade * 1.06, 0, 1) ** 1.15
     def sheet(q):
         base = smooth_ if q is None else held + np.array(q, np.float32) * paint[..., None]
-        return np.clip((base * (1 - dirt[..., None]) + dust * dirt[..., None]) * dark[..., None], 0, 255).astype(np.uint8)
+        return whole(np.clip((base * (1 - dirt[..., None]) + dust * dirt[..., None]) * dark[..., None], 0, 255).astype(np.uint8))
     # what shines: lacquer, bright metal and clear lamps, colored lamps; dark trim and dirt do not
     sat = (color.max(2) - color.min(2)) / (color.max(2) + 1); L = lum(color); metal = np.clip((L - 120) / 60, 0, 1) * np.clip((.16 - sat) / .08, 0, 1) * (1 - paint); lamp = np.clip((sat - .55) / .2, 0, 1) * np.clip((L - 45) / 30, 0, 1) * (1 - paint)
     if spec is None or (spec and L[paint > .5].size and lum(p) > 150 and np.ptp(p) < 25): metal[:] = 0
     gloss = 0.38 + 0.50 * np.maximum.reduce([paint, metal * .8, lamp]); gloss = np.where(paint + metal + lamp > 0.02, gloss, 0.38 if spec else 0.82 if kind in ('police', 'luxury-sedan', 'limo') else 0.38 + 0.44 * np.clip((L - 24) / 20, 0, 1))      # the black ones are lacquer all over; gloss = gloss * (1 - dirt * .9)
+    metal = np.maximum(metal * .75, .24 * np.where(gloss > .7, 1, 0) * (1 - lamp)); metal, gloss = whole(metal), whole(gloss)      # lacquer mirrors a little more than plastic does
     where = OUT or T; os.makedirs(where, exist_ok=True); J = [cv2.IMWRITE_JPEG_QUALITY, 90]
     q0 = median
     cv2.imwrite(f'{where}{kind}_body.jpg', sheet(q0 if spec else None), J)
     if spec:
         for c in spec[3].split(): cv2.imwrite(f'{where}{kind}_body_{c}.jpg', sheet(COLORS[c][::-1]), J)
-    g8 = lambda a: np.clip(a * 255, 0, 255).astype(np.uint8); z = np.zeros_like(gloss); cv2.imwrite(f'{where}{kind}_gloss.png', cv2.resize(np.dstack([g8(z), g8(z), g8(metal * .75), g8(gloss)]), (1024, 1024), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    g8 = lambda a: np.clip(a * 255, 0, 255).astype(np.uint8); z = np.zeros_like(gloss); cv2.imwrite(f'{where}{kind}_gloss.png', cv2.resize(np.dstack([g8(z), g8(z), g8(metal), g8(gloss)]), (1024, 1024), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    # the far model: the near one with about as many faces as the old far one had, its small hidden pieces gone first
+    many = sum(len(q['I']) for q in models[1][1] if painted(q['mat'])); f = obs[0].copy(); f.data = obs[0].data.copy(); sc.collection.objects.link(f); bpy.ops.object.select_all(action='DESELECT'); f.select_set(True); bpy.context.view_layer.objects.active = f
+    f.data.normals_split_custom_set([(0, 0, 0)] * len(f.data.loops)); d = f.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, max(.42, many / len(f.data.polygons))); d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d'); even(f); obs.append(f)
+    names = lambda ps: [q['mat'] for q in ps if painted(q['mat'])]; assert names(models[0][1]) == names(models[1][1]), (names(models[0][1]), names(models[1][1]))
     # back into the files, each piece where it was
     for i, (j, parts) in enumerate(models):
         me = obs[i].data; nl = len(me.loops); P = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3); vi = np.empty(nl, np.int32); me.loops.foreach_get('vertex_index', vi); Q = np.array([c.vector for c in me.corner_normals], np.float32); U = np.empty(nl * 2, np.float32); me.uv_layers['sheet'].data.foreach_get('uv', U); U = U.reshape(-1, 2); W = np.empty(len(me.polygons), np.int32); me.attributes['piece'].data.foreach_get('value', W)
@@ -164,6 +176,9 @@ def finish(kind):
         for q in parts:
             if not painted(q['mat']): continue
             t, s = offset(j, q['mesh']); Y = X[W == k].reshape(-1, 8); k += 1; Y[:, :3] = (Y[:, :3] - t) / s; Z, inv = np.unique(np.round(Y, 5), axis=0, return_inverse=True); q.update(P=Z[:, :3], N=Z[:, 3:6], U=Z[:, 6:8], I=inv.reshape(-1, 3))
+        if i:      # lamps, stripes and lettering stay whole from afar
+            for q, w_ in zip([q for q in parts if painted(q['mat'])], [q for q in models[0][1] if painted(q['mat'])]):
+                if any(x in q['mat'] for x in ('light', 'marking')): (t, s), (t0, s0) = offset(j, q['mesh']), offset(models[0][0], w_['mesh']); q.update(P=((w_['P'] * s0 + t0) - t) / s, N=w_['N'], U=w_['U'], I=w_['I'])
         f = files[i] if not OUT else f'{OUT}{kind}{"" if i == 0 else "-lod1"}.glb'; save(f, j, parts); print(kind, i, 'corners', sum(len(q['P']) for q in parts), 'faces', sum(len(q['I']) for q in parts), 'paint', round(float((paint > .5).mean()), 3), flush=True)
 
 if __name__ == '__main__':
