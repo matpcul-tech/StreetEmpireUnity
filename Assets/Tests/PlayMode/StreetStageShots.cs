@@ -30,7 +30,8 @@ namespace StreetEmpire.Tests
             var car = Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).First(c => !c.bike && c.stats != null && c.stats.hp < StreetEmpire.Sim.CarPhysics.BigHp);
             s.towTemplate.SetActive(true); s.towTemplate.GetComponent<CarController>().enabled = false;
             var looks = TownLife.Instance.templates.Where(t => t != null).Take(3).Select(t => t.transform).ToArray();
-            const int w = 1170, h = 540; var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            const int w = 1170, h = 540; cam.aspect = w / (float)h;   // the rides frame themselves by the screen
+            var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             foreach (var (when, hour) in new[] { ("night", 22f), ("day", 13f) })
             {
                 GameClock.Frozen = true; GameClock.FrozenHour = hour; for (int i = 0; i < 20; i++) yield return null;

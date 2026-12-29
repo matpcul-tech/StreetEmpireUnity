@@ -74,9 +74,39 @@ namespace StreetEmpire.Game
             Me = new StageActor(set, "Driver", view.Player.transform, new Vector3(-0.39f, CarFloor, -0.02f), 0f) { Seat = SeatTop - CarFloor };
             var trim = M("wheel", 0.045f, 0.045f, 0.05f, 0.35f); Solid(Hoop(new Vector3(-0.39f, 1.09f, 0.35f), 0.19f, 0.016f, trim, 24f));
             // on the dash: the cab's meter, or his phone when it is his own car
-            bool own = view.Act == 1; var at = InRide(640f, own ? 556f : 562f, 0.62f); Box("Meter", set, at, own ? new Vector3(0.125f, 0.062f, 0.012f) : new Vector3(0.13f, 0.05f, 0.07f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f));
-            hot = Glow("meter", new Color(0.4f, 0.05f, 0.03f)); Box("Meter face", set, at + new Vector3(0f, 0f, own ? 0.007f : 0.036f), own ? new Vector3(0.115f, 0.053f, 0.002f) : new Vector3(0.105f, 0.027f, 0.002f), hot);
+            bool own = view.Act == 1; var dark = M("dark", 0.05f, 0.05f, 0.06f, 0.3f); hot = Glow("meter", new Color(0.4f, 0.05f, 0.03f));
+            var meter = new GameObject("Meter").transform; meter.SetParent(set, false); meter.localPosition = InRide(640f, own ? 548f : 561f, 0.6f); meter.localRotation = Quaternion.Euler(0f, 180f, 0f);   // from here on its front is -z, its right the picture's
+            if (own)
+            {
+                Box("Phone", meter, Vector3.zero, new Vector3(0.092f, 0.046f, 0.006f), dark); Box("Phone map", meter, new Vector3(0f, 0f, -0.0035f), new Vector3(0.084f, 0.04f, 0.001f), Glow("map", new Color(0.05f, 0.07f, 0.1f)));
+                var road = Glow("map road", new Color(0.16f, 0.2f, 0.26f)); foreach (float x in new[] { -0.026f, 0.006f, 0.03f }) Box("Map road", meter, new Vector3(x, 0f, -0.0042f), new Vector3(0.003f, 0.04f, 0.001f), road); foreach (float y in new[] { -0.009f, 0.01f }) Box("Map road", meter, new Vector3(0f, y, -0.0042f), new Vector3(0.084f, 0.003f, 0.001f), road);
+                // the way there, and where they are on it
+                Box("Route", meter, new Vector3(-0.026f, -0.0145f, -0.005f), new Vector3(0.0036f, 0.0146f, 0.001f), hot); Box("Route", meter, new Vector3(0.002f, -0.009f, -0.005f), new Vector3(0.0596f, 0.0036f, 0.001f), hot); Box("Route", meter, new Vector3(0.03f, 0.003f, -0.005f), new Vector3(0.0036f, 0.024f, 0.001f), hot);
+                Shape(PrimitiveType.Sphere, "Here", meter, new Vector3(-0.026f, -0.015f, -0.005f), new Vector3(0.007f, 0.007f, 0.002f), Glow("here", new Color(2f, 2f, 2f))); Box("Phone clip", meter, new Vector3(0f, -0.035f, 0.006f), new Vector3(0.02f, 0.03f, 0.01f), dark);
+            }
+            else
+            {
+                Box("Meter case", meter, new Vector3(0f, 0f, 0.025f), new Vector3(0.1f, 0.036f, 0.05f), dark); Box("Meter glass", meter, new Vector3(0f, 0.002f, -0.0005f), new Vector3(0.088f, 0.024f, 0.001f), Glow("meter glass", new Color(0.02f, 0.006f, 0.004f)));
+                Digits(meter, view.Step == 0 ? "2.50" : "18.75", 0.0165f);
+            }
             cash = Box("Cash", set, Vector3.zero, new Vector3(0.14f, 0.012f, 0.07f), M("cash", 0.28f, 0.5f, 0.28f, 0.1f)); cash.gameObject.SetActive(false);
+        }
+
+        /// <summary>Lit numbers the way a meter has them, seven bars each, in the material that lights with it.</summary>
+        void Digits(Transform on, string text, float tall)
+        {
+            const string bars = "1110111 0010010 1011101 1011011 0111010 1101011 1101111 1010010 1111111 1111011"; float wide = tall * 0.55f, step = tall * 0.85f, thick = tall * 0.13f, x = -(text.Replace(".", "").Length - 1) * step * 0.5f;
+            foreach (char c in text)
+            {
+                if (c == '.') { Box("Point", on, new Vector3(x - step * 0.5f, 0.002f - tall * 0.5f, -0.0015f), new Vector3(thick, thick, 0.001f), hot); continue; }
+                for (int k = 0; k < 7; k++)
+                {
+                    // top, upper left, upper right, middle, lower left, lower right, bottom
+                    if (bars[(c - '0') * 8 + k] != '1') continue; bool flat = k == 0 || k == 3 || k == 6; float bx = flat ? 0f : k == 1 || k == 4 ? -0.5f : 0.5f, by = k == 0 ? 0.5f : k == 6 ? -0.5f : k == 3 ? 0f : k < 3 ? 0.25f : -0.25f;
+                    Box("Bar", on, new Vector3(x + bx * wide, 0.002f + by * tall, -0.0015f), flat ? new Vector3(wide * 0.8f, thick, 0.001f) : new Vector3(thick, tall * 0.42f, 0.001f), hot);
+                }
+                x += step;
+            }
         }
 
         /// <summary>As PlayCab, for the seats and the camera of the picture.</summary>
@@ -89,7 +119,7 @@ namespace StreetEmpire.Game
             {
                 float slide = Mathf.SmoothStep(0f, 1f, t / 0.9f); him.At.x = Mathf.Lerp(0.62f, 0.19f, slide);
                 him.Lean = Mathf.Lerp(26f, 6f, slide) + 10f * Bump(t, 1f, 2.4f); him.Right = Bump(t, 0.9f, 2.4f) > 0.05f ? new Vector3(0.3f, 1.2f + 0.05f * Mathf.Sin(t * 9f), -0.45f) : (Vector3?)null;
-                bool set2 = t > 2.45f; if (t > 2.2f && t < 2.8f) Me.Right = InRide(660f, 540f, 0.66f); hot.SetColor("_EmissionColor", set2 ? on : on * 0.12f);
+                bool set2 = t > 2.45f; if (t > 2.2f && t < 2.8f) Me.Right = InRide(660f, 540f, 0.66f); hot.SetColor("_EmissionColor", set2 ? on : on * 0.08f);
                 // and off they go: it sits them back a little
                 float go = Mathf.Max(0f, t - 2.7f); RideAlong(-Mathf.Min(3.6f, 0.9f * go * go)); him.Lean -= 5f * Mathf.Clamp01(go * 3f);
                 return;
@@ -126,7 +156,7 @@ namespace StreetEmpire.Game
                 // in at the door, a tap on the fare box, down the aisle, and a seat by it: the second row on their left first
                 var r = Others[i]; float t = age - i * 1.05f; r.Right = null; if (t < 0f) continue;
                 float side = i % 4 == 0 || i % 4 == 2 ? 1f : -1f; bool second = i % 4 == 0 || i % 4 == 3; float row = (second ? -0.5f : 0.2f) - i / 4 * 1.5f;
-                if (r.Seat > 0f) { r.Turn(0f, dt); r.Look = 14f * Mathf.Sin(age * 0.5f + i * 2f); continue; }
+                if (r.Seat > 0f) { r.Go(new Vector3(side * 0.5f, 0f, row), 1.3f, dt); r.Lean = 5f; r.Turn(0f, dt); r.Look = 14f * Mathf.Sin(age * 0.5f + i * 2f); continue; }
                 if (r.At.x > 0.72f && r.At.z > 0.45f) { r.Go(new Vector3(0.7f, 0f, BusDoor.z), 1.9f, dt); if (r.At.x < 1.45f) { r.Right = FareTop; greet = 1f; } paid |= r.At.x < 1.1f; }
                 else if (r.At.z > row + 0.06f && Mathf.Abs(r.At.x) > 0.06f) r.Go(new Vector3(0f, 0f, Mathf.Max(row + 0.05f, 0.35f)), 1.6f, dt);
                 else if (r.At.z > row + 0.06f) r.Go(new Vector3(0f, 0f, row + 0.05f), 1.6f, dt);

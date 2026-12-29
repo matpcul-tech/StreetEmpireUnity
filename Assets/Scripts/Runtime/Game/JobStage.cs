@@ -698,7 +698,7 @@ namespace StreetEmpire.Game
                 // the detective leans on the table; the board lights the crew he would name if he tapped now
                 Me.Lean = 24f; Me.Nod = 0f; Me.Left = new Vector3(-0.5f, 0.82f, -0.28f); Me.Right = new Vector3(0.0f, 0.82f, -0.28f);
                 him.Lean = 14f; him.Nod = 10f; him.Look = Mathf.Sin(age * 0.7f) * 16f; him.Left = new Vector3(0.14f, 0.82f, 0.3f); him.Right = new Vector3(-0.1f, 0.82f, 0.3f);
-                for (int i = 0; i < 3; i++) { bool lit = i == v.Choice; cardMat[i].SetColor("_EmissionColor", cardMat[i].GetColor("_BaseColor") * (lit ? 1.5f + (done ? 0.8f * Mathf.Sin(age * 12f) : 0f) : 0f)); cards[i].localScale = cardSize * (lit ? 1.12f : 1f); }
+                for (int i = 0; i < 3; i++) { bool lit = i == v.Choice; cardMat[i].SetColor("_EmissionColor", cardMat[i].GetColor("_BaseColor") * (lit ? (plated ? 0.7f : 1.5f) + (done ? 0.8f * Mathf.Sin(age * 12f) : 0f) : 0f)); cards[i].localScale = cardSize * (lit ? 1.12f : 1f); }
                 if (done)
                 {
                     float slam = Bump(holdAge, 0f, 0.35f); Me.Right = holdAge < 0.6f ? new Vector3(0.05f, 0.82f + 0.3f * (1f - Mathf.Clamp01(holdAge / 0.14f)), -0.1f) : new Vector3(0.0f, 1.22f, -0.12f); if (holdAge < dt * 1.5f) shake = 0.02f; Me.Lean = 24f + 8f * slam;

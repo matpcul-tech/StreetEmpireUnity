@@ -45,9 +45,9 @@ namespace StreetEmpire.Game
 
             // the lamp over the table, with a real shadow; a little of it back off the walls
             var key = new GameObject("Lamp light").AddComponent<Light>(); key.transform.SetParent(set, false); key.transform.localRotation = Quaternion.LookRotation(new Vector3(-0.1f, -1f, 0.22f));
-            key.type = LightType.Directional; key.color = new Color(1f, 0.84f, 0.62f); key.intensity = 1.25f; key.shadows = LightShadows.Soft; key.shadowStrength = 0.9f;
+            key.type = LightType.Directional; key.color = new Color(1f, 0.84f, 0.62f); key.intensity = 1.25f; key.shadows = LightShadows.Soft; key.shadowStrength = 0.75f;
             key.GetUniversalAdditionalLightData().usePipelineSettings = false; key.shadowBias = 1.4f; key.shadowNormalBias = 1.8f;
-            Spot(new Vector3(0f, 1.92f, 0f), new Color(1f, 0.8f, 0.55f), 1.7f).range = 3.4f; Spot(new Vector3(1.7f, 1.9f, -1.3f), new Color(0.72f, 0.82f, 0.9f), 2.2f).range = 5f;
+            Spot(new Vector3(0f, 1.92f, 0f), new Color(1f, 0.8f, 0.55f), 1.7f).range = 3.4f; Spot(new Vector3(1.7f, 1.9f, -1.3f), new Color(0.85f, 0.88f, 0.9f), 4.2f).range = 6f; Spot(new Vector3(0.9f, 1.1f, -2.1f), new Color(0.95f, 0.88f, 0.78f), 2f).range = 5f;
             void Under(Transform on, Vector3 at, float wide, float deep, float strength) => ChopRoom.Shade(ref streetSoft, made, on, at, new Vector2(wide, deep), strength);
             Under(set, Vector3.zero, 2f, 1.3f, 0.75f); Under(set, new Vector3(0f, 0f, 0.86f), 0.9f, 0.9f, 0.6f); Under(set, new Vector3(0.62f, 0f, -0.95f), 0.8f, 0.8f, 0.5f); Under(Me.Root, Vector3.zero, 0.9f, 0.9f, 0.7f);
             Grade(set, made); Motes();
