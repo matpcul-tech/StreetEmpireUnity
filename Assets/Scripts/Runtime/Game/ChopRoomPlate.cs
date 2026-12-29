@@ -1,6 +1,7 @@
 // The chop shop as Matthew pictured it (Dec 28): his two pictures of one garage, taken from its two ends, unwrapped into a
 // whole room (tools/shop_plate.py, plate-shop.bytes), so the camera can go round the car with him. The room carries its own
 // light, already in the pictures. Live in it: the car, the mechanic, the lamps over them, the sparks and the roll door.
+using StreetEmpire.Vehicles;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -17,7 +18,7 @@ namespace StreetEmpire.Game
         public bool Plated { get; private set; }
 
         /// <summary>Have the pictures ready before the car is in the door.</summary>
-        public static void Warm() { JobStage.Plate(ref plateShop, "plate-shop"); MotorModel.Warm(); }
+        public static void Warm() { JobStage.Plate(ref plateShop, "plate-shop"); MotorModel.Warm(); CabinKit.Warm(); }
 
         /// <summary>A flat piece of wall showing part of the atlas: cell in atlas pixels from the top left (x, y, w, h), and the share of it to show.</summary>
         void Pane(string name, Transform parent, Vector3 at, Vector3 along, Vector3 up, Rect cell, Rect part, Material m)

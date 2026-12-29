@@ -23,6 +23,10 @@ namespace StreetEmpire.Vehicles
         public readonly List<Vector3[]> WheelPaths = new List<Vector3[]>();
         /// <summary>The car in its own space: x right, y up, z forward, the wheels on 0.</summary>
         public float Height, Half, Front, Back, DoorFront, DoorBack, HoodBack, HoodTop, HoodLow, Sill, WheelRadius;
+        /// <summary>Its cabin: the bottom and top of the side glass, how far the windshield and the last side window reach, and the ends of the flat of the roof.</summary>
+        public float Belt, GlassTop, GlassFront, CabBack, RoofFront, RoofBack;
+        /// <summary>Half its width at the doors without the mirrors, and where the back wheels start.</summary>
+        public float Waist, WheelRear;
         public Vector3 WheelAt;
 
         struct V { public Vector3 p, n; public Vector2 uv; }
@@ -38,14 +42,16 @@ namespace StreetEmpire.Vehicles
             }
         }
 
-        /// <summary>The car cut up, or null when its mesh cannot be read.</summary>
-        public static CarCut From(Transform car)
+        /// <summary>The car cut up, or null when its mesh cannot be read. With clear windows the body is cut away behind the glass, so one can
+        /// see in: on most of these cars the glass lies on a closed body.</summary>
+        public static CarCut From(Transform car, bool clearWindows = false)
         {
             if (car == null) return null;
             var src = Read(car);
             if (src.Count == 0) return null;
             var c = new CarCut();
             c.Measure(src);
+            if (clearWindows) { c.Hollow(src); Windows(src); }
             c.Cut(src);
             return c.Pieces.Count > 0 ? c : null;
         }
@@ -86,13 +92,14 @@ namespace StreetEmpire.Vehicles
         {
             Vector3 lo = Vector3.one * 1e6f, hi = Vector3.one * -1e6f;
             float wheelRear = -1e6f, wheelFront = 1e6f; Vector3 wLo = lo, wHi = hi; bool wheels = false;
+            float nose = 0f; foreach (var t in src) foreach (var v in t.v) nose = Mathf.Max(nose, v.p.z);   // a long truck has its back wheels ahead of its middle
             foreach (var t in src)
                 foreach (var v in t.v)
                 {
                     if (!t.wheel) { lo = Vector3.Min(lo, v.p); hi = Vector3.Max(hi, v.p); continue; }
                     wheels = true;
-                    if (v.p.z > 0f) wheelFront = Mathf.Min(wheelFront, v.p.z); else wheelRear = Mathf.Max(wheelRear, v.p.z);
-                    if (v.p.z > 0f && v.p.x < 0f) { wLo = Vector3.Min(wLo, v.p); wHi = Vector3.Max(wHi, v.p); }
+                    if (v.p.z > nose * 0.35f) wheelFront = Mathf.Min(wheelFront, v.p.z); else wheelRear = Mathf.Max(wheelRear, v.p.z);
+                    if (v.p.z > nose * 0.35f && v.p.x < 0f) { wLo = Vector3.Min(wLo, v.p); wHi = Vector3.Max(wHi, v.p); }
                 }
             if (lo.x > hi.x) { lo = wLo; hi = wHi; }
             Height = Mathf.Max(0.5f, hi.y); Half = Mathf.Max(0.3f, Mathf.Min(-lo.x, hi.x)); Front = hi.z; Back = lo.z;
@@ -115,10 +122,27 @@ namespace StreetEmpire.Vehicles
                 if (v.p.z > 0f && v.p.y > glassTop - 0.1f && Mathf.Abs(v.p.x) < 0.5f * Half) pillarTop = Mathf.Max(pillarTop, v.p.z);
             if (pillarTop < -1e5f) pillarTop = windshield - 0.6f;
             pillarTop = Mathf.Min(pillarTop, windshield - 0.3f);
+            Belt = 1e6f; CabBack = 1e6f; RoofFront = -1e6f; RoofBack = 1e6f; GlassTop = glassTop; GlassFront = windshield - 0.14f;
+            foreach (var t in src) if (t.glass) foreach (var v in t.v)
+            {
+                if (v.p.y < 0.55f * Height || v.p.z > windshield) continue;
+                bool atSide = Mathf.Abs(v.p.x) > 0.6f * Half; if (atSide) CabBack = Mathf.Min(CabBack, v.p.z); if (atSide && v.p.z < DoorFront - 0.25f && v.p.z > DoorBack - 0.3f) Belt = Mathf.Min(Belt, v.p.y);
+                if (v.p.y > glassTop - 0.1f && Mathf.Abs(v.p.x) < 0.6f * Half) { RoofFront = Mathf.Max(RoofFront, v.p.z); RoofBack = Mathf.Min(RoofBack, v.p.z); }
+            }
+            if (Belt > 1e5f) Belt = 0.66f * Height; if (CabBack > 1e5f) CabBack = DoorBack - 0.1f; Belt = Mathf.Clamp(Belt, 0.55f * Height, glassTop - 0.2f);
+            if (RoofFront < -1e5f) RoofFront = pillarTop; if (RoofFront - RoofBack < 0.5f) RoofBack = CabBack + 0.1f;
+            WheelRear = wheelRear; Waist = Mathf.Min(Wide(src, Belt - 0.22f, Belt - 0.03f), Wide(src, Sill + 0.1f, Sill + 0.35f));
             // the hood's slope, off the body along the middle
             hoodFront = Front - 0.22f; HoodBack = windshield;
             hoodFrontY = Top(src, hoodFront); hoodBackY = Mathf.Min(Top(src, HoodBack + 0.08f), hoodFrontY + 0.35f);
             HoodTop = Mathf.Max(hoodFrontY, hoodBackY); HoodLow = Mathf.Min(hoodFrontY, hoodBackY);
+        }
+
+        /// <summary>Half the body's width between two heights at the doors: the middle one of what is there, so a mirror or a handle does not count.</summary>
+        float Wide(List<Tris> src, float y0, float y1)
+        {
+            var x = new List<float>(); foreach (var t in src) if (!t.wheel && !t.glass) foreach (var v in t.v) if (v.p.y > y0 && v.p.y < y1 && v.p.z > DoorBack - 0.4f && v.p.z < DoorFront - 0.3f && Mathf.Abs(v.p.x) > 0.6f * Half) x.Add(Mathf.Abs(v.p.x));
+            if (x.Count < 6) return 0.88f * Half; x.Sort(); return Mathf.Clamp(x[x.Count / 2], 0.7f * Half, 0.98f * Half);
         }
 
         float Top(List<Tris> src, float z)
@@ -152,6 +176,68 @@ namespace StreetEmpire.Vehicles
                 new Plane3(Vector3.right, -0.8f * Half), new Plane3(Vector3.left, -0.8f * Half), new Plane3(Vector3.forward, HoodBack),
                 new Plane3(Vector3.back, -hoodFront), new Plane3(n, Vector3.Dot(n, on)), new Plane3(Vector3.down, -(HoodTop + 0.12f)),
             };
+        }
+
+        /// <summary>Some models carry a dark block inside, so that nothing shows through their glass: any piece that lies wholly in the cabin goes.</summary>
+        void Hollow(List<Tris> src)
+        {
+            foreach (var t in src)
+            {
+                if (t.glass || t.wheel) continue; int n = t.v.Count; var id = new int[n]; var up = new List<int>(); var seen = new Dictionary<Vector3Int, int>();
+                int Top(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+                for (int i = 0; i < n; i++) { var q = Vector3Int.RoundToInt(t.v[i].p * 1000f); if (!seen.TryGetValue(q, out int k)) { k = up.Count; up.Add(k); seen[q] = k; } id[i] = k; }
+                for (int i = 0; i < n; i += 3) { up[Top(id[i + 1])] = Top(id[i]); up[Top(id[i + 2])] = Top(id[i]); }
+                var outside = new HashSet<int>(); for (int i = 0; i < n; i++) { var p = t.v[i].p; if (Mathf.Abs(p.x) > 0.93f * Waist || p.y > GlassTop + 0.03f || p.y < Sill || p.z > GlassFront + 0.02f || p.z < CabBack - 0.1f) outside.Add(Top(id[i])); }
+                var keep = new List<V>(n); for (int i = 0; i < n; i += 3) if (outside.Contains(Top(id[i]))) { keep.Add(t.v[i]); keep.Add(t.v[i + 1]); keep.Add(t.v[i + 2]); }
+                if (keep.Count < n) { t.v.Clear(); t.v.AddRange(keep); }
+            }
+        }
+
+        /// <summary>The body behind each pane goes: the pane's outline, a little inside its edge, pushed through the sheet it lies on.</summary>
+        static void Windows(List<Tris> src)
+        {
+            var planes = new List<Plane3[]>();
+            foreach (var t in src) if (t.glass)
+            {
+                // panes are pieces of glass that do not touch
+                int n = t.v.Count; var id = new int[n]; var up = new List<int>(); var seen = new Dictionary<Vector3Int, int>();
+                int Top(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+                for (int i = 0; i < n; i++) { var q = Vector3Int.RoundToInt(t.v[i].p * 500f); if (!seen.TryGetValue(q, out int k)) { k = up.Count; up.Add(k); seen[q] = k; } id[i] = k; }
+                for (int i = 0; i < n; i += 3) { up[Top(id[i + 1])] = Top(id[i]); up[Top(id[i + 2])] = Top(id[i]); }
+                var groups = new Dictionary<int, List<Vector3>>(); for (int i = 0; i < n; i++) { int g = Top(id[i]); if (!groups.TryGetValue(g, out var l)) groups[g] = l = new List<Vector3>(); l.Add(t.v[i].p); }
+                foreach (var g in groups.Values) { var p = Pane(g); if (p != null) planes.Add(p); }
+            }
+            foreach (var t in src)
+            {
+                if (t.glass || t.wheel) continue; var rest = t.v;
+                foreach (var p in planes) { Split(rest, p, out var behind, out var outside); if (behind.Count > 0) rest = outside; }
+                if (rest != t.v) { t.v.Clear(); t.v.AddRange(rest); }
+            }
+        }
+
+        static Plane3[] Pane(List<Vector3> v)
+        {
+            var normal = Vector3.zero; var mid = Vector3.zero; float area = 0f;
+            for (int i = 0; i + 2 < v.Count; i += 3)
+            {
+                var c = Vector3.Cross(v[i + 1] - v[i], v[i + 2] - v[i]); float a = c.magnitude; if (Vector3.Dot(c, normal) < 0f) c = -c; normal += c; mid += (v[i] + v[i + 1] + v[i + 2]) / 3f * a; area += a;
+            }
+            if (area < 0.06f || normal.magnitude < area * 0.5f) return null; mid /= area; normal.Normalize();   // a lamp lens, or glass that wraps right round
+            var x = Vector3.Cross(Mathf.Abs(normal.y) > 0.9f ? Vector3.forward : Vector3.up, normal).normalized; var y = Vector3.Cross(normal, x); float deep = 0f; var pts = new List<Vector2>();
+            foreach (var p in v) { var d = p - mid; pts.Add(new Vector2(Vector3.Dot(d, x), Vector3.Dot(d, y))); deep = Mathf.Max(deep, Mathf.Abs(Vector3.Dot(d, normal))); }
+            pts.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y)); var hull = new List<Vector2>(); float Turn(Vector2 o, Vector2 a, Vector2 b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int start = hull.Count; foreach (var p in pts) { while (hull.Count >= start + 2 && Turn(hull[hull.Count - 2], hull[hull.Count - 1], p) <= 1e-6f) hull.RemoveAt(hull.Count - 1); hull.Add(p); }
+                hull.RemoveAt(hull.Count - 1); pts.Reverse();
+            }
+            float reach = Mathf.Min(deep, 0.16f) + 0.05f; var list = new List<Plane3> { new Plane3(normal, Vector3.Dot(normal, mid) - reach), new Plane3(-normal, -Vector3.Dot(normal, mid) - reach) };
+            for (int i = 0; i < hull.Count; i++)
+            {
+                var a = hull[i]; var b = hull[(i + 1) % hull.Count]; var e = b - a; if (e.magnitude < 0.02f) continue;
+                var n = new Vector2(-e.y, e.x).normalized; var n3 = x * n.x + y * n.y; list.Add(new Plane3(n3, Vector3.Dot(n3, mid) + Vector2.Dot(n, a) + 0.012f));
+            }
+            return list.Count > 4 ? list.ToArray() : null;
         }
 
         void Cut(List<Tris> src)
