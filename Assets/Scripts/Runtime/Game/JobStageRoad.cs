@@ -147,7 +147,7 @@ namespace StreetEmpire.Game
             var b = Battery(); Box("Battery", auto, b - Vector3.up * 0.1f, new Vector3(0.26f, 0.18f, 0.17f), M("battery", 0.03f, 0.03f, 0.035f, 0.35f)); Box("Battery label", auto, b + new Vector3(0f, -0.008f, 0.03f), new Vector3(0.24f, 0.004f, 0.08f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f));
             foreach (float s in new[] { -1f, 1f }) Can("Post", auto, b + new Vector3(s * 0.08f, 0.005f, -0.03f), 0.03f, 0.04f, steel);
             // the work light hung under the hood
-            var lamp = Spot(new Vector3(-0.25f, rHoodTop + 0.42f, engineZ + 0.2f), new Color(1f, 0.95f, 0.85f), 1.6f); lamp.range = 3f;
+            var lamp = Spot(new Vector3(-0.25f, rHoodTop + 0.42f, engineZ + 0.2f), new Color(1f, 0.95f, 0.85f), outside ? 0.45f : 1.6f); lamp.range = 3f;
             if (view.Act == Sim.Jobs.Fault.Battery)
             {
                 gear = new GameObject("Booster").transform; gear.SetParent(set, false); gear.localPosition = new Vector3(rHalf + 0.12f, 0f, rFront + 0.32f);

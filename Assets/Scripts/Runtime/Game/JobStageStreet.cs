@@ -43,7 +43,7 @@ namespace StreetEmpire.Game
             set.position += Vector3.right * 2000f;   // out from under the town, so nothing up there stands in the light
             var pic = new Material(Lit()) { name = "Stage street" }; made.Add(pic);
             pic.SetColor("_BaseColor", Color.black); pic.SetFloat("_Smoothness", 0f); pic.SetFloat("_Metallic", 0f); pic.SetFloat("_Cull", 0f);
-            pic.EnableKeyword("_EMISSION"); pic.SetTexture("_EmissionMap", tex); pic.SetColor("_EmissionColor", Color.white * (streetNight ? 1.5f : 1.3f));
+            pic.EnableKeyword("_EMISSION"); pic.SetTexture("_EmissionMap", tex); pic.SetColor("_EmissionColor", Color.white * (streetNight ? 2.1f : 1.3f));
 
             const int nx = 136, ny = 100; var v = new Vector3[(nx + 1) * (ny + 1)]; var uv = new Vector2[v.Length]; var tri = new int[nx * ny * 6];
             for (int j = 0, k = 0; j <= ny; j++) for (int i = 0; i <= nx; i++, k++)
@@ -62,6 +62,9 @@ namespace StreetEmpire.Game
             var go = new GameObject("Street"); go.transform.SetParent(set, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
             if (tow) { go.transform.localScale = new Vector3(-1f, 1f, 1f); go.transform.localPosition = new Vector3(0f, 0f, -2.9f); }
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = pic; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.renderingLayerMask = 2u;   // lit already
+            // the road where the camera sees past the edge of the picture
+            var bare = Shape(PrimitiveType.Quad, "Road past it", set, new Vector3(0f, -0.03f, 0f), new Vector3(40f, 40f, 1f), Glow("road past it", streetNight ? new Color(0.03f, 0.017f, 0.007f) : new Color(0.33f, 0.3f, 0.27f)), Quaternion.Euler(90f, 0f, 0f)).GetComponent<MeshRenderer>();
+            bare.renderingLayerMask = 2u; bare.receiveShadows = false;
             Grade(set, made);
             return true;
         }
@@ -75,7 +78,7 @@ namespace StreetEmpire.Game
             if (streetNight)
             {
                 key.transform.localRotation = Quaternion.LookRotation(new Vector3(-0.55f * far, -1f, -0.3f)); key.color = new Color(1f, 0.66f, 0.32f); key.shadowStrength = 0.85f; streetKeyPower = 1.5f;
-                Spot(new Vector3(-2.5f * far, 2.3f, z + 1.6f), new Color(1f, 0.8f, 0.58f), 5.5f); Spot(new Vector3(2.6f * far, 2.4f, z + 0.2f), new Color(1f, 0.62f, 0.28f), 6f); Spot(new Vector3(-2.6f * far, 2.2f, z - 2.8f), new Color(0.45f, 0.55f, 0.85f), 2f);
+                Spot(new Vector3(-2.7f * far, 2f, z + 1.9f), new Color(1f, 0.8f, 0.58f), 13f); Spot(new Vector3(2.6f * far, 2.4f, z + 0.2f), new Color(1f, 0.62f, 0.28f), 6f); Spot(new Vector3(-3.2f * far, 2f, z - 2.4f), new Color(1f, 0.78f, 0.58f), 7f);
             }
             else
             {
@@ -101,7 +104,7 @@ namespace StreetEmpire.Game
         {
             if (streetNight)
             {
-                RoomAir(0.22f);
+                RoomAir(0.22f); RenderSettings.ambientSkyColor = new Color(0.12f, 0.1f, 0.1f); RenderSettings.ambientEquatorColor = new Color(0.15f, 0.105f, 0.07f); RenderSettings.ambientGroundColor = new Color(0.08f, 0.05f, 0.03f);
                 if (streetKey != null) streetKey.intensity = streetKeyPower * (Mathf.PerlinNoise(age * 1.3f, 0.5f) > 0.74f ? 0.82f + 0.18f * Mathf.PerlinNoise(age * 23f, 3f) : 1f);
                 return;
             }
