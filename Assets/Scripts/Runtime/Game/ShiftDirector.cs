@@ -1960,7 +1960,7 @@ namespace StreetEmpire.Game
             if (driving == null && truck != null && user != null) user.Prefer(truck);
             if (tow.State == TowState.Called)
             {
-                float toCar = Flat(pos, towCar.transform.position);
+                float toCar = Flat(pos, towCar.transform.position); if (SpawnBodies && toCar < 60f) JobStage.WarmStreet();
                 bool truckHere = towTruck == null || Flat(towTruck.transform.position, towCar.transform.position) <= TowJob.TruckMeters;
                 if (atWheel)
                 {
@@ -2191,7 +2191,7 @@ namespace StreetEmpire.Game
                 wrenchLatch = 0f;
                 return;
             }
-            Aim(car.transform.position, "WRECK");
+            Aim(car.transform.position, "WRECK"); if (SpawnBodies && Flat(pos, car.transform.position) < 60f) JobStage.WarmStreet();   // the street's picture, before he is at the car
             bool beside = Beside(pos, car), ready = beside && !InCar();
             var call = IncidentFeed.Board.Nearest(ShiftIds.Mechanic, car.transform.position.x, car.transform.position.z, IncidentFeed.Now, 20f);
             ShiftBoard.Prompt = ready ? "Hold to repair." : beside ? "Mechanic: get out and fix it." : call != null ? "Reach the wreck. Crash call." : "Reach the wreck.";

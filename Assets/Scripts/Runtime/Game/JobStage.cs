@@ -118,7 +118,7 @@ namespace StreetEmpire.Game
             motor = v.Player; motorWas = motor.enabled; motor.enabled = false;
             var user = motor.GetComponent<VehicleUser>(); car = user != null ? user.Car : null;
             if (car != null) { carWas = car.enabled; car.state.v = 0f; car.enabled = false; }
-            Palette(); plated = false;
+            Palette(); plated = outside = false; streetKey = null;
             switch (v.Set)
             {
                 case StageView.Rig: BuildRig(); break;
@@ -130,7 +130,7 @@ namespace StreetEmpire.Game
                 case StageView.Money: if (!BuildBackRoom()) BuildTable(false); else SeatTwo(); break;
                 default: BuildTable(v.Set == StageView.Interview); break;
             }
-            Void();
+            if (!outside) Void();
             TakeCamera();
             root.SetActive(true); fadeT = soft ? 0f : 1f; fade.color = new Color(0f, 0f, 0f, fadeT);
             Debug.Log("[JobStage] open " + v.Set + " " + v.Title);
@@ -235,7 +235,7 @@ namespace StreetEmpire.Game
             if (!taken || cam == null) return;
             foreach (var l in suns) if (l != null && l.enabled) l.enabled = false;
             if (brain != null && brain.enabled) brain.enabled = false;
-            if (plated) RoomAir();
+            if (outside) StreetAir(); else if (plated) RoomAir();
             float e = camSet ? 1f - Mathf.Exp(-2.6f * dt) : 1f; camSet = true;
             camAt = Vector3.Lerp(camAt, wantAt, e); camLook = Vector3.Lerp(camLook, wantLook, e);
             shake = Mathf.MoveTowards(shake, 0f, dt * 0.25f);

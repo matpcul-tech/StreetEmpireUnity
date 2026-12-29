@@ -91,12 +91,13 @@ namespace StreetEmpire.Game
         }
 
         Texture2D softDark;
+        void Shade(Vector2 size, float strength, Transform parent, Vector3 at) => Shade(ref softDark, made, parent, at, size, strength);
 
-        /// <summary>The dark a thing throws on a floor that is only a picture.</summary>
-        void Shade(Vector2 size, float strength, Transform parent, Vector3 at)
+        /// <summary>The dark a thing throws on a floor that is only a picture. The scene that asks keeps the soft spot and what is made.</summary>
+        internal static void Shade(ref Texture2D soft, System.Collections.Generic.List<Object> made, Transform parent, Vector3 at, Vector2 size, float strength)
         {
             var fx = CombatFx.Instance; if (fx == null || fx.particleMat == null) return;
-            if (softDark == null)
+            if (soft == null)
             {
                 const int n = 64; var px = new Color32[n * n];
                 for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
@@ -105,10 +106,12 @@ namespace StreetEmpire.Game
                     float k = Mathf.SmoothStep(0f, 1f, (1f - dx) / 0.5f) * Mathf.SmoothStep(0f, 1f, (1f - dy) / 0.4f);
                     px[y * n + x] = new Color32(0, 0, 0, (byte)(k * 255f));
                 }
-                softDark = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Shop shade", wrapMode = TextureWrapMode.Clamp }; softDark.SetPixels32(px); softDark.Apply(); made.Add(softDark);
+                soft = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Shop shade", wrapMode = TextureWrapMode.Clamp }; soft.SetPixels32(px); soft.Apply(); made.Add(soft);
             }
-            var m = new Material(fx.particleMat) { name = "Shop shade" }; made.Add(m); m.SetTexture("_BaseMap", softDark); m.SetColor("_BaseColor", new Color(0f, 0f, 0f, strength)); m.renderQueue = 2990;
-            var t = Shape(PrimitiveType.Quad, "Shade", parent, at + Vector3.up * 0.012f, new Vector3(size.x, size.y, 1f), m, Quaternion.Euler(90f, 0f, 0f)); t.GetComponent<MeshRenderer>().receiveShadows = false;
+            var m = new Material(fx.particleMat) { name = "Shop shade" }; made.Add(m); m.SetTexture("_BaseMap", soft); m.SetColor("_BaseColor", new Color(0f, 0f, 0f, strength)); m.renderQueue = 2990;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad); go.name = "Shade"; var col = go.GetComponent<Collider>(); if (col != null) { col.enabled = false; Destroy(col); }
+            var t = go.transform; t.SetParent(parent, false); t.localPosition = at + Vector3.up * 0.012f; t.localRotation = Quaternion.Euler(90f, 0f, 0f); t.localScale = new Vector3(size.x, size.y, 1f);
+            var r = go.GetComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
         }
 
         /// <summary>What the lamps throw shadows from, once the car and the man are in.</summary>
