@@ -29,7 +29,9 @@ namespace StreetEmpire.Game
             if (kept != null) return kept;
             var bytes = Resources.Load<TextAsset>(name); if (bytes == null) return null;
             var t = new Texture2D(2, 2, TextureFormat.RGB24, true) { name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
-            if (!t.LoadImage(bytes.bytes, true)) { Destroy(t); return null; }
+            // up to the GPU now, whole: left to the background upload, a big picture was black for its first second or two
+            if (!t.LoadImage(bytes.bytes, false)) { Destroy(t); return null; }
+            t.Apply(true, true);
             return kept = t;
         }
 

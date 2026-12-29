@@ -66,13 +66,14 @@ namespace StreetEmpire.Game
             foreach (float s in new[] { -1f, 1f })
             {
                 var at = new Vector3(s * (a + 0.95f), 2.95f, 0.25f);
-                Can("Lamp cord", transform, new Vector3(at.x, (at.y + h) * 0.5f + 0.1f, at.z), 0.014f, h - at.y, dark); Can("Lamp neck", transform, at + Y * 0.1f, 0.1f, 0.12f, dark); Can("Lamp shade", transform, at, 0.5f, 0.06f, dark);
+                foreach (var part in new[] { Can("Lamp cord", transform, new Vector3(at.x, (at.y + h) * 0.5f + 0.1f, at.z), 0.014f, h - at.y, dark), Can("Lamp neck", transform, at + Y * 0.1f, 0.1f, 0.12f, dark), Can("Lamp shade", transform, at, 0.5f, 0.06f, dark) })
+                    part.GetComponent<MeshRenderer>().renderingLayerMask = 2u;   // dark against its own light
                 Shape(PrimitiveType.Sphere, "Bulb", transform, at - Y * 0.05f, Vector3.one * 0.1f, bulb);
-                PlateLight(at - Y * 0.25f, new Color(1f, 0.76f, 0.48f), 5.5f, 6.5f);
+                PlateLight(at - Y * 0.25f, new Color(1f, 0.76f, 0.48f), 7f, 6.5f);
             }
             PlateLight(new Vector3(0.9f, 0.45f, -halfZ + 0.5f), new Color(0.25f, 0.5f, 1f), 3f, 4.5f);
             var key = new GameObject("Shop key").AddComponent<Light>(); key.transform.SetParent(transform, false); key.transform.localRotation = Quaternion.LookRotation(new Vector3(0.12f, -1f, 0.18f));
-            key.type = LightType.Directional; key.color = new Color(1f, 0.8f, 0.56f); key.intensity = 0.8f; key.shadows = LightShadows.Soft; key.shadowStrength = 0.9f;
+            key.type = LightType.Directional; key.color = new Color(1f, 0.8f, 0.56f); key.intensity = 1.1f; key.shadows = LightShadows.Soft; key.shadowStrength = 0.9f;
             key.GetUniversalAdditionalLightData().usePipelineSettings = false; key.shadowBias = 1.4f; key.shadowNormalBias = 1.8f;
             Shade(new Vector2(a * 2f + 1.3f, front - back + 1.2f), 0.9f, transform, Vector3.zero);
             JobStage.Grade(transform, made);
