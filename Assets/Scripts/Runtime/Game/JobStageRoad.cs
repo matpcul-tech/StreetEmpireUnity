@@ -33,8 +33,7 @@ namespace StreetEmpire.Game
 
         void BuildRoad()
         {
-            Street(false);
-            bool tow = view.Act == StageView.RoadTow;
+            bool tow = view.Act == StageView.RoadTow; if (!BuildStreetPlate(tow)) Street(false);
             auto = new GameObject("Broken down car").transform; auto.SetParent(set, false);
             var cut = view.Car != null ? CarCut.From(view.Car) : null;
             if (cut != null)
@@ -52,7 +51,7 @@ namespace StreetEmpire.Game
             else if (view.Act == Sim.Jobs.Fault.Flat) BuildFlat(cut, dark, steel);
             else BuildHood(dark, steel);
             float z = tow ? rFront - 2.4f : rFront;
-            Spot(new Vector3(-2.7f, 2.9f, z + 1.3f), new Color(1f, 0.93f, 0.82f), 9f); Spot(new Vector3(2.4f, 2.7f, z + 0.4f), new Color(0.85f, 0.9f, 1f), tow ? 9f : 5f); Spot(new Vector3(-2.4f, 2.6f, z - 2.6f), new Color(1f, 0.9f, 0.75f), 4f);
+            if (outside) StreetLight(z, tow); else { Spot(new Vector3(-2.7f, 2.9f, z + 1.3f), new Color(1f, 0.93f, 0.82f), 9f); Spot(new Vector3(2.4f, 2.7f, z + 0.4f), new Color(0.85f, 0.9f, 1f), tow ? 9f : 5f); Spot(new Vector3(-2.4f, 2.6f, z - 2.6f), new Color(1f, 0.9f, 0.75f), 4f); }
             // his toolbox on the road
             var box = new GameObject("Toolbox").transform; box.SetParent(set, false); box.localPosition = tow ? new Vector3(-rHalf - 1.2f, 0f, z - 1.7f) : view.Act == Sim.Jobs.Fault.Flat ? new Vector3(rWheel.x - 0.5f, 0f, rWheel.z - 1.25f) : new Vector3(-0.95f, 0f, z + 0.35f); box.localRotation = Quaternion.Euler(0f, 25f, 0f);
             Box("Box", box, new Vector3(0f, 0.11f, 0f), new Vector3(0.48f, 0.2f, 0.22f), M("red", 0.62f, 0.07f, 0.06f, 0.4f)); Box("Lid", box, new Vector3(0f, 0.225f, 0f), new Vector3(0.49f, 0.03f, 0.23f), dark); Box("Grip", box, new Vector3(0f, 0.27f, 0f), new Vector3(0.2f, 0.03f, 0.03f), steel);
@@ -60,6 +59,7 @@ namespace StreetEmpire.Game
             // where he starts, so he steps up to it
             Vector3 at = tow ? new Vector3(-1.5f, 0f, z + 0.9f) : view.Act == Sim.Jobs.Fault.Flat ? new Vector3(rWheel.x - 1.0f, 0f, rWheel.z - 0.5f) : new Vector3(0.3f, 0f, z + 0.75f);
             Me = new StageActor(set, "Mechanic", view.Player.transform, at, tow || view.Act == Sim.Jobs.Fault.Flat ? 90f : 180f);
+            if (outside) StreetShade(tow);
             PlayRoad();
         }
 
@@ -91,8 +91,9 @@ namespace StreetEmpire.Game
         float Copy(Transform from, Transform to)
         {
             float tail = 0f;
-            foreach (var r in from.GetComponentsInChildren<MeshRenderer>(false))
+            foreach (var r in from.GetComponentsInChildren<MeshRenderer>(true))
             {
+                bool shown = true; for (var up = r.transform; up != null && up != from; up = up.parent) shown &= up.gameObject.activeSelf; if (!shown) continue;   // a template is off as a whole: only its own parts count
                 var f = r.GetComponent<MeshFilter>(); if (f == null || f.sharedMesh == null) continue;
                 var lod = r.GetComponent<CarLod>(); if (!r.enabled && lod == null) continue;
                 var go = new GameObject(r.gameObject.name); var t = go.transform; t.SetParent(to, false);
@@ -147,7 +148,7 @@ namespace StreetEmpire.Game
             var b = Battery(); Box("Battery", auto, b - Vector3.up * 0.1f, new Vector3(0.26f, 0.18f, 0.17f), M("battery", 0.03f, 0.03f, 0.035f, 0.35f)); Box("Battery label", auto, b + new Vector3(0f, -0.008f, 0.03f), new Vector3(0.24f, 0.004f, 0.08f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f));
             foreach (float s in new[] { -1f, 1f }) Can("Post", auto, b + new Vector3(s * 0.08f, 0.005f, -0.03f), 0.03f, 0.04f, steel);
             // the work light hung under the hood
-            var lamp = Spot(new Vector3(-0.25f, rHoodTop + 0.42f, engineZ + 0.2f), new Color(1f, 0.95f, 0.85f), 1.6f); lamp.range = 3f;
+            var lamp = Spot(new Vector3(-0.25f, rHoodTop + 0.42f, engineZ + 0.2f), new Color(1f, 0.95f, 0.85f), outside ? 0.45f : 1.6f); lamp.range = 3f;
             if (view.Act == Sim.Jobs.Fault.Battery)
             {
                 gear = new GameObject("Booster").transform; gear.SetParent(set, false); gear.localPosition = new Vector3(rHalf + 0.12f, 0f, rFront + 0.32f);

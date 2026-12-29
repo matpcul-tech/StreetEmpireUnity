@@ -42,14 +42,16 @@ namespace StreetEmpire.Tests
                 new StageView { Set = StageView.Rig, Act = Injury.BrokenLeg, Step = 1, K = 0.5f, Working = true, Health = 0.7f },
                 new StageView { Set = StageView.Rig, Act = Injury.Cardiac, Step = 1, Beat = true, Health = 0.3f },
                 new StageView { Set = StageView.Rig, Act = Injury.Unconscious, Step = 1, Choice = 1, Health = 0.5f, Options = new[] { "a", "b", "c" } },
-                new StageView { Set = StageView.Window, Act = Plate.Contraband, Step = 2, K = 0.5f, Working = true },
+                new StageView { Set = StageView.Window, Act = Plate.Contraband, K = 0.5f, Working = true }, new StageView { Set = StageView.Window, Act = Plate.Contraband, Step = 2, K = 0.5f, Working = true },
                 new StageView { Set = StageView.Cab }, new StageView { Set = StageView.Cab, Act = 1, Step = 1, Choice = 5 },
                 new StageView { Set = StageView.Bus }, new StageView { Set = StageView.Bus, Act = 1, K = 0.4f, Working = true },
                 new StageView { Set = StageView.Interview, Choice = 1, Options = new[] { "Red", "Blue", "Gold" } },
                 new StageView { Set = StageView.Breach, K = 0.6f, Working = true }, new StageView { Set = StageView.Money },
             };
+            var stopped = Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).First(c => !c.bike && c.stats != null).transform;
             foreach (var v in views)
             {
+                if (v.Set == StageView.Window) { v.Car = stopped; v.Truck = s.cruiserTemplate.transform; }
                 string what = "set " + v.Set + " act " + v.Act + " step " + v.Step;
                 v.Player = player; v.Key = key++; v.Others = v.Set == StageView.Bus && v.Act == 0 ? looks : looks.Take(1).ToArray(); v.Title = what; v.Line = what;
                 for (float t = 0f; t < 2.6f; t += Time.deltaTime) { Assert.IsTrue(JobStage.Show(v), what + " shows"); yield return null; }
@@ -60,6 +62,8 @@ namespace StreetEmpire.Tests
                 Assert.IsTrue(InPicture(cam, stage.Me.Head), what + ": he is in the picture");
                 Assert.IsTrue(stage.Others.Any(o => InPicture(cam, o.Head)), what + ": and so is the other one");
                 Assert.Less(cam.transform.position.y, -JobStage.Depth + 4f, what + ": the camera is on the set");
+                if (v.Set == StageView.Window) { Assert.IsTrue(stage.OnTheStreet, what + ": in the street pictures"); Assert.IsTrue(stage.StopFromOutside, what + ": with the real cars"); Assert.AreEqual(v.Step == 2, stage.DriverOut, what + ": he gets out for the search"); if (v.Step == 2) Assert.Less(Vector3.Distance(stage.Me.Head, stage.Others[0].Head), 1.4f, what + ": the officer is on him"); }
+                if (v.Set == StageView.Breach) Assert.IsTrue(stage.Plated, "the breach stands in its pictures");
                 if (v.Set == StageView.Money) Assert.IsTrue(stage.Plated, "the back room stands in its picture");
                 if (stage.Me.Seat > 0f) Assert.AreEqual(stage.Me.Root.position.y + stage.Me.Seat, stage.Me.Hips.y, 0.06f, what + ": he sits on the seat");
                 if (v.Set == StageView.Rig)
@@ -100,9 +104,9 @@ namespace StreetEmpire.Tests
             };
             foreach (var v in views)
             {
-                string what = "act " + v.Act + " step " + v.Step + " at " + v.K; v.Set = StageView.Road; v.Key = key++; v.Player = player; v.Car = car.transform; v.Truck = s.towTemplate.transform; v.Title = v.Line = what;
+                string what = "act " + v.Act + " step " + v.Step + " at " + v.K; v.Set = StageView.Road; v.Key = key++; v.Player = player; v.Car = car.transform; v.Truck = s.towTemplate.transform; v.Title = v.Line = what; bool nightWas = JobStage.NightAt(GameClock.Hour);   // the sun can go down while one plays
                 for (float t = 0f; t < 2.2f; t += Time.deltaTime) { Assert.IsTrue(JobStage.Show(v), what + " shows"); yield return null; }
-                var stage = JobStage.Instance; Assert.IsTrue(JobStage.Active, what + " is up"); Assert.IsTrue(stage.Me.Posed, what + ": his own rig");
+                var stage = JobStage.Instance; Assert.IsTrue(JobStage.Active, what + " is up"); Assert.IsTrue(stage.Me.Posed, what + ": his own rig"); Assert.IsTrue(stage.OnTheStreet, what + ": in the street pictures"); Assert.IsTrue(stage.StreetAtNight == JobStage.NightAt(GameClock.Hour) || stage.StreetAtNight == nightWas, what + ": the picture for the hour");
                 Assert.IsTrue(InPicture(cam, stage.Me.Head), what + ": he is in the picture"); Assert.Less(cam.transform.position.y, -JobStage.Depth + 4f, what + ": the camera is on the set");
                 bool hood = v.Act == Fault.Battery || v.Act == Fault.Overheat || v.Act == StageView.RoadEngine;
                 if (hood) { Assert.IsTrue(stage.HasHood, what + ": the hood is its own piece"); Assert.Greater(stage.HoodOpen, 50f, what + ": and it is up"); }

@@ -121,7 +121,7 @@ namespace StreetEmpire.EditorTools
         {
             var n = N(k); var t = T(k); int deal = b.id * 4 + k;
             // a lamp per side, staggered so facing sides do not line up
-            var lamp = Place("street-lamp-1", "streetlight", b.id, At(b, k, CurbLine, k % 2 == 0 ? -10 : 10, SidewalkTop), Face(-n), parent, Col.Bounds, 0f);
+            var lamp = Place("street-lamp-1", "streetlight", b.id, At(b, k, CurbLine, OffGarage(b, k, k % 2 == 0 ? -10 : 10, 1.1f), SidewalkTop), Face(-n), parent, Col.Bounds, 0f);
             if (lamp != null)
             {
                 // v74: the lamp light sits just under the head: the top of the model, over the middle of the arm
@@ -137,8 +137,10 @@ namespace StreetEmpire.EditorTools
                 float s = (i == 0 ? -1 : 1) * (k == 0 ? 6.5f : 12.8f) + Jit(0.6f);
                 s = PalmOffSignedFront(b, k, s);
                 // no two alike: each stands a little taller or shorter and broader or leaner than the next
+                float spin = Jit(180);   // dealt either way, so the rest of the town stays as it is
+                if (GarageFront(b, k, s, out _)) continue;   // cars go in and out here: no palm on this half of the side
                 float ph = 0.86f + ((deal * 5 + i * 3 + k) % 7) * 0.05f, pw = 0.92f + ((deal * 3 + i + k * 2) % 5) * 0.045f;
-                Place((deal + i) % 3 == 0 ? "palm-short" : "palm-tall", "tree", b.id, At(b, k, CurbLine, s, SidewalkTop), Quaternion.Euler(0, Jit(180), 0), parent, Col.Pole, 0f, new Vector3(pw, ph, pw), pole: 0.25f);
+                Place((deal + i) % 3 == 0 ? "palm-short" : "palm-tall", "tree", b.id, At(b, k, CurbLine, s, SidewalkTop), Quaternion.Euler(0, spin, 0), parent, Col.Pole, 0f, new Vector3(pw, ph, pw), pole: 0.25f);
             }
             if (k == b.id % 4) Place(b.id % 3 == 0 ? "hydrant-aged" : "hydrant", "hydrant", b.id, At(b, k, CurbLine, Drive(b, k) ? 4.6f : 3.2f, SidewalkTop), Face(-n) * Quaternion.Euler(0, Jit(25), 0), parent, Col.Bounds, 0.01f);
 
@@ -629,7 +631,7 @@ namespace StreetEmpire.EditorTools
                 foreach (var b in col.OrderBy(b => b.center.z))
                     foreach (float s in new[] { -14f, 14f })
                     {
-                        var h = Place("utility-pole", "utility pole", b.id, b.center + new Vector3(CurbLine, SidewalkTop, s), Quaternion.identity, parent, Col.Pole, 0f, pole: 0.14f, poleAt: new Vector3(0, 0, 0.25f));
+                        var h = Place("utility-pole", "utility pole", b.id, b.center + new Vector3(CurbLine, SidewalkTop, OffGarage(b, 0, s, s < 0f ? 2.75f : 2.2f)), Quaternion.identity, parent, Col.Pole, 0f, pole: 0.14f, poleAt: new Vector3(0, 0, 0.25f));
                         if (h != null) tops.Add(h.transform);
                     }
                 for (int a = 0; a + 1 < tops.Count; a++)
@@ -922,6 +924,26 @@ namespace StreetEmpire.EditorTools
             return s;
         }
 
+        /// <summary>Whether a garage (auto garage, tire shop or chop shop) opens onto this half of the side, and how far from the side's middle its
+        /// front begins.</summary>
+        static bool GarageFront(BlockInfo b, int k, float s, out float edge)
+        {
+            var n = N(k); var t = T(k); edge = 0f;
+            foreach (var m in Object.FindObjectsByType<BuildingMarker>(FindObjectsSortMode.None))
+            {
+                if (m.blockId != b.id || m.model == null || !(m.model.Contains("garage") || m.model.Contains("tire") || m.model.Contains("chop-shop")) || Vector3.Dot(m.transform.forward, n) < 0.7f) continue;
+                var col = m.GetComponent<BoxCollider>(); if (col == null) continue;
+                float at = Vector3.Dot(m.transform.TransformPoint(col.center) - b.center, t), half = col.size.x * Mathf.Abs(m.transform.lossyScale.x) * 0.5f;
+                if (at * s <= 0f) continue;
+                edge = Mathf.Max(0f, Mathf.Abs(at) - half); return true;
+            }
+            return false;
+        }
+
+        /// <summary>A pole's place along the curb, moved toward the middle of the side when it would stand in front of a garage
+        /// (Matthew, Dec 29: "there is a light pole right in front of our chop shop door").</summary>
+        static float OffGarage(BlockInfo b, int k, float s, float room) => GarageFront(b, k, s, out float edge) && Mathf.Abs(s) > edge - room ? Mathf.Sign(s) * Mathf.Max(0.5f, edge - room) : s;
+
         /// <summary>One loose copy of a prop model with its URP materials (the mugger's bat), outside the merged batches.</summary>
         public static GameObject Loose(string model)
         {
@@ -1096,11 +1118,12 @@ namespace StreetEmpire.EditorTools
             for (int k = 0; k < 4; k++)
             {
                 // trash put out at the curb beside the lamp, a bag fallen into the gutter, a flattened box
-                float lamp = k % 2 == 0 ? -10f : 10f;
+                float lamp = k % 2 == 0 ? -10f : 10f, by = -1f;
+                if (GarageFront(b, k, lamp, out _)) { lamp = OffGarage(b, k, lamp, 1.1f); by = -Mathf.Sign(lamp); }   // the lamp has moved off a garage's door: so has its trash
                 for (int i = 0; i < 3; i++)
-                    Place("trashbag", "junk", b.id, At(b, k, Curb + J(0.1f), lamp - 1.3f - i * 0.56f + J(0.08f), SidewalkTop), Spin(), parent, Col.None, 0.02f);
-                Place("trashbag", "junk", b.id, At(b, k, 22.55f, lamp - 1.9f, 0f), Spin(), parent, Col.None, 0.02f);
-                Place("cardboard-box", "junk", b.id, At(b, k, 22.6f, lamp - 3.1f, 0f), Spin(), parent, Col.None, 0.02f);
+                    Place("trashbag", "junk", b.id, At(b, k, Curb + J(0.1f), lamp + by * (1.3f + i * 0.56f) + J(0.08f), SidewalkTop), Spin(), parent, Col.None, 0.02f);
+                Place("trashbag", "junk", b.id, At(b, k, 22.55f, lamp + by * 1.9f, 0f), Spin(), parent, Col.None, 0.02f);
+                Place("cardboard-box", "junk", b.id, At(b, k, 22.6f, lamp + by * 3.1f, 0f), Spin(), parent, Col.None, 0.02f);
                 PassGround(b, k, marks, r, k.ToString());
             }
             Vector3 n = N(0), t = T(0);

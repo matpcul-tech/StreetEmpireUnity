@@ -37,7 +37,16 @@ env:
 
 jobs:
   test:
-    name: Tests (EditMode and PlayMode)
+    # In three parts, side by side (Dec 28). As one run the suite kept a single editor playing for close to an hour, and
+    # three times that day the runner was lost at 55 minutes with nothing failed. Each part takes the test classes whose
+    # names start with its letters, in EditMode and PlayMode; together they are the whole alphabet, so a new class always
+    # lands in one of them. The letters are picked to even out the time (JobAndPolice, Prop and Playtest, Walk are long).
+    # A quick check (the tests input) is one part.
+    name: Tests ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.tests && '["quick"]' || '["A-IT", "JP", "K-OQ-SU-Z"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -65,22 +74,48 @@ jobs:
           D=/mnt; [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 30 ] || D=/
           sudo fallocate -l 16G $D/se-swapfile && sudo chmod 600 $D/se-swapfile && sudo mkswap $D/se-swapfile && sudo swapon $D/se-swapfile || echo "no swap added"
           free -h; df -h /
+      # A stuck run took the whole machine with it at 55 minutes, log and all (Dec 28 and 29). The tests take under 40, so they
+      # are stopped at 45, while the log can still be read, and the memory is written down once a minute next to it.
+      - name: Keep a memory record
+        run: nohup bash -c 'while true; do echo "$(date -u +%T) $(free -m | awk "/Mem/{printf \"used %s free %s \",\$3,\$7} /Swap/{printf \"swap %s\",\$3}")"; sleep 60; done' > "$RUNNER_TEMP/memory.txt" 2>&1 &
       - uses: game-ci/unity-test-runner@v4
         id: tests
+        timeout-minutes: 45
         with:
           # a quick check (the tests input) runs the named PlayMode tests alone: about 10 minutes, not 25
           testMode: ${{ inputs.tests && 'playmode' || 'all' }}
           # the photo classes are left out of every run (Matt, Nov 28: he plays the build and sends screenshots, and the
           # photo runs were where the time went). They still run when asked for by name with the tests input.
           # MenuCapture is the same kind of exclusion: the class still runs in the Menu captures job.
-          customParameters: "${{ inputs.tests && format('-testFilter {0}', inputs.tests) || '-testCategory !Photos;!MenuCapture' }}"
+          customParameters: "${{ inputs.tests && format('-testFilter {0}', inputs.tests) || format('-testCategory !Photos;!MenuCapture -testFilter StreetEmpire.Tests.[{0}][A-Za-z0-9]*Tests', matrix.part) }}"
           cliVersion: v0.1.76 # pinned: the "latest" lookup can hit a GitHub API 403
           githubToken: ${{ secrets.GITHUB_TOKEN }}
-          checkName: Test results
+          checkName: Test results ${{ matrix.part }}
+      - name: The memory record
+        if: always()
+        run: cat "$RUNNER_TEMP/memory.txt" || true
+      # The filter wants class names that end in Tests: without that, P also matched StreetEmpire.Tests.PlayMode.dll and that
+      # part ran the whole suite. So a test class with another name would run in no part: say so here. (The photo classes
+      # end in Shots or Capture and are left out on purpose.)
+      - name: Every test class is in a part
+        if: ${{ !inputs.tests }}
+        run: |
+          bad=0
+          for f in $(grep -rlE '\[(UnityTest|Test|TestCase)\b' Assets/Tests --include=*.cs); do
+            grep -qE 'class [A-Za-z0-9]*(Tests|Shots|Capture)\b' "$f" || { echo "::error file=$f::name its test class ...Tests, or no part runs it"; bad=1; }
+          done
+          exit $bad
+      # a filter that matches nothing passes: make sure this part really ran its share
+      - name: Count the tests that ran
+        if: ${{ !inputs.tests }}
+        run: |
+          n=$(grep -ho '<test-run [^>]*' "${{ steps.tests.outputs.artifactsPath }}"/playmode-results.xml | grep -o ' total="[0-9]*"' | tr -dc 0-9)
+          echo "PlayMode tests in part ${{ matrix.part }}: ${n:-0}"
+          [ "${n:-0}" -ge 20 ]
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: ${{ steps.tests.outputs.artifactsPath }}
 
   # MenuCaptureTests stays in the project. It does not gate the suite or the APK.
