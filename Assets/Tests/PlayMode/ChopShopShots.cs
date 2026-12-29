@@ -49,6 +49,12 @@ namespace StreetEmpire.Tests
                     var to = (car.transform.right * sx * 3.7f + car.transform.forward * sz * 4.1f + Vector3.up * 0.9f) * Mathf.Max(1f, long_); var from0 = c0 + Vector3.up * 0.7f; float free = Physics.RaycastAll(from0, to.normalized, to.magnitude + 1f).Where(q => !q.transform.IsChildOf(car.transform)).Select(q => q.distance).DefaultIfEmpty(99f).Min() + (sz > 0f ? 0.5f : 0f);
                     if (free > room) { room = free; best = from0 + to; }
                 }
+                if (kind == "van" || kind == "sedan-clean")
+                {
+                    var look0 = c0 + Vector3.up * 0.65f * Mathf.Max(1f, long_ * 0.8f); yield return Picture("dots-" + kind + "-closer", cam, rt, tex, Vector3.Lerp(look0, best, 0.8f), look0, 40f);
+                    var lit = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.shadows != LightShadows.None).ToArray(); var had = lit.Select(l => l.shadows).ToArray(); foreach (var l in lit) l.shadows = LightShadows.None;
+                    yield return Picture("dots-" + kind + "-noshadow", cam, rt, tex, best, look0, 40f); for (int i = 0; i < lit.Length; i++) lit[i].shadows = had[i];
+                }
                 yield return Picture("street-" + kind, cam, rt, tex, best, c0 + Vector3.up * 0.65f * Mathf.Max(1f, long_ * 0.8f), 40f);
                 var cut = CarCut.From(car.transform, true); Object.Destroy(car.gameObject); if (cut == null) continue;
                 var at = new Vector3(0f, 200f, 0f); var root = new GameObject("Cut " + kind).transform; root.position = at; Assert.IsNotNull(CabinKit.Fit(cut, root), kind);
