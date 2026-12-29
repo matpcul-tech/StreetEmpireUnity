@@ -9,6 +9,7 @@ Writes over V2/<kind>.glb and LOD1, V2/<kind>_body*.jpg, and adds <kind>_gloss.p
 import bpy, bmesh, sys, os, json, math, struct, numpy as np, cv2
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 M, T = 'Assets/Art/Models/Cars/V2/', 'Assets/Art/Textures/Cars/V2/'; SIZE, OUT = 2048, os.environ.get('CAR_OUT')
 COLORS = dict(black=(22, 22, 24), white=(225, 225, 220), silver=(150, 155, 160), maroon=(96, 22, 34), navy=(30, 44, 92), tan=(176, 150, 104), green=(28, 72, 50), red=(150, 28, 28), purple=(64, 34, 96), teal=(30, 90, 94), gold=(176, 138, 46), blue=(36, 70, 140))
 # the paint in each sheet, how near a color must point the same way and how bright it may be against it (tools/car_paint.mjs), and its other paints
@@ -50,7 +51,7 @@ def offset(j, mesh):
     for n in j['nodes']:
         if n.get('mesh') == mesh: assert not any(k in n for k in ('rotation', 'matrix')), 'a turned node'; return np.array(n.get('translation', [0, 0, 0]), np.float32), np.array(n.get('scale', [1, 1, 1]), np.float32)
 
-def mesh_of(name, j, parts):
+def mesh_of(name, j, parts, fine=False):
     """The painted pieces as one Blender mesh, corners joined where they meet. Each face remembers its piece."""
     V, F, U, W, R = [], [], [], [], []; n = 0
     for k, q in enumerate(parts):
@@ -58,10 +59,29 @@ def mesh_of(name, j, parts):
     V, F, U, R = np.concatenate(V), np.concatenate(F), np.concatenate(U), np.concatenate(R); key, first, inv = np.unique(np.round(V, 4), axis=0, return_index=True, return_inverse=True); F2 = inv.reshape(-1)[F]
     good = (F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2]); _, uniq = np.unique(np.sort(F2, 1), axis=0, return_index=True); keep = np.zeros(len(F2), bool); keep[uniq] = True; good &= keep; F2, U, W, R = F2[good], U[good], np.array(W)[good], R[good]; X = V[first]
     me = bpy.data.meshes.new(name); me.from_pydata(np.stack([X[:, 0], -X[:, 2], X[:, 1]], 1).tolist(), [], F2.tolist()); u = me.uv_layers.new(name='old'); assert len(me.polygons) == len(F2); u.data.foreach_set('uv', np.stack([U[..., 0], 1 - U[..., 1]], -1).astype(np.float32).ravel()); a = me.attributes.new('piece', 'INT', 'FACE'); a.data.foreach_set('value', W.astype(np.int32))
-    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); R = R.reshape(-1, 3); R = R / np.maximum(1e-6, np.linalg.norm(R, axis=1, keepdims=True)); o['had'] = np.stack([R[:, 0], -R[:, 2], R[:, 1]], 1).astype(np.float32).tobytes(); return o
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); R = R.reshape(-1, 3); R = R / np.maximum(1e-6, np.linalg.norm(R, axis=1, keepdims=True)); h = me.attributes.new('had', 'FLOAT_VECTOR', 'CORNER'); h.data.foreach_set('vector', np.stack([R[:, 0], -R[:, 2], R[:, 1]], 1).astype(np.float32).ravel()); stitch(o, .0005 if fine else .0022); return o
+
+def stitch(o, near):
+    """Where a corner lies on another panel's long edge and is not joined to it, a hairline gap shows as dots. The edge gets a corner there too."""
+    me = o.data; bm = bmesh.new(); bm.from_mesh(me); done = 0
+    for _ in range(4):
+        rim = [e for e in bm.edges if len(e.link_faces) == 1]; vs = list({v for e in rim for v in e.verts}); tree = KDTree(len(vs)); [tree.insert(v.co, i) for i, v in enumerate(vs)]; tree.balance(); join = {}; used = set()
+        for e in rim:
+            a, b = e.verts; d = b.co - a.co; L = d.length
+            if L < .01: continue
+            hit = None
+            for co, i, _q in tree.find_range((a.co + b.co) / 2, L / 2 + .002):
+                v = vs[i]
+                if v is a or v is b or v in used: continue
+                t = (co - a.co).dot(d) / (L * L)
+                if .004 / L < t < 1 - .004 / L and (co - a.co - d * t).length < near and not any(f in e.link_faces for f in v.link_faces): hit = (v, t); break
+            if hit: n = bmesh.utils.edge_split(e, a, hit[1])[1]; n.co = hit[0].co; join[n] = hit[0]; used.add(hit[0]); done += 1
+        if not join: break
+        bmesh.ops.weld_verts(bm, targetmap=join); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3]); bm.to_mesh(me); bm.free(); print(o.name, 'stitched', done)
 
 def as_was(o):
-    me = o.data; me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.normals_split_custom_set(np.frombuffer(o['had'], np.float32).reshape(-1, 3).tolist())
+    me = o.data; R = np.empty(len(me.loops) * 3, np.float32); me.attributes['had'].data.foreach_get('vector', R); R = R.reshape(-1, 3); R = R / np.maximum(1e-6, np.linalg.norm(R, axis=1, keepdims=True)); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.normals_split_custom_set(R.tolist())
 
 def outward(o):
     """Some panels of the trucks face into the truck: baked so, they are black. A face that sees the sky only from behind is turned round."""
@@ -77,7 +97,6 @@ def outward(o):
             # often it lies on a second sheet that faces the right way: then the two flicker, and this one goes
             twin = sum(any(k != f.index and abs(m.dot(n)) > .97 for _, m, k, _ in tree.find_nearest_range(q, .004)) for q in spots); (double if twin >= len(spots) - 1 else turned).append(f)
     for f in turned: f.normal_flip()
-    had = np.frombuffer(o['had'], np.float32).reshape(-1, 9); gone = {f.index for f in double}; o['had'] = had[[i for i in range(len(had)) if i not in gone]].tobytes()
     bmesh.ops.delete(bm, geom=double, context='FACES_ONLY'); bm.to_mesh(me); bm.free(); print(o.name, 'turned', len(turned), 'doubled', len(double))
 
 def even(o):
@@ -98,7 +117,7 @@ def finish(kind):
             for k in ('P', 'N', 'U'): q[k] = q[k][q['I']].reshape(-1, q[k].shape[1])
             q['I'] = np.arange(len(q['P'])).reshape(-1, 3); q['U'][np.repeat(fin, 3)] = .5 / 8; print('fin faces', int(fin.sum()))
         return parts
-    files = [f'{M}{kind}.glb', f'{M}LOD1/{kind}.glb']; models = [load(f) for f in files]; [tidy(ps) for _, ps in models]; obs = [mesh_of(f'lod{i}', j, [q for q in parts if painted(q['mat'])]) for i, (j, parts) in enumerate(models[:1])]; [(as_was if kind in KEEP else lambda o: (outward(o), even(o)))(o) for o in obs]
+    files = [f'{M}{kind}.glb', f'{M}LOD1/{kind}.glb']; models = [load(f) for f in files]; [tidy(ps) for _, ps in models]; obs = [mesh_of(f'lod{i}', j, [q for q in parts if painted(q['mat'])], kind in KEEP) for i, (j, parts) in enumerate(models[:1])]; [(as_was if kind in KEEP else lambda o: (outward(o), even(o)))(o) for o in obs]
     for o in obs: o.data.uv_layers.new(name='sheet'); o.data.uv_layers.active = o.data.uv_layers['sheet']; o.select_set(True)
     # a place for every face; the far model's at half the size
     for i, o in enumerate(obs):
@@ -116,7 +135,7 @@ def finish(kind):
             return k
         for a, b_, c in inv: up[top(a)] = top(b_); up[top(c)] = top(b_)
         isl = np.array([top(k) for k in inv[:, 0]]); _, isl = np.unique(isl, return_inverse=True); ar = np.linalg.norm(np.cross(tp[:, 1] - tp[:, 0], tp[:, 2] - tp[:, 0]), axis=1) + 1e-9; vis = np.bincount(isl, seen * ar) / np.bincount(isl, ar); size = np.where(vis > .35, 1., .3); U *= np.repeat(size[isl], 3)[:, None]; me.uv_layers['sheet'].data.foreach_set('uv', U.ravel())
-    [o.select_set(True) for o in obs]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(shape_method='AABB', rotate=True, margin=0.0009, scale=True); bpy.ops.object.mode_set(mode='OBJECT')
+    [o.select_set(True) for o in obs]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(shape_method='AABB', rotate=True, margin=0.0024, scale=True); bpy.ops.object.mode_set(mode='OBJECT')
     # the old picture, cleaned: paint is one color (its blotches were baked by hand light), lines and lamps as they were
     old = cv2.imread(f'{T}{kind}_body.jpg').astype(np.float32); img = bpy.data.images.new('old', old.shape[1], old.shape[0]); px = np.ones((*old.shape[:2], 4), np.float32); px[..., :3] = old[::-1, :, ::-1] / 255; img.colorspace_settings.name = 'Non-Color'; img.pixels.foreach_set(px.ravel()); img.pack()
     m = bpy.data.materials.new('m'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; em = nt.nodes.new('ShaderNodeEmission'); tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = img; uv = nt.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'old'; nt.links.new(uv.outputs[0], tx.inputs[0]); nt.links.new(tx.outputs[0], em.inputs[0]); nt.links.new(em.outputs[0], nt.nodes['Material Output'].inputs[0]); tgt = nt.nodes.new('ShaderNodeTexImage'); nt.nodes.active = tgt
@@ -124,8 +143,8 @@ def finish(kind):
     ground = bpy.data.meshes.new('g'); ground.from_pydata([(-20, -20, 0), (20, -20, 0), (20, 20, 0), (-20, 20, 0)], [], [(0, 1, 2, 3)]); g = bpy.data.objects.new('g', ground); sc.collection.objects.link(g)
     glass = [q for q in models[0][1] if not painted(q['mat']) and 'decal' not in q['mat']]; extra = mesh_of('rest', models[0][0], glass) if glass else None      # wheels and panes throw shade on the body too
     w = bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = 0.55; bpy.ops.object.select_all(action='DESELECT')
-    def bake(kind_, samples, by=1):
-        S = SIZE * by; im = bpy.data.images.new(kind_, S, S, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; tgt.image = im; sc.cycles.samples = samples; sc.render.bake.margin = 8 * by
+    def bake(kind_, samples, by=1, margin=8):
+        S = SIZE * by; im = bpy.data.images.new(kind_, S, S, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; tgt.image = im; sc.cycles.samples = samples; sc.render.bake.margin = margin * by; sc.render.bake.margin_type = 'EXTEND'
         for i, o in enumerate(obs):
             for k in obs: k.hide_render = k != o
             bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type=kind_, use_clear=i == 0, uv_layer='sheet')
@@ -133,7 +152,7 @@ def finish(kind):
     color = bake('EMIT', 1, 2)[..., ::-1] * 255; shade = bake('AO', 40)[..., 0]
     # where each spot is on the car, for the dirt
     geo = nt.nodes.new('ShaderNodeNewGeometry'); nt.links.new(geo.outputs['Position'], em.inputs[0]); place = bake('EMIT', 1); H = place[..., 2]
-    info = nt.nodes.new('ShaderNodeValue'); info.outputs[0].default_value = 1; nt.links.new(info.outputs[0], em.inputs[0]); who = np.round(bake('EMIT', 1)[..., 0]).astype(int)
+    info = nt.nodes.new('ShaderNodeValue'); info.outputs[0].default_value = 1; nt.links.new(info.outputs[0], em.inputs[0]); who = np.round(bake('EMIT', 1, 1, 0)[..., 0]).astype(int)
     # and what no face uses takes the color of the closest one, so that nothing dark creeps in over an edge from afar
     _, label = cv2.distanceTransformWithLabels((who == 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); spot = np.zeros(label.max() + 1, np.int64); used = np.nonzero((who > 0).ravel())[0]; spot[label.ravel()[used]] = used; fill = spot[label.ravel()]
     def whole(v):
@@ -145,7 +164,7 @@ def finish(kind):
         paint = np.clip((cos - c0) / (1 - c0) * 3, 0, 1) * np.clip((l - lo) / (lo * .25), 0, 1) * np.clip((hi - l) / (hi * .15), 0, 1); paint = cv2.medianBlur((paint * 255).astype(np.uint8), 3).astype(np.float32) / 255
         # its edges, where it runs out into the trim: whatever still has the paint's tint, close to paint
         tint = p - lum(p); own = float(tint @ tint)
-        if own > 150: left = np.clip((((color - lum(color)[..., None]) @ tint) / own / np.clip(l, .12, 2) - .22) / .3, 0, 1); paint = np.maximum(paint, left * cv2.dilate(paint, np.ones((25, 25))))
+        if own > 150 and kind not in KEEP: left = np.clip((((color - lum(color)[..., None]) @ tint) / own / np.clip(l, .12, 2) - .22) / .3, 0, 1); paint = np.maximum(paint, left * cv2.dilate(paint, np.ones((25, 25))))
     else: p, paint = None, np.zeros(color.shape[:2], np.float32)
     # worked out at twice the size and taken down, so that a door's gap a few millimetres wide stays a clean line
     down = lambda a: cv2.resize(a, (SIZE, SIZE), interpolation=cv2.INTER_AREA); big = cv2.bilateralFilter(color.astype(np.float32), 5, 12, 3); held = down(big * (1 - paint[..., None])); median = np.median(color[paint > .6], 0) if (paint > .6).any() else p; paint = down(paint); smooth_ = down(big); color = down(color)

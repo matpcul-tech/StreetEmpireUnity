@@ -42,6 +42,7 @@ namespace StreetEmpire.Tests
                 string kind = mark.model.Contains("-lod") ? mark.model.Split("-lod")[0] : mark.model; foreach (var c in new[] { "black", "silver", "maroon", "white", "red", "blue", "green", "gray", "tan" }) kind = kind.Replace("-" + c, ""); if (!seen.Add(kind)) continue;
                 var car = ParkedCars.Take(mark); if (car == null) continue;
                 // where it stands in the street first, from the side that is open
+                foreach (var l in car.GetComponentsInChildren<CarLod>()) l.lod1Distance = 1e6f;   // the near one, wherever the game has its camera
                 yield return null; yield return null; var c0 = car.transform.position; Vector3 best = Vector3.zero; float room = -1f; float long_ = car.GetComponentsInChildren<Renderer>().Max(r => r.bounds.size.magnitude) / 5.2f;
                 foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { 1f, -1f })
                 {
