@@ -146,6 +146,9 @@ namespace StreetEmpire.UI
             baseScale = now != null ? now.renderScale : 1f; baseShadow = now != null ? now.shadowDistance : 60f; baseCascades = now != null ? now.shadowCascadeCount : 2;
             ShortShadows = false; Scale = 1f; roomy = 0; lowRun = 0; hold = 0f; frames = 0; window = 0f; settle = Settle;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
+            // Every body is weighted to as many as four bones. The project keeps no quality settings of its own, so a phone got
+            // Unity's default of fewer, and a jacket broke in a step across the chest on a run (Matthew's v76z63 shot).
+            QualitySettings.skinWeights = SkinWeights.FourBones;
             ApplyAniso(Tier);
             // editor and tests stay on the built mips. A phone on High or Low is already under full size, so faces get the bias now.
             Shader.SetGlobalFloat("_SE_CharMipBias", Governor ? CharMipBias(baseScale) : 0f);

@@ -98,6 +98,9 @@ namespace StreetEmpire.Game
         /// <summary>addHeat(s, p, n): capped at maxHeat, and any new heat resets the calm timer.</summary>
         public void AddHeat(string sourceId) => AddHeat(HeatFor(sourceId));
         public void AddHeat(float n) { heat = Mathf.Min(police.maxHeat, heat + n); calmT = 0; }
+        /// <summary>An officer has just hit him: that is no calm. Without this a chase that ran long lost its heat while two
+        /// officers stood over him, and they walked off (the police test, Dec 28: both cruisers jammed 40 m out).</summary>
+        public void PoliceContact() => calmT = 0f;
 
         public void Say(string text, float seconds = 3f) { Message = text; msgT = seconds; }
 

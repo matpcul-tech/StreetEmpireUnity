@@ -886,6 +886,7 @@ namespace StreetEmpire.Game
         /// With no crew player bringing cars, an NPC crew drops one off now and then. False when there is no hot car.</summary>
         bool TickChop(float dt, Vector3 pos, bool hold)
         {
+            if (SpawnBodies) ChopRoom.Warm();   // the shop's pictures, before a car is in the door
             // the last part is off: a look at what is left of the car, then back out on the street
             if (chopOutro > 0f)
             {
