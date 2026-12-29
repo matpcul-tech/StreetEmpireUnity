@@ -25,7 +25,7 @@ using Object = UnityEngine.Object;
 
 namespace StreetEmpire.EditorTools
 {
-    public static partial class PropBuilder
+    public static class PropBuilder
     {
         const string Models = "Assets/Art/Models/Props";
         const string Tex = "Assets/Art/Textures/Props";
@@ -491,9 +491,8 @@ namespace StreetEmpire.EditorTools
         }
 
         /// <summary>v75 district edge (Matthew's review of shot 08: the town ended on a bare plane under one flat
-        /// skyline strip). A raised freeway with a sound wall rings the district 40 m out from the outer streets.
-        /// Past that wall the distant downtown is photoreal towers, city ground and night lights (Skyline).
-        /// Low detail, no colliders, no shadows: scenery only.</summary>
+        /// skyline strip). A raised freeway with a sound wall rings the district 40 m out from the outer streets,
+        /// and past it stands the skyline (SkylineBuilder). Low detail, no colliders, no shadows: scenery only.</summary>
         static void Edge(float[] xs, float[] zs, Transform parent)
         {
             var root = new GameObject("District Edge").transform; root.SetParent(parent, false);
@@ -538,8 +537,8 @@ namespace StreetEmpire.EditorTools
                     }
                 }
             }
-            // photoreal distant downtown: varied towers, city ground, night windows. Freeway and walls stay.
-            Skyline(xs, zs, mid, root);
+            // the city past it: Matthew's skyline (it was three rings of plain gray boxes)
+            SkylineBuilder.Build(x0, x1, z0, z1, Out + 10f, root); EmissiveMaterials.AddRange(SkylineBuilder.Lit);
         }
 
         /// <summary>Zebra crosswalks on all four approaches and a stop bar in the lane that comes in.</summary>

@@ -105,6 +105,9 @@ namespace StreetEmpire.EditorTools
             m.clipAnimations = clips;
         }
 
+        /// <summary>What shines on a car (tools/cars/finish_car.py): numbers, not a color.</summary>
+        static bool CarGloss(string path) => path.StartsWith("Assets/Art/Textures/Cars/V2/") && path.EndsWith("_gloss.png");
+
         void OnPreprocessTexture()
         {
             if (!(assetImporter is TextureImporter t)) return;
@@ -117,7 +120,7 @@ namespace StreetEmpire.EditorTools
             if (!art) return;
             bool normal = assetPath.Contains("_normal");
             // data maps hold numbers, not colors: URP metallic (R) and smoothness (A), or a roughness or occlusion map
-            bool data = assetPath.Contains("_metalsmooth") || assetPath.Contains("_roughness") || assetPath.Contains("_occlusion");
+            bool data = assetPath.Contains("_metalsmooth") || assetPath.Contains("_roughness") || assetPath.Contains("_occlusion") || CarGloss(assetPath);
             // v73 rule: normal and roughness (metalsmooth) maps import with sRGB off, every color map
             // (base color, emission) with sRGB on. A normal map type is always sampled linear.
             if (normal) { t.textureType = TextureImporterType.NormalMap; t.sRGBTexture = false; }
@@ -132,6 +135,7 @@ namespace StreetEmpire.EditorTools
             // v75g: the white house walls keep their normal and roughness at 2048 too (its stucco lives in the normal map); v75h: Matthew's v3 house-02, apt-mixed-use and barber too
             bool building = assetPath.StartsWith("Assets/Art/Textures/Buildings/");
             int max = prop ? Size(assetPath, normal, data, hero) : building ? (assetPath.Contains("__walls_basecolor") || (assetPath.Contains("__walls_") && (assetPath.Contains("house-01-bungalow") || assetPath.Contains("house-02-two-story") || assetPath.Contains("apt-mixed-use") || assetPath.Contains("store-barber"))) ? 2048 : 1024) : hero ? 2048 : 1024;
+            if (assetPath.StartsWith("Assets/Art/Textures/Cars/V2/") && assetPath.Contains("_body")) max = 2048;   // every face has its own place since tools/cars/finish_car.py
             t.mipmapEnabled = true; t.maxTextureSize = max;
             // ground textures tile across big boxes and are seen at grazing angles
             if (assetPath.StartsWith("Assets/Art/Textures/Ground/")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 8; t.filterMode = UnityEngine.FilterMode.Trilinear; }
@@ -147,8 +151,6 @@ namespace StreetEmpire.EditorTools
             // building walls are seen at grazing angles down the street: 8x anisotropic so the mips do not shimmer
             // v75 far towers: their window grid and lit window map tile and read in the fog
             if (assetPath.Contains("Props/edge-")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 4; }
-            // distant downtown facades, roofs and city ground tile and are seen through the fog
-            if (assetPath.StartsWith("Assets/Art/Textures/Skyline/")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 4; t.maxTextureSize = 1024; }
             if (building) { t.anisoLevel = 8; t.filterMode = UnityEngine.FilterMode.Trilinear; }   // spec E.2: mipmaps on, 8x anisotropic
             // character color, seen at 3.2 m: 4x anisotropic on the few 1024 maps, not on the whole town
             if (assetPath.Contains("/Characters/") && !normal && !data) { t.anisoLevel = 4; t.filterMode = UnityEngine.FilterMode.Trilinear; }

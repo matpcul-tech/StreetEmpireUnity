@@ -19,8 +19,8 @@ namespace StreetEmpire.City
         public float Night { get; private set; }
         /// <summary>Street lamp level, 0 to 1 (LampLights).</summary>
         public float Lamps { get; private set; }
-        /// <summary>Master scale on the far skyline emission at full night. Each skyline material keeps its own color.</summary>
-        public const float SkylineGlow = 1f;
+        /// <summary>The skyline's lit windows at full night. Skyline.shader carries them through the haze.</summary>
+        public const float SkylineGlow = 1.9f;
         [Header("Built golden hour values (filled by the scene builder)")]
         public Color duskSun = new(1f, 0.77f, 0.58f), duskFog = new(0.68f, 0.61f, 0.54f);
         public Color duskAmbSky = new(0.63f, 0.61f, 0.735f), duskAmbEq = new(0.57f, 0.53f, 0.50f), duskAmbGround = new(0.40f, 0.33f, 0.31f);
@@ -78,7 +78,7 @@ namespace StreetEmpire.City
         // pull-up picks up the lamps instead of a blue wash.
         public const float NightFill = 0.24f, NightFillPitch = 22f, NightFillYaw = -28f;
         float lastGlow = -1, lastSky = -1;
-        Color[] windowBase = new Color[0], signBase = new Color[0], skylineBase = new Color[0];
+        Color[] windowBase = new Color[0], signBase = new Color[0];
 
         struct Key
         {
@@ -95,9 +95,7 @@ namespace StreetEmpire.City
             // v75j: the clock scales each material's own (Sovereign Asset) emission, never a color of ours
             windowBase = System.Array.ConvertAll(windowMaterials, m => m ? m.GetColor("_EmissionColor") : Color.black);
             signBase = System.Array.ConvertAll(signMaterials, m => m ? m.GetColor("_EmissionColor") : Color.black);
-            // the far towers draw through the prop instancer (no renderers to point at copies), so they use the
-            // asset materials directly. Record each material's own night color (windows, street glow, beacons).
-            skylineBase = System.Array.ConvertAll(skylineMaterials, m => m ? m.GetColor("_EmissionColor") : Color.black);
+            skylineMaterials = Copies(skylineMaterials);
             keys = BuildKeys();
             // the car body materials: the parked cars' batches, and whatever stands in the scene already
             var found = new System.Collections.Generic.HashSet<Material>();
@@ -179,10 +177,6 @@ namespace StreetEmpire.City
         {
             foreach (var m in carBodies) if (m) m.SetColor("_EmissionColor", Color.black);
             lastCarGlow = -1f;
-            if (skylineBase != null)
-                for (int k = 0; k < skylineMaterials.Length && k < skylineBase.Length; k++)
-                    if (skylineMaterials[k]) skylineMaterials[k].SetColor("_EmissionColor", skylineBase[k]);
-            skylineBase = null;
             if (dimBase == null) return;
             for (int k = 0; k < nightDimMaterials.Length && k < dimBase.Length; k++) if (nightDimMaterials[k]) nightDimMaterials[k].SetColor("_BaseColor", dimBase[k]);
             dimBase = null; lastDim = -1f;
@@ -271,11 +265,8 @@ namespace StreetEmpire.City
             {
                 lastGlow = glow + sky2 * 2f;
                 for (int k = 0; k < windowMaterials.Length && k < windowBase.Length; k++) if (windowMaterials[k]) windowMaterials[k].SetColor("_EmissionColor", windowBase[k] * glow);
-                // scale each skyline material's own night color: windows, street glow, crowns, red aircraft lights
-                if (skylineBase == null || skylineBase.Length != skylineMaterials.Length)
-                    skylineBase = System.Array.ConvertAll(skylineMaterials, m => m ? m.GetColor("_EmissionColor") : Color.black);
-                for (int k = 0; k < skylineMaterials.Length && k < skylineBase.Length; k++)
-                    if (skylineMaterials[k]) skylineMaterials[k].SetColor("_EmissionColor", skylineBase[k] * SkylineGlow * sky2);
+                // v75c: the far windows stay well under the town's own (Matthew: they outshone it at night)
+                foreach (var m in skylineMaterials) if (m) m.SetColor("_EmissionColor", new Color(1f, 0.94f, 0.84f) * SkylineGlow * sky2);
                 // v75q: a little by day (0.10, lit but subtle at 14:00), its own full emission from the blue hour on
                 for (int k = 0; k < signMaterials.Length && k < signBase.Length; k++) if (signMaterials[k]) signMaterials[k].SetColor("_EmissionColor", signBase[k] * Mathf.Lerp(0.10f, 1f, Mathf.Max(glow, sky2)));
             }

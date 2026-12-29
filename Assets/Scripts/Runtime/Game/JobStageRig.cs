@@ -15,7 +15,7 @@ namespace StreetEmpire.Game
         static Texture2D rigSide, rigFront, rigFloor; Transform drip; LineRenderer dripLine; bool rigPics;
 
         /// <summary>Have the pictures ready before the patient is in.</summary>
-        public static void WarmRig() { Plate(ref rigSide, "plate-rig-side"); Plate(ref rigFront, "plate-rig-front"); if (Plate(ref rigFloor, "plate-rig-floor") != null) rigFloor.wrapMode = TextureWrapMode.Mirror; }
+        public static void WarmRig() { PropModel.Warm("stretcher"); Plate(ref rigSide, "plate-rig-side"); Plate(ref rigFront, "plate-rig-front"); if (Plate(ref rigFloor, "plate-rig-floor") != null) rigFloor.wrapMode = TextureWrapMode.Mirror; }
 
         /// <summary>The inside of it from his pictures. False when they are not there (the plain one stands in).</summary>
         bool BuildRigPlates()
