@@ -17,7 +17,8 @@ permissions:
 
 concurrency:
   group: backroom-capture
-  cancel-in-progress: false
+  # A newer capture commit replaces only this workflow's own previous run.
+  cancel-in-progress: true
 
 env:
   UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
