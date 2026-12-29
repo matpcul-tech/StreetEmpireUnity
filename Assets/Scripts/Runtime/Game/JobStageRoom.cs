@@ -24,7 +24,7 @@ namespace StreetEmpire.Game
         /// <summary>The scene up now stands in a picture (the back room).</summary>
         public bool Plated => plated;
 
-        static Texture2D Plate(ref Texture2D kept, string name)
+        internal static Texture2D Plate(ref Texture2D kept, string name)
         {
             if (kept != null) return kept;
             var bytes = Resources.Load<TextAsset>(name); if (bytes == null) return null;
@@ -99,7 +99,7 @@ namespace StreetEmpire.Game
             key.GetUniversalAdditionalLightData().usePipelineSettings = false; key.shadowBias = 1.4f; key.shadowNormalBias = 1.8f;   // so close up, the street's bias leaves specks on a sleeve
             Spot(new Vector3(0f, 1.9f, 0f), new Color(1f, 0.72f, 0.42f), 1.5f).range = 3.2f;
             Spot(new Vector3(-2.1f, 1.7f, 0.9f), new Color(0.16f, 0.45f, 1f), 3.4f).range = 5f;
-            Grade();
+            Grade(set, made);
             Motes();
             Hud(false);
             return true;
@@ -161,7 +161,7 @@ namespace StreetEmpire.Game
         }
 
         /// <summary>The picture is graded already: the street's contrast and tint stay out of it.</summary>
-        void Grade()
+        internal static void Grade(Transform room, System.Collections.Generic.List<Object> made)
         {
             var p = ScriptableObject.CreateInstance<VolumeProfile>(); made.Add(p);
             T Add<T>() where T : VolumeComponent { var c = p.Add<T>(true); made.Add(c); return c; }
@@ -170,7 +170,7 @@ namespace StreetEmpire.Game
             var sp = Add<SplitToning>(); sp.shadows.Override(Color.grey); sp.highlights.Override(Color.grey); sp.balance.Override(0f);
             var lgg = Add<LiftGammaGain>(); lgg.lift.Override(new Vector4(1f, 1f, 1f, 0f)); lgg.gamma.Override(new Vector4(1f, 1f, 1f, 0f)); lgg.gain.Override(new Vector4(1f, 1f, 1f, 0f));
             var vig = Add<Vignette>(); vig.intensity.Override(0.38f); vig.smoothness.Override(0.6f); vig.color.Override(Color.black);
-            var v = new GameObject("Stage grade").AddComponent<Volume>(); v.transform.SetParent(set, false); v.isGlobal = true; v.priority = 100f; v.weight = 1f; v.sharedProfile = p;
+            var v = new GameObject("Stage grade").AddComponent<Volume>(); v.transform.SetParent(room, false); v.isGlobal = true; v.priority = 100f; v.weight = 1f; v.sharedProfile = p;
         }
 
         /// <summary>Dust in the lamplight: slow, small, and hardly there.</summary>
@@ -187,9 +187,9 @@ namespace StreetEmpire.Game
         }
 
         /// <summary>After DayCycle has set the street's own: a dark room has next to no sky in it. DayCycle puts the street's back by itself.</summary>
-        void RoomAir()
+        internal static void RoomAir(float shine = 0.04f)
         {
-            RenderSettings.ambientSkyColor = new Color(0.05f, 0.05f, 0.06f); RenderSettings.ambientEquatorColor = new Color(0.04f, 0.04f, 0.045f); RenderSettings.ambientGroundColor = new Color(0.035f, 0.028f, 0.02f); RenderSettings.reflectionIntensity = 0.04f;
+            RenderSettings.ambientSkyColor = new Color(0.05f, 0.05f, 0.06f); RenderSettings.ambientEquatorColor = new Color(0.04f, 0.04f, 0.045f); RenderSettings.ambientGroundColor = new Color(0.035f, 0.028f, 0.02f); RenderSettings.reflectionIntensity = shine;
         }
 
         /// <summary>Clothes made for the street's light are too bright under one lamp: this body's own copies of its materials, taken

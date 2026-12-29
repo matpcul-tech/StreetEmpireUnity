@@ -1,0 +1,58 @@
+// Photos of the chop shop in its pictures (ChopRoomPlate.cs): the car rolling in, each kind of cut, and the shell at the end.
+// Logged like LookShots ("[LookShot] name part/parts data").
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using StreetEmpire.City;
+using StreetEmpire.Game;
+using StreetEmpire.Player;
+using StreetEmpire.Sim.Jobs;
+using StreetEmpire.Vehicles;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace StreetEmpire.Tests
+{
+    // A photo class: left out of every run and run only when asked for by name.
+    [Category("Photos")]
+    [PrebuildSetup(typeof(SceneSetup))]
+    public class ChopShopShots
+    {
+        [TearDown] public void Reset() { MuggerOpening.AutoStart = true; }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheShopOnCamera()
+        {
+            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            var player = GameSession.Instance.player; var cam = Camera.main; ChopRoom.Warm(); for (int i = 0; i < 10; i++) yield return null;
+            var mark = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).First(m => ParkedCars.Drivable(m) && !ParkedCars.IsBike(m.model) && !ParkedCars.IsBig(m.model));
+            string model = mark.model; var car = ParkedCars.Take(mark);
+            const int w = 1170, h = 540; var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            ChopScene.Open(car, model, player); var room = ChopScene.Room; Assert.IsTrue(room.Plated);
+            var work = new ChopWork(); var shot = new System.Collections.Generic.HashSet<string>(); float over = 0f; bool ended = false;
+            for (float t = 0f; t < 90f && over < 2.2f; t += Time.deltaTime)
+            {
+                float dt = Time.deltaTime; int near = -1; bool ready = false;
+                if (!work.Complete)
+                {
+                    ready = ChopScene.Step(dt, Vector2.zero, true, work.Share, work.Done, work.WheelsOff, out near); work.Tick(dt, near, ready);
+                    ChopScene.Draw(ChopWork.Parts, work.Done, near, work.Share, "", work.WheelsOff);
+                }
+                else { if (!ended) { ended = true; ChopScene.Finish(ChopWork.Parts, work.Done); } over += dt; ChopScene.Step(dt, Vector2.zero, false, 0f, null, ChopWork.WheelCount, out _); }
+                string name = !room.RolledIn ? (t > 0.7f ? "1-rolling-in" : null) : ended ? (over > 1.8f ? "9-shell" : null) : ready && work.Share > 0.5f ? (near == CarCut.Wheels ? "5-wheel" + work.WheelsOff : near == CarCut.LeftDoor ? "2-left-door" : near == CarCut.RightDoor ? "3-right-door" : "4-hood") : null;
+                if (name != null && shot.Add(name))
+                {
+                    var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; while (!snap.done) yield return null; Object.Destroy(snap);
+                    var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
+                    string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(85)); int parts = (b64.Length + 5999) / 6000;
+                    for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] shop-{0} {1}/{2} {3}", name, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
+                }
+                yield return null;
+            }
+            ChopScene.Close(); yield return null;
+            Object.Destroy(rt); Object.Destroy(tex); Object.Destroy(car.gameObject);
+        }
+    }
+}

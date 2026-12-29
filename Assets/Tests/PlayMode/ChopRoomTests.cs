@@ -35,6 +35,7 @@ namespace StreetEmpire.Tests
             ChopScene.Open(car, model, player);
             var room = ChopScene.Room;
             Assert.IsNotNull(room, model + " can be cut (its mesh reads)");
+            Assert.IsTrue(room.Plated, "the shop stands in its pictures");
             foreach (int part in new[] { CarCut.LeftDoor, CarCut.RightDoor, CarCut.Hood, CarCut.Shell })
                 Assert.AreEqual(1, room.Car.Pieces.Count(p => p.Part == part), model + " part " + part);
             Assert.AreEqual(4, room.Car.Pieces.Count(p => p.Part == CarCut.Wheels), model + " has four wheels to take");
