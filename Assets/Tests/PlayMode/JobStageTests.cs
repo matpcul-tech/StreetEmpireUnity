@@ -109,7 +109,7 @@ namespace StreetEmpire.Tests
                 var stage = JobStage.Instance; Assert.IsTrue(JobStage.Active, what + " is up"); Assert.IsTrue(stage.Me.Posed, what + ": his own rig"); Assert.IsTrue(stage.OnTheStreet, what + ": in the street pictures"); Assert.IsTrue(stage.StreetAtNight == JobStage.NightAt(GameClock.Hour) || stage.StreetAtNight == nightWas, what + ": the picture for the hour");
                 Assert.IsTrue(InPicture(cam, stage.Me.Head), what + ": he is in the picture"); Assert.Less(cam.transform.position.y, -JobStage.Depth + 4f, what + ": the camera is on the set");
                 bool hood = v.Act == Fault.Battery || v.Act == Fault.Overheat || v.Act == StageView.RoadEngine;
-                if (hood) { Assert.IsTrue(stage.HasHood, what + ": the hood is its own piece"); Assert.Greater(stage.HoodOpen, 50f, what + ": and it is up"); }
+                if (hood) { Assert.IsTrue(stage.HasHood, what + ": the hood is its own piece"); Assert.Greater(stage.HoodOpen, 50f, what + ": and it is up"); Assert.IsNotNull(GameObject.Find("V8 motor"), what + ": over the motor"); }
                 if (v.Act == Fault.Flat && v.Step > 0) Assert.Greater(stage.CarLift, 0.08f, what + ": up on the jack");
                 if (v.Act == StageView.RoadTow) Assert.AreEqual(v.K > 0.5f ? 0.42f : 0f, stage.CarLift, 0.03f, what + ": the nose lifts once the chains are on");
                 yield return null; yield return null; yield return null;

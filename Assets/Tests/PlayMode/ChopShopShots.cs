@@ -31,8 +31,8 @@ namespace StreetEmpire.Tests
             string model = mark.model; var car = ParkedCars.Take(mark);
             const int w = 1170, h = 540; var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             ChopScene.Open(car, model, player); var room = ChopScene.Room; Assert.IsTrue(room.Plated);
-            var work = new ChopWork(); var shot = new System.Collections.Generic.HashSet<string>(); float over = 0f; bool ended = false;
-            for (float t = 0f; t < 90f && over < 2.2f; t += Time.deltaTime)
+            var work = new ChopWork(); var shot = new System.Collections.Generic.HashSet<string>(); float over = 0f, carryT = 0f; bool ended = false;
+            for (float t = 0f; t < 130f && over < 2.2f; t += Time.deltaTime)
             {
                 float dt = Time.deltaTime; int near = -1; bool ready = false;
                 if (!work.Complete)
@@ -41,7 +41,10 @@ namespace StreetEmpire.Tests
                     ChopScene.Draw(ChopWork.Parts, work.Done, near, work.Share, "", work.WheelsOff);
                 }
                 else { if (!ended) { ended = true; ChopScene.Finish(ChopWork.Parts, work.Done); } over += dt; ChopScene.Step(dt, Vector2.zero, false, 0f, null, ChopWork.WheelCount, out _); }
-                string name = !room.RolledIn ? (t > 0.7f ? "1-rolling-in" : null) : ended ? (over > 1.8f ? "9-shell" : null) : ready && work.Share > 0.5f ? (near == CarCut.Wheels ? "5-wheel" + work.WheelsOff : near == CarCut.LeftDoor ? "2-left-door" : near == CarCut.RightDoor ? "3-right-door" : "4-hood") : null;
+                carryT = room.Carrying ? carryT + dt : 0f;
+                string name = !room.RolledIn ? (t > 0.7f ? "1-rolling-in" : null) : ended ? (over > 1.8f ? "9-shell" : null)
+                    : room.Carrying ? (carryT > 0.9f ? "6-carry" + work.Done.Count(d => d) + work.WheelsOff : null)
+                    : ready && near == CarCut.LeftDoor && work.Share > 0.12f && work.Share < 0.2f ? "2a-opens" : ready && near == CarCut.LeftDoor && work.Share > 0.35f && work.Share < 0.45f ? "2b-upper-bolt" : ready && near == CarCut.LeftDoor && work.Share > 0.88f ? "2c-lifts" : ready && work.Share > 0.5f ? (near == CarCut.Wheels ? "5-wheel" + work.WheelsOff : near == CarCut.LeftDoor ? "2-left-door" : near == CarCut.RightDoor ? "3-right-door" : "4-hood") : null;
                 if (name != null && shot.Add(name))
                 {
                     var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; while (!snap.done) yield return null; Object.Destroy(snap);

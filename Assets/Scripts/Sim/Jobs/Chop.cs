@@ -22,11 +22,11 @@ namespace StreetEmpire.Sim.Jobs
     public sealed class ChopWork
     {
         public static readonly string[] Parts = { "left door", "right door", "hood", "wheels" };
-        public const float HoldPart = 3.2f;
+        public const float HoldPart = 4.2f;
         /// <summary>The wheels are one part and four cuts: he goes round the car and each comes off on its own (phone clip, Dec 27:
         /// all four popped off at once).</summary>
         public const int Wheels = 3, WheelCount = 4;
-        public const float HoldWheel = 1.5f;
+        public const float HoldWheel = 2.2f;
         public static float HoldFor(int part) => part == Wheels ? HoldWheel : HoldPart;
         /// <summary>All the seconds of cutting a part takes.</summary>
         public static float SecondsFor(int part) => part == Wheels ? HoldWheel * WheelCount : HoldPart;

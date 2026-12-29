@@ -140,9 +140,14 @@ namespace StreetEmpire.Game
             var iron = M("iron", 0.24f, 0.25f, 0.27f, 0.45f); var red = M("cover", 0.5f, 0.09f, 0.05f, 0.5f);
             Box("Engine bay", auto, new Vector3(0f, low + 0.02f, engineZ), new Vector3(wide * 2f, 0.04f, room + 0.2f), dark); Box("Firewall", auto, new Vector3(0f, (low + engineTop) * 0.5f, e0 - 0.04f), new Vector3(wide * 2f, engineTop - low, 0.04f), dark);
             nut = new GameObject("Engine").transform; nut.SetParent(auto, false); nut.localPosition = new Vector3(0f, engineTop, engineZ);
-            Box("Block", nut, new Vector3(0f, -(engineTop - low) * 0.5f, 0f), new Vector3(wide * 0.8f, engineTop - low, room * 0.72f), iron);
-            foreach (float s in new[] { -1f, 1f }) { Box("Valve cover", nut, new Vector3(s * wide * 0.25f, 0.02f, 0f), new Vector3(wide * 0.24f, 0.08f, room * 0.62f), red, Quaternion.Euler(0f, 0f, s * -16f)); for (int i = 0; i < 4; i++) Can("Plug lead", nut, new Vector3(s * wide * 0.41f, -0.02f, (i - 1.5f) * room * 0.15f), 0.022f, 0.12f, dark, Quaternion.Euler(0f, 0f, s * 60f)); }
-            Can("Air filter", nut, new Vector3(0f, 0.09f, -room * 0.06f), 0.28f, 0.08f, M("filter", 0.1f, 0.1f, 0.11f, 0.4f)); Can("Filter nut", nut, new Vector3(0f, 0.14f, -room * 0.06f), 0.04f, 0.03f, steel); Can("Belt wheel", nut, new Vector3(0f, -0.08f, room * 0.38f), 0.2f, 0.04f, steel, Quaternion.Euler(90f, 0f, 0f));
+            // the motor itself; plain shapes only when it is not there
+            if (MotorModel.Place(nut, new Vector3(0f, rHoodLow - 0.035f - engineTop, -0.02f), room * 0.94f, wide * 1.24f, (rHoodLow - 0.18f) * 1.35f) == null)
+            {
+                Box("Block", nut, new Vector3(0f, -(engineTop - low) * 0.5f, 0f), new Vector3(wide * 0.8f, engineTop - low, room * 0.72f), iron);
+                foreach (float s in new[] { -1f, 1f }) { Box("Valve cover", nut, new Vector3(s * wide * 0.25f, 0.02f, 0f), new Vector3(wide * 0.24f, 0.08f, room * 0.62f), red, Quaternion.Euler(0f, 0f, s * -16f)); for (int i = 0; i < 4; i++) Can("Plug lead", nut, new Vector3(s * wide * 0.41f, -0.02f, (i - 1.5f) * room * 0.15f), 0.022f, 0.12f, dark, Quaternion.Euler(0f, 0f, s * 60f)); }
+                Can("Air filter", nut, new Vector3(0f, 0.09f, -room * 0.06f), 0.28f, 0.08f, M("filter", 0.1f, 0.1f, 0.11f, 0.4f)); Can("Filter nut", nut, new Vector3(0f, 0.14f, -room * 0.06f), 0.04f, 0.03f, steel); Can("Belt wheel", nut, new Vector3(0f, -0.08f, room * 0.38f), 0.2f, 0.04f, steel, Quaternion.Euler(90f, 0f, 0f));
+            }
+            var hose = M("hose", 0.05f, 0.05f, 0.055f, 0.35f); Can("Hose", auto, new Vector3(-wide * 0.42f, engineTop - 0.05f, e1 - 0.06f), 0.05f, 0.26f, hose, Quaternion.Euler(72f, -14f, 0f));
             Box("Radiator", auto, new Vector3(0f, (low + engineTop) * 0.5f, e1 + 0.06f), new Vector3(wide * 1.5f, engineTop - low, 0.07f), M("radiator", 0.16f, 0.17f, 0.18f, 0.5f)); Can("Filler", auto, Neck() - Vector3.up * 0.03f, 0.07f, 0.06f, steel);
             // the battery on the side he stands at, posts up
             var b = Battery(); Box("Battery", auto, b - Vector3.up * 0.1f, new Vector3(0.26f, 0.18f, 0.17f), M("battery", 0.03f, 0.03f, 0.035f, 0.35f)); Box("Battery label", auto, b + new Vector3(0f, -0.008f, 0.03f), new Vector3(0.24f, 0.004f, 0.08f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f));

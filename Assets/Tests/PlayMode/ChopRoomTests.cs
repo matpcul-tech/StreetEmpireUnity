@@ -42,8 +42,8 @@ namespace StreetEmpire.Tests
             Assert.IsNotNull(room.Mechanic, "the mechanic is in the shop");
             Assert.IsTrue(room.Mechanic.isHuman, "on his own rig");
 
-            var work = new ChopWork(); float t = 0f; bool checkedTool = false; int wheels = 0, most = 0; var sides = new System.Collections.Generic.HashSet<(bool, bool)>();
-            while (!work.Complete && t < 60f)
+            var work = new ChopWork(); float t = 0f; bool checkedTool = false; int carried = 0; bool had = false, swung = false; int wheels = 0, most = 0; var sides = new System.Collections.Generic.HashSet<(bool, bool)>();
+            while (!work.Complete && t < 110f)
             {
                 float dt = Time.deltaTime; t += dt;
                 bool ready = ChopScene.Step(dt, Vector2.zero, true, work.Share, work.Done, work.WheelsOff, out int near);
@@ -53,11 +53,13 @@ namespace StreetEmpire.Tests
                 yield return null;
                 most = Mathf.Max(most, room.WheelsOff - wheels); wheels = room.WheelsOff;
                 if (near == CarCut.Wheels && ready) sides.Add((room.MechanicAt.x > 0f, room.MechanicAt.z > 0f));
-                if (ready && work.Hold > 1.2f && !checkedTool)
+                if (room.Carrying && !had) { carried++; Assert.IsFalse(ready, "no work with his arms full"); }
+                had = room.Carrying; var hinge = GameObject.Find("Door hinge"); if (hinge != null && Quaternion.Angle(Quaternion.identity, hinge.transform.localRotation) > 60f) swung = true;
+                if (ready && work.Hold > 1.2f && room.OnABolt && !checkedTool)
                 {
                     checkedTool = true;
-                    Assert.IsTrue(room.Cutting, "the grinder runs");
-                    Assert.Less(Vector3.Distance(room.ToolTip, room.CutPoint), 0.35f, "the grinder is on the cut");
+                    Assert.IsTrue(room.Cutting, "the wrench runs");
+                    Assert.Less(Vector3.Distance(room.ToolTip, room.CutPoint), 0.35f, "the wrench is on the bolt");
                     Assert.Less(cam.transform.position.y, -ChopRoom.Depth + ChopRoom.WallHeight, "the camera is in the shop");
                     var seen = cam.WorldToViewportPoint(room.Mechanic.GetBoneTransform(HumanBodyBones.Chest).position);
                     Assert.IsTrue(seen.z > 0f && seen.x > 0f && seen.x < 1f && seen.y > 0f && seen.y < 1f, "he is in the picture " + seen);
@@ -67,10 +69,11 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(1, most, "the wheels come off one at a time");
             Assert.AreEqual(4, sides.Count, "he goes round to each wheel");
             Assert.IsNull(GameObject.Find("Stripped wheels"), "no parts left on the street");
-            Assert.IsTrue(checkedTool, "the cut was looked at");
+            Assert.IsTrue(checkedTool, "the wrench was looked at"); Assert.IsTrue(swung, "a door is opened before it comes off"); Assert.GreaterOrEqual(carried, 6, "he carries the parts to the wall");
+            Assert.IsNull(GameObject.Find("Cut seam"), "no line drawn on the car");
             ChopScene.Finish(ChopWork.Parts, work.Done);
             yield return null;
-            Assert.IsTrue(room.Finished, "the last look at the shell");
+            Assert.IsTrue(room.Finished, "the last look at the shell"); Assert.IsNotNull(GameObject.Find("V8 motor"), "the motor shows with the hood off");
             Assert.Less(Vector3.Distance(stood, player.transform.position), 3f, "his own body stays in town");
 
             ChopScene.Close();
