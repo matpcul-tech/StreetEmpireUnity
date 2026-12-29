@@ -91,8 +91,9 @@ namespace StreetEmpire.Game
         float Copy(Transform from, Transform to)
         {
             float tail = 0f;
-            foreach (var r in from.GetComponentsInChildren<MeshRenderer>(false))
+            foreach (var r in from.GetComponentsInChildren<MeshRenderer>(true))
             {
+                bool shown = true; for (var up = r.transform; up != null && up != from; up = up.parent) shown &= up.gameObject.activeSelf; if (!shown) continue;   // a template is off as a whole: only its own parts count
                 var f = r.GetComponent<MeshFilter>(); if (f == null || f.sharedMesh == null) continue;
                 var lod = r.GetComponent<CarLod>(); if (!r.enabled && lod == null) continue;
                 var go = new GameObject(r.gameObject.name); var t = go.transform; t.SetParent(to, false);

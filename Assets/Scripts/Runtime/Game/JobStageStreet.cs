@@ -36,14 +36,25 @@ namespace StreetEmpire.Game
 
         /// <summary>The street from his pictures. False when they are not there (the plain street stands in). The tow looks from the
         /// other side of the road, so it gets the same street in the mirror.</summary>
-        bool BuildStreetPlate(bool tow)
+        bool BuildStreetPlate(bool tow, float along = -2.9f)
         {
             streetNight = NightAt(GameClock.Hour); var tex = StreetPlate(streetNight); if (tex == null) return false;
             plated = outside = true;
             set.position += Vector3.right * 2000f;   // out from under the town, so nothing up there stands in the light
+            StreetMesh(tow, tow ? along : 0f);
+            // the road where the camera sees past the edge of the picture
+            var bare = Shape(PrimitiveType.Quad, "Road past it", set, new Vector3(0f, -0.03f, 0f), new Vector3(40f, 40f, 1f), Glow("road past it", streetNight ? new Color(0.03f, 0.017f, 0.007f) : new Color(0.33f, 0.3f, 0.27f)), Quaternion.Euler(90f, 0f, 0f)).GetComponent<MeshRenderer>();
+            bare.renderingLayerMask = 2u; bare.receiveShadows = false;
+            Grade(set, made);
+            return true;
+        }
+
+        /// <summary>The wide view bent into the street, or that in the mirror; z moves its middle along the road.</summary>
+        void StreetMesh(bool mirror, float z)
+        {
             var pic = new Material(Lit()) { name = "Stage street" }; made.Add(pic);
             pic.SetColor("_BaseColor", Color.black); pic.SetFloat("_Smoothness", 0f); pic.SetFloat("_Metallic", 0f); pic.SetFloat("_Cull", 0f);
-            pic.EnableKeyword("_EMISSION"); pic.SetTexture("_EmissionMap", tex); pic.SetColor("_EmissionColor", Color.white * (streetNight ? 2.1f : 1.3f));
+            pic.EnableKeyword("_EMISSION"); pic.SetTexture("_EmissionMap", streetPic); pic.SetColor("_EmissionColor", Color.white * (streetNight ? 2.1f : 1.3f));
 
             const int nx = 136, ny = 100; var v = new Vector3[(nx + 1) * (ny + 1)]; var uv = new Vector2[v.Length]; var tri = new int[nx * ny * 6];
             for (int j = 0, k = 0; j <= ny; j++) for (int i = 0; i <= nx; i++, k++)
@@ -60,26 +71,21 @@ namespace StreetEmpire.Game
             }
             var mesh = new Mesh { name = "Street plate", vertices = v, uv = uv, triangles = tri }; mesh.RecalculateNormals(); mesh.RecalculateBounds(); made.Add(mesh);
             var go = new GameObject("Street"); go.transform.SetParent(set, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            if (tow) { go.transform.localScale = new Vector3(-1f, 1f, 1f); go.transform.localPosition = new Vector3(0f, 0f, -2.9f); }
+            if (mirror) go.transform.localScale = new Vector3(-1f, 1f, 1f); go.transform.localPosition = new Vector3(0f, 0f, z);
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = pic; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.renderingLayerMask = 2u;   // lit already
-            // the road where the camera sees past the edge of the picture
-            var bare = Shape(PrimitiveType.Quad, "Road past it", set, new Vector3(0f, -0.03f, 0f), new Vector3(40f, 40f, 1f), Glow("road past it", streetNight ? new Color(0.03f, 0.017f, 0.007f) : new Color(0.33f, 0.3f, 0.27f)), Quaternion.Euler(90f, 0f, 0f)).GetComponent<MeshRenderer>();
-            bare.renderingLayerMask = 2u; bare.receiveShadows = false;
-            Grade(set, made);
-            return true;
         }
 
         /// <summary>The light on him and the car, from where the picture has it: at night the street lamp over the far lane and his own work
         /// light, by day the sun from behind the camera. z is the car's nose.</summary>
-        void StreetLight(float z, bool tow)
+        void StreetLight(float z, bool tow, bool keyOnly = false)
         {
             float far = tow ? -1f : 1f; var key = new GameObject("Street key").AddComponent<Light>(); key.transform.SetParent(set, false);
             key.type = LightType.Directional; key.shadows = LightShadows.Soft; key.GetUniversalAdditionalLightData().usePipelineSettings = false; key.shadowBias = 2f; key.shadowNormalBias = 2.4f;
             if (streetNight)
             {
                 key.transform.localRotation = Quaternion.LookRotation(new Vector3(-0.55f * far, -1f, -0.3f)); key.color = new Color(1f, 0.66f, 0.32f); key.shadowStrength = 0.85f; streetKeyPower = 1.5f;
-                Spot(new Vector3(-2.7f * far, 2f, z + 1.9f), new Color(1f, 0.8f, 0.58f), 13f); Spot(new Vector3(2.6f * far, 2.4f, z + 0.2f), new Color(1f, 0.62f, 0.28f), 6f); Spot(new Vector3(-3.2f * far, 2f, z - 2.4f), new Color(1f, 0.78f, 0.58f), 7f);
-                if (tow) Spot(new Vector3(-0.2f, 2.1f, z + 1f), new Color(1f, 0.8f, 0.6f), 7f);   // he stands past the chains, his face to the camera
+                if (!keyOnly) { Spot(new Vector3(-2.7f * far, 2f, z + 1.9f), new Color(1f, 0.8f, 0.58f), 13f); Spot(new Vector3(2.6f * far, 2.4f, z + 0.2f), new Color(1f, 0.62f, 0.28f), 6f); Spot(new Vector3(-3.2f * far, 2f, z - 2.4f), new Color(1f, 0.78f, 0.58f), 7f); }
+                if (tow && !keyOnly) Spot(new Vector3(-0.2f, 2.1f, z + 1f), new Color(1f, 0.8f, 0.6f), 7f);   // he stands past the chains, his face to the camera
             }
             else
             {

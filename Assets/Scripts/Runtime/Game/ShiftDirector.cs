@@ -407,7 +407,7 @@ namespace StreetEmpire.Game
         {
             if (playerCase.Phase == 5)
             {
-                Aim(spot, "RAID");
+                Aim(spot, "RAID"); if (SpawnBodies && Flat(pos, spot) < 60f) JobStage.WarmBreach();
                 if (breach == null) { breach = new Breach(raids); breachCover = false; breachBlown = false; }
                 if (Flat(pos, spot) > 6f) { ShiftBoard.Prompt = "Raid the " + crewName + " spot."; return; }
                 // stack up at the door and breach it (Sim/Jobs/Breach.cs)
@@ -1236,7 +1236,7 @@ namespace StreetEmpire.Game
             var carPos = car.transform.position;
             Vector3 window = car.transform.TransformPoint(new Vector3(-1.5f, 0f, 0.4f));
             float meters = Flat(pos, carPos);
-            bool atWindow = Flat(pos, window) <= 1.9f;
+            bool atWindow = Flat(pos, window) <= 1.9f; if (SpawnBodies && meters < 40f) JobStage.WarmStreet();
             // at the window of a driver who is not running: run the plate and make the call (Sim/Jobs/Patrol.cs PlateCheck)
             if (stop.Phase == 2 && atWindow && !stop.Runs) { TickPlate(dt, car, window, hold); return; }
             if (stop.Phase == 2 && atWindow) { ClaimUse(); if (UseDown()) ticketLatch = PatrolRule.HoldTicket + 0.4f; }
@@ -1275,7 +1275,7 @@ namespace StreetEmpire.Game
             if (plate.Event == PlateCheck.Revealed) { plateLatch = 0f; session.Say(Plate.Read(plate.Status), 3f); }
             else if (plate.Event == PlateCheck.RightCall && !plate.Done) { plateLatch = 0f; session.Say("Step out of the car.", 2f); }
             if (!InCar())
-                Stage(new StageView { Set = StageView.Window, Key = stops, Act = plate.Status, Step = plate.Step, Choice = plate.Showing, Working = working && plate.Step != 1, Tapped = tapped, Leavable = true, Title = "PATROL  \u00b7  TRAFFIC STOP",
+                Stage(new StageView { Set = StageView.Window, Key = stops, Act = plate.Status, Step = plate.Step, Choice = plate.Showing, Working = working && plate.Step != 1, Tapped = tapped, Leavable = true, Title = "PATROL  \u00b7  TRAFFIC STOP", Car = car.transform, Truck = session.cruiserTemplate != null ? session.cruiserTemplate.transform : null,
                     K = plate.Step == 0 ? plate.Hold / PlateCheck.RunSeconds : plate.Step == 2 ? plate.Hold / PlateCheck.SearchSeconds : 0f,
                     Line = plate.Step == 1 ? Plate.Read(plate.Status) + " Tap USE on your call." : plate.Instruction(), Options = plate.Step == 1 ? CallNames : null }, Look(CivilianLooks.At(stops)));
             if (!plate.Done) return;
