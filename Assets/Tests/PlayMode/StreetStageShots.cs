@@ -43,7 +43,7 @@ namespace StreetEmpire.Tests
                     ("again", new StageView { Act = Fault.Overheat, Step = 1, K = 0.3f, Working = true }) })
                 {
                     if (v.Set == 0) v.Set = StageView.Road; v.Key = key++; v.Player = s.player; v.Car = car.transform; v.Truck = v.Set == StageView.Window ? s.cruiserTemplate.transform : s.towTemplate.transform; v.Others = looks; v.Title = "MECHANIC"; v.Line = "";
-                    int frames = 0; for (float t = 0f; t < (name == "first" ? 0.05f : name == "breach-blast" ? 0.4f : 2.6f); t += Time.deltaTime, frames++) { Assert.IsTrue(JobStage.Show(v)); yield return null; }
+                    int frames = 0; for (float t = 0f; t < (name == "first" ? 0.05f : name == "breach-blast" ? 0.4f : name == "stop-in" ? 2.12f : name.StartsWith("stop") ? 2.47f : 2.6f); t += Time.deltaTime, frames++) { Assert.IsTrue(JobStage.Show(v)); yield return null; }
                     var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt;
                     while (!snap.done) { JobStage.Show(v); yield return null; }
                     Object.Destroy(snap); Assert.IsTrue(JobStage.Instance.Plated); Debug.Log("[StreetShots] " + when + " " + name + " after " + frames + " frames");
