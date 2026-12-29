@@ -77,6 +77,8 @@ jobs:
           D=/mnt; [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 30 ] || D=/
           sudo fallocate -l 16G $D/se-swapfile && sudo chmod 600 $D/se-swapfile && sudo mkswap $D/se-swapfile && sudo swapon $D/se-swapfile || echo "no swap added"
           free -h; df -h /
+      - name: Prepare a writable capture folder
+        run: mkdir -p capture-out && chmod 777 capture-out
       - uses: game-ci/unity-test-runner@v4
         id: capture
         with:
@@ -91,19 +93,36 @@ jobs:
           name: backroom-test-results
           path: ${{ steps.capture.outputs.artifactsPath }}
           if-no-files-found: warn
+      - name: Take ownership of GameCI output
+        if: always()
+        run: |
+          # GameCI writes the mounted workspace as root. The runner must own capture-out before later steps write there.
+          for p in capture-out Library; do
+            if [ -e "$p" ]; then sudo chown -R "$(id -u):$(id -g)" "$p"; fi
+          done
+          if [ -d capture-out ]; then chmod -R u+rwX capture-out; ls -la capture-out; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backroom-frames
+          path: capture-out
+          if-no-files-found: warn
+          retention-days: 14
       - name: Encode takes and contact sheet
         if: always()
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
-          mkdir -p capture-out/mp4
+          out="$RUNNER_TEMP/backroom-mp4"
+          mkdir -p "$out"
           if [ ! -d capture-out ]; then echo "no capture-out"; ls -la; exit 0; fi
           cat capture-out/takes.txt || true
+          if [ -f capture-out/takes.txt ]; then cp capture-out/takes.txt "$out/takes.txt"; fi
           for dir in capture-out/lead-carjack capture-out/lead-drive-night capture-out/lead-bay capture-out/backroom-normal capture-out/backroom-long; do
             name=$(basename "$dir")
             if [ -d "$dir" ] && ls "$dir"/frame_*.jpg >/dev/null 2>&1; then
-              ffmpeg -y -framerate 30 -i "$dir/frame_%04d.jpg" -c:v libx264 -pix_fmt yuv420p -crf 16 -preset slow -movflags +faststart "capture-out/mp4/${name}.mp4"
+              ffmpeg -y -framerate 30 -i "$dir/frame_%04d.jpg" -c:v libx264 -pix_fmt yuv420p -crf 16 -preset slow -movflags +faststart "$out/${name}.mp4"
             else
               echo "missing frames for $name"
             fi
@@ -117,28 +136,18 @@ jobs:
             n=$(ls "$dir"/frame_*.jpg | wc -l)
             [ "$n" -gt 0 ] || continue
             mid=$(printf "%04d" $(( n / 2 + 1 )))
-            ffmpeg -y -i "$dir/frame_${mid}.jpg" -vf "scale=640:360,drawtext=text='${name}':x=12:y=12:fontsize=22:fontcolor=white:borderw=2:bordercolor=black" "capture-out/mp4/sheet_${name}.jpg" || cp "$dir/frame_${mid}.jpg" "capture-out/mp4/sheet_${name}.jpg"
-            sheets="$sheets capture-out/mp4/sheet_${name}.jpg"
+            ffmpeg -y -i "$dir/frame_${mid}.jpg" -vf "scale=640:360,drawtext=text='${name}':x=12:y=12:fontsize=22:fontcolor=white:borderw=2:bordercolor=black" "$out/sheet_${name}.jpg" || cp "$dir/frame_${mid}.jpg" "$out/sheet_${name}.jpg"
+            sheets="$sheets $out/sheet_${name}.jpg"
             i=$((i+1))
           done
           if [ "$i" -gt 0 ]; then
-            ffmpeg -y $sheets -filter_complex "tile=${i}x1" capture-out/mp4/contact-sheet.jpg || true
+            ffmpeg -y $sheets -filter_complex "tile=${i}x1" "$out/contact-sheet.jpg" || true
           fi
-          ls -la capture-out/mp4 || true
-          (cd capture-out && zip -r -q ../backroom-frames.zip .)
+          ls -la "$out" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: backroom-footage
-          path: |
-            capture-out/mp4
-            capture-out/takes.txt
+          path: ${{ runner.temp }}/backroom-mp4
           if-no-files-found: warn
           retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: backroom-frames
-          path: backroom-frames.zip
-          if-no-files-found: warn
-          retention-days: 7
