@@ -717,29 +717,34 @@ namespace StreetEmpire.Game
         void BuildBreach()
         {
             float hx = 1.35f, h = 2.7f, z0 = -3.6f, dz = 1.7f; var wall = M("hall", 0.36f, 0.34f, 0.29f, 0.08f); var dark = M("dark", 0.05f, 0.05f, 0.06f, 0.3f); var steel = M("steel", 0.4f, 0.42f, 0.45f, 0.6f); var frame = M("frame", 0.2f, 0.12f, 0.08f, 0.2f);
-            Box("Hall floor", set, new Vector3(0f, -0.04f, 0.4f), new Vector3(hx * 2f, 0.08f, 8.2f), M("roomfloor", 0.2f, 0.19f, 0.18f, 0.35f)); Box("Hall ceiling", set, new Vector3(0f, h, -0.9f), new Vector3(hx * 2f, 0.06f, 5.4f), dark);
-            foreach (float s in new[] { -1f, 1f })
+            bool pics = BuildBreachPlates();
+            if (!pics)
             {
-                Box("Hall wall", set, new Vector3(s * hx, h * 0.5f, -0.95f), new Vector3(0.08f, h, 5.4f), wall); Box("Hall band", set, new Vector3(s * (hx - 0.045f), 0.55f, -0.95f), new Vector3(0.01f, 1.1f, 5.4f), M("hallband", 0.16f, 0.22f, 0.2f, 0.2f));
-                Box("Door wall", set, new Vector3(s * (hx + 0.55f) * 0.5f, h * 0.5f, dz), new Vector3(hx - 0.55f, h, 0.14f), wall); Box("Door frame", set, new Vector3(s * 0.53f, 1.07f, dz - 0.03f), new Vector3(0.09f, 2.14f, 0.2f), frame);
+                Box("Hall floor", set, new Vector3(0f, -0.04f, 0.4f), new Vector3(hx * 2f, 0.08f, 8.2f), M("roomfloor", 0.2f, 0.19f, 0.18f, 0.35f)); Box("Hall ceiling", set, new Vector3(0f, h, -0.9f), new Vector3(hx * 2f, 0.06f, 5.4f), dark);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    Box("Hall wall", set, new Vector3(s * hx, h * 0.5f, -0.95f), new Vector3(0.08f, h, 5.4f), wall); Box("Hall band", set, new Vector3(s * (hx - 0.045f), 0.55f, -0.95f), new Vector3(0.01f, 1.1f, 5.4f), M("hallband", 0.16f, 0.22f, 0.2f, 0.2f));
+                    Box("Door wall", set, new Vector3(s * (hx + 0.55f) * 0.5f, h * 0.5f, dz), new Vector3(hx - 0.55f, h, 0.14f), wall); Box("Door frame", set, new Vector3(s * 0.53f, 1.07f, dz - 0.03f), new Vector3(0.09f, 2.14f, 0.2f), frame);
+                }
+                Box("Over door", set, new Vector3(0f, (2.14f + h) * 0.5f, dz), new Vector3(1.12f, h - 2.14f, 0.14f), wall); Box("Hall end", set, new Vector3(0f, h * 0.5f, z0), new Vector3(hx * 2f, h, 0.08f), wall);
+                door = new GameObject("Door").transform; door.SetParent(set, false); door.localPosition = new Vector3(0f, 1.05f, dz - 0.02f);
+                Box("Door slab", door, Vector3.zero, new Vector3(0.98f, 2.08f, 0.07f), M("doorgreen", 0.16f, 0.24f, 0.2f, 0.3f)); foreach (float y in new[] { -0.45f, 0.5f }) Box("Door panel", door, new Vector3(0f, y, -0.04f), new Vector3(0.7f, 0.7f, 0.02f), M("doorpanel", 0.12f, 0.19f, 0.16f, 0.3f)); Shape(PrimitiveType.Sphere, "Knob", door, new Vector3(0.4f, 0f, -0.07f), Vector3.one * 0.07f, steel);
+                // the room past it, dark until the door goes
+                far = new GameObject("Room").transform; far.SetParent(set, false);
+                Box("Room back", far, new Vector3(0f, 1.35f, 4.4f), new Vector3(5f, 2.7f, 0.08f), M("back wall", 0.36f, 0.24f, 0.17f, 0.05f)); foreach (float s in new[] { -1f, 1f }) Box("Room side", far, new Vector3(s * 2f, 1.35f, 3.1f), new Vector3(0.08f, 2.7f, 2.7f), M("back wall", 0.36f, 0.24f, 0.17f, 0.05f));
+                Box("Room floor", far, new Vector3(0f, -0.035f, 3.1f), new Vector3(4f, 0.08f, 2.7f), M("roomfloor", 0.2f, 0.19f, 0.18f, 0.35f)); Box("Room ceiling", far, new Vector3(0f, 2.7f, 3.1f), new Vector3(4f, 0.06f, 2.7f), dark); Box("Upended table", far, new Vector3(0.7f, 0.4f, 3.3f), new Vector3(1.1f, 0.8f, 0.06f), frame, Quaternion.Euler(12f, 14f, 0f));
+                beyond = Spot(new Vector3(-0.3f, 2.2f, 3.2f), new Color(1f, 0.8f, 0.55f), 5f); beyond.enabled = false;
             }
-            Box("Over door", set, new Vector3(0f, (2.14f + h) * 0.5f, dz), new Vector3(1.12f, h - 2.14f, 0.14f), wall); Box("Hall end", set, new Vector3(0f, h * 0.5f, z0), new Vector3(hx * 2f, h, 0.08f), wall);
-            door = new GameObject("Door").transform; door.SetParent(set, false); door.localPosition = new Vector3(0f, 1.05f, dz - 0.02f);
-            Box("Door slab", door, Vector3.zero, new Vector3(0.98f, 2.08f, 0.07f), M("doorgreen", 0.16f, 0.24f, 0.2f, 0.3f)); foreach (float y in new[] { -0.45f, 0.5f }) Box("Door panel", door, new Vector3(0f, y, -0.04f), new Vector3(0.7f, 0.7f, 0.02f), M("doorpanel", 0.12f, 0.19f, 0.16f, 0.3f)); Shape(PrimitiveType.Sphere, "Knob", door, new Vector3(0.4f, 0f, -0.07f), Vector3.one * 0.07f, steel);
-            // the room past it, dark until the door goes
-            far = new GameObject("Room").transform; far.SetParent(set, false);
-            Box("Room back", far, new Vector3(0f, 1.35f, 4.4f), new Vector3(5f, 2.7f, 0.08f), M("back wall", 0.36f, 0.24f, 0.17f, 0.05f)); foreach (float s in new[] { -1f, 1f }) Box("Room side", far, new Vector3(s * 2f, 1.35f, 3.1f), new Vector3(0.08f, 2.7f, 2.7f), M("back wall", 0.36f, 0.24f, 0.17f, 0.05f));
-            Box("Room floor", far, new Vector3(0f, -0.035f, 3.1f), new Vector3(4f, 0.08f, 2.7f), M("roomfloor", 0.2f, 0.19f, 0.18f, 0.35f)); Box("Room ceiling", far, new Vector3(0f, 2.7f, 3.1f), new Vector3(4f, 0.06f, 2.7f), dark); Box("Upended table", far, new Vector3(0.7f, 0.4f, 3.3f), new Vector3(1.1f, 0.8f, 0.06f), frame, Quaternion.Euler(12f, 14f, 0f));
-            beyond = Spot(new Vector3(-0.3f, 2.2f, 3.2f), new Color(1f, 0.8f, 0.55f), 5f); beyond.enabled = false;
             charge = new GameObject("Charge").transform; charge.SetParent(door, false); charge.localPosition = new Vector3(0.12f, 0.12f, -0.07f);
             for (int i = 0; i < 4; i++) Box("Charge strip", charge, new Vector3(i < 2 ? (i == 0 ? -0.2f : 0.2f) : 0f, i < 2 ? 0f : (i == 2 ? -0.26f : 0.26f), 0f), i < 2 ? new Vector3(0.05f, 0.56f, 0.03f) : new Vector3(0.44f, 0.05f, 0.03f), M("tape", 0.62f, 0.6f, 0.5f, 0.1f));
             Box("Detonator", charge, new Vector3(0f, 0f, -0.01f), new Vector3(0.12f, 0.09f, 0.05f), dark); led = Glow("led", new Color(0.4f, 0.02f, 0.02f)); Shape(PrimitiveType.Sphere, "Light", charge, new Vector3(0.03f, 0.02f, -0.045f), Vector3.one * 0.03f, led); charge.gameObject.SetActive(false);
-            Lamp(new Vector3(0f, h - 0.08f, -0.2f), 3.2f, new Color(1f, 0.93f, 0.78f)); Lamp(new Vector3(0f, h - 0.08f, -2.6f), 1.8f, new Color(1f, 0.93f, 0.78f));
+            if (!pics) Lamp(new Vector3(0f, h - 0.08f, -0.2f), 3.2f, new Color(1f, 0.93f, 0.78f)); if (!pics) Lamp(new Vector3(0f, h - 0.08f, -2.6f), 1.8f, new Color(1f, 0.93f, 0.78f));
             flash = Spot(new Vector3(0f, 1.3f, 1.3f), new Color(1f, 0.7f, 0.35f), 0f); flash.range = 9f;
             Me = new StageActor(set, "Point man", view.Player.transform, new Vector3(-0.3f, 0f, 0.15f), 0f);
             // two of his own body behind him on the wall, and who is in there
             for (int i = 0; i < 2; i++) Others.Add(new StageActor(set, "Stack " + i, view.Player.transform, new Vector3(-0.92f, 0f, -0.35f - i * 0.72f), 6f));
             Extra(0, "Suspect", new Vector3(-0.5f, 0f, 3.4f), 180f); if (view.Others != null && view.Others.Length > 1) Extra(1, "Hostage", new Vector3(0.5f, 0f, 2.9f), 180f);
+            if (pics) { BreachShade(Me); foreach (var o in Others) BreachShade(o); }
             far.gameObject.SetActive(false); for (int i = 2; i < Others.Count; i++) Others[i].Root.gameObject.SetActive(false);
             Look(new Vector3(1.05f, 1.75f, -1.7f), new Vector3(-0.2f, 1.15f, 1.2f), 54f);
         }
@@ -770,12 +775,13 @@ namespace StreetEmpire.Game
                     shake = 0.12f; charge.gameObject.SetActive(false); far.gameObject.SetActive(true); beyond.enabled = true; for (int i = 2; i < Others.Count; i++) Others[i].Root.gameObject.SetActive(true);
                     for (int i = 0; i < 4; i++) CombatFx.Sparks(set.TransformPoint(new Vector3(-0.3f + 0.2f * i, 0.8f + 0.3f * i, 1.55f)), 14);
                 }
-                blown += dt; float b = blown; flash.intensity = 60f * Mathf.Exp(-b * 9f);
+                blown += dt; float b = blown; flash.intensity = 60f * Mathf.Exp(-b * 9f); if (plated) BreachDust(b);
                 float fall = Mathf.SmoothStep(0f, 1f, b / 0.45f); door.localPosition = Vector3.Lerp(new Vector3(0f, 1.05f, 1.68f), new Vector3(0.1f, 0.08f, 3f), fall); door.localRotation = Quaternion.Euler(86f * fall, 9f * fall, 0f);
                 for (int i = 2; i < Others.Count; i++) { var o = Others[i]; o.Crouch = i == 2 ? 0.1f : 0.35f; o.Left = o.At + new Vector3(0.24f, i == 2 ? 1.75f : 1.3f, -0.2f); o.Right = o.At + new Vector3(-0.24f, i == 2 ? 1.75f : 1.3f, -0.2f); o.Lean = i == 2 ? -4f : 20f; }
                 Me.Left = Me.Right = null; Me.Crouch = 0.08f; Me.Lean = 14f; Me.Nod = 0f;
                 if (b > 0.45f) { Others[0].Go(new Vector3(-0.25f, 0f, 1.5f), 2.6f, dt); Me.Go(new Vector3(0.3f, 0f, 1.2f), 2.2f, dt); Me.Turn(0f, dt); }
             }
+            if (plated) { BreachCamera(boom); return; }
             Look(boom ? new Vector3(0.75f, 1.7f, -1.9f) : new Vector3(1.05f, 1.75f, -1.7f), boom ? new Vector3(-0.05f, 1.15f, 2f) : new Vector3(-0.15f, 1.15f, 1.2f), 54f);
         }
 

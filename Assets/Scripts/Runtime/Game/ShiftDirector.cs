@@ -407,7 +407,7 @@ namespace StreetEmpire.Game
         {
             if (playerCase.Phase == 5)
             {
-                Aim(spot, "RAID");
+                Aim(spot, "RAID"); if (SpawnBodies && Flat(pos, spot) < 60f) JobStage.WarmBreach();
                 if (breach == null) { breach = new Breach(raids); breachCover = false; breachBlown = false; }
                 if (Flat(pos, spot) > 6f) { ShiftBoard.Prompt = "Raid the " + crewName + " spot."; return; }
                 // stack up at the door and breach it (Sim/Jobs/Breach.cs)
