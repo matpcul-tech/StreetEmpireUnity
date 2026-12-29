@@ -19,8 +19,8 @@ namespace StreetEmpire.City
         public float Night { get; private set; }
         /// <summary>Street lamp level, 0 to 1 (LampLights).</summary>
         public float Lamps { get; private set; }
-        /// <summary>v75c: the far skyline window glow at full night (was 1.3, brighter than the town windows).</summary>
-        public const float SkylineGlow = 0.42f;
+        /// <summary>The skyline's lit windows at full night. They stand 250 to 500 m off, where the night fog takes two thirds of them.</summary>
+        public const float SkylineGlow = 2.4f;
         [Header("Built golden hour values (filled by the scene builder)")]
         public Color duskSun = new(1f, 0.77f, 0.58f), duskFog = new(0.68f, 0.61f, 0.54f);
         public Color duskAmbSky = new(0.63f, 0.61f, 0.735f), duskAmbEq = new(0.57f, 0.53f, 0.50f), duskAmbGround = new(0.40f, 0.33f, 0.31f);
@@ -95,8 +95,7 @@ namespace StreetEmpire.City
             // v75j: the clock scales each material's own (Sovereign Asset) emission, never a color of ours
             windowBase = System.Array.ConvertAll(windowMaterials, m => m ? m.GetColor("_EmissionColor") : Color.black);
             signBase = System.Array.ConvertAll(signMaterials, m => m ? m.GetColor("_EmissionColor") : Color.black);
-            // the far towers draw through the prop instancer (no renderers to point at copies), so they use the
-            // asset materials directly
+            skylineMaterials = Copies(skylineMaterials);
             keys = BuildKeys();
             // the car body materials: the parked cars' batches, and whatever stands in the scene already
             var found = new System.Collections.Generic.HashSet<Material>();
@@ -267,7 +266,7 @@ namespace StreetEmpire.City
                 lastGlow = glow + sky2 * 2f;
                 for (int k = 0; k < windowMaterials.Length && k < windowBase.Length; k++) if (windowMaterials[k]) windowMaterials[k].SetColor("_EmissionColor", windowBase[k] * glow);
                 // v75c: the far windows stay well under the town's own (Matthew: they outshone it at night)
-                foreach (var m in skylineMaterials) if (m) m.SetColor("_EmissionColor", new Color(1f, 0.85f, 0.65f) * SkylineGlow * sky2);
+                foreach (var m in skylineMaterials) if (m) m.SetColor("_EmissionColor", new Color(1f, 0.94f, 0.84f) * SkylineGlow * sky2);
                 // v75q: a little by day (0.10, lit but subtle at 14:00), its own full emission from the blue hour on
                 for (int k = 0; k < signMaterials.Length && k < signBase.Length; k++) if (signMaterials[k]) signMaterials[k].SetColor("_EmissionColor", signBase[k] * Mathf.Lerp(0.10f, 1f, Mathf.Max(glow, sky2)));
             }
