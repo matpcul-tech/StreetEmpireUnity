@@ -19,8 +19,8 @@ namespace StreetEmpire.City
         public float Night { get; private set; }
         /// <summary>Street lamp level, 0 to 1 (LampLights).</summary>
         public float Lamps { get; private set; }
-        /// <summary>The skyline's lit windows at full night. They stand 250 to 500 m off, where the night fog takes two thirds of them.</summary>
-        public const float SkylineGlow = 2.4f;
+        /// <summary>The skyline's lit windows at full night. Skyline.shader carries them through the haze.</summary>
+        public const float SkylineGlow = 1.9f;
         [Header("Built golden hour values (filled by the scene builder)")]
         public Color duskSun = new(1f, 0.77f, 0.58f), duskFog = new(0.68f, 0.61f, 0.54f);
         public Color duskAmbSky = new(0.63f, 0.61f, 0.735f), duskAmbEq = new(0.57f, 0.53f, 0.50f), duskAmbGround = new(0.40f, 0.33f, 0.31f);

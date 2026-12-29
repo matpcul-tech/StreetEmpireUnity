@@ -44,9 +44,11 @@ namespace StreetEmpire.EditorTools
         static Material Skin(string name, float smooth, float metal, Color plain)
         {
             Directory.CreateDirectory("Assets/Art/Materials/Props"); string path = $"Assets/Art/Materials/Props/edge-sky-{name}.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, path); }
+            var shader = Shader.Find(name == "city_ground" ? "Universal Render Pipeline/Lit" : "StreetEmpire/Skyline");   // the ground goes into the haze like the town's
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); } else m.shader = shader;
             Texture2D T(string part) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Props/edge-sky__{name}_{part}.jpg"); var color = T("basecolor"); var glow = T("emission");
             m.SetTexture("_BaseMap", color); m.SetColor("_BaseColor", color != null ? Color.white : plain); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal);
+            if (name != "city_ground") m.SetColor("_EmissionColor", Color.black);
             if (glow != null) { m.SetTexture("_EmissionMap", glow); m.SetColor("_EmissionColor", Color.black); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; Lit.Add(m); }
             m.enableInstancing = true; EditorUtility.SetDirty(m); return m;
         }
@@ -98,7 +100,7 @@ namespace StreetEmpire.EditorTools
                 Put(name, s);
             }
             // red lights on the three spires
-            var lamp = Skin("beacon", 0f, 0f, Color.black); lamp.EnableKeyword("_EMISSION"); lamp.SetColor("_EmissionColor", new Color(5f, 0.35f, 0.25f)); lamp.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; EditorUtility.SetDirty(lamp);
+            var lamp = Skin("beacon", 0f, 0f, Color.black); lamp.SetColor("_EmissionColor", new Color(5f, 0.35f, 0.25f)); lamp.SetFloat("_Carry", 1f); EditorUtility.SetDirty(lamp);
             var beacons = root.gameObject.AddComponent<City.SkylineBeacons>(); var rs = new List<Renderer>();
             foreach (var t in tips)
             {
