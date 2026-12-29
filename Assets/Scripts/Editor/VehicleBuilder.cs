@@ -62,6 +62,9 @@ namespace StreetEmpire.EditorTools
                 foreach (var m in r.sharedMaterials)
                 {
                     if (m == null) continue;
+                    // plain colored wheels: the rim is metal, the tire is not
+                    if (m.name.EndsWith("_wheel_rim")) { m.SetFloat("_Metallic", 0.85f); m.SetFloat("_Smoothness", 0.66f); EditorUtility.SetDirty(m); }
+                    if (m.name.EndsWith("_wheel_tire")) { m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", 0.22f); EditorUtility.SetDirty(m); }
                     // wave C names its painted parts paint, trim, marking and lights; all four read the one body map
                     bool waveC = m.name.EndsWith("_paint") || m.name.EndsWith("_trim") || m.name.EndsWith("_marking") || m.name.EndsWith("_lights");
                     string part = m.name.EndsWith("_body") || waveC ? "body" : m.name.EndsWith("_wheel") ? "wheel" : m.name.EndsWith("_glass") ? "glass" : m.name.EndsWith("_decal") ? "decal" : null;
@@ -92,6 +95,9 @@ namespace StreetEmpire.EditorTools
                         m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                     }
                     if (part == "body") { m.SetFloat("_Smoothness", 0.74f); m.SetFloat("_Metallic", 0f); m.SetFloat("_SpecularHighlights", 1f); m.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_EnvironmentReflections", 1f); m.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); }
+                    // what shines and what does not, spot by spot: lacquer, chrome, lamps, dull trim, road dirt
+                    var gloss = part == "body" ? AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Cars/V2/{kind}_gloss.png") : null;
+                    if (gloss != null) { m.SetTexture("_MetallicGlossMap", gloss); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Metallic", 1f); m.SetFloat("_Smoothness", 1f); m.SetFloat("_SmoothnessTextureChannel", 0f); }
                     if (part == "wheel") m.SetFloat("_Smoothness", 0.3f);
                     if (part == "decal")
                     {
