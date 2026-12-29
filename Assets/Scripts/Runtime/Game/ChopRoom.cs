@@ -324,7 +324,7 @@ namespace StreetEmpire.Game
             if (!taken || cam == null) return;
             foreach (var l in suns) if (l != null && l.enabled) l.enabled = false;   // no sun under the street, whatever the clock says
             if (brain != null && brain.enabled) brain.enabled = false;
-            if (Plated) { JobStage.RoomAir(shopShine != null ? 0.85f : 0.16f); if (shopShine != null && RenderSettings.customReflectionTexture != shopShine) { shineWas = RenderSettings.customReflectionTexture; RenderSettings.customReflectionTexture = shopShine; } }
+            if (Plated) { JobStage.RoomAir(shopShine != null ? 0.6f : 0.16f); if (shopShine != null && RenderSettings.customReflectionTexture != shopShine) { shineWas = RenderSettings.customReflectionTexture; RenderSettings.customReflectionTexture = shopShine; } }
             Vector3 want, look; float ease = 3.2f;
             if (!RolledIn) { want = new Vector3(halfX - 0.6f, 2.3f, halfZ - 0.7f); look = new Vector3(0f, 0.7f, -0.6f); }
             else if (Finished)
@@ -338,10 +338,10 @@ namespace StreetEmpire.Game
                 Vector3 outward = ahead ? Vector3.forward : behind ? Vector3.back : new Vector3(p.x < 0f ? -1f : 1f, 0f, 0f);
                 Vector3 along = ahead || behind ? Vector3.right : Vector3.forward;
                 float swing = rig != null && rig.orbit != null ? Mathf.Clamp(Mathf.DeltaAngle(orbitWas, rig.orbit.HorizontalAxis.Value), -80f, 80f) : 0f;
-                // an open door stands between him and the front of the car: from behind it then
-                if (Part == L || Part == R) want = p + Quaternion.Euler(0f, swing, 0f) * (outward * 1.55f - Vector3.forward * 1.6f) + Vector3.up * 1.55f;
+                // an open door stands between him and the front of the car: from straight out, past its edge, onto his hands
+                if (Part == L || Part == R) want = p + Quaternion.Euler(0f, swing, 0f) * (outward * 2.05f - Vector3.forward * 0.62f) + Vector3.up * 1.5f;
                 else want = p + Quaternion.Euler(0f, swing, 0f) * (outward * 1.45f + along * 1.75f) + Vector3.up * 1.62f;
-                if (carry != null) { want = p + Quaternion.Euler(0f, swing, 0f) * (Vector3.back * 2.3f + new Vector3(p.x < 0f ? 0.5f : -0.5f, 0f, 0f)) + Vector3.up * 1.6f; if (want.z < -halfZ + 0.6f) want.z = p.z + 2.3f; }
+                if (carry != null) { want = p + Quaternion.Euler(0f, swing, 0f) * ((carry.to.z > -0.6f ? Vector3.back : Vector3.forward) * 2.4f + new Vector3(p.x < 0f ? 0.5f : -0.5f, 0f, 0f)) + Vector3.up * 1.6f; }   // from the end of the shop with room in it
                 var cut = Part >= 0 ? On(Part, hold) : Vector3.up * 0.8f + Vector3.Scale(p, new Vector3(0.4f, 0f, 0.8f));
                 look = carry != null ? p + Vector3.up * 0.95f : Vector3.Lerp(p + Vector3.up * 1.05f, cut, 0.45f);
             }
