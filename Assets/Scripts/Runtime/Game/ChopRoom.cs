@@ -15,7 +15,7 @@ using UnityEngine.Rendering;
 namespace StreetEmpire.Game
 {
     [DefaultExecutionOrder(970)]
-    public class ChopRoom : MonoBehaviour
+    public partial class ChopRoom : MonoBehaviour
     {
         /// <summary>How far under the street the shop is, and how high the car stands on its jacks.</summary>
         public const float Depth = 45f, Lift = 0.3f;
@@ -87,9 +87,10 @@ namespace StreetEmpire.Game
             Car = cut;
             a = cut.Half * 0.87f; front = cut.Front; back = cut.Back;
             halfX = Mathf.Max(4.7f, cut.Half + 3.7f); halfZ = Mathf.Max(5.6f, (front - back) * 0.5f + 3.2f);
-            BuildShop();
+            if (!BuildPlateShop()) BuildShop();
             BuildCar();
             BuildMan(player);
+            if (Plated) PlateShadows();
             BuildTool();
             TakeCamera();
             Step(0f, Vector2.zero, false, 0f, null, 0);
@@ -350,7 +351,7 @@ namespace StreetEmpire.Game
             if (arc != null)
             {
                 arc.enabled = bite;
-                if (bite) { arc.transform.position = CutPoint + (man.position + Vector3.up - CutPoint).normalized * 0.25f; arc.intensity = Random.Range(1.2f, 3.2f); }
+                if (bite) { arc.transform.position = CutPoint + (man.position + Vector3.up - CutPoint).normalized * 0.25f; arc.intensity = Random.Range(1.2f, 3.2f) * (Plated ? (Part == W ? 0.12f : 0.4f) : 1f); }   // a bare rim right under the light burns out
             }
             if (bite && Time.time >= nextSpark) { nextSpark = Time.time + 0.04f; CombatFx.Sparks(CutPoint, 4); }
             Seam(bite);
@@ -378,7 +379,7 @@ namespace StreetEmpire.Game
             brain = cam.GetComponent<CinemachineBrain>(); if (brain != null) { brainWas = brain.enabled; brain.enabled = false; }
             fovWas = cam.fieldOfView; farWas = cam.farClipPlane; nearWas = cam.nearClipPlane;
             rig = FindFirstObjectByType<CameraRig>(); if (rig != null && rig.orbit != null) orbitWas = rig.orbit.HorizontalAxis.Value;
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) suns.Add(l);
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional && !l.transform.IsChildOf(transform)) suns.Add(l);
             sunsWere = new bool[suns.Count]; for (int i = 0; i < suns.Count; i++) sunsWere[i] = suns[i].enabled;
             taken = true;
         }
@@ -399,6 +400,7 @@ namespace StreetEmpire.Game
             if (!taken || cam == null) return;
             foreach (var l in suns) if (l != null && l.enabled) l.enabled = false;   // no sun under the street, whatever the clock says
             if (brain != null && brain.enabled) brain.enabled = false;
+            if (Plated) JobStage.RoomAir(0.16f);
             Vector3 want, look; float ease = 3.2f;
             if (!RolledIn) { want = new Vector3(halfX - 0.6f, 2.3f, halfZ - 0.7f); look = new Vector3(0f, 0.7f, -0.6f); }
             else if (Finished)
