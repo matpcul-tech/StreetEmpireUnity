@@ -14,7 +14,7 @@ namespace StreetEmpire.Game
         static Texture2D talkBoard, talkMirror, talkFloor; Vector3 cardSize;
 
         /// <summary>Have the pictures ready before they sit down.</summary>
-        public static void WarmInterview() { Plate(ref talkBoard, "plate-interview-board"); Plate(ref talkMirror, "plate-interview-mirror"); Plate(ref talkFloor, "plate-interview-floor"); }
+        public static void WarmInterview() { PropModel.Warm("table"); PropModel.Warm("chair"); Plate(ref talkBoard, "plate-interview-board"); Plate(ref talkMirror, "plate-interview-mirror"); Plate(ref talkFloor, "plate-interview-floor"); }
 
         /// <summary>The room from his pictures. False when they are not there (the plain one stands in).</summary>
         bool BuildInterview()
@@ -30,10 +30,14 @@ namespace StreetEmpire.Game
 
             // the table and the chairs: bare steel, scuffed dull
             var steel = M("table steel", 0.2f, 0.205f, 0.21f, 0.5f); var dark = M("dark", 0.05f, 0.05f, 0.06f, 0.3f); var chair = M("chair steel", 0.13f, 0.13f, 0.14f, 0.45f);
-            Solid(Box("Table", set, new Vector3(0f, 0.75f, 0f), new Vector3(1.5f, 0.03f, 0.8f), steel)); Solid(Box("Table skirt", set, new Vector3(0f, 0.705f, 0f), new Vector3(1.4f, 0.06f, 0.7f), chair));
-            foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { -0.32f, 0.32f }) Solid(Box("Table leg", set, new Vector3(s * 0.67f, 0.36f, z), new Vector3(0.045f, 0.72f, 0.045f), chair));
-            Solid(Can("Cuff bar", set, new Vector3(0f, 0.8f, 0.2f), 0.018f, 0.36f, chair, Quaternion.Euler(0f, 0f, 90f))); foreach (float s in new[] { -1f, 1f }) Box("Cuff bar foot", set, new Vector3(s * 0.18f, 0.782f, 0.2f), new Vector3(0.03f, 0.04f, 0.03f), chair);
-            Chair(new Vector3(0f, 0f, 0.86f), -1f, chair); Chair(new Vector3(0.62f, 0f, -0.95f), 1f, chair);
+            if (PropModel.Place("table", set, Vector3.zero) == null)
+            {
+                Solid(Box("Table", set, new Vector3(0f, 0.75f, 0f), new Vector3(1.5f, 0.03f, 0.8f), steel)); Solid(Box("Table skirt", set, new Vector3(0f, 0.705f, 0f), new Vector3(1.4f, 0.06f, 0.7f), chair));
+                foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { -0.32f, 0.32f }) Solid(Box("Table leg", set, new Vector3(s * 0.67f, 0.36f, z), new Vector3(0.045f, 0.72f, 0.045f), chair));
+                Solid(Can("Cuff bar", set, new Vector3(0f, 0.8f, 0.2f), 0.018f, 0.36f, chair, Quaternion.Euler(0f, 0f, 90f))); foreach (float s in new[] { -1f, 1f }) Box("Cuff bar foot", set, new Vector3(s * 0.18f, 0.782f, 0.2f), new Vector3(0.03f, 0.04f, 0.03f), chair);
+            }
+            if (PropModel.Place("chair", set, new Vector3(0f, 0f, 0.9f)) == null) Chair(new Vector3(0f, 0f, 0.86f), -1f, chair);
+            if (PropModel.Place("chair", set, new Vector3(0.62f, 0f, -0.95f), 172f) == null) Chair(new Vector3(0.62f, 0f, -0.95f), 1f, chair);
             Solid(Box("Case file", set, new Vector3(-0.3f, 0.772f, -0.1f), new Vector3(0.31f, 0.012f, 0.23f), M("folder", 0.5f, 0.38f, 0.2f, 0.1f), Quaternion.Euler(0f, 9f, 0f))); Box("Page", set, new Vector3(-0.28f, 0.781f, -0.1f), new Vector3(0.21f, 0.004f, 0.28f), M("page", 0.62f, 0.6f, 0.55f, 0.1f), Quaternion.Euler(0f, 96f, 0f));
             Solid(Box("Recorder", set, new Vector3(0.45f, 0.785f, 0.02f), new Vector3(0.15f, 0.04f, 0.09f), dark, Quaternion.Euler(0f, -14f, 0f))); Box("Recorder light", set, new Vector3(0.41f, 0.806f, 0f), new Vector3(0.012f, 0.004f, 0.012f), Glow("rec", new Color(4f, 0.2f, 0.1f)));
             Can("Lamp cord", set, new Vector3(0f, 2.47f, 0f), 0.012f, 0.7f, dark); Can("Lamp neck", set, new Vector3(0f, 2.13f, 0f), 0.08f, 0.1f, dark); Can("Lamp shade", set, new Vector3(0f, 2.07f, 0f), 0.42f, 0.05f, dark); Shape(PrimitiveType.Sphere, "Bulb", set, new Vector3(0f, 2.035f, 0f), Vector3.one * 0.09f, Glow("bulb", new Color(6f, 4.6f, 2.9f)));

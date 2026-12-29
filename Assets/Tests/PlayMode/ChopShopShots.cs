@@ -21,6 +21,14 @@ namespace StreetEmpire.Tests
     {
         [TearDown] public void Reset() { MuggerOpening.AutoStart = true; }
 
+        static IEnumerator Picture(string name, Camera cam, RenderTexture rt, Texture2D tex, Vector3 from, Vector3 look, float fov)
+        {
+            var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (from, Quaternion.LookRotation(look - from), fov); while (!snap.done) yield return null; Object.Destroy(snap);
+            var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply(); RenderTexture.active = prev;
+            string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(85)); int parts = (b64.Length + 5999) / 6000;
+            for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] {0} {1}/{2} {3}", name, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
+        }
+
         /// <summary>Every kind of car parked in town, cut open without its near door, in daylight.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator EveryCabinOnCamera()
@@ -32,7 +40,17 @@ namespace StreetEmpire.Tests
             foreach (var mark in Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => ParkedCars.Drivable(m) && !ParkedCars.IsBike(m.model)).ToArray())
             {
                 string kind = mark.model.Contains("-lod") ? mark.model.Split("-lod")[0] : mark.model; foreach (var c in new[] { "black", "silver", "maroon", "white", "red", "blue", "green", "gray", "tan" }) kind = kind.Replace("-" + c, ""); if (!seen.Add(kind)) continue;
-                var car = ParkedCars.Take(mark); if (car == null) continue; var cut = CarCut.From(car.transform, true); Object.Destroy(car.gameObject); if (cut == null) continue;
+                var car = ParkedCars.Take(mark); if (car == null) continue;
+                // where it stands in the street first, from the side that is open
+                foreach (var l in car.GetComponentsInChildren<CarLod>()) l.lod1Distance = 1e6f;   // the near one, wherever the game has its camera
+                yield return null; yield return null; var c0 = car.transform.position; Vector3 best = Vector3.zero; float room = -1f; float long_ = car.GetComponentsInChildren<Renderer>().Max(r => r.bounds.size.magnitude) / 5.2f;
+                foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { 1f, -1f })
+                {
+                    var to = (car.transform.right * sx * 3.7f + car.transform.forward * sz * 4.1f + Vector3.up * 0.9f) * Mathf.Max(1f, long_); var from0 = c0 + Vector3.up * 0.7f; float free = Physics.RaycastAll(from0, to.normalized, to.magnitude + 1f).Where(q => !q.transform.IsChildOf(car.transform)).Select(q => q.distance).DefaultIfEmpty(99f).Min() + (sz > 0f ? 0.5f : 0f);
+                    if (free > room) { room = free; best = from0 + to; }
+                }
+                yield return Picture("street-" + kind, cam, rt, tex, best, c0 + Vector3.up * 0.65f * Mathf.Max(1f, long_ * 0.8f), 40f);
+                var cut = CarCut.From(car.transform, true); Object.Destroy(car.gameObject); if (cut == null) continue;
                 var at = new Vector3(0f, 200f, 0f); var root = new GameObject("Cut " + kind).transform; root.position = at; Assert.IsNotNull(CabinKit.Fit(cut, root), kind);
                 foreach (var p in cut.Pieces)
                 {
@@ -43,10 +61,7 @@ namespace StreetEmpire.Tests
                 float d = Mathf.Max(1f, cut.Half); var mid = at + new Vector3(0f, cut.Belt * 0.86f, (cut.DoorFront + cut.DoorBack) * 0.5f - 0.1f);
                 foreach (var (view, from, look, fov) in new[] { ("side", mid + new Vector3(-2.6f * d, 0.55f, 0.9f), mid, 42f), ("back", at + new Vector3(-2.2f * d, cut.GlassTop + 0.5f, cut.CabBack - 2.6f), at + new Vector3(0f, cut.Belt, cut.CabBack + 0.6f), 42f) })
                 {
-                    var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (from, Quaternion.LookRotation(look - from), fov); while (!snap.done) yield return null; Object.Destroy(snap);
-                    var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
-                    string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(85)); int parts = (b64.Length + 5999) / 6000;
-                    for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] cabin-{0}-{1} {2}/{3} {4}", kind, view, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
+                    yield return Picture("cabin-" + kind + "-" + view, cam, rt, tex, from, look, fov);
                 }
                 Object.Destroy(root.gameObject); yield return null;
             }

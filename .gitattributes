@@ -132,3 +132,5 @@ Assets/Resources/Fonts/BebasNeue-Regular.ttf -filter -diff -merge binary
 # the clinic's sign board (tools/clinic_front.py): a few small files, kept as plain git files
 Assets/Art/Models/Props/clinic-sign.glb !filter !diff !merge -text
 Assets/Art/Textures/Props/clinic-sign__sign_lit_* !filter !diff !merge -text
+# the skyline's facades (Matthew's kit, asset-handoff/2026-12-29): kept in git itself
+Assets/Art/Textures/Props/edge-sky__*.jpg !filter !diff !merge -text

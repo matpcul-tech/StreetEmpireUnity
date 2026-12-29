@@ -490,29 +490,9 @@ namespace StreetEmpire.EditorTools
             return n > 0 ? sum / n : Vector3.zero;
         }
 
-        /// <summary>How tall each far tower file stands (edge-tower-a to d), for standing one on another.</summary>
-        static readonly float[] TowerTop = { 42f, 64f, 28f, 20f };
-
-        /// <summary>What stands on a far tower's roof: a plant room, a tank and a mast, one small mesh built here.</summary>
-        static string RoofKit()
-        {
-            const string name = "edge-roofkit";
-            if (batches.ContainsKey(name)) return name;
-            var metal = Plain("edge-roofkit__metal", new Color(0.34f, 0.35f, 0.37f), 0.15f);
-            var temp = new GameObject("edge-roofkit parts");
-            Part(temp, metal, new Vector3(-1.5f, 1.6f, 0.5f), new Vector3(6f, 3.2f, 4.4f));    // plant room
-            Part(temp, metal, new Vector3(3.2f, 1.1f, -2.2f), new Vector3(2.2f, 2.2f, 2.2f));   // tank
-            Part(temp, metal, new Vector3(-1.5f, 9f, 0.5f), new Vector3(0.45f, 11.6f, 0.45f));  // mast
-            Part(temp, metal, new Vector3(-1.5f, 10.5f, 0.5f), new Vector3(2.4f, 0.3f, 0.3f));  // its cross arm
-            Built(name, temp, 2000f, false);
-            return name;
-        }
-
         /// <summary>v75 district edge (Matthew's review of shot 08: the town ended on a bare plane under one flat
         /// skyline strip). A raised freeway with a sound wall rings the district 40 m out from the outer streets,
-        /// and three rings of plain far towers (edge-tower-a to d, lit window maps that DayCycle brings up at night)
-        /// stand at about 190, 255 and 325 m from the middle, so the skyline stacks up in the fog. Low detail, no
-        /// colliders, no shadows: they are scenery only.</summary>
+        /// and past it stands the skyline (SkylineBuilder). Low detail, no colliders, no shadows: scenery only.</summary>
         static void Edge(float[] xs, float[] zs, Transform parent)
         {
             var root = new GameObject("District Edge").transform; root.SetParent(parent, false);
@@ -557,35 +537,8 @@ namespace StreetEmpire.EditorTools
                     }
                 }
             }
-            string[] towers = { "edge-tower-a", "edge-tower-b", "edge-tower-c", "edge-tower-d" };
-            var rand = new System.Random(75);
-            // v75c: pushed back from the freeway wall (was 190, 255, 325 m: flat gray boxes right behind it by day),
-            // so the day fog (140 to 520 m) hazes the near ring and nearly melts the back one into the sky
-            // 25 block town: the rings step out with the town (they were set for a 174 m district) so the near one
-            // still stands well behind the freeway wall
-            float grow = Mathf.Max(0f, Mathf.Max(x1 - x0, z1 - z0) / 2f - 87f) * 0.6f;
-            foreach (var (r0, count0) in new[] { (265f, 34), (340f, 40), (415f, 46) })
-            {
-                float r = r0 + grow; int count = Mathf.RoundToInt(count0 * r / r0);
-                for (int i = 0; i < count; i++)
-                {
-                    float a = (i + (float)rand.NextDouble() * 0.6f) / count * Mathf.PI * 2f;
-                    float rr = r + ((float)rand.NextDouble() - 0.5f) * 26f;
-                    var p = mid + new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr);
-                    var face = Quaternion.Euler(0, -a * Mathf.Rad2Deg + 90f * rand.Next(4) + ((float)rand.NextDouble() - 0.5f) * 14f, 0);
-                    // the tall ones more often in the back rings, so the layers step up
-                    int pick = rand.Next(4); if (r > 300f && pick == 3) pick = 1; if (r < 200f && pick == 1) pick = 2;
-                    Place(towers[pick], "district edge", -1, p, face, root, Col.None, 0f);
-                    // skyline pass: the four files are plain boxes (10 triangles each) and read as gray blocks. Stood on
-                    // one another they make stepped towers and towers on a podium, with plant and a mast on the roof.
-                    // The same four batches, so the only draw added is the roof kit's.
-                    float top = TowerTop[pick];
-                    if (pick == 3 && rand.Next(10) < 6) { int up = rand.Next(3) == 0 ? 0 : 2; Place(towers[up], "district edge", -1, p + face * new Vector3(((float)rand.NextDouble() - 0.5f) * 8f, top, 0f), face, root, Col.None, 0f); top += TowerTop[up]; pick = up; }
-                    if (pick == 0 && rand.Next(10) < 4) { Place(towers[2], "district edge", -1, p + Vector3.up * top, face, root, Col.None, 0f); top += TowerTop[2]; pick = 2; }
-                    else if (pick == 1 && r > 300f && rand.Next(10) < 4) { Place(towers[2], "district edge", -1, p + Vector3.up * top, face, root, Col.None, 0f); top += TowerTop[2]; pick = 2; }
-                    if (rand.Next(10) < 6) Place(RoofKit(), "district edge", -1, p + Vector3.up * top, face * Quaternion.Euler(0, 90f * rand.Next(4), 0), root, Col.None, 0f);
-                }
-            }
+            // the city past it: Matthew's skyline (it was three rings of plain gray boxes)
+            SkylineBuilder.Build(x0, x1, z0, z1, Out + 10f, root); EmissiveMaterials.AddRange(SkylineBuilder.Lit);
         }
 
         /// <summary>Zebra crosswalks on all four approaches and a stop bar in the lane that comes in.</summary>

@@ -1,0 +1,48 @@
+// The big things in the job scenes: Matthew's stretcher, interview table and chair (Dec 29), read from Resources as
+// tools/props/pack_prop.py wrote them: in metres, standing on the floor. A scene keeps its plain blocks when one is not there.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace StreetEmpire.Game
+{
+    public static class PropModel
+    {
+        static readonly Dictionary<string, (Mesh mesh, Material skin)> ready = new();
+
+        /// <summary>Have one ready before its scene opens.</summary>
+        public static bool Warm(string name)
+        {
+            if (ready.TryGetValue(name, out var have) && have.mesh != null && have.skin != null) return true;
+            var data = Resources.Load<TextAsset>("prop-" + name); var lit = Shader.Find("Universal Render Pipeline/Lit"); if (data == null || lit == null) return false;
+            var b = data.bytes; int n = BitConverter.ToInt32(b, 0), m = BitConverter.ToInt32(b, 4), at = 8;
+            var f = new float[n * 8]; Buffer.BlockCopy(b, at, f, 0, f.Length * 4); at += f.Length * 4; var idx = new int[m]; Buffer.BlockCopy(b, at, idx, 0, m * 4);
+            var v = new Vector3[n]; var nm = new Vector3[n]; var uv = new Vector2[n];
+            for (int i = 0, k = 0; i < n; i++, k += 8) { v[i] = new Vector3(f[k], f[k + 1], f[k + 2]); nm[i] = new Vector3(f[k + 3], f[k + 4], f[k + 5]); uv[i] = new Vector2(f[k + 6], f[k + 7]); }
+            var mesh = new Mesh { name = "prop " + name, vertices = v, normals = nm, uv = uv }; mesh.SetTriangles(idx, 0); mesh.RecalculateTangents(); mesh.RecalculateBounds(); mesh.UploadMeshData(true);
+            var skin = new Material(lit) { name = "prop " + name }; skin.SetTexture("_BaseMap", Picture(name, "color", false)); skin.SetColor("_BaseColor", Color.white); skin.SetFloat("_Smoothness", 0.4f); skin.SetFloat("_Metallic", 0f);
+            var bump = Picture(name, "normal", true); if (bump != null) { skin.SetTexture("_BumpMap", bump); skin.SetFloat("_BumpScale", 1f); skin.EnableKeyword("_NORMALMAP"); }
+            var gloss = Picture(name, "gloss", true); if (gloss != null) { skin.SetTexture("_MetallicGlossMap", gloss); skin.SetFloat("_Smoothness", 0.9f); skin.EnableKeyword("_METALLICSPECGLOSSMAP"); }
+            ready[name] = (mesh, skin); return true;
+        }
+
+        static Texture2D Picture(string name, string part, bool linear)
+        {
+            var bytes = Resources.Load<TextAsset>($"prop-{name}-{part}"); if (bytes == null) return null;
+            var t = new Texture2D(2, 2, TextureFormat.RGB24, true, linear) { name = $"prop {name} {part}", filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+            if (!t.LoadImage(bytes.bytes, false)) { UnityEngine.Object.Destroy(t); return null; }
+            if (!linear) t.Compress(false);   // a sixth of the memory
+            t.Apply(linear, true); return t;
+        }
+
+        /// <summary>One standing on the floor there. Null when it is not there to stand.</summary>
+        public static Transform Place(string name, Transform parent, Vector3 at, float yaw = 0f)
+        {
+            if (!Warm(name)) return null;
+            var go = new GameObject("Prop " + name); go.transform.SetParent(parent, false); go.transform.localPosition = at; go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = ready[name].mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = ready[name].skin; r.shadowCastingMode = ShadowCastingMode.On; r.receiveShadows = true;
+            return go.transform;
+        }
+    }
+}
