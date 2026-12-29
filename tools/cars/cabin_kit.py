@@ -176,6 +176,8 @@ def dash():
         for z, y in P: k = max(0, 1 - abs(z - 0.09) / 0.16); r.append((x, y + 0.055 * brow * k * k * (3 - 2 * k) - 0.012 * e * e, z + 0.05 * e * e + 0.02 * (x / W) ** 2))
         rows.append(r)
     loft(s, rows, vinyl)
+    # its ends, closed: one sees them when a door is off
+    for r, flip in ((rows[0], False), (rows[-1], True)): e = list(r) + [(r[0][0], r[-1][1], r[0][2])]; f = list(range(len(e))); add(s, e, [f[::-1] if flip else f], hard, smooth=False)
     # the gauges under their hood
     pad(s, (-0.35, 0.028, 0.03), (0.43, 0.035, 0.15), vinyl, 0.016, 7, 0.006, (0, 0, 0), lambda x, y, z: (x, y - 0.35 * x * x * 1.6, z)); pad(s, (-0.35, -0.055, 0.02), (0.40, 0.155, 0.05), black, 0.02, 5, 0, (14, 0, 0)); card(s, (-0.35, -0.052, -0.0075), 0.37, 0.141, gauge, (14, 0, 0))
     tube(s, [(-0.35 + 0.2 * math.copysign(abs(math.cos(t)) ** 0.35, math.cos(t)), -0.054 + 0.08 * math.copysign(abs(math.sin(t)) ** 0.35, math.sin(t)), -0.012 - 0.02 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 44)[:-1]], 0.008, hard, 6, True)
@@ -264,7 +266,7 @@ def bake(kind, samples, linear):
     print(kind, flush=True); scene.cycles.samples = samples; scene.render.bake.margin = 6; scene.render.bake.use_pass_direct = scene.render.bake.use_pass_indirect = False; bpy.ops.object.bake(type=kind, use_clear=True)
     a = np.empty(SIZE * SIZE * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(SIZE, SIZE, 4)[::-1, :, :3]
 color = bake('DIFFUSE', 6, False); shade = bake('AO', 48, True); bump = bake('NORMAL', 4, True)
-srgb = lambda v: np.where(v <= 0.0031308, v * 12.92, 1.055 * np.clip(v, 1e-6, 1) ** (1 / 2.4) - 0.055); shade = cv2.GaussianBlur(shade, (0, 0), 0.8); lit = np.clip(color, 0, 1) * (0.12 + 0.88 * np.clip(shade, 0, 1) ** 1.1)
+srgb = lambda v: np.where(v <= 0.0031308, v * 12.92, 1.055 * np.clip(v, 1e-6, 1) ** (1 / 2.4) - 0.055); shade = cv2.GaussianBlur(shade, (0, 0), 0.8); lit = np.clip(color * 1.75, 0, 0.9) * (0.16 + 0.88 * np.clip(shade, 0, 1) ** 1.1)
 for name, im, size, q in (('cabin-kit-color', srgb(lit), SIZE, 90), ('cabin-kit-normal', bump, SIZE // 2, 90)):
     ok, e = cv2.imencode('.jpg', cv2.resize((np.clip(im, 0, 1)[..., ::-1] * 255).astype(np.uint8), (size, size), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, q]); open(f'{OUT}/{name}.bytes', 'wb').write(e.tobytes())
 out = struct.pack('<i', len(obs))

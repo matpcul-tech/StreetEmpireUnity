@@ -68,18 +68,20 @@ namespace StreetEmpire.Vehicles
         {
             if (!Warm()) return null;
             var root = new GameObject("Cabin").transform; root.SetParent(parent, false);
-            float inner = car.Half - 0.14f, floor = Mathf.Max(car.Sill + 0.03f, car.Belt - 0.76f), tall = car.GlassTop - floor, wide = inner / 0.70f, s = Mathf.Clamp(tall / 1.17f, 0.8f, 1.05f), sx = Mathf.Clamp(inner / 0.80f, 0.8f, 1.1f);
-            float edge = Mathf.Min(car.DoorFront - 0.3f, car.GlassFront - 0.42f), hip = edge - 0.55f, front = car.DoorFront + 0.12f, back = Mathf.Min(car.CabBack, hip - 0.35f), lap = floor + 0.02f;
+            float inner = car.Waist - 0.12f, floor = Mathf.Max(car.Sill + 0.03f, car.Belt - 0.76f), tall = car.GlassTop - floor, wide = inner / 0.70f, s = Mathf.Clamp(tall / 1.17f, 0.8f, 1.05f), sx = Mathf.Clamp(inner / 0.80f, 0.8f, 1.1f);
+            float edge = Mathf.Min(car.DoorFront - 0.3f, car.GlassFront - 0.4f), hip = edge - 0.55f, front = car.DoorFront + 0.01f, lap = floor + 0.02f, arch = car.WheelRear + 0.06f;
             foreach (float q in new[] { -1f, 1f }) Put("seat", root, new Vector3(q * inner * 0.48f, lap, hip), new Vector3(sx, s, s));
-            // as many rows behind as it has room for
-            float row = hip - 0.92f; for (int i = 0; i < 5 && row - 0.36f > back; i++, row -= 0.95f) Put("bench", root, new Vector3(0f, lap, row), new Vector3(inner / 0.71f, s, s));
-            Put("dash", root, new Vector3(0f, car.Belt - 0.015f, edge), new Vector3(wide, 1f, 1f)); Put("wheel", root, new Vector3(-0.35f * wide, car.Belt - 0.09f, edge - 0.15f), Vector3.one * Mathf.Min(1f, wide), Quaternion.Euler(22f, 0f, 0f));
+            // as many rows behind as it has room for, narrower between the back wheels
+            float room = Mathf.Max(car.CabBack, car.Back + 0.3f), last = hip, row = hip - 0.92f;
+            for (int i = 0; i < 5 && row - 0.36f > room; i++, row -= 0.95f) { Put("bench", root, new Vector3(0f, lap, row), new Vector3(inner / 0.71f * (row - 0.3f < arch ? 0.86f : 1f), s, s)); last = row; }
+            float back = last - (last == hip ? 0.42f : 0.5f), end = Mathf.Min(hip - 0.3f, Mathf.Max(back, arch));
+            Put("dash", root, new Vector3(0f, car.Belt - 0.015f, edge), new Vector3(wide, 1f, Mathf.Clamp((car.GlassFront - 0.05f - edge) / 0.54f, 0.5f, 1f))); Put("wheel", root, new Vector3(-0.35f * wide, car.Belt - 0.09f, edge - 0.15f), Vector3.one * Mathf.Min(1f, wide), Quaternion.Euler(22f, 0f, 0f));
             Put("console", root, new Vector3(0f, floor, edge - 0.42f), new Vector3(1f, Mathf.Min(1f, (car.Belt - floor) / 0.72f), 1f));
-            Put("floor", root, new Vector3(0f, floor, (front + back) * 0.5f), new Vector3(wide, 1f, (front - back) * 0.5f));
-            float r0 = car.RoofBack, r1 = car.RoofFront; if (r1 - r0 > 0.4f) Put("roof", root, new Vector3(0f, car.GlassTop + 0.02f, (r0 + r1) * 0.5f), new Vector3(car.Half * 0.62f / 0.6f, 1f, (r1 - r0) * 0.5f));
-            // the walls: before the feet, behind the last seat, and trim along the sides past the doors
-            Metal(root, new Vector3(0f, (floor + car.Belt) * 0.5f, front), new Vector3(inner * 2f, car.Belt - floor, 0.03f)); Metal(root, new Vector3(0f, (floor + car.Belt) * 0.5f, back), new Vector3(inner * 2f, car.Belt - floor, 0.03f));
-            float len = car.DoorBack - back; if (len > 0.35f) foreach (float q in new[] { -1f, 1f }) Card(root, q, car, new Vector3(q * car.Half * 0.86f, 0f, (car.DoorBack + back) * 0.5f), len);
+            Put("floor", root, new Vector3(0f, floor, (front + end) * 0.5f), new Vector3(wide, 1f, (front - end) * 0.5f));
+            float r0 = car.RoofBack + 0.16f, r1 = car.RoofFront - 0.16f; if (r1 - r0 > 0.3f) Put("roof", root, new Vector3(0f, car.GlassTop + 0.005f, (r0 + r1) * 0.5f), new Vector3(car.Waist * 0.6f / 0.6f, 1f, (r1 - r0) * 0.5f));
+            // the walls: before the feet, behind the last seat, and trim along the sides past the doors as far as the wheels
+            float low = Mathf.Min(car.Belt, car.HoodLow) - 0.09f, shelf = car.Belt - 0.12f; Metal(root, new Vector3(0f, (floor + low) * 0.5f, front), new Vector3(inner * 2f - 0.06f, low - floor, 0.02f)); if (back > car.Back + 0.2f) Metal(root, new Vector3(0f, (floor + shelf) * 0.5f, back), new Vector3((back < arch ? 0.8f : 1f) * inner * 2f - 0.06f, shelf - floor, 0.02f));
+            float len = car.DoorBack - end; if (len > 0.3f) foreach (float q in new[] { -1f, 1f }) Card(root, q, car, new Vector3(q * (car.Waist - 0.05f), 0f, (car.DoorBack + end) * 0.5f), len);
             return root;
         }
 
@@ -87,8 +89,8 @@ namespace StreetEmpire.Vehicles
         public static void Door(CarCut car, Transform door, Vector3 at, float side, float length)
         {
             if (!Warm()) return;
-            var p = new Vector3(side * car.Half * 0.86f - at.x, -at.y, 0f); Card(door, side, car, p, length * 0.96f);
-            float y0 = car.Sill + 0.03f; Metal(door, p + new Vector3(side * 0.035f, (y0 + car.Belt) * 0.5f, 0f), new Vector3(0.07f, (car.Belt - y0) * 0.94f, length * 0.95f));
+            var p = new Vector3(side * (car.Waist - 0.055f) - at.x, -at.y, 0f); Card(door, side, car, p, length * 0.96f);
+            float y0 = car.Sill + 0.03f; Metal(door, p + new Vector3(side * 0.012f, (y0 + car.Belt) * 0.5f, 0f), new Vector3(0.024f, (car.Belt - y0) * 0.94f, length * 0.95f));
         }
 
         static void Card(Transform parent, float side, CarCut car, Vector3 at, float length)
