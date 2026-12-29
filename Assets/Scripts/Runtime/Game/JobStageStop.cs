@@ -101,6 +101,7 @@ namespace StreetEmpire.Game
         {
             stopOut = stopCar; stopInside.gameObject.SetActive(!stopOut); stopOutside.gameObject.SetActive(stopOut); if (!stopOut) return;
             foreach (var l in stopLamps) if (l != null) l.enabled = false;
+            foreach (Transform t in set) if (t.name == "Lamp") t.gameObject.SetActive(false);   // its dome light showed through the roof
             if (streetKey != null) streetKey.transform.localRotation = Quaternion.LookRotation(streetNight ? new Vector3(-0.55f, -1f, -0.3f) : new Vector3(0.5f, -1f, -0.45f));
             red.transform.localPosition = new Vector3(0.1f, barTop + 0.25f, cruiserZ + barZ + 1.1f); blue.transform.localPosition = new Vector3(1f, barTop + 0.25f, cruiserZ + barZ + 1.1f); red.range = blue.range = 16f;
             StopCut(view.Step >= 2, false);
