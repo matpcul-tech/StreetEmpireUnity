@@ -295,6 +295,7 @@ namespace StreetEmpire.Game
             }
             if (TickLookout(dt, pos, hold)) return;
             if (accuse != null) { TickAccuse(dt, role, swat); return; }
+            if (SpawnBodies) JobStage.WarmInterview();   // the room for the talk at the end
             var work = scene.Work;
             int near = scene.NearItem(pos, 1.9f);
             int next = near >= 0 ? near : scene.NextItem(pos);
@@ -667,6 +668,7 @@ namespace StreetEmpire.Game
                 Aim(rydePick, "RYDE");
                 ShiftBoard.Prompt = "Ryde: rider at " + rydePickName + (rydeMood == RydeMood.Hurry ? " (in a hurry)" : rydeMood == RydeMood.Calm ? " (nervous)" : "") + ". Pull up.";
                 if (rydeRider.Body != null && Flat(pos, rydePick) < 25f) { var b = rydeRider.Body.GetComponent<NpcBody>(); if (b != null) b.Face(pos); }
+                if (SpawnBodies && Flat(pos, rydePick) < 60f) JobStage.WarmRide(1);
                 if (Flat(pos, rydePick) > Arrive + 2f || Mathf.Abs(car.Speed) > 2f) return;
                 ryde = new RydeRide();
                 ryde.Start(rydeMood, rydeQuiet, Flat(rydePick, rydeDrop));
@@ -1328,6 +1330,7 @@ namespace StreetEmpire.Game
             string name = busStops.Count == BusRoute.StopCount ? busStops[i].name : "the stop";
             if (riderStop != i) WaitRiders(i);
             Aim(stop, "STOP");
+            if (SpawnBodies && Flat(pos, stop) < 60f) JobStage.WarmRide(2);
             bool at = Flat(pos, stop) <= Arrive + 1f;
             int boarding = at && !playerBus.Waiting ? riders.Count : 0;
             bool other = OtherPlayerBoarding(stop);
@@ -1487,6 +1490,7 @@ namespace StreetEmpire.Game
                 Aim(cabPick, "FARE");
                 ShiftBoard.Prompt = "Pick up the fare at " + cabPickName + ".";
                 if (cabRider != null && cabRider.Body != null && Flat(pos, cabPick) < 25f) { var b = cabRider.Body.GetComponent<NpcBody>(); if (b != null) b.Face(pos); }
+                if (SpawnBodies && Flat(pos, cabPick) < 60f) JobStage.WarmRide(1);
                 if (Flat(pos, cabPick) > Arrive + 2f) return;
                 playerCab.ArrivePickup(); lastCab = pos; lastHp = CarHp();
                 if (InCar() && cabRider != null && Stage(new StageView { Set = StageView.Cab, Key = fares * 2, Title = "CAB  \u00b7  " + cabDropName.ToUpperInvariant() }, cabRider.Body)) JobStage.Hold(3.6f, "", true);

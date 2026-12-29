@@ -27,18 +27,11 @@ namespace StreetEmpire.Game
             // past the cabinets on the left, which are cut away for the camera, the front wall goes on plain
             Vector2 Front(Vector3 p) { var d = p - RigFrontEye; float z = Mathf.Max(0.05f, d.z); return new Vector2(Mathf.Max(506f, 630f + RigLens * d.x / z) / 1280f, 1f - (330f - RigLens * d.y / z) / 720f); }
             Vector3 Y = Vector3.up, Z = Vector3.forward, X = Vector3.right; var l = Z * (RigFront - RigBack);
-            void Lay(string name, Vector3 at, Vector3 along, Vector3 up, System.Func<Vector3, Vector2> to, Material m)
-            {
-                const int n = 30; var v = new Vector3[(n + 1) * (n + 1)]; var uv = new Vector2[v.Length]; var tri = new int[n * n * 6];
-                for (int j = 0, k = 0; j <= n; j++) for (int i = 0; i <= n; i++, k++) { v[k] = at + along * ((float)i / n) + up * ((float)j / n); uv[k] = to(v[k]); }
-                for (int j = 0, k = 0; j < n; j++) for (int i = 0; i < n; i++) { int a = j * (n + 1) + i; tri[k++] = a; tri[k++] = a + n + 1; tri[k++] = a + 1; tri[k++] = a + 1; tri[k++] = a + n + 1; tri[k++] = a + n + 2; }
-                Shown(name, set, v, uv, tri, m);
-            }
-            Lay("Rig wall", new Vector3(RigWall, RigSeat - 0.1f, RigBack), l, Y * (RigUnder - RigSeat + 0.2f), Side, side);
-            Lay("Cabinets", new Vector3(RigCabinet, RigUnder, RigBack), l, Y * (RigTall - RigUnder), Side, side); Lay("Cabinets under", new Vector3(RigCabinet, RigUnder, RigBack), l, X * (RigWall - RigCabinet), Side, side);
-            Lay("Bench front", new Vector3(RigBench, 0f, RigBack), l, Y * RigSeat, Side, side); Lay("Bench top", new Vector3(RigBench, RigSeat, RigBack), l, X * (RigWall - RigBench), Side, side);
-            Lay("Rig front", new Vector3(-2.4f, 0f, RigFront), X * (RigWall + 2.4f), Y * RigTall, Front, front);
-            Lay("Rig floor", new Vector3(-3f, 0f, RigBack), l, X * (RigWall + 3f), p => new Vector2(p.x, p.z) * (300f / 512f), floor);
+            Bent("Rig wall", new Vector3(RigWall, RigSeat - 0.1f, RigBack), l, Y * (RigUnder - RigSeat + 0.2f), Side, side);
+            Bent("Cabinets", new Vector3(RigCabinet, RigUnder, RigBack), l, Y * (RigTall - RigUnder), Side, side); Bent("Cabinets under", new Vector3(RigCabinet, RigUnder, RigBack), l, X * (RigWall - RigCabinet), Side, side);
+            Bent("Bench front", new Vector3(RigBench, 0f, RigBack), l, Y * RigSeat, Side, side); Bent("Bench top", new Vector3(RigBench, RigSeat, RigBack), l, X * (RigWall - RigBench), Side, side);
+            Bent("Rig front", new Vector3(-2.4f, 0f, RigFront), X * (RigWall + 2.4f), Y * RigTall, Front, front);
+            Bent("Rig floor", new Vector3(-3f, 0f, RigBack), l, X * (RigWall + 3f), p => new Vector2(p.x, p.z) * (300f / 512f), floor);
             Shape(PrimitiveType.Quad, "Rig ceiling", set, new Vector3(-0.7f, RigTall, (RigFront + RigBack) * 0.5f), new Vector3(4.6f, RigFront - RigBack, 1f), Glow("rig ceiling", new Color(0.4f, 0.39f, 0.375f)), Quaternion.Euler(-90f, 0f, 0f)).GetComponent<MeshRenderer>().renderingLayerMask = 2u;
 
             // the long lights overhead: even, a little cool, with a soft shadow straight down
@@ -48,6 +41,15 @@ namespace StreetEmpire.Game
             Spot(new Vector3(-1.6f, 1.9f, -0.6f), new Color(0.95f, 0.98f, 1f), 3.2f).range = 5f; Spot(new Vector3(0.7f, 1.95f, 1.2f), new Color(0.95f, 0.98f, 1f), 2.2f).range = 4f;
             Grade(set, made);
             return true;
+        }
+
+        /// <summary>A wall with a picture bent over it: a fine grid, each point asked where it is in the picture.</summary>
+        void Bent(string name, Vector3 at, Vector3 along, Vector3 up, System.Func<Vector3, Vector2> to, Material m)
+        {
+            const int n = 30; var v = new Vector3[(n + 1) * (n + 1)]; var uv = new Vector2[v.Length]; var tri = new int[n * n * 6];
+            for (int j = 0, k = 0; j <= n; j++) for (int i = 0; i <= n; i++, k++) { v[k] = at + along * ((float)i / n) + up * ((float)j / n); uv[k] = to(v[k]); }
+            for (int j = 0, k = 0; j < n; j++) for (int i = 0; i < n; i++) { int a = j * (n + 1) + i; tri[k++] = a; tri[k++] = a + n + 1; tri[k++] = a + 1; tri[k++] = a + 1; tri[k++] = a + n + 1; tri[k++] = a + n + 2; }
+            Shown(name, set, v, uv, tri, m);
         }
 
         /// <summary>What hangs and moves: the monitor on the front wall, a drip from the ceiling, the dark under the cot and him.</summary>
@@ -67,7 +69,7 @@ namespace StreetEmpire.Game
         void SwayRig()
         {
             drip.localRotation = Quaternion.Euler(2.2f * Mathf.Sin(age * 1.9f), 12f, 2.8f * Mathf.Sin(age * 1.5f + 1f)); var him = Others[0];
-            var from = set.InverseTransformPoint(drip.TransformPoint(new Vector3(0f, -0.46f, 0f))); var to = new Vector3(him.At.x - 0.24f, Bed + 0.12f + him.At.y, 0.28f);
+            var from = set.InverseTransformPoint(drip.TransformPoint(new Vector3(0f, -0.46f, 0f))); var to = new Vector3(him.At.x - 0.25f, Bed + 0.17f + him.At.y, 0.16f);
             for (int i = 0; i < dripLine.positionCount; i++) { float t = i / (dripLine.positionCount - 1f); dripLine.SetPosition(i, Vector3.Lerp(from, to, t) + Vector3.down * 0.16f * Mathf.Sin(t * Mathf.PI)); }
         }
 

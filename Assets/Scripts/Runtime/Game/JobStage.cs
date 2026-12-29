@@ -118,19 +118,19 @@ namespace StreetEmpire.Game
             motor = v.Player; motorWas = motor.enabled; motor.enabled = false;
             var user = motor.GetComponent<VehicleUser>(); car = user != null ? user.Car : null;
             if (car != null) { carWas = car.enabled; car.state.v = 0f; car.enabled = false; }
-            Palette(); plated = outside = rigPics = false; streetKey = null;
+            Palette(); plated = outside = rigPics = false; ride = 0; cardSize = new Vector3(0.78f, 0.62f, 0.02f); streetKey = null;
             switch (v.Set)
             {
                 case StageView.Rig: BuildRig(); break;
                 case StageView.Window: BuildCabin(true); break;
-                case StageView.Cab: BuildCabin(false); break;
-                case StageView.Bus: BuildBus(); break;
+                case StageView.Cab: if (!BuildRide(1)) BuildCabin(false); break;
+                case StageView.Bus: if (!BuildRide(2)) BuildBus(); break;
                 case StageView.Breach: BuildBreach(); break;
                 case StageView.Road: BuildRoad(); break;
                 case StageView.Money: if (!BuildBackRoom()) BuildTable(false); else SeatTwo(); break;
-                default: BuildTable(v.Set == StageView.Interview); break;
+                default: if (!BuildInterview()) BuildTable(true); break;
             }
-            if (!outside) Void();
+            if (!outside && ride == 0) Void();
             TakeCamera();
             root.SetActive(true); fadeT = soft ? 0f : 1f; fade.color = new Color(0f, 0f, 0f, fadeT);
             Debug.Log("[JobStage] open " + v.Set + " " + v.Title);
@@ -235,6 +235,7 @@ namespace StreetEmpire.Game
             if (!taken || cam == null) return;
             foreach (var l in suns) if (l != null && l.enabled) l.enabled = false;
             if (brain != null && brain.enabled) brain.enabled = false;
+            if (ride != 0) { RideShoot(); return; }
             if (outside) StreetAir(); else if (rigPics) RigAir(); else if (plated) RoomAir();
             float e = camSet ? 1f - Mathf.Exp(-2.6f * dt) : 1f; camSet = true;
             camAt = Vector3.Lerp(camAt, wantAt, e); camLook = Vector3.Lerp(camLook, wantLook, e);
@@ -325,7 +326,9 @@ namespace StreetEmpire.Game
             Vector3 chestAt = new Vector3(bx, top, 0.42f), belly = new Vector3(bx, top, 0.18f), face = new Vector3(bx, top + 0.02f, 0.86f), shin = new Vector3(bx + 0.12f, Bed + 0.2f, -0.5f);
             float z = inj == Sim.Jobs.Injury.BrokenLeg ? -0.35f : inj == Sim.Jobs.Injury.NotBreathing && v.Step > 0 ? 0.6f : 0.25f;
             Me.At = Vector3.MoveTowards(Me.At, new Vector3(0.34f, 0f, z), 1.2f * dt); Me.Turn(-90f, dt);
-            Me.Lean = 26f; Me.Crouch = 0.05f; Me.Nod = 16f; Me.Left = Me.Right = null; him.At.y = 0f; him.Left = him.Right = null;
+            Me.Lean = 26f; Me.Crouch = 0.05f; Me.Nod = 16f; Me.Left = Me.Right = null; him.At.y = 0f;
+            // his arms lie along him on the mattress
+            him.Right = new Vector3(bx - 0.25f, Bed + 0.13f, 0f); him.Left = new Vector3(bx + 0.25f, Bed + 0.13f, 0f);
             bool pads = inj == Sim.Jobs.Injury.Cardiac && !done; inRight.gameObject.SetActive(pads); inLeft.gameObject.SetActive(pads);
             bag.gameObject.SetActive(inj == Sim.Jobs.Injury.NotBreathing && v.Step > 0 && !done);
             if (done) { Me.Lean = 12f; Me.Nod = 8f; Me.Left = chestAt + new Vector3(0.1f, 0.02f, 0.05f); Me.Right = chestAt + new Vector3(0.12f, 0.02f, 0.3f); him.At.y = good ? 0f : -0.01f; }
@@ -533,7 +536,7 @@ namespace StreetEmpire.Game
         /// <summary>Act 0 a cab, 1 his own car; Step 0 getting in, 1 paying at the end; Choice the stars; Beat for a nervous fare.</summary>
         void PlayCab()
         {
-            var v = view; var him = Others[0]; float t = age;
+            var v = view; var him = Others[0]; float t = age; if (ride != 0) { PlayCabRide(); return; }
             Me.Left = new Vector3(-0.52f, 1.02f, 0.58f); Me.Right = new Vector3(-0.24f, 1.02f, 0.58f); Me.Lean = 2f; him.Lean = 6f; him.Left = him.Right = null; him.Look = -14f; him.Nod = 0f;
             // a look back at who got in, then the meter
             Me.Look = Mathf.Lerp(0f, 58f, Bump(t, 0.5f, 2.1f)); Me.Twist = Mathf.Lerp(0f, 14f, Bump(t, 0.5f, 2.1f));
@@ -598,7 +601,7 @@ namespace StreetEmpire.Game
 
         void PlayBus()
         {
-            var v = view; const float fl = 0.45f;
+            var v = view; const float fl = 0.45f; if (ride != 0) { PlayBusRide(); return; }
             if (v.Act == 1) { PlayRowdy(fl); return; }
             Me.Left = new Vector3(-0.92f, 1.3f, 1.18f); Me.Right = new Vector3(-0.52f, 1.3f, 1.18f); Me.Lean = 3f;
             float greet = 0f;
@@ -695,7 +698,7 @@ namespace StreetEmpire.Game
                 // the detective leans on the table; the board lights the crew he would name if he tapped now
                 Me.Lean = 24f; Me.Nod = 0f; Me.Left = new Vector3(-0.5f, 0.82f, -0.28f); Me.Right = new Vector3(0.0f, 0.82f, -0.28f);
                 him.Lean = 14f; him.Nod = 10f; him.Look = Mathf.Sin(age * 0.7f) * 16f; him.Left = new Vector3(0.14f, 0.82f, 0.3f); him.Right = new Vector3(-0.1f, 0.82f, 0.3f);
-                for (int i = 0; i < 3; i++) { bool lit = i == v.Choice; cardMat[i].SetColor("_EmissionColor", cardMat[i].GetColor("_BaseColor") * (lit ? 1.5f + (done ? 0.8f * Mathf.Sin(age * 12f) : 0f) : 0f)); cards[i].localScale = new Vector3(0.78f, 0.62f, 0.02f) * (lit ? 1.12f : 1f); }
+                for (int i = 0; i < 3; i++) { bool lit = i == v.Choice; cardMat[i].SetColor("_EmissionColor", cardMat[i].GetColor("_BaseColor") * (lit ? 1.5f + (done ? 0.8f * Mathf.Sin(age * 12f) : 0f) : 0f)); cards[i].localScale = cardSize * (lit ? 1.12f : 1f); }
                 if (done)
                 {
                     float slam = Bump(holdAge, 0f, 0.35f); Me.Right = holdAge < 0.6f ? new Vector3(0.05f, 0.82f + 0.3f * (1f - Mathf.Clamp01(holdAge / 0.14f)), -0.1f) : new Vector3(0.0f, 1.22f, -0.12f); if (holdAge < dt * 1.5f) shake = 0.02f; Me.Lean = 24f + 8f * slam;
