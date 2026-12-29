@@ -100,9 +100,9 @@ namespace StreetEmpire.Tests
             };
             foreach (var v in views)
             {
-                string what = "act " + v.Act + " step " + v.Step + " at " + v.K; v.Set = StageView.Road; v.Key = key++; v.Player = player; v.Car = car.transform; v.Truck = s.towTemplate.transform; v.Title = v.Line = what;
+                string what = "act " + v.Act + " step " + v.Step + " at " + v.K; v.Set = StageView.Road; v.Key = key++; v.Player = player; v.Car = car.transform; v.Truck = s.towTemplate.transform; v.Title = v.Line = what; bool nightWas = JobStage.NightAt(GameClock.Hour);   // the sun can go down while one plays
                 for (float t = 0f; t < 2.2f; t += Time.deltaTime) { Assert.IsTrue(JobStage.Show(v), what + " shows"); yield return null; }
-                var stage = JobStage.Instance; Assert.IsTrue(JobStage.Active, what + " is up"); Assert.IsTrue(stage.Me.Posed, what + ": his own rig");
+                var stage = JobStage.Instance; Assert.IsTrue(JobStage.Active, what + " is up"); Assert.IsTrue(stage.Me.Posed, what + ": his own rig"); Assert.IsTrue(stage.OnTheStreet, what + ": in the street pictures"); Assert.IsTrue(stage.StreetAtNight == JobStage.NightAt(GameClock.Hour) || stage.StreetAtNight == nightWas, what + ": the picture for the hour");
                 Assert.IsTrue(InPicture(cam, stage.Me.Head), what + ": he is in the picture"); Assert.Less(cam.transform.position.y, -JobStage.Depth + 4f, what + ": the camera is on the set");
                 bool hood = v.Act == Fault.Battery || v.Act == Fault.Overheat || v.Act == StageView.RoadEngine;
                 if (hood) { Assert.IsTrue(stage.HasHood, what + ": the hood is its own piece"); Assert.Greater(stage.HoodOpen, 50f, what + ": and it is up"); }
