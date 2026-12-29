@@ -147,6 +147,8 @@ namespace StreetEmpire.EditorTools
             // building walls are seen at grazing angles down the street: 8x anisotropic so the mips do not shimmer
             // v75 far towers: their window grid and lit window map tile and read in the fog
             if (assetPath.Contains("Props/edge-")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 4; }
+            // distant downtown facades, roofs and city ground tile and are seen through the fog
+            if (assetPath.StartsWith("Assets/Art/Textures/Skyline/")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 4; t.maxTextureSize = 1024; }
             if (building) { t.anisoLevel = 8; t.filterMode = UnityEngine.FilterMode.Trilinear; }   // spec E.2: mipmaps on, 8x anisotropic
             // character color, seen at 3.2 m: 4x anisotropic on the few 1024 maps, not on the whole town
             if (assetPath.Contains("/Characters/") && !normal && !data) { t.anisoLevel = 4; t.filterMode = UnityEngine.FilterMode.Trilinear; }
