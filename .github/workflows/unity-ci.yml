@@ -74,8 +74,13 @@ jobs:
           D=/mnt; [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 30 ] || D=/
           sudo fallocate -l 16G $D/se-swapfile && sudo chmod 600 $D/se-swapfile && sudo mkswap $D/se-swapfile && sudo swapon $D/se-swapfile || echo "no swap added"
           free -h; df -h /
+      # A stuck run took the whole machine with it at 55 minutes, log and all (Dec 28 and 29). The tests take under 40, so they
+      # are stopped at 45, while the log can still be read, and the memory is written down once a minute next to it.
+      - name: Keep a memory record
+        run: nohup bash -c 'while true; do echo "$(date -u +%T) $(free -m | awk "/Mem/{printf \"used %s free %s \",\$3,\$7} /Swap/{printf \"swap %s\",\$3}")"; sleep 60; done' > "$RUNNER_TEMP/memory.txt" 2>&1 &
       - uses: game-ci/unity-test-runner@v4
         id: tests
+        timeout-minutes: 45
         with:
           # a quick check (the tests input) runs the named PlayMode tests alone: about 10 minutes, not 25
           testMode: ${{ inputs.tests && 'playmode' || 'all' }}
@@ -86,6 +91,9 @@ jobs:
           cliVersion: v0.1.76 # pinned: the "latest" lookup can hit a GitHub API 403
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Test results ${{ matrix.part }}
+      - name: The memory record
+        if: always()
+        run: cat "$RUNNER_TEMP/memory.txt" || true
       # The filter wants class names that end in Tests: without that, P also matched StreetEmpire.Tests.PlayMode.dll and that
       # part ran the whole suite. So a test class with another name would run in no part: say so here. (The photo classes
       # end in Shots or Capture and are left out on purpose.)
