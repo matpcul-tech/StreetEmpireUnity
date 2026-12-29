@@ -32,7 +32,7 @@ namespace StreetEmpire.Game
         }
 
         /// <summary>Have the street ready before he gets to the car. Not while a scene stands in it.</summary>
-        public static void WarmStreet() { if (!Active) StreetPlate(NightAt(GameClock.Hour)); }
+        public static void WarmStreet() { if (Active) return; StreetPlate(NightAt(GameClock.Hour)); MotorModel.Warm(); }
 
         /// <summary>The street from his pictures. False when they are not there (the plain street stands in). The tow looks from the
         /// other side of the road, so it gets the same street in the mirror.</summary>

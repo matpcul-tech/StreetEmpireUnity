@@ -73,7 +73,7 @@ namespace StreetEmpire.Tests
             Assert.IsNull(GameObject.Find("Cut seam"), "no line drawn on the car");
             ChopScene.Finish(ChopWork.Parts, work.Done);
             yield return null;
-            Assert.IsTrue(room.Finished, "the last look at the shell");
+            Assert.IsTrue(room.Finished, "the last look at the shell"); Assert.IsNotNull(GameObject.Find("V8 motor"), "the motor shows with the hood off");
             Assert.Less(Vector3.Distance(stood, player.transform.position), 3f, "his own body stays in town");
 
             ChopScene.Close();

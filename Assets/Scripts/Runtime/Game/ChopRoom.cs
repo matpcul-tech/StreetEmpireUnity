@@ -556,9 +556,12 @@ namespace StreetEmpire.Game
             engine = new GameObject("Under the hood").transform; engine.SetParent(car, false); engine.gameObject.SetActive(false);   // seen once the hood is off
             float e0 = Car.HoodBack + 0.12f, e1 = front - 0.36f, room = Mathf.Max(0.3f, e1 - e0), ez = (e0 + e1) * 0.5f, top = Mathf.Max(low + 0.2f, Car.HoodLow - 0.22f);
             Box("Engine bay", engine, new Vector3(0f, low - 0.02f, ez), new Vector3(wide * 1.7f, 0.04f, room), pan);
-            Box("Engine", engine, new Vector3(0f, (low + top) * 0.5f, ez), new Vector3(wide * 0.62f, top - low, room * 0.7f), iron);
-            foreach (float s in new[] { -1f, 1f }) Box("Valve cover", engine, new Vector3(s * wide * 0.2f, top, ez), new Vector3(wide * 0.2f, 0.09f, room * 0.62f), cover, Quaternion.Euler(0f, 0f, s * -18f));
-            Can("Air filter", engine, new Vector3(0f, top + 0.07f, ez), 0.3f, 0.08f, pan);
+            if (MotorModel.Place(engine, new Vector3(0f, Car.HoodLow - 0.035f, ez), room * 0.94f, wide * 1.24f, Car.HoodLow - 0.18f) == null)
+            {
+                Box("Engine", engine, new Vector3(0f, (low + top) * 0.5f, ez), new Vector3(wide * 0.62f, top - low, room * 0.7f), iron);
+                foreach (float s in new[] { -1f, 1f }) Box("Valve cover", engine, new Vector3(s * wide * 0.2f, top, ez), new Vector3(wide * 0.2f, 0.09f, room * 0.62f), cover, Quaternion.Euler(0f, 0f, s * -18f));
+                Can("Air filter", engine, new Vector3(0f, top + 0.07f, ez), 0.3f, 0.08f, pan);
+            }
             Box("Battery", engine, new Vector3(wide * 0.62f, top - 0.12f, e1 - 0.12f), new Vector3(0.2f, 0.2f, 0.17f), pan);
             Box("Radiator", engine, new Vector3(0f, (low + top) * 0.5f, e1 + 0.05f), new Vector3(wide * 1.3f, top - low, 0.05f), pan);
         }
