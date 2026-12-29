@@ -38,7 +38,9 @@ def view(fa, fb):
     az, el = np.meshgrid(np.radians(np.linspace(*AZ, W)), np.radians(np.linspace(EL[1], EL[0], H)))
     d = np.stack([np.cos(el) * np.cos(az), np.sin(el), -np.cos(el) * np.sin(az)], -1); p = C + d * cast(C, d)[..., None]
     x, y, z = p[..., 0], p[..., 1], p[..., 2]; ground = y < 1e-3
-    xa, ya = across(p); xb, yb = down(p); pa, pb = grab(a, xa, ya), grab(b, xb, yb)
+    # this side's walk and fronts, past the edge of "down": what the picture does show of them, in the mirror along the road
+    q = p.copy(); edge = EB[2] - np.abs(x - EB[0]) / 0.69; q[..., 2] = np.where((x < 2 * MID - CURB) & (z > edge), 2 * edge - z, z)
+    xa, ya = across(p); xb, yb = down(q); pa, pb = grab(a, xa, ya), grab(b, xb, yb)
     # past the edge of a picture only its soft light goes on, not streaks of its last pixels
     sa, sb = cv2.GaussianBlur(a, (0, 0), 28), cv2.GaussianBlur(b, (0, 0), 28)
     out = lambda u, v: np.clip(np.maximum.reduce([-u, u - 1279, -v, v - 719]) / 8. + 1, 0, 1)[..., None]
@@ -49,10 +51,10 @@ def view(fa, fb):
     la, lb = cv2.GaussianBlur(a, (0, 0), 4), cv2.GaussianBlur(b, (0, 0), 4)
     na, nb = (road * ramp(-x, -4.5, -1.5))[..., None], (road * ramp(z, -11, -6))[..., None]
     pa = pa + (grab(la, xa, ya) * gg - pa) * na; pb = pb + (grab(lb, xb, yb) * gg - pb) * nb
-    pa = pa + (grab(sa, xa, ya) * gg - pa) * out(xa, ya); ob = np.maximum(out(xb, yb), ramp(z, -4.2, -3.4)[..., None]); pb = pb + (grab(sb, xb, yb) * gg - pb) * ob
+    pa = pa + (grab(sa, xa, ya) * gg - pa) * out(xa, ya); ob = np.maximum(out(xb, yb), (ramp(z, -4.2, -3.4) * (x > 2 * MID - CURB))[..., None]); pb = pb + (grab(sb, xb, yb) * gg - pb) * ob
     # who shows what: along the fronts it changes at the seam, on the road along a line from the seam to the camera
     line = SEAM + (WALL - np.clip(x, -2, WALL)) * 0.75; wide = 0.25 + (WALL - np.clip(x, -2, WALL)) * 0.16
-    wg = ramp(-(z - line), -wide, wide); ws = ramp(-z, -SEAM - 0.12, -SEAM + 0.12); wt = ramp(-z, -SEAM - 1.6, -SEAM + 1.6)
+    wg = np.maximum(ramp(-(z - line), -wide, wide), ramp(-x, CURB - 2 * MID - .02, CURB - 2 * MID + .06)); ws = ramp(-z, -SEAM - 0.12, -SEAM + 0.12); wt = ramp(-z, -SEAM - 1.6, -SEAM + 1.6)
     high = ramp(y, 3.9, 4.6); w = np.where(ground, wg, ws * (1 - high) + wt * high); w = np.where(x < WALL - 0.05, np.where(ground, w, 1.), w)
     # the two skies are not quite one colour: each leans to the other toward the seam
     far = x > WALL - .1; hs = np.arange(4.5, 14., 0.5)

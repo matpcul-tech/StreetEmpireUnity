@@ -462,7 +462,7 @@ namespace StreetEmpire.Game
                 flash = Spot(Vector3.zero, new Color(1f, 0.95f, 0.82f), 0.8f); flash.transform.SetParent(inRight, false); flash.transform.localPosition = new Vector3(0f, 0f, 0.25f); flash.range = 2.2f;
                 red = Spot(new Vector3(-1.4f, 1.5f, -3.4f), new Color(1f, 0.08f, 0.06f), 8f); blue = Spot(new Vector3(0.6f, 1.5f, -3.4f), new Color(0.1f, 0.25f, 1f), 8f);
                 Lamp(new Vector3(0.25f, roof - 0.06f, 0.1f), 0.55f, new Color(1f, 0.86f, 0.66f), false); Spot(new Vector3(-2.3f, 2.6f, 1.2f), new Color(1f, 0.82f, 0.6f), 5f);
-                if (pictured) { StreetLight(0f, true, true); StopShade(Vector3.zero, 1.6f, 4.4f); BuildStopOutside(); ChopRoom.Shade(ref streetSoft, made, Me.Root, Vector3.zero, new Vector2(0.95f, 0.95f), 0.75f); StopCut(stopCar && view.Step == 0, false); }
+                if (pictured) { StreetLight(0f, true, true); StopShade(Vector3.zero, 1.6f, 4.4f); BuildStopOutside(); ChopRoom.Shade(ref streetSoft, made, Me.Root, Vector3.zero, new Vector2(0.95f, 0.95f), 0.75f); OpenStop(); }
                 Look(new Vector3(0.62f, 1.3f, 0.98f), new Vector3(-0.75f, 1.12f, -0.02f), 58f);
             }
             else
@@ -500,7 +500,6 @@ namespace StreetEmpire.Game
         void PlayWindow()
         {
             var v = view; var him = Others[0]; bool on = v.Working && holdT <= 0f, done = holdT > 0f; float w = Mathf.Sin(age * 5f);
-            if (stopCar && stopOut != (v.Step == 0 && !done)) StopCut(!stopOut, true);
             if (stopOut) { PlayStopOutside(); return; }
             him.Left = new Vector3(-0.5f, 1.04f, 0.6f); him.Right = new Vector3(-0.26f, 1.04f, 0.6f); him.Look = -55f + Mathf.Sin(age * 0.8f) * 8f; him.Lean = 4f; him.Nod = 0f;
             // walks up to the window, bends to it

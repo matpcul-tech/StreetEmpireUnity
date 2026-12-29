@@ -62,7 +62,7 @@ namespace StreetEmpire.Tests
                 Assert.IsTrue(InPicture(cam, stage.Me.Head), what + ": he is in the picture");
                 Assert.IsTrue(stage.Others.Any(o => InPicture(cam, o.Head)), what + ": and so is the other one");
                 Assert.Less(cam.transform.position.y, -JobStage.Depth + 4f, what + ": the camera is on the set");
-                if (v.Set == StageView.Window) { Assert.IsTrue(stage.OnTheStreet, what + ": in the street pictures"); Assert.AreEqual(v.Step == 0, stage.StopFromOutside, what + ": from outside while the plate runs, then from inside"); }
+                if (v.Set == StageView.Window) { Assert.IsTrue(stage.OnTheStreet, what + ": in the street pictures"); Assert.IsTrue(stage.StopFromOutside, what + ": with the real cars"); Assert.AreEqual(v.Step == 2, stage.DriverOut, what + ": he gets out for the search"); if (v.Step == 2) Assert.Less(Vector3.Distance(stage.Me.Head, stage.Others[0].Head), 1.4f, what + ": the officer is on him"); }
                 if (v.Set == StageView.Money) Assert.IsTrue(stage.Plated, "the back room stands in its picture");
                 if (stage.Me.Seat > 0f) Assert.AreEqual(stage.Me.Root.position.y + stage.Me.Seat, stage.Me.Hips.y, 0.06f, what + ": he sits on the seat");
                 if (v.Set == StageView.Rig)
