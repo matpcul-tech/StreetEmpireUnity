@@ -282,12 +282,15 @@ namespace StreetEmpire.Game
             }
             // the stretcher
             float bx = -0.32f;
-            Box("Mattress", set, new Vector3(bx, Bed - 0.05f, 0.05f), new Vector3(0.58f, 0.1f, 1.95f), M("sheet", 0.82f, 0.84f, 0.86f, 0.1f));
-            Box("Pillow", set, new Vector3(bx, Bed + 0.04f, 0.87f), new Vector3(0.42f, 0.09f, 0.28f), M("white", 0.9f, 0.9f, 0.9f, 0.1f));
-            Box("Frame", set, new Vector3(bx, Bed - 0.14f, 0.05f), new Vector3(0.62f, 0.07f, 2.02f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f));
-            foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { -0.75f, 0.85f })
-                { Can("Leg", set, new Vector3(bx + s * 0.25f, 0.36f, z), 0.04f, 0.6f, M("steel", 0.4f, 0.42f, 0.45f, 0.6f)); Can("Caster", set, new Vector3(bx + s * 0.25f, 0.06f, z), 0.12f, 0.04f, M("dark", 0.05f, 0.05f, 0.06f, 0.3f), Quaternion.Euler(0f, 0f, 90f)); }
-            foreach (float z in new[] { -0.55f, 0.35f }) Box("Strap", set, new Vector3(bx, Bed + 0.005f, z), new Vector3(0.62f, 0.012f, 0.06f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f));
+            if (PropModel.Place("stretcher", set, new Vector3(bx, 0f, 0.05f)) == null)
+            {
+                Box("Mattress", set, new Vector3(bx, Bed - 0.05f, 0.05f), new Vector3(0.58f, 0.1f, 1.95f), M("sheet", 0.82f, 0.84f, 0.86f, 0.1f));
+                Box("Pillow", set, new Vector3(bx, Bed + 0.04f, 0.87f), new Vector3(0.42f, 0.09f, 0.28f), M("white", 0.9f, 0.9f, 0.9f, 0.1f));
+                Box("Frame", set, new Vector3(bx, Bed - 0.14f, 0.05f), new Vector3(0.62f, 0.07f, 2.02f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f));
+                foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { -0.75f, 0.85f })
+                    { Can("Leg", set, new Vector3(bx + s * 0.25f, 0.36f, z), 0.04f, 0.6f, M("steel", 0.4f, 0.42f, 0.45f, 0.6f)); Can("Caster", set, new Vector3(bx + s * 0.25f, 0.06f, z), 0.12f, 0.04f, M("dark", 0.05f, 0.05f, 0.06f, 0.3f), Quaternion.Euler(0f, 0f, 90f)); }
+                foreach (float z in new[] { -0.55f, 0.35f }) Box("Strap", set, new Vector3(bx, Bed + 0.005f, z), new Vector3(0.62f, 0.012f, 0.06f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f));
+            }
             // the monitor at the head end, turned to the camera
             monitor = new GameObject("Monitor").transform; monitor.SetParent(set, false); monitor.localPosition = new Vector3(0.5f, 1.5f, 1.62f); monitor.localRotation = Quaternion.Euler(0f, 42f, 0f);
             Box("Monitor case", monitor, Vector3.zero, new Vector3(0.62f, 0.44f, 0.12f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f));
