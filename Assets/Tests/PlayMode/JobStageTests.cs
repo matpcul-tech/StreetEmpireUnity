@@ -64,10 +64,13 @@ namespace StreetEmpire.Tests
                 Assert.Less(cam.transform.position.y, -JobStage.Depth + 4f, what + ": the camera is on the set");
                 if (v.Set == StageView.Window) { Assert.IsTrue(stage.OnTheStreet, what + ": in the street pictures"); Assert.IsTrue(stage.StopFromOutside, what + ": with the real cars"); Assert.AreEqual(v.Step == 2, stage.DriverOut, what + ": he gets out for the search"); if (v.Step == 2) Assert.Less(Vector3.Distance(stage.Me.Head, stage.Others[0].Head), 1.4f, what + ": the officer is on him"); }
                 if (v.Set == StageView.Breach) Assert.IsTrue(stage.Plated, "the breach stands in its pictures");
+                if (v.Set == StageView.Interview) Assert.IsTrue(stage.Plated, "the interview is in its room's pictures");
+                if (v.Set == StageView.Cab || v.Set == StageView.Bus) Assert.AreEqual(v.Set == StageView.Cab ? 1 : 2, stage.Riding, what + ": in the vehicle's pictures");
                 if (v.Set == StageView.Money) Assert.IsTrue(stage.Plated, "the back room stands in its picture");
                 if (stage.Me.Seat > 0f) Assert.AreEqual(stage.Me.Root.position.y + stage.Me.Seat, stage.Me.Hips.y, 0.06f, what + ": he sits on the seat");
                 if (v.Set == StageView.Rig)
                 {
+                    Assert.IsTrue(stage.Plated, what + ": in the ambulance's pictures");
                     var him = stage.Others[0]; Assert.Less(Mathf.Abs(him.Head.y - him.Hips.y), 0.3f, what + ": the patient lies flat");
                     if (v.Act == Injury.Bleeding) Assert.Less(Vector3.Distance(stage.Me.HandR, him.Hips), 0.55f, "a hand on the wound");
                 }

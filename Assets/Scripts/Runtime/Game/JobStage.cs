@@ -118,19 +118,19 @@ namespace StreetEmpire.Game
             motor = v.Player; motorWas = motor.enabled; motor.enabled = false;
             var user = motor.GetComponent<VehicleUser>(); car = user != null ? user.Car : null;
             if (car != null) { carWas = car.enabled; car.state.v = 0f; car.enabled = false; }
-            Palette(); plated = outside = false; streetKey = null;
+            Palette(); plated = outside = rigPics = false; ride = 0; cardSize = new Vector3(0.78f, 0.62f, 0.02f); streetKey = null;
             switch (v.Set)
             {
                 case StageView.Rig: BuildRig(); break;
                 case StageView.Window: BuildCabin(true); break;
-                case StageView.Cab: BuildCabin(false); break;
-                case StageView.Bus: BuildBus(); break;
+                case StageView.Cab: if (!BuildRide(1)) BuildCabin(false); break;
+                case StageView.Bus: if (!BuildRide(2)) BuildBus(); break;
                 case StageView.Breach: BuildBreach(); break;
                 case StageView.Road: BuildRoad(); break;
                 case StageView.Money: if (!BuildBackRoom()) BuildTable(false); else SeatTwo(); break;
-                default: BuildTable(v.Set == StageView.Interview); break;
+                default: if (!BuildInterview()) BuildTable(true); break;
             }
-            if (!outside) Void();
+            if (!outside && ride == 0) Void();
             TakeCamera();
             root.SetActive(true); fadeT = soft ? 0f : 1f; fade.color = new Color(0f, 0f, 0f, fadeT);
             Debug.Log("[JobStage] open " + v.Set + " " + v.Title);
@@ -235,7 +235,8 @@ namespace StreetEmpire.Game
             if (!taken || cam == null) return;
             foreach (var l in suns) if (l != null && l.enabled) l.enabled = false;
             if (brain != null && brain.enabled) brain.enabled = false;
-            if (outside) StreetAir(); else if (plated) RoomAir();
+            if (ride != 0) { RideShoot(); return; }
+            if (outside) StreetAir(); else if (rigPics) RigAir(); else if (plated) RoomAir();
             float e = camSet ? 1f - Mathf.Exp(-2.6f * dt) : 1f; camSet = true;
             camAt = Vector3.Lerp(camAt, wantAt, e); camLook = Vector3.Lerp(camLook, wantLook, e);
             shake = Mathf.MoveTowards(shake, 0f, dt * 0.25f);
@@ -254,27 +255,31 @@ namespace StreetEmpire.Game
         void BuildRig()
         {
             float w = 2.5f, h = 2.15f, l = 3.8f, x0 = -0.95f, x1 = x0 + w, mx = (x0 + x1) * 0.5f;
-            Box("Floor", set, new Vector3(mx, -0.03f, 0f), new Vector3(w, 0.06f, l), M("floor", 0.3f, 0.33f, 0.36f, 0.4f));
-            Box("Roof", set, new Vector3(mx, h, 0f), new Vector3(w, 0.05f, l), M("panel", 0.72f, 0.75f, 0.77f, 0.3f));
-            Box("Wall", set, new Vector3(x1, h * 0.5f, 0f), new Vector3(0.05f, h, l), M("panel", 0.72f, 0.75f, 0.77f, 0.3f));
-            Box("Bulkhead", set, new Vector3(mx, h * 0.5f, l * 0.5f), new Vector3(w, h, 0.05f), M("panel", 0.72f, 0.75f, 0.77f, 0.3f));
-            foreach (float s in new[] { 0f, 1f })
+            bool pics = BuildRigPlates();
+            if (!pics)
             {
-                float dx = x0 + w * (0.25f + 0.5f * s);
-                Box("Back door", set, new Vector3(dx, h * 0.5f, -l * 0.5f), new Vector3(w * 0.5f - 0.02f, h, 0.05f), M("panel", 0.72f, 0.75f, 0.77f, 0.3f));
-                Box("Back window", set, new Vector3(dx, 1.5f, -l * 0.5f + 0.03f), new Vector3(0.6f, 0.45f, 0.02f), M("glass", 0.04f, 0.06f, 0.09f, 0.8f));
+                Box("Floor", set, new Vector3(mx, -0.03f, 0f), new Vector3(w, 0.06f, l), M("floor", 0.3f, 0.33f, 0.36f, 0.4f));
+                Box("Roof", set, new Vector3(mx, h, 0f), new Vector3(w, 0.05f, l), M("panel", 0.72f, 0.75f, 0.77f, 0.3f));
+                Box("Wall", set, new Vector3(x1, h * 0.5f, 0f), new Vector3(0.05f, h, l), M("panel", 0.72f, 0.75f, 0.77f, 0.3f));
+                Box("Bulkhead", set, new Vector3(mx, h * 0.5f, l * 0.5f), new Vector3(w, h, 0.05f), M("panel", 0.72f, 0.75f, 0.77f, 0.3f));
+                foreach (float s in new[] { 0f, 1f })
+                {
+                    float dx = x0 + w * (0.25f + 0.5f * s);
+                    Box("Back door", set, new Vector3(dx, h * 0.5f, -l * 0.5f), new Vector3(w * 0.5f - 0.02f, h, 0.05f), M("panel", 0.72f, 0.75f, 0.77f, 0.3f));
+                    Box("Back window", set, new Vector3(dx, 1.5f, -l * 0.5f + 0.03f), new Vector3(0.6f, 0.45f, 0.02f), M("glass", 0.04f, 0.06f, 0.09f, 0.8f));
+                }
+                Box("Stripe", set, new Vector3(x1 - 0.03f, 1.02f, 0f), new Vector3(0.01f, 0.1f, l), M("red", 0.62f, 0.07f, 0.06f, 0.4f));
+                // cabinets along the wall behind him, and what is in them
+                for (int i = 0; i < 4; i++)
+                {
+                    float z = -1.38f + i * 0.92f;
+                    Box("Cabinet", set, new Vector3(x1 - 0.17f, 1.62f, z), new Vector3(0.3f, 0.5f, 0.86f), M("cabinet", 0.55f, 0.6f, 0.64f, 0.5f));
+                    Box("Cabinet glass", set, new Vector3(x1 - 0.325f, 1.62f, z), new Vector3(0.01f, 0.4f, 0.74f), M("pane", 0.2f, 0.32f, 0.38f, 0.8f));
+                    for (int k = 0; k < 3; k++) Box("Supply", set, new Vector3(x1 - 0.335f, 1.52f, z - 0.24f + k * 0.24f), new Vector3(0.012f, 0.16f + 0.05f * k, 0.13f), M(k == 0 ? "white" : k == 1 ? "red" : "blue", k == 1 ? 0.62f : k == 0 ? 0.9f : 0.1f, k == 1 ? 0.07f : k == 0 ? 0.9f : 0.3f, k == 1 ? 0.06f : k == 0 ? 0.9f : 0.62f, 0.3f));
+                }
+                Box("Bench", set, new Vector3(x1 - 0.2f, 0.24f, -0.3f), new Vector3(0.38f, 0.48f, 2.6f), M("cabinet", 0.55f, 0.6f, 0.64f, 0.5f));
+                Can("Oxygen", set, new Vector3(x1 - 0.2f, 0.62f, 1.55f), 0.18f, 1.1f, M("green", 0.08f, 0.42f, 0.2f, 0.5f));
             }
-            Box("Stripe", set, new Vector3(x1 - 0.03f, 1.02f, 0f), new Vector3(0.01f, 0.1f, l), M("red", 0.62f, 0.07f, 0.06f, 0.4f));
-            // cabinets along the wall behind him, and what is in them
-            for (int i = 0; i < 4; i++)
-            {
-                float z = -1.38f + i * 0.92f;
-                Box("Cabinet", set, new Vector3(x1 - 0.17f, 1.62f, z), new Vector3(0.3f, 0.5f, 0.86f), M("cabinet", 0.55f, 0.6f, 0.64f, 0.5f));
-                Box("Cabinet glass", set, new Vector3(x1 - 0.325f, 1.62f, z), new Vector3(0.01f, 0.4f, 0.74f), M("pane", 0.2f, 0.32f, 0.38f, 0.8f));
-                for (int k = 0; k < 3; k++) Box("Supply", set, new Vector3(x1 - 0.335f, 1.52f, z - 0.24f + k * 0.24f), new Vector3(0.012f, 0.16f + 0.05f * k, 0.13f), M(k == 0 ? "white" : k == 1 ? "red" : "blue", k == 1 ? 0.62f : k == 0 ? 0.9f : 0.1f, k == 1 ? 0.07f : k == 0 ? 0.9f : 0.3f, k == 1 ? 0.06f : k == 0 ? 0.9f : 0.62f, 0.3f));
-            }
-            Box("Bench", set, new Vector3(x1 - 0.2f, 0.24f, -0.3f), new Vector3(0.38f, 0.48f, 2.6f), M("cabinet", 0.55f, 0.6f, 0.64f, 0.5f));
-            Can("Oxygen", set, new Vector3(x1 - 0.2f, 0.62f, 1.55f), 0.18f, 1.1f, M("green", 0.08f, 0.42f, 0.2f, 0.5f));
             // the stretcher
             float bx = -0.32f;
             Box("Mattress", set, new Vector3(bx, Bed - 0.05f, 0.05f), new Vector3(0.58f, 0.1f, 1.95f), M("sheet", 0.82f, 0.84f, 0.86f, 0.1f));
@@ -288,11 +293,12 @@ namespace StreetEmpire.Game
             Box("Monitor case", monitor, Vector3.zero, new Vector3(0.62f, 0.44f, 0.12f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f));
             screen = Glow("screen", new Color(0.01f, 0.05f, 0.04f)); Box("Monitor screen", monitor, new Vector3(0f, 0.01f, -0.065f), new Vector3(0.54f, 0.35f, 0.01f), screen);
             trace = Line("Trace", monitor, new Color(0.3f, 3.2f, 1.1f), 0.012f);
-            Lamp(new Vector3(-0.1f, h - 0.1f, -0.7f), 3.4f, new Color(0.92f, 0.97f, 1f)); Lamp(new Vector3(-0.1f, h - 0.1f, 0.9f), 3.4f, new Color(0.92f, 0.97f, 1f));
+            if (!pics) { Lamp(new Vector3(-0.1f, h - 0.1f, -0.7f), 3.4f, new Color(0.92f, 0.97f, 1f)); Lamp(new Vector3(-0.1f, h - 0.1f, 0.9f), 3.4f, new Color(0.92f, 0.97f, 1f)); }
             flash = Spot(new Vector3(-0.6f, 1.5f, -2.6f), new Color(1f, 0.1f, 0.08f), 5f);
 
             var him = Extra(0, "Patient", new Vector3(bx, 0f, -0.82f), 0f); him.Lie = Bed + 0.1f;
             Me = new StageActor(set, "Medic", view.Player.transform, new Vector3(0.34f, 0f, 0.2f), -90f);
+            if (pics) FitRig(bx);
             // the things he works with, each shown when its step comes
             wound = Box("Wound", set, new Vector3(bx, Bed + 0.25f, 0.18f), new Vector3(0.13f, 0.02f, 0.17f), M("blood", 0.36f, 0.01f, 0.01f, 0.6f));
             bandage = Can("Bandage", set, new Vector3(bx, Bed + 0.12f, 0.18f), 0.4f, 0.03f, M("white", 0.9f, 0.9f, 0.9f, 0.1f), Quaternion.Euler(90f, 0f, 0f));
@@ -320,7 +326,9 @@ namespace StreetEmpire.Game
             Vector3 chestAt = new Vector3(bx, top, 0.42f), belly = new Vector3(bx, top, 0.18f), face = new Vector3(bx, top + 0.02f, 0.86f), shin = new Vector3(bx + 0.12f, Bed + 0.2f, -0.5f);
             float z = inj == Sim.Jobs.Injury.BrokenLeg ? -0.35f : inj == Sim.Jobs.Injury.NotBreathing && v.Step > 0 ? 0.6f : 0.25f;
             Me.At = Vector3.MoveTowards(Me.At, new Vector3(0.34f, 0f, z), 1.2f * dt); Me.Turn(-90f, dt);
-            Me.Lean = 26f; Me.Crouch = 0.05f; Me.Nod = 16f; Me.Left = Me.Right = null; him.At.y = 0f; him.Left = him.Right = null;
+            Me.Lean = 26f; Me.Crouch = 0.05f; Me.Nod = 16f; Me.Left = Me.Right = null; him.At.y = 0f;
+            // his arms lie along him on the mattress
+            him.Right = new Vector3(bx - 0.25f, Bed + 0.13f, 0f); him.Left = new Vector3(bx + 0.25f, Bed + 0.13f, 0f);
             bool pads = inj == Sim.Jobs.Injury.Cardiac && !done; inRight.gameObject.SetActive(pads); inLeft.gameObject.SetActive(pads);
             bag.gameObject.SetActive(inj == Sim.Jobs.Injury.NotBreathing && v.Step > 0 && !done);
             if (done) { Me.Lean = 12f; Me.Nod = 8f; Me.Left = chestAt + new Vector3(0.1f, 0.02f, 0.05f); Me.Right = chestAt + new Vector3(0.12f, 0.02f, 0.3f); him.At.y = good ? 0f : -0.01f; }
@@ -389,7 +397,7 @@ namespace StreetEmpire.Game
                     break;
             }
             if (done) { foreach (var f in fixes) f.gameObject.SetActive(false); him.At.x = bx; }
-            Trace(inj, v.Beat, done);
+            Trace(inj, v.Beat, done); if (rigPics) SwayRig();
             flash.intensity = 5f * (Mathf.Repeat(age, 0.9f) < 0.45f ? 1f : 0f); flash.color = Mathf.Repeat(age, 1.8f) < 0.9f ? new Color(1f, 0.1f, 0.08f) : new Color(0.1f, 0.25f, 1f);
             var at = inj == Sim.Jobs.Injury.BrokenLeg ? new Vector3(-0.05f, 0.95f, -0.15f) : new Vector3(0f, 1.02f, 0.25f);
             if (done) Look(new Vector3(-2.6f, 1.75f, -0.5f), new Vector3(-0.05f, 1.05f, 0.2f), 50f);
@@ -528,7 +536,7 @@ namespace StreetEmpire.Game
         /// <summary>Act 0 a cab, 1 his own car; Step 0 getting in, 1 paying at the end; Choice the stars; Beat for a nervous fare.</summary>
         void PlayCab()
         {
-            var v = view; var him = Others[0]; float t = age;
+            var v = view; var him = Others[0]; float t = age; if (ride != 0) { PlayCabRide(); return; }
             Me.Left = new Vector3(-0.52f, 1.02f, 0.58f); Me.Right = new Vector3(-0.24f, 1.02f, 0.58f); Me.Lean = 2f; him.Lean = 6f; him.Left = him.Right = null; him.Look = -14f; him.Nod = 0f;
             // a look back at who got in, then the meter
             Me.Look = Mathf.Lerp(0f, 58f, Bump(t, 0.5f, 2.1f)); Me.Twist = Mathf.Lerp(0f, 14f, Bump(t, 0.5f, 2.1f));
@@ -593,7 +601,7 @@ namespace StreetEmpire.Game
 
         void PlayBus()
         {
-            var v = view; const float fl = 0.45f;
+            var v = view; const float fl = 0.45f; if (ride != 0) { PlayBusRide(); return; }
             if (v.Act == 1) { PlayRowdy(fl); return; }
             Me.Left = new Vector3(-0.92f, 1.3f, 1.18f); Me.Right = new Vector3(-0.52f, 1.3f, 1.18f); Me.Lean = 3f;
             float greet = 0f;
@@ -690,7 +698,7 @@ namespace StreetEmpire.Game
                 // the detective leans on the table; the board lights the crew he would name if he tapped now
                 Me.Lean = 24f; Me.Nod = 0f; Me.Left = new Vector3(-0.5f, 0.82f, -0.28f); Me.Right = new Vector3(0.0f, 0.82f, -0.28f);
                 him.Lean = 14f; him.Nod = 10f; him.Look = Mathf.Sin(age * 0.7f) * 16f; him.Left = new Vector3(0.14f, 0.82f, 0.3f); him.Right = new Vector3(-0.1f, 0.82f, 0.3f);
-                for (int i = 0; i < 3; i++) { bool lit = i == v.Choice; cardMat[i].SetColor("_EmissionColor", cardMat[i].GetColor("_BaseColor") * (lit ? 1.5f + (done ? 0.8f * Mathf.Sin(age * 12f) : 0f) : 0f)); cards[i].localScale = new Vector3(0.78f, 0.62f, 0.02f) * (lit ? 1.12f : 1f); }
+                for (int i = 0; i < 3; i++) { bool lit = i == v.Choice; cardMat[i].SetColor("_EmissionColor", cardMat[i].GetColor("_BaseColor") * (lit ? (plated ? 0.7f : 1.5f) + (done ? 0.8f * Mathf.Sin(age * 12f) : 0f) : 0f)); cards[i].localScale = cardSize * (lit ? 1.12f : 1f); }
                 if (done)
                 {
                     float slam = Bump(holdAge, 0f, 0.35f); Me.Right = holdAge < 0.6f ? new Vector3(0.05f, 0.82f + 0.3f * (1f - Mathf.Clamp01(holdAge / 0.14f)), -0.1f) : new Vector3(0.0f, 1.22f, -0.12f); if (holdAge < dt * 1.5f) shake = 0.02f; Me.Lean = 24f + 8f * slam;

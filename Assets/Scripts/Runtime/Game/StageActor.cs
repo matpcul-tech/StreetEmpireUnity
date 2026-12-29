@@ -24,7 +24,7 @@ namespace StreetEmpire.Game
 
         readonly UprightBody upright;
         readonly Transform hips, spine, chest, head, thL, thR, shL, shR, ftL, ftR, upL, upR, loL, loR, handL, handR;
-        Vector3 posedHips; bool posed; float wl, wr, crouch, lean, nod, look, twist; Vector3 atL, atR; float hipUp;
+        Quaternion headRest; bool knowsHead; Vector3 posedHips; bool posed; float wl, wr, crouch, lean, nod, look, twist; Vector3 atL, atR; float hipUp;
         static readonly int SpeedId = Animator.StringToHash("Speed"), GroundedId = Animator.StringToHash("Grounded");
 
         public Vector3 HandR => handR != null ? handR.position : Root.position + Vector3.up;
@@ -66,6 +66,8 @@ namespace StreetEmpire.Game
             ftL = B(HumanBodyBones.LeftFoot); ftR = B(HumanBodyBones.RightFoot);
             upL = B(HumanBodyBones.LeftUpperArm); upR = B(HumanBodyBones.RightUpperArm); loL = B(HumanBodyBones.LeftLowerArm); loR = B(HumanBodyBones.RightLowerArm);
             handL = B(HumanBodyBones.LeftHand); handR = B(HumanBodyBones.RightHand);
+            // someone from town: how his head sits when he looks straight ahead. A look that was never up is still in its rest pose.
+            if (npc != null && head != null) { headRest = npc.HeadRest ?? Quaternion.Inverse(Root.rotation) * head.rotation; knowsHead = true; }
         }
 
         /// <summary>Walk toward a spot; true once there.</summary>
@@ -119,6 +121,8 @@ namespace StreetEmpire.Game
             }
             if (Lie <= 0f)
             {
+                // straightening the back tips some of them up at the ceiling, as in town (NpcBody.HoldFace): level first
+                if (knowsHead) RepairWork.Turn(head, Mathf.Asin(Mathf.Clamp((Quaternion.Inverse(Root.rotation) * head.rotation * Quaternion.Inverse(headRest) * Vector3.forward).y, -1f, 1f)) * Mathf.Rad2Deg, right);
                 RepairWork.Turn(spine, lean * 0.6f, right); RepairWork.Turn(chest != null ? chest : spine, lean * 0.4f, right);
                 RepairWork.Turn(spine, twist, up); RepairWork.Turn(head, look, up); RepairWork.Turn(head, nod - lean * 0.6f, right);
             }
