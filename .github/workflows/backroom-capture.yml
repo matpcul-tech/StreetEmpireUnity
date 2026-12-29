@@ -28,7 +28,7 @@ jobs:
   capture:
     name: Back room footage
     runs-on: ubuntu-latest
-    timeout-minutes: 240 # up to 90 minutes waiting for the Unity seat, then the render
+    timeout-minutes: 360 # up to 180 minutes waiting for the Unity seat, then the render
     steps:
       - uses: actions/checkout@v4
       - name: Wait if Unity CI is using the personal seat
@@ -37,15 +37,22 @@ jobs:
         run: |
           set -euo pipefail
           # Do not cancel anyone else's runs. Wait until Unity CI is idle so this capture does not race the seat.
-          for i in $(seq 1 90); do
+          idle=0
+          for i in $(seq 1 180); do
             busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Unity CI" --limit 20 --json status,databaseId,displayTitle,headBranch \
               --jq '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending" or .status=="requested")] | length')
-            if [ "$busy" = "0" ]; then echo "Unity CI is idle"; exit 0; fi
-            echo "Unity CI still busy ($busy run(s)); waiting 60s ($i/90)"
-            gh run list --repo "$GITHUB_REPOSITORY" --workflow "Unity CI" --limit 10 --json status,databaseId,displayTitle,headBranch,url
+            if [ "$busy" = "0" ]; then
+              idle=$((idle+1))
+              echo "Unity CI idle check $idle/2"
+              if [ "$idle" -ge 2 ]; then echo "Unity CI is idle"; exit 0; fi
+            else
+              idle=0
+              echo "Unity CI still busy ($busy run(s)); waiting 60s ($i/180)"
+              gh run list --repo "$GITHUB_REPOSITORY" --workflow "Unity CI" --limit 10 --json status,databaseId,displayTitle,headBranch,url
+            fi
             sleep 60
           done
-          echo "Unity CI still busy after 90 minutes; stopping so the other runs keep the seat"
+          echo "Unity CI still busy after 180 minutes; stopping so the other runs keep the seat"
           exit 1
       - name: List LFS objects
         run: git lfs ls-files -l | cut -d ' ' -f1 | sort > .lfs-assets-id
@@ -78,7 +85,7 @@ jobs:
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Back room capture
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.capture.outputs.artifactsPath != ''
         with:
           name: backroom-test-results
           path: ${{ steps.capture.outputs.artifactsPath }}
