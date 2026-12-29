@@ -1707,7 +1707,7 @@ namespace StreetEmpire.Game
             if (playerMedic == null) playerMedic = new HoldJob(JobVerb.Revive, 2f);
             if (medicWait > 0f) { medicWait -= dt; ShiftBoard.Prompt = "Waiting on the next call."; return; }
             if (!medicCall) { PlanMedicCall(pos); EnsureRig(pos); }
-            RigLights();
+            RigLights(); if (SpawnBodies && Flat(pos, medicAt) < 60f) JobStage.WarmRig();
             // someone else down close by (a fight, a crash) while you are still on the way: a quick revive as before
             if (!trauma.OnScene && TickBystander(dt, pos, hold)) { trauma.Tick(dt, -1, false, false); return; }
             if (SpawnBodies && !trauma.Riding && Flat(pos, medicAt) < 70f) { EnsurePatients(); EnsureHotCrew(); }

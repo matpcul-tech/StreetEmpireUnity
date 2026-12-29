@@ -68,6 +68,7 @@ namespace StreetEmpire.Tests
                 if (stage.Me.Seat > 0f) Assert.AreEqual(stage.Me.Root.position.y + stage.Me.Seat, stage.Me.Hips.y, 0.06f, what + ": he sits on the seat");
                 if (v.Set == StageView.Rig)
                 {
+                    Assert.IsTrue(stage.Plated, what + ": in the ambulance's pictures");
                     var him = stage.Others[0]; Assert.Less(Mathf.Abs(him.Head.y - him.Hips.y), 0.3f, what + ": the patient lies flat");
                     if (v.Act == Injury.Bleeding) Assert.Less(Vector3.Distance(stage.Me.HandR, him.Hips), 0.55f, "a hand on the wound");
                 }
