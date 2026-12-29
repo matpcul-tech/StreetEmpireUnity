@@ -62,7 +62,9 @@ namespace StreetEmpire.Tests
             var gq = Object.FindFirstObjectByType<GraphicsQuality>();
             Assert.IsNotNull(gq);
 
+            QualitySettings.skinWeights = SkinWeights.TwoBones;   // what a phone starts with
             gq.Apply(GraphicsQuality.High);
+            Assert.AreEqual(SkinWeights.FourBones, QualitySettings.skinWeights, "High bends bodies on four bones");
             var high = QualitySettings.renderPipeline as UniversalRenderPipelineAsset;
             Assert.AreEqual(GraphicsQuality.High, GraphicsQuality.Tier);
             Assert.AreEqual(0.7f, high.renderScale, 1e-4f);
@@ -72,7 +74,9 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(4, GraphicsQuality.AnisoOf(GraphicsQuality.High));
             Assert.IsTrue(GraphicsQuality.CurbMicroDetail, "High keeps near curb detail");
 
+            QualitySettings.skinWeights = SkinWeights.TwoBones;
             gq.Apply(GraphicsQuality.LowTier);
+            Assert.AreEqual(SkinWeights.FourBones, QualitySettings.skinWeights, "so does Low");
             var low = QualitySettings.renderPipeline as UniversalRenderPipelineAsset;
             Assert.AreEqual(GraphicsQuality.LowTier, GraphicsQuality.Tier);
             Assert.AreEqual(0.65f, low.renderScale, 1e-4f);
