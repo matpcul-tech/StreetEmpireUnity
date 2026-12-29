@@ -13,6 +13,7 @@ on:
 permissions:
   contents: read
   actions: read
+  checks: write # unity-test-runner posts the capture results as a check run
 
 concurrency:
   group: backroom-capture
@@ -26,7 +27,7 @@ jobs:
   capture:
     name: Back room footage
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240 # up to 90 minutes waiting for the Unity seat, then the render
     steps:
       - uses: actions/checkout@v4
       - name: Wait if Unity CI is using the personal seat
