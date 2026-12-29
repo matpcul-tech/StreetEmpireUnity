@@ -21,6 +21,38 @@ namespace StreetEmpire.Tests
     {
         [TearDown] public void Reset() { MuggerOpening.AutoStart = true; }
 
+        /// <summary>Every kind of car parked in town, cut open without its near door, in daylight.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EveryCabinOnCamera()
+        {
+            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside");
+            yield return null; yield return null; GameClock.Frozen = true; GameClock.FrozenHour = 11f; for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsTrue(CabinKit.Warm(), "the interior is in the build"); var cam = Camera.main; var seen = new System.Collections.Generic.HashSet<string>();
+            const int w = 1170, h = 540; var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false); cam.aspect = w / (float)h;
+            foreach (var mark in Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => ParkedCars.Drivable(m) && !ParkedCars.IsBike(m.model)).ToArray())
+            {
+                string kind = mark.model.Contains("-lod") ? mark.model.Split("-lod")[0] : mark.model; foreach (var c in new[] { "black", "silver", "maroon", "white", "red", "blue", "green", "gray", "tan" }) kind = kind.Replace("-" + c, ""); if (!seen.Add(kind)) continue;
+                var car = ParkedCars.Take(mark); if (car == null) continue; var cut = CarCut.From(car.transform, true); Object.Destroy(car.gameObject); if (cut == null) continue;
+                var at = new Vector3(0f, 200f, 0f); var root = new GameObject("Cut " + kind).transform; root.position = at; Assert.IsNotNull(CabinKit.Fit(cut, root), kind);
+                foreach (var p in cut.Pieces)
+                {
+                    if (p.Part == CarCut.LeftDoor) continue; var go = new GameObject("Piece"); go.transform.SetParent(root, false); go.transform.localPosition = p.Center; go.AddComponent<MeshFilter>().sharedMesh = p.Mesh;
+                    go.AddComponent<MeshRenderer>().sharedMaterials = p.Materials.Select(m => m != null && m.name.ToLowerInvariant().Contains("glass") ? CabinKit.Pane(CombatFx.Instance.particleMat) : m).ToArray(); if (p.Part == CarCut.RightDoor) CabinKit.Door(cut, go.transform, p.Center, 1f, p.Mesh.bounds.size.z);
+                }
+                Debug.Log("[Cabins] " + kind + " half " + cut.Half.ToString("0.00") + " belt " + cut.Belt.ToString("0.00") + " glass top " + cut.GlassTop.ToString("0.00") + " doors " + cut.DoorBack.ToString("0.00") + ".." + cut.DoorFront.ToString("0.00") + " back " + cut.CabBack.ToString("0.00") + " roof " + cut.RoofBack.ToString("0.00") + ".." + cut.RoofFront.ToString("0.00"));
+                float d = Mathf.Max(1f, cut.Half); var mid = at + new Vector3(0f, cut.Belt * 0.86f, (cut.DoorFront + cut.DoorBack) * 0.5f - 0.1f);
+                foreach (var (view, from, look, fov) in new[] { ("side", mid + new Vector3(-2.6f * d, 0.55f, 0.9f), mid, 42f), ("back", at + new Vector3(-2.2f * d, cut.GlassTop + 0.5f, cut.CabBack - 2.6f), at + new Vector3(0f, cut.Belt, cut.CabBack + 0.6f), 42f) })
+                {
+                    var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (from, Quaternion.LookRotation(look - from), fov); while (!snap.done) yield return null; Object.Destroy(snap);
+                    var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
+                    string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(85)); int parts = (b64.Length + 5999) / 6000;
+                    for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] cabin-{0}-{1} {2}/{3} {4}", kind, view, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
+                }
+                Object.Destroy(root.gameObject); yield return null;
+            }
+            GameClock.Frozen = false; Object.Destroy(rt); Object.Destroy(tex); Assert.Greater(seen.Count, 3, "kinds of car seen");
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator TheShopOnCamera()
         {

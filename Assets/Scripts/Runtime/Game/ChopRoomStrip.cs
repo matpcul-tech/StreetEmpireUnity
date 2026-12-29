@@ -5,6 +5,7 @@
 //   wheel  four lugs off with the wrench, then both hands on the tire and out
 // Then he has it in his arms and carries it to the wall, and the next one waits until his hands are free.
 using System.Collections.Generic;
+using StreetEmpire.Vehicles;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -43,7 +44,8 @@ namespace StreetEmpire.Game
                 var box = pieces[i][0].GetComponent<MeshFilter>().sharedMesh.bounds; var c = pieces[i][0].localPosition;
                 var h = new GameObject(i == H ? "Hood hinge" : "Door hinge").transform; h.SetParent(car, false); hinges[i] = h;
                 h.localPosition = i == H ? new Vector3(0f, Car.HoodTop - 0.02f, Car.HoodBack) : new Vector3(side * (Mathf.Abs(c.x) + box.extents.x - 0.09f), 0f, Car.DoorFront);
-                if (i != H)
+                if (i != H && CabinKit.Warm()) CabinKit.Door(Car, pieces[i][0], c, side, box.size.z);
+                else if (i != H)
                 {
                     float x = -side * (box.extents.x - 0.045f) * 0.2f, len = box.size.z * 0.86f;
                     Box("Card", pieces[i][0], new Vector3(x, -box.extents.y * 0.42f, 0f), new Vector3(0.035f, box.size.y * 0.46f, len), card);

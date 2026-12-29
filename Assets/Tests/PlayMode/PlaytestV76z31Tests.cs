@@ -23,9 +23,12 @@ namespace StreetEmpire.Tests
     public class LastSnap : MonoBehaviour
     {
         public Camera cam; public RenderTexture rt; public bool done;
+        /// <summary>From here instead of where the game has the camera, and without the HUD.</summary>
+        public (Vector3 at, Quaternion turn, float fov)? pose;
         void LateUpdate()
         {
             if (done) return;
+            if (pose.HasValue) { cam.transform.SetPositionAndRotation(pose.Value.at, pose.Value.turn); cam.fieldOfView = pose.Value.fov; cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; done = true; return; }
             // the HUD canvas draws over the screen, not into a camera: hand it to this camera for the one frame
             Canvas hud = CombatFx.Instance != null && CombatFx.Instance.canvas != null ? CombatFx.Instance.canvas.GetComponentInParent<Canvas>() : null;
             if (hud != null) hud = hud.rootCanvas;

@@ -64,7 +64,7 @@ namespace StreetEmpire.Game
         public static ChopRoom Open(CarController source, PlayerMotor player)
         {
             if (source == null || player == null) return null;
-            var cut = CarCut.From(source.transform);
+            var cut = CarCut.From(source.transform, true);
             if (cut == null) { Debug.LogWarning("[ChopRoom] the car mesh cannot be read"); return null; }
             var go = new GameObject("Chop Shop Room");
             go.transform.position = new Vector3(source.transform.position.x, -Depth, source.transform.position.z);
@@ -512,8 +512,10 @@ namespace StreetEmpire.Game
         Material TwoSided(Material m)
         {
             if (m == null) return Mat("plain", new Color(0.3f, 0.3f, 0.3f));
+            if (m.name.ToLowerInvariant().Contains("glass") && CabinKit.Warm() && CombatFx.Instance != null && CombatFx.Instance.particleMat != null) return CabinKit.Pane(CombatFx.Instance.particleMat);
             if (twoSided.TryGetValue(m, out var c)) return c;
-            c = new Material(m) { name = m.name }; if (Plated && m.name.Contains("body")) c.SetFloat("_Smoothness", 0.8f);   // paint, under the lamps c.SetFloat("_Cull", (float)CullMode.Off); c.doubleSidedGI = true; c.SetShaderPassEnabled("ShadowCaster", false);
+            c = new Material(m) { name = m.name }; if (Plated && m.name.Contains("body")) c.SetFloat("_Smoothness", 0.8f);   // paint, under the lamps
+            c.SetFloat("_Cull", (float)CullMode.Off); c.doubleSidedGI = true; c.SetShaderPassEnabled("ShadowCaster", false);
             made.Add(c); twoSided[m] = c; return c;
         }
 
@@ -544,15 +546,18 @@ namespace StreetEmpire.Game
             var pan = Mat("pan", new Color(0.07f, 0.07f, 0.075f), 0.2f); var cloth = Mat("seat", new Color(0.17f, 0.14f, 0.12f), 0.12f);
             var iron = Mat("engine", new Color(0.24f, 0.25f, 0.27f), 0.45f, 0.7f); var cover = Mat("valve cover", new Color(0.45f, 0.08f, 0.05f), 0.5f);
             float hh = Car.Height, low = Car.Sill, wide = Car.Half * 0.72f, df = Car.DoorFront, db = Car.DoorBack;
-            Box("Floor pan", car, new Vector3(0f, low, (df + back * 0.55f) * 0.5f), new Vector3(wide * 2f, 0.05f, df - back * 0.55f), pan);
-            Box("Dash", car, new Vector3(0f, hh * 0.5f, df - 0.14f), new Vector3(wide * 1.9f, hh * 0.16f, 0.3f), pan);
-            float sz = Mathf.Lerp(db, df, 0.34f);
-            foreach (float s in new[] { -1f, 1f })
+            if (CabinKit.Fit(Car, car) == null)
             {
-                Box("Seat", car, new Vector3(s * wide * 0.5f, low + 0.16f, sz + 0.12f), new Vector3(wide * 0.72f, 0.18f, 0.48f), cloth);
-                Box("Seat back", car, new Vector3(s * wide * 0.5f, low + 0.46f, sz - 0.17f), new Vector3(wide * 0.68f, 0.58f, 0.13f), cloth, Quaternion.Euler(-14f, 0f, 0f));
+                Box("Floor pan", car, new Vector3(0f, low, (df + back * 0.55f) * 0.5f), new Vector3(wide * 2f, 0.05f, df - back * 0.55f), pan);
+                Box("Dash", car, new Vector3(0f, hh * 0.5f, df - 0.14f), new Vector3(wide * 1.9f, hh * 0.16f, 0.3f), pan);
+                float sz = Mathf.Lerp(db, df, 0.34f);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    Box("Seat", car, new Vector3(s * wide * 0.5f, low + 0.16f, sz + 0.12f), new Vector3(wide * 0.72f, 0.18f, 0.48f), cloth);
+                    Box("Seat back", car, new Vector3(s * wide * 0.5f, low + 0.46f, sz - 0.17f), new Vector3(wide * 0.68f, 0.58f, 0.13f), cloth, Quaternion.Euler(-14f, 0f, 0f));
+                }
+                Can("Steering wheel", car, new Vector3(-wide * 0.5f, hh * 0.53f, df - 0.38f), 0.36f, 0.03f, pan, Quaternion.Euler(-62f, 0f, 0f));
             }
-            Can("Steering wheel", car, new Vector3(-wide * 0.5f, hh * 0.53f, df - 0.38f), 0.36f, 0.03f, pan, Quaternion.Euler(-62f, 0f, 0f));
             engine = new GameObject("Under the hood").transform; engine.SetParent(car, false); engine.gameObject.SetActive(false);   // seen once the hood is off
             float e0 = Car.HoodBack + 0.12f, e1 = front - 0.36f, room = Mathf.Max(0.3f, e1 - e0), ez = (e0 + e1) * 0.5f, top = Mathf.Max(low + 0.2f, Car.HoodLow - 0.22f);
             Box("Engine bay", engine, new Vector3(0f, low - 0.02f, ez), new Vector3(wide * 1.7f, 0.04f, room), pan);
