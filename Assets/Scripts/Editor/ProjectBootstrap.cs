@@ -66,7 +66,7 @@ namespace StreetEmpire.EditorTools
             var pipeline = GraphicsSetup.Ensure();
             GraphicsSettings.defaultRenderPipeline = pipeline;
             int keep = QualitySettings.GetQualityLevel();
-            for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = pipeline; }
+            for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = pipeline; QualitySettings.skinWeights = SkinWeights.FourBones; }
             QualitySettings.SetQualityLevel(keep, false);
         }
 
