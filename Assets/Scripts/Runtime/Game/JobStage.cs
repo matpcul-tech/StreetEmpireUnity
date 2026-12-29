@@ -424,7 +424,7 @@ namespace StreetEmpire.Game
             var paint = stop ? M("paint", 0.16f, 0.2f, 0.28f, 0.6f) : view.Act == 0 ? M("cabpaint", 0.82f, 0.58f, 0.06f, 0.6f) : M("ownpaint", 0.18f, 0.05f, 0.06f, 0.6f);
             var trim = M("trim", 0.09f, 0.09f, 0.1f, 0.25f); var cloth = M("cloth", 0.2f, 0.17f, 0.15f, 0.1f); var head = M("headliner", 0.42f, 0.4f, 0.37f, 0.05f);
             float hw = 0.8f, belt = 0.98f, roof = 1.56f;
-            Street(stop);
+            int first = set.childCount; bool pictured = stop && BuildStreetPlate(true, -2.5f); if (!pictured) Street(stop);
             Box("Car floor", set, new Vector3(0f, CarFloor - 0.03f, 0f), new Vector3(hw * 2f, 0.06f, 3f), trim);
             Box("Roof skin", set, new Vector3(0f, roof + 0.03f, -0.25f), new Vector3(hw * 1.86f, 0.05f, 1.7f), paint); Box("Headliner", set, new Vector3(0f, roof, -0.25f), new Vector3(hw * 1.8f, 0.02f, 1.66f), head);
             foreach (float s in new[] { -1f, 1f })
@@ -449,6 +449,7 @@ namespace StreetEmpire.Game
             Box("Dash", set, new Vector3(0f, 0.86f, 0.98f), new Vector3(1.5f, 0.2f, 0.34f), trim); Box("Cowl", set, new Vector3(-0.38f, 0.98f, 0.92f), new Vector3(0.4f, 0.07f, 0.2f), trim);
             Box("Hood", set, new Vector3(0f, 0.9f, 1.85f), new Vector3(1.5f, 0.06f, 1.4f), paint);
             Ring(new Vector3(-0.38f, 0.93f, 0.68f), 0.18f, trim);
+            if (pictured) stopInside = Gather("Inside", first);
             var him = Extra(0, stop ? "Driver" : "Passenger", Vector3.zero, 0f);
             cash = Box("Cash", set, Vector3.zero, new Vector3(0.14f, 0.012f, 0.07f), M("cash", 0.28f, 0.5f, 0.28f, 0.1f)); cash.gameObject.SetActive(false);
             if (stop)
@@ -461,6 +462,7 @@ namespace StreetEmpire.Game
                 flash = Spot(Vector3.zero, new Color(1f, 0.95f, 0.82f), 0.8f); flash.transform.SetParent(inRight, false); flash.transform.localPosition = new Vector3(0f, 0f, 0.25f); flash.range = 2.2f;
                 red = Spot(new Vector3(-1.4f, 1.5f, -3.4f), new Color(1f, 0.08f, 0.06f), 8f); blue = Spot(new Vector3(0.6f, 1.5f, -3.4f), new Color(0.1f, 0.25f, 1f), 8f);
                 Lamp(new Vector3(0.25f, roof - 0.06f, 0.1f), 0.55f, new Color(1f, 0.86f, 0.66f), false); Spot(new Vector3(-2.3f, 2.6f, 1.2f), new Color(1f, 0.82f, 0.6f), 5f);
+                if (pictured) { StreetLight(0f, true, true); StopShade(Vector3.zero, 1.6f, 4.4f); BuildStopOutside(); ChopRoom.Shade(ref streetSoft, made, Me.Root, Vector3.zero, new Vector2(0.95f, 0.95f), 0.75f); StopCut(stopCar && view.Step == 0, false); }
                 Look(new Vector3(0.62f, 1.3f, 0.98f), new Vector3(-0.75f, 1.12f, -0.02f), 58f);
             }
             else
@@ -498,6 +500,8 @@ namespace StreetEmpire.Game
         void PlayWindow()
         {
             var v = view; var him = Others[0]; bool on = v.Working && holdT <= 0f, done = holdT > 0f; float w = Mathf.Sin(age * 5f);
+            if (stopCar && stopOut != (v.Step == 0 && !done)) StopCut(!stopOut, true);
+            if (stopOut) { PlayStopOutside(); return; }
             him.Left = new Vector3(-0.5f, 1.04f, 0.6f); him.Right = new Vector3(-0.26f, 1.04f, 0.6f); him.Look = -55f + Mathf.Sin(age * 0.8f) * 8f; him.Lean = 4f; him.Nod = 0f;
             // walks up to the window, bends to it
             bool there = Me.Go(new Vector3(-1.32f, 0f, 0.06f), 1.3f, dt); if (there) Me.Turn(90f, dt);
@@ -780,7 +784,7 @@ namespace StreetEmpire.Game
 
         readonly List<Object> made = new List<Object>(); readonly Dictionary<string, Material> mats = new Dictionary<string, Material>(); Shader lit;
 
-        void Palette() { ClearRoad(); inRight = inLeft = null; pointAt = null; cashIn = null; bandage = wound = splint = bag = monitor = cash = tablet = door = charge = far = null; fixes = cards = stacks = null; red = blue = flash = beyond = null; screen = hot = led = null; }
+        void Palette() { ClearRoad(); ClearStop(); inRight = inLeft = null; pointAt = null; cashIn = null; bandage = wound = splint = bag = monitor = cash = tablet = door = charge = far = null; fixes = cards = stacks = null; red = blue = flash = beyond = null; screen = hot = led = null; }
 
         Shader Lit()
         {
