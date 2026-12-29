@@ -1,6 +1,7 @@
 // The chop shop as Matthew pictured it (Dec 28): his two pictures of one garage, taken from its two ends, unwrapped into a
 // whole room (tools/shop_plate.py, plate-shop.bytes), so the camera can go round the car with him. The room carries its own
 // light, already in the pictures. Live in it: the car, the mechanic, the lamps over them, the sparks and the roll door.
+using StreetEmpire.Vehicles;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
