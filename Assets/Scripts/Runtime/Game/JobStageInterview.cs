@@ -62,18 +62,18 @@ namespace StreetEmpire.Game
             void Face(Vector3 at, float turn)
             {
                 var f = new GameObject("Photo").transform; f.SetParent(set, false); f.localPosition = at; f.localRotation = Quaternion.Euler(0f, 0f, turn);
-                Box("Border", f, Vector3.zero, new Vector3(0.15f, 0.185f, 0.003f), paper); Box("Picture", f, new Vector3(0f, 0.012f, -0.003f), new Vector3(0.128f, 0.138f, 0.002f), photo);
-                Shape(PrimitiveType.Sphere, "Man", f, new Vector3(0f, 0.03f, -0.004f), new Vector3(0.052f, 0.066f, 0.004f), skin); Shape(PrimitiveType.Sphere, "Man", f, new Vector3(0f, -0.045f, -0.004f), new Vector3(0.105f, 0.075f, 0.004f), skin);
-                Shape(PrimitiveType.Sphere, "Pin", f, new Vector3(0f, 0.083f, -0.008f), Vector3.one * 0.014f, pin);
+                Box("Border", f, Vector3.zero, new Vector3(0.15f, 0.185f, 0.003f), paper); Box("Picture", f, new Vector3(0f, 0.012f, -0.008f), new Vector3(0.128f, 0.138f, 0.002f), photo);
+                Shape(PrimitiveType.Sphere, "Man", f, new Vector3(0f, 0.03f, -0.016f), new Vector3(0.052f, 0.066f, 0.004f), skin); Shape(PrimitiveType.Sphere, "Man", f, new Vector3(0f, -0.022f, -0.013f), new Vector3(0.1f, 0.05f, 0.004f), skin);
+                Shape(PrimitiveType.Sphere, "Pin", f, new Vector3(0f, 0.083f, -0.012f), Vector3.one * 0.014f, pin);
             }
-            var scene = new Vector3(0f, 0.98f, z - 0.01f); Box("Scene", set, scene, new Vector3(0.36f, 0.24f, 0.004f), paper, Quaternion.Euler(0f, 0f, 2f)); Box("Scene picture", set, scene + Vector3.back * 0.004f, new Vector3(0.33f, 0.21f, 0.002f), photo, Quaternion.Euler(0f, 0f, 2f)); Box("Scene street", set, scene + new Vector3(0f, -0.05f, -0.006f), new Vector3(0.33f, 0.08f, 0.002f), skin, Quaternion.Euler(0f, 0f, 2f));
+            var scene = new Vector3(0f, 0.98f, z - 0.01f); Box("Scene", set, scene, new Vector3(0.36f, 0.24f, 0.004f), paper, Quaternion.Euler(0f, 0f, 2f)); Box("Scene picture", set, scene + Vector3.back * 0.009f, new Vector3(0.33f, 0.21f, 0.002f), photo, Quaternion.Euler(0f, 0f, 2f)); Box("Scene street", set, scene + new Vector3(0f, -0.05f, -0.017f), new Vector3(0.33f, 0.08f, 0.002f), skin, Quaternion.Euler(0f, 0f, 2f));
             for (int i = 0; i < 3; i++)
             {
                 float x = -0.8f + i * 0.8f; cardMat[i] = new Material(Lit()) { name = "Crew card " + i }; made.Add(cardMat[i]); cardMat[i].SetColor("_BaseColor", col[i]); cardMat[i].SetFloat("_Smoothness", 0.1f); cardMat[i].EnableKeyword("_EMISSION");
                 cards[i] = Box("Crew card", set, new Vector3(x, 1.5f, z), cardSize, cardMat[i], Quaternion.Euler(0f, 0f, (i - 1) * -1.5f));
-                for (int k = 0; k < 3; k++) Face(new Vector3(x - 0.19f + k * 0.19f, 1.5f + 0.012f * ((k + i) % 3 - 1), z - 0.012f), ((k * 7 + i * 5) % 9 - 4) * 1.1f);
+                for (int k = 0; k < 3; k++) Face(new Vector3(x - 0.19f + k * 0.19f, 1.5f + 0.012f * ((k + i) % 3 - 1), z - 0.018f), ((k * 7 + i * 5) % 9 - 4) * 1.1f);
                 if (i != 1) Box("Note", set, new Vector3(x * 1.08f, 1.06f, z), new Vector3(0.24f, 0.2f, 0.003f), paper, Quaternion.Euler(0f, 0f, i * 3f - 4f));
-                Vector3 a = new Vector3(x, 1.29f, z - 0.02f), b = scene + new Vector3((i - 1) * 0.12f, 0.11f, -0.012f), d = b - a;
+                Vector3 a = new Vector3(x, 1.29f, z - 0.024f), b = scene + new Vector3((i - 1) * 0.12f, 0.11f, -0.02f), d = b - a;
                 Box("String", set, (a + b) * 0.5f, new Vector3(0.006f, d.magnitude, 0.004f), yarn, Quaternion.FromToRotation(Vector3.up, d)); Shape(PrimitiveType.Sphere, "Pin", set, a, Vector3.one * 0.016f, pin); Shape(PrimitiveType.Sphere, "Pin", set, b, Vector3.one * 0.016f, pin);
             }
         }
