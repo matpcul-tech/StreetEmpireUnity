@@ -927,7 +927,7 @@ namespace StreetEmpire.Game
             bool ready = ChopScene.Step(dt, move, working, chop.Share, chop.Done, chop.WheelsOff, out int near);
             if (near != chopNear) { chopNear = near; if (chopLatch > 0f && near >= 0) chopLatch = ChopWork.SecondsFor(near) + 0.4f; }   // a tap does the whole part he walks to
             if (chopLatch > 0f && ready) chopLatch -= dt;
-            string say = near >= 0 ? "Hold USE to cut the " + ChopWork.Parts[near] + " off." : "Walk round the car, or hold USE for the next part.";
+            string say = near >= 0 ? "Hold USE to take the " + ChopWork.Parts[near] + " off." : "Walk round the car, or hold USE for the next part.";
             ShiftBoard.Prompt = "";
             var pay = chop.Tick(dt, near, working && ready);
             ChopScene.Draw(ChopWork.Parts, chop.Done, near, chop.Share, chopCop != null ? say + "  A beat cop is on his way." : say, chop.WheelsOff);

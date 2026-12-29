@@ -1,8 +1,9 @@
 // The inside of the chop shop, for real (Matthew, Dec 27: "an in-game play version that shows the mechanic character in
 // the chop shop cutting the car down"). A garage built here out of plain shapes under the town, the very car he brought
-// in cut into its parts (CarCut), and the mechanic himself in the body he wears, with a grinder. He walks round the car
-// on the stick; Use runs the cut along the part's edge, and Use from across the room walks him to the next one. A part
-// that is free drops off and goes to the wall, and what is under it shows: seats, dash, engine.
+// in cut into its parts (CarCut), and the mechanic himself in the body he wears, with an impact wrench. He walks round the
+// car on the stick; Use has him strip the part he is at, and Use from across the room walks him to the next one. He does it
+// with his hands (ChopRoomStrip.cs): opens it, takes its bolts out, lifts it off and carries it to the wall. What is under it
+// shows: seats, dash, engine.
 // The player's own body stays at the shop door in town, so nobody else sees him vanish: this one is a copy of it.
 using System.Collections.Generic;
 using StreetEmpire.City;
@@ -25,7 +26,7 @@ namespace StreetEmpire.Game
         public bool RolledIn => age >= RollSeconds;
         /// <summary>The part he is at or on his way to, -1 for none.</summary>
         public int Part { get; private set; } = -1;
-        /// <summary>He stands at that part, so the cut runs.</summary>
+        /// <summary>He stands at that part, so the work runs.</summary>
         public bool Ready { get; private set; }
         public bool Finished { get; private set; }
         public CarCut Car { get; private set; }
@@ -35,14 +36,14 @@ namespace StreetEmpire.Game
         public Vector3 CutPoint { get; private set; }
         public Vector3 ToolTip => tool != null ? tool.position + tool.forward * ToolLength : Vector3.zero;
         public bool Cutting { get; private set; }
+        /// <summary>The wrench is on a bolt (not his bare hands on the part), and he has a part in his arms.</summary>
+        public bool OnABolt { get; private set; }
+        public bool Carrying => carry != null;
 
         const float ToolLength = 0.3f;
         const int L = CarCut.LeftDoor, R = CarCut.RightDoor, H = CarCut.Hood, W = CarCut.Wheels;
 
-        sealed class Loose { public Transform t; public Vector3 from, to; public Quaternion turn; public float at; public Vector3 pop; }
-
-        readonly List<Object> made = new List<Object>();
-        readonly List<Loose> loose = new List<Loose>();
+                readonly List<Object> made = new List<Object>();
         readonly List<Transform>[] pieces = { new List<Transform>(), new List<Transform>(), new List<Transform>(), new List<Transform>() };
         readonly bool[] off = new bool[4];
         // the wheels come off one at a time: which are gone, and the one he is at
@@ -53,7 +54,7 @@ namespace StreetEmpire.Game
         readonly Dictionary<Material, Material> twoSided = new Dictionary<Material, Material>();
         Transform car, man, door, tool, disc, engine;
         Animator anim; UprightBody upright;
-        LineRenderer seam; Light arc;
+        Light arc;
         float halfX, halfZ, a, front, back, age, hold, nextSpark, speed, weight, doneAt = -1f, doorHeight;
         bool wantWork; Vector2 stick;
 
@@ -93,6 +94,7 @@ namespace StreetEmpire.Game
             if (Plated) PlateShadows();
             BuildTool();
             TakeCamera();
+            HangParts();
             Step(0f, Vector2.zero, false, 0f, null, 0);
         }
 
@@ -106,8 +108,8 @@ namespace StreetEmpire.Game
             while (wheelsGone < wheels && wheelsGone < wheelOff.Count) TakeWheel();
             if (done != null) for (int i = 0; i < 4 && i < done.Length; i++) if (done[i] && !off[i]) TakeOff(i);
             RollIn();
-            MovePieces(dt);
             Move(dt);
+            MoveParts(dt);
         }
 
         /// <summary>The last part is off: he puts the tool down and the camera draws back over the shell.</summary>
@@ -124,51 +126,6 @@ namespace StreetEmpire.Game
             door.localPosition = new Vector3(0f, doorHeight * 0.5f + (1f - shut) * doorHeight, -halfZ + 0.02f);
         }
 
-        void TakeOff(int part)
-        {
-            off[part] = true;
-            if (part == W) { while (wheelsGone < wheelOff.Count) TakeWheel(); return; }
-            float side = part == L ? -1f : 1f;
-            foreach (var t in pieces[part])
-            {
-                Vector3 now = transform.InverseTransformPoint(t.position);
-                t.SetParent(transform, true);
-                var size = t.GetComponent<MeshFilter>().sharedMesh.bounds.size;
-                var l = new Loose { t = t, from = now, at = age, turn = Quaternion.identity };
-                if (part == L || part == R)
-                {
-                    // leaned on the wall on its own side
-                    l.pop = new Vector3(side * 0.35f, 0.05f, 0f);
-                    l.to = new Vector3(side * (halfX - 0.3f - size.x * 0.5f), size.y * 0.5f + 0.02f, now.z);
-                    l.turn = Quaternion.Euler(0f, 0f, side * -9f);
-                }
-                else
-                {
-                    if (engine != null) engine.gameObject.SetActive(true);
-                    // up off the engine and stood against the front wall
-                    l.pop = new Vector3(0f, 0.45f, 0.2f);
-                    l.to = new Vector3(-halfX * 0.45f, size.z * 0.5f + 0.02f, halfZ - 0.45f);
-                    l.turn = Quaternion.Euler(-80f, 0f, 0f);
-                }
-                loose.Add(l);
-            }
-            CombatFx.Sparks(CutPoint, 14);
-        }
-
-        /// <summary>The wheel he is at comes off its hub and goes on the stack in the corner.</summary>
-        void TakeWheel()
-        {
-            int i = wheel; if (i < 0 || i >= wheelOff.Count || wheelOff[i]) i = wheelOff.IndexOf(false);
-            if (i < 0) return;
-            wheelOff[i] = true;
-            var t = pieces[W][i]; Vector3 now = transform.InverseTransformPoint(t.position);
-            t.SetParent(transform, true);
-            float wide = t.GetComponent<MeshFilter>().sharedMesh.bounds.size.x;
-            loose.Add(new Loose { t = t, from = now, at = age, pop = new Vector3(Mathf.Sign(now.x) * 0.45f, 0f, 0f), to = new Vector3(-halfX + 0.75f, wide * (wheelsGone + 0.5f), halfZ - 1.5f), turn = Quaternion.Euler(0f, 0f, 90f) });
-            wheelsGone++;
-            CombatFx.Sparks(CutPoint, 14);
-        }
-
         /// <summary>The nearest wheel still on the car.</summary>
         int NearWheel(Vector3 from)
         {
@@ -179,36 +136,6 @@ namespace StreetEmpire.Game
                 wheel = i; float d = (Spot(W, 0f) - from).magnitude; if (d < bd) { bd = d; best = i; }
             }
             wheel = was; return best;
-        }
-
-        void MovePieces(float dt)
-        {
-            foreach (var l in loose)
-            {
-                if (l.t == null) continue;
-                float t = age - l.at; if (t < 0f) continue;
-                float pop = Mathf.SmoothStep(0f, 1f, t / 0.25f), go = Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 0.8f);
-                var p = Vector3.Lerp(l.from + l.pop * pop, l.to, go); p.y += Mathf.Sin(go * Mathf.PI) * 0.35f;
-                l.t.localPosition = p; l.t.localRotation = Quaternion.Slerp(Quaternion.identity, l.turn, go);
-            }
-        }
-
-        Vector3[] Path(int part) => part == W && wheel >= 0 && wheel < Car.WheelPaths.Count ? Car.WheelPaths[wheel] : Car.Paths[part];
-
-        /// <summary>Where the cut is on a part's edge, in the shop's space.</summary>
-        Vector3 On(int part, float k)
-        {
-            var path = Path(part); float f = Mathf.Clamp01(k) * (path.Length - 1); int i = Mathf.Min((int)f, path.Length - 2);
-            return Vector3.Lerp(path[i], path[i + 1], f - i) + Vector3.up * Lift;
-        }
-
-        /// <summary>Where he stands to cut there: an arm's length off the body, beside it or ahead of the nose.</summary>
-        Vector3 Spot(int part, float k)
-        {
-            var p = On(part, k);
-            if (part == H) return new Vector3(Mathf.Clamp(p.x, -a * 0.6f, a * 0.6f), 0f, front + 0.5f);
-            float side = p.x > 0f ? 1f : -1f;
-            return new Vector3(side * (Mathf.Abs(p.x) + Reach), 0f, p.z);
         }
 
         int Next(bool nearest, Vector3 from)
@@ -225,8 +152,9 @@ namespace StreetEmpire.Game
 
         void Move(float dt)
         {
-            Vector3 was = man.localPosition, at = was; Ready = false;
-            if (RolledIn && !Finished)
+            Vector3 was = man.localPosition, at = was; Ready = false; OnABolt = false;
+            if (carry != null) at = Carry(at, dt);
+            else if (RolledIn && !Finished)
             {
                 bool steering = stick.sqrMagnitude > 0.04f && !(wantWork && hold > 0f);
                 if (hold <= 0f && wheelOff.Count > 0 && (Part != W || steering || wheelOff[wheel])) wheel = NearWheel(at);
@@ -244,7 +172,7 @@ namespace StreetEmpire.Game
                         var to = Spot(Part, hold);
                         float left = (to - at).magnitude;
                         at = left < 0.02f ? to : Vector3.MoveTowards(at, Way(at, to), Walk * dt);
-                        // once the cut has begun he follows it along; only the first step up to the car has to be finished
+                        // once he has begun he follows the work along; only the first step up to the car has to be finished
                         Ready = (to - at).magnitude < (hold > 0f ? 0.8f : 0.12f);
                     }
                 }
@@ -253,14 +181,14 @@ namespace StreetEmpire.Game
             at = Clear(at); at.y = 0f;
             var step = at - was; float v = dt > 1e-5f ? step.magnitude / dt : 0f;
             speed = Mathf.MoveTowards(speed, v, 12f * dt);
-            Vector3 face = Ready ? On(Part, hold) - at : step; face.y = 0f;
-            if (Ready || v > 0.3f)
+            Vector3 face = Ready ? On(Part, hold) - at : carry != null && carry.down >= 0f ? carry.to - at : step; face.y = 0f;
+            if (Ready || v > 0.3f || carry != null && carry.down >= 0f)
                 if (face.sqrMagnitude > 1e-6f) man.localRotation = Quaternion.RotateTowards(man.localRotation, Quaternion.LookRotation(face), 480f * dt);
             man.localPosition = at;
             if (anim != null) { anim.SetFloat(SpeedId, speed); anim.SetBool(GroundedId, true); }
             if (upright != null) upright.speed = speed;
-            Cutting = Ready && wantWork;
-            weight = Mathf.MoveTowards(weight, Cutting ? 1f : 0f, dt / 0.2f);
+            Cutting = Ready && wantWork; OnABolt = Cutting && Bolting(Part, hold);
+            weight = Mathf.MoveTowards(weight, Cutting || carry != null ? 1f : 0f, dt / 0.2f);
             if (Part >= 0) CutPoint = transform.TransformPoint(On(Part, hold));
         }
 
@@ -320,22 +248,32 @@ namespace StreetEmpire.Game
             if (posed && hips.localPosition == posedHips) return;   // the Animator did not write this frame: do not add up
             float w = Mathf.SmoothStep(0f, 1f, weight); Vector3 right = man.right, up = Vector3.up;
             // the lower the cut, the deeper he crouches and the more his back bends
-            float low = Mathf.InverseLerp(1.15f, 0.4f, CutPoint.y - transform.position.y);
-            float drop = Mathf.Lerp(0.05f, 0.44f, low) * w;
-            float len = thL != null && shL != null && ftL != null ? Vector3.Distance(thL.position, shL.position) + Vector3.Distance(shL.position, ftL.position) : 0.85f;
-            float bend = Mathf.Acos(Mathf.Clamp(1f - drop / Mathf.Max(0.3f, len), 0.2f, 1f)) * Mathf.Rad2Deg;
-            RepairWork.Turn(thL, -bend, right); RepairWork.Turn(thR, -bend, right); RepairWork.Turn(shL, 2f * bend, right); RepairWork.Turn(shR, 2f * bend, right);
-            RepairWork.Turn(ftL, -bend, right); RepairWork.Turn(ftR, -bend, right);
-            hips.position -= up * drop;
-            float lean = Mathf.Lerp(14f, 34f, low);
-            RepairWork.Turn(spine, lean * 0.6f * w, right); RepairWork.Turn(chest != null ? chest : spine, lean * 0.4f * w, right); RepairWork.Turn(head, 12f * w, right);
-            // both hands on the grinder, which reaches from them to the cut and shakes as it bites
-            float t = Time.time; Vector3 shake = new Vector3(Mathf.Sin(t * 71f), Mathf.Sin(t * 83f), Mathf.Sin(t * 67f)) * 0.004f;
-            Vector3 from = (chest != null ? chest.position : man.position + up * 1.2f) + right * 0.12f;
-            Vector3 aim = (CutPoint - from).normalized;
-            Vector3 rear = CutPoint - aim * ToolLength + shake;
-            RepairWork.Arm(upR, loR, handR, rear, right, w);
-            RepairWork.Arm(upL, loL, handL, rear + aim * 0.13f - right * 0.09f + up * 0.03f, -right, w);
+            float low = carry != null ? 0f : Mathf.InverseLerp(1.15f, 0.4f, CutPoint.y - transform.position.y);
+            float drop = carry != null ? 0f : Mathf.Lerp(0.05f, 0.44f, low) * w;
+            if (carry == null)
+            {
+                float len = thL != null && shL != null && ftL != null ? Vector3.Distance(thL.position, shL.position) + Vector3.Distance(shL.position, ftL.position) : 0.85f;
+                float bend = Mathf.Acos(Mathf.Clamp(1f - drop / Mathf.Max(0.3f, len), 0.2f, 1f)) * Mathf.Rad2Deg;
+                RepairWork.Turn(thL, -bend, right); RepairWork.Turn(thR, -bend, right); RepairWork.Turn(shL, 2f * bend, right); RepairWork.Turn(shR, 2f * bend, right);
+                RepairWork.Turn(ftL, -bend, right); RepairWork.Turn(ftR, -bend, right);
+                hips.position -= up * drop;
+            }
+            else hips.position -= up * 0.004f;   // so the next frame can tell that the Animator wrote again
+            // a load leans him back a little; reaching in for a bolt leans him forward
+            float lean = carry != null ? -7f : Mathf.Lerp(14f, 34f, low);
+            RepairWork.Turn(spine, lean * 0.6f * w, right); RepairWork.Turn(chest != null ? chest : spine, lean * 0.4f * w, right); RepairWork.Turn(head, (carry != null ? 4f : 12f) * w, right);
+            if (Hands(out var holdR, out var holdL, out bool both))
+            {
+                RepairWork.Arm(upR, loR, handR, holdR, right, w); if (both) RepairWork.Arm(upL, loL, handL, holdL, -right, w);
+            }
+            else
+            {
+                // the wrench from both hands to the bolt; it kicks while it turns
+                float t = Time.time; Vector3 shake = Hammering ? new Vector3(Mathf.Sin(t * 71f), Mathf.Sin(t * 83f), Mathf.Sin(t * 67f)) * 0.007f : Vector3.zero;
+                Vector3 from = (chest != null ? chest.position : man.position + up * 1.2f) + right * 0.12f;
+                Vector3 aim = (CutPoint - from).normalized, rear = CutPoint - aim * ToolLength + shake;
+                RepairWork.Arm(upR, loR, handR, rear, right, w); RepairWork.Arm(upL, loL, handL, rear + aim * 0.12f - right * 0.05f - up * 0.02f, -right, w);
+            }
             posedHips = hips.localPosition; posed = true;
         }
 
@@ -343,29 +281,14 @@ namespace StreetEmpire.Game
         {
             if (tool == null || handR == null) return;
             bool show = !Finished; if (tool.gameObject.activeSelf != show) tool.gameObject.SetActive(show);
-            Vector3 along = handR.position - (loR != null ? loR.position : man.position + Vector3.up);
-            if (weight > 0.5f) along = CutPoint - handR.position;
-            if (along.sqrMagnitude > 1e-6f) tool.SetPositionAndRotation(handR.position, Quaternion.LookRotation(along.normalized, Vector3.up + man.forward * 0.01f));
-            bool bite = Cutting && weight > 0.7f;
-            if (bite && disc != null) disc.Rotate(0f, 1700f * Time.deltaTime, 0f, Space.Self);
-            if (arc != null)
-            {
-                arc.enabled = bite;
-                if (bite) { arc.transform.position = CutPoint + (man.position + Vector3.up - CutPoint).normalized * 0.25f; arc.intensity = Random.Range(1.2f, 3.2f) * (Plated ? (Part == W ? 0.12f : 0.4f) : 1f); }   // a bare rim right under the light burns out
-            }
-            if (bite && Time.time >= nextSpark) { nextSpark = Time.time + 0.04f; CombatFx.Sparks(CutPoint, 4); }
-            Seam(bite);
-        }
-
-        /// <summary>The cut glows behind the tool: from where it began to where it is.</summary>
-        void Seam(bool bite)
-        {
-            if (seam == null) return;
-            bool show = Part >= 0 && !off[Part] && hold > 0.01f; seam.enabled = show; if (!show) return;
-            var path = Path(Part); int n = Mathf.Clamp(Mathf.FloorToInt(hold * (path.Length - 1)) + 1, 1, path.Length);
-            seam.positionCount = n + 1;
-            for (int i = 0; i < n; i++) seam.SetPosition(i, path[i] + Vector3.up * Lift);
-            seam.SetPosition(n, On(Part, hold));
+            if (OnABolt && weight > 0.5f) { var along = CutPoint - handR.position; if (along.sqrMagnitude > 1e-6f) tool.SetPositionAndRotation(handR.position, Quaternion.LookRotation(along.normalized, Vector3.up + man.forward * 0.01f)); }
+            // on his belt while his hands are on the part, and in his hand on the way to the next one
+            else if (weight > 0.3f && hips != null) tool.SetPositionAndRotation(hips.position + man.right * 0.2f + Vector3.up * 0.04f - man.forward * 0.03f, Quaternion.LookRotation(Vector3.down + man.forward * 0.12f, -man.forward));
+            else { var along = handR.position - (loR != null ? loR.position : man.position + Vector3.up); if (along.sqrMagnitude > 1e-6f) tool.SetPositionAndRotation(handR.position, Quaternion.LookRotation(along.normalized, Vector3.up + man.forward * 0.01f)); }
+            bool bite = OnABolt && weight > 0.7f && Hammering;
+            if (bite && disc != null) disc.Rotate(0f, 1900f * Time.deltaTime, 0f, Space.Self);
+            if (arc != null) { arc.enabled = bite; if (bite) { arc.transform.position = CutPoint + (man.position + Vector3.up - CutPoint).normalized * 0.2f; arc.intensity = Random.Range(0.1f, 0.5f); } }
+            if (bite && Time.time >= nextSpark) { nextSpark = Time.time + 0.16f; CombatFx.Sparks(CutPoint, 1); }   // steel on steel: a fleck now and then
         }
 
         // ---------------------------------------------------------------- the camera
@@ -387,6 +310,7 @@ namespace StreetEmpire.Game
 
         void Restore()
         {
+            if (shopShine != null && RenderSettings.customReflectionTexture == shopShine) RenderSettings.customReflectionTexture = shineWas;
             if (!taken) return; taken = false;
             for (int i = 0; i < suns.Count; i++) if (suns[i] != null) suns[i].enabled = sunsWere[i];
             if (cam != null) { cam.fieldOfView = fovWas; cam.farClipPlane = farWas; cam.nearClipPlane = nearWas; }
@@ -400,7 +324,7 @@ namespace StreetEmpire.Game
             if (!taken || cam == null) return;
             foreach (var l in suns) if (l != null && l.enabled) l.enabled = false;   // no sun under the street, whatever the clock says
             if (brain != null && brain.enabled) brain.enabled = false;
-            if (Plated) JobStage.RoomAir(0.16f);
+            if (Plated) { JobStage.RoomAir(shopShine != null ? 0.85f : 0.16f); if (shopShine != null && RenderSettings.customReflectionTexture != shopShine) { shineWas = RenderSettings.customReflectionTexture; RenderSettings.customReflectionTexture = shopShine; } }
             Vector3 want, look; float ease = 3.2f;
             if (!RolledIn) { want = new Vector3(halfX - 0.6f, 2.3f, halfZ - 0.7f); look = new Vector3(0f, 0.7f, -0.6f); }
             else if (Finished)
@@ -414,15 +338,19 @@ namespace StreetEmpire.Game
                 Vector3 outward = ahead ? Vector3.forward : behind ? Vector3.back : new Vector3(p.x < 0f ? -1f : 1f, 0f, 0f);
                 Vector3 along = ahead || behind ? Vector3.right : Vector3.forward;
                 float swing = rig != null && rig.orbit != null ? Mathf.Clamp(Mathf.DeltaAngle(orbitWas, rig.orbit.HorizontalAxis.Value), -80f, 80f) : 0f;
-                want = p + Quaternion.Euler(0f, swing, 0f) * (outward * 1.45f + along * 1.75f) + Vector3.up * 1.62f;
+                // an open door stands between him and the front of the car: from behind it then
+                if (Part == L || Part == R) want = p + Quaternion.Euler(0f, swing, 0f) * (outward * 1.55f - Vector3.forward * 1.6f) + Vector3.up * 1.55f;
+                else want = p + Quaternion.Euler(0f, swing, 0f) * (outward * 1.45f + along * 1.75f) + Vector3.up * 1.62f;
+                if (carry != null) { want = p + Quaternion.Euler(0f, swing, 0f) * (Vector3.back * 2.3f + new Vector3(p.x < 0f ? 0.5f : -0.5f, 0f, 0f)) + Vector3.up * 1.6f; if (want.z < -halfZ + 0.6f) want.z = p.z + 2.3f; }
                 var cut = Part >= 0 ? On(Part, hold) : Vector3.up * 0.8f + Vector3.Scale(p, new Vector3(0.4f, 0f, 0.8f));
-                look = Vector3.Lerp(p + Vector3.up * 1.05f, cut, 0.45f);
+                look = carry != null ? p + Vector3.up * 0.95f : Vector3.Lerp(p + Vector3.up * 1.05f, cut, 0.45f);
             }
             want.x = Mathf.Clamp(want.x, -halfX + 0.35f, halfX - 0.35f); want.z = Mathf.Clamp(want.z, -halfZ + 0.35f, halfZ - 0.35f);
             float e = camSet ? 1f - Mathf.Exp(-ease * Time.deltaTime) : 1f; camSet = true;
             camAt = Vector3.Lerp(camAt, want, e); camLook = Vector3.Lerp(camLook, look, e);
             cam.fieldOfView = 58f; cam.nearClipPlane = 0.08f; cam.farClipPlane = 40f;
             cam.transform.SetPositionAndRotation(transform.TransformPoint(camAt), Quaternion.LookRotation(camLook - camAt));
+            if (faceLight != null) faceLight.transform.localPosition = camAt + Vector3.up * 0.35f;
         }
 
         // ---------------------------------------------------------------- building it
@@ -585,7 +513,7 @@ namespace StreetEmpire.Game
         {
             if (m == null) return Mat("plain", new Color(0.3f, 0.3f, 0.3f));
             if (twoSided.TryGetValue(m, out var c)) return c;
-            c = new Material(m) { name = m.name }; c.SetFloat("_Cull", (float)CullMode.Off); c.doubleSidedGI = true; c.SetShaderPassEnabled("ShadowCaster", false);
+            c = new Material(m) { name = m.name }; if (Plated && m.name.Contains("body")) c.SetFloat("_Smoothness", 0.8f);   // paint, under the lamps c.SetFloat("_Cull", (float)CullMode.Off); c.doubleSidedGI = true; c.SetShaderPassEnabled("ShadowCaster", false);
             made.Add(c); twoSided[m] = c; return c;
         }
 
@@ -665,20 +593,13 @@ namespace StreetEmpire.Game
 
         void BuildTool()
         {
-            var body = Mat("grinder", new Color(0.72f, 0.4f, 0.04f), 0.35f); var grip = Mat("grip", new Color(0.05f, 0.05f, 0.05f), 0.2f); var steel = Mat("blade", new Color(0.5f, 0.5f, 0.52f), 0.6f, 0.8f);
-            tool = new GameObject("Grinder").transform; tool.SetParent(transform, false);
-            Can("Body", tool, new Vector3(0f, 0f, 0.06f), 0.075f, 0.2f, body, Quaternion.Euler(90f, 0f, 0f));
-            Box("Head", tool, new Vector3(0f, 0f, 0.18f), new Vector3(0.07f, 0.07f, 0.08f), grip);
-            Can("Handle", tool, new Vector3(-0.09f, 0.02f, 0.15f), 0.032f, 0.13f, grip, Quaternion.Euler(0f, 0f, 90f));
-            disc = Can("Disc", tool, new Vector3(0f, -0.03f, 0.225f), 0.15f, 0.006f, steel);
-            arc = new GameObject("Cut light").AddComponent<Light>(); arc.transform.SetParent(transform, false);
-            arc.type = LightType.Point; arc.color = new Color(1f, 0.62f, 0.25f); arc.range = 3.5f; arc.shadows = LightShadows.None; arc.enabled = false;
-            // the glow is unlit, on the same material as the sparks (a line has no normals to light)
-            var fx = CombatFx.Instance; if (fx == null || fx.particleMat == null) return;
-            var hot = new Material(fx.particleMat) { name = "Shop hot cut" }; made.Add(hot);
-            hot.SetTexture("_BaseMap", Texture2D.whiteTexture); hot.SetColor("_BaseColor", new Color(4.5f, 1.7f, 0.3f, 1f));
-            seam = new GameObject("Cut seam").AddComponent<LineRenderer>(); seam.transform.SetParent(transform, false);
-            seam.useWorldSpace = false; seam.sharedMaterial = hot; seam.widthMultiplier = 0.022f; seam.numCapVertices = 2; seam.shadowCastingMode = ShadowCastingMode.Off; seam.enabled = false;
+            var body = Mat("impact body", new Color(0.55f, 0.06f, 0.04f), 0.45f); var grip = Mat("grip", new Color(0.05f, 0.05f, 0.05f), 0.25f); var steel = Mat("blade", new Color(0.5f, 0.5f, 0.52f), 0.6f, 0.8f);
+            tool = new GameObject("Impact wrench").transform; tool.SetParent(transform, false);
+            Can("Motor", tool, new Vector3(0f, 0.03f, 0.08f), 0.085f, 0.15f, body, Quaternion.Euler(90f, 0f, 0f)); Can("Hammer case", tool, new Vector3(0f, 0.03f, 0.19f), 0.07f, 0.08f, steel, Quaternion.Euler(90f, 0f, 0f));
+            Box("Grip", tool, new Vector3(0f, -0.045f, 0.02f), new Vector3(0.036f, 0.13f, 0.05f), grip, Quaternion.Euler(-12f, 0f, 0f)); Box("Pack", tool, new Vector3(0f, -0.12f, 0.03f), new Vector3(0.065f, 0.045f, 0.1f), grip);
+            disc = Can("Socket", tool, new Vector3(0f, 0.03f, 0.265f), 0.032f, 0.07f, steel, Quaternion.Euler(90f, 0f, 0f));
+            arc = new GameObject("Spark light").AddComponent<Light>(); arc.transform.SetParent(transform, false);
+            arc.type = LightType.Point; arc.color = new Color(1f, 0.72f, 0.4f); arc.range = 2f; arc.shadows = LightShadows.None; arc.enabled = false;
         }
     }
 }
