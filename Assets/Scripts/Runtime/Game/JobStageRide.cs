@@ -188,10 +188,14 @@ namespace StreetEmpire.Game
             else { RenderSettings.ambientSkyColor = new Color(0.4f, 0.42f, 0.45f); RenderSettings.ambientEquatorColor = new Color(0.36f, 0.355f, 0.345f); RenderSettings.ambientGroundColor = new Color(0.2f, 0.19f, 0.18f); RenderSettings.reflectionIntensity = 0.25f; }
             RenderSettings.fogStartDistance = 5000f; RenderSettings.fogEndDistance = 6000f;   // the street out there is blown up; its air is in the picture (DayCycle puts the town's back)
             shake = Mathf.MoveTowards(shake, 0f, dt * 0.25f); float t = Time.time;
-            float half = Mathf.Min(640f / Mathf.Max(0.5f, cam.aspect), 360f) * (0.95f - 0.06f * Mathf.Exp(-0.8f * age)), mid = Mathf.Clamp(ride == 1 ? 345f : view.Act == 1 ? 285f : 315f, half + 10f, 710f - half);
-            cam.fieldOfView = 2f * Mathf.Atan(half / rideLens) * Mathf.Rad2Deg; cam.nearClipPlane = 0.05f; cam.farClipPlane = 420f;
+            float half = Mathf.Min(640f / Mathf.Max(0.5f, cam.aspect), 360f) * (0.95f - 0.06f * Mathf.Exp(-0.8f * age)), h = half / rideLens, wide = h * Mathf.Max(0.5f, cam.aspect);
+            // up as far as asked, or as far as the corners of the picture let it
+            float want = Mathf.Atan((ride == 1 ? 15f : view.Act == 1 ? 75f : 45f) / rideLens), lo = 0f, hi = 1f, tilt = want;
+            bool Fits(float a) { float s = Mathf.Sin(a), c = Mathf.Cos(a), z = c - h * s; return (s + h * c) / z * rideLens < 354f && wide / z * rideLens < 633f; }
+            if (!Fits(want)) { for (int i = 0; i < 12; i++) { float q = (lo + hi) * 0.5f; if (Fits(want * q)) lo = q; else hi = q; } tilt = want * lo; }
+            cam.fieldOfView = 2f * Mathf.Atan(h) * Mathf.Rad2Deg; cam.nearClipPlane = 0.05f; cam.farClipPlane = 420f;
             var hand = new Vector3(Mathf.Sin(t * 0.9f), Mathf.Sin(t * 1.3f), 0f) * (ride == 1 ? 0.0025f : 0.005f) + new Vector3(Mathf.Sin(t * 61f), Mathf.Sin(t * 73f), 0f) * shake * 0.3f;
-            cam.transform.SetPositionAndRotation(set.TransformPoint(rideEye + hand), Quaternion.LookRotation(RideForward + RideUp * ((360f - mid) / rideLens)));
+            cam.transform.SetPositionAndRotation(set.TransformPoint(rideEye + hand), Quaternion.LookRotation(RideForward + RideUp * Mathf.Tan(tilt)));
         }
 
         /// <summary>A round steering wheel with its spokes, tipped back.</summary>

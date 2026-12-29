@@ -24,6 +24,8 @@ namespace StreetEmpire.Game
         /// woman in the white shirt 25 up and the woman in teal 49 up (phone, build 4d5af48: "the woman's head is back
         /// again"). Holding the clip's own head facing instead left most of them staring at the ground, 20 degrees down.</summary>
         public static bool HoldHead = true;
+        /// <summary>The head in the rest pose, where the face looks straight ahead; null before he has been up.</summary>
+        public Quaternion? HeadRest => head != null ? headRest : (Quaternion?)null;
         public const float FaceUpMax = 3f, FaceDownMax = 8f;
         /// <summary>How far the face is tipped up from level, degrees (down is negative), as drawn this frame, and
         /// what it would have been had the head ridden the straightened spine.</summary>
