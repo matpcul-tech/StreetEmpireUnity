@@ -74,11 +74,12 @@ namespace StreetEmpire.Game
         void StreetLight(float z, bool tow)
         {
             float far = tow ? -1f : 1f; var key = new GameObject("Street key").AddComponent<Light>(); key.transform.SetParent(set, false);
-            key.type = LightType.Directional; key.shadows = LightShadows.Soft; key.GetUniversalAdditionalLightData().usePipelineSettings = false; key.shadowBias = 1.4f; key.shadowNormalBias = 1.8f;
+            key.type = LightType.Directional; key.shadows = LightShadows.Soft; key.GetUniversalAdditionalLightData().usePipelineSettings = false; key.shadowBias = 2f; key.shadowNormalBias = 2.4f;
             if (streetNight)
             {
                 key.transform.localRotation = Quaternion.LookRotation(new Vector3(-0.55f * far, -1f, -0.3f)); key.color = new Color(1f, 0.66f, 0.32f); key.shadowStrength = 0.85f; streetKeyPower = 1.5f;
                 Spot(new Vector3(-2.7f * far, 2f, z + 1.9f), new Color(1f, 0.8f, 0.58f), 13f); Spot(new Vector3(2.6f * far, 2.4f, z + 0.2f), new Color(1f, 0.62f, 0.28f), 6f); Spot(new Vector3(-3.2f * far, 2f, z - 2.4f), new Color(1f, 0.78f, 0.58f), 7f);
+                if (tow) Spot(new Vector3(-0.2f, 2.1f, z + 1f), new Color(1f, 0.8f, 0.6f), 7f);   // he stands past the chains, his face to the camera
             }
             else
             {

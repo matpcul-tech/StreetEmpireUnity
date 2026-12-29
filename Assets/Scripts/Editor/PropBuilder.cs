@@ -924,14 +924,14 @@ namespace StreetEmpire.EditorTools
             return s;
         }
 
-        /// <summary>Whether a garage (auto garage or tire shop) opens onto this half of the side, and how far from the side's middle its
+        /// <summary>Whether a garage (auto garage, tire shop or chop shop) opens onto this half of the side, and how far from the side's middle its
         /// front begins.</summary>
         static bool GarageFront(BlockInfo b, int k, float s, out float edge)
         {
             var n = N(k); var t = T(k); edge = 0f;
             foreach (var m in Object.FindObjectsByType<BuildingMarker>(FindObjectsSortMode.None))
             {
-                if (m.blockId != b.id || m.model == null || !(m.model.Contains("garage") || m.model.Contains("tire")) || Vector3.Dot(m.transform.forward, n) < 0.7f) continue;
+                if (m.blockId != b.id || m.model == null || !(m.model.Contains("garage") || m.model.Contains("tire") || m.model.Contains("chop-shop")) || Vector3.Dot(m.transform.forward, n) < 0.7f) continue;
                 var col = m.GetComponent<BoxCollider>(); if (col == null) continue;
                 float at = Vector3.Dot(m.transform.TransformPoint(col.center) - b.center, t), half = col.size.x * Mathf.Abs(m.transform.lossyScale.x) * 0.5f;
                 if (at * s <= 0f) continue;

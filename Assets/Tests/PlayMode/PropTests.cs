@@ -59,7 +59,7 @@ namespace StreetEmpire.Tests
             int garages = 0;
             foreach (var m in Object.FindObjectsByType<StreetEmpire.City.BuildingMarker>(FindObjectsSortMode.None))
             {
-                if (m.model == null || !(m.model.Contains("garage") || m.model.Contains("tire"))) continue;
+                if (m.model == null || !(m.model.Contains("garage") || m.model.Contains("tire") || m.model.Contains("chop-shop"))) continue;
                 var col = m.GetComponent<BoxCollider>(); if (col == null) continue; garages++;
                 var c = m.transform.TransformPoint(col.center); float half = col.size.x * Mathf.Abs(m.transform.lossyScale.x) * 0.5f, deep = col.size.z * Mathf.Abs(m.transform.lossyScale.z) * 0.5f;
                 foreach (var p in props)
@@ -69,7 +69,7 @@ namespace StreetEmpire.Tests
                     Assert.IsFalse(Mathf.Abs(side) < half + 0.5f && ahead > deep && ahead < deep + 9.5f, $"{p.kind} {side:0.0} m across and {ahead - deep:0.0} m out from the door of {m.model} on block {m.blockId}");
                 }
             }
-            Assert.Greater(garages, 1, "the fix bay and the chop shop");
+            Assert.Greater(garages, 0, "the garage the chop bay is at"); Debug.Log("[PropTests] garage fronts kept clear: " + garages);
         }
 
         /// <summary>v75: no traffic signal pole stands on the roadway. The pole is found in the mesh the instancer

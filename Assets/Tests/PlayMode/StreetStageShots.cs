@@ -33,15 +33,17 @@ namespace StreetEmpire.Tests
             foreach (var (when, hour) in new[] { ("night", 22f), ("day", 13f) })
             {
                 GameClock.Frozen = true; GameClock.FrozenHour = hour; for (int i = 0; i < 20; i++) yield return null;
+                // "first": the frame a fresh picture has to be there in; "again": the same scene once everything has been drawn once
                 foreach (var (name, v) in new[] {
+                    ("first", new StageView { Act = StageView.RoadEngine, K = 0.4f, Working = true }),
                     ("engine", new StageView { Act = StageView.RoadEngine, K = 0.4f, Working = true }), ("hood", new StageView { Act = Fault.Battery, Step = 0, K = 0.7f, Working = true }),
-                    ("battery", new StageView { Act = Fault.Battery, Step = 1, K = 0.5f, Working = true }), ("flat", new StageView { Act = Fault.Flat, Step = 1, Choice = 2 }), ("tow", new StageView { Act = StageView.RoadTow, K = 0.95f, Working = true }) })
+                    ("battery", new StageView { Act = Fault.Battery, Step = 1, K = 0.5f, Working = true }), ("flat", new StageView { Act = Fault.Flat, Step = 1, Choice = 2 }), ("tow", new StageView { Act = StageView.RoadTow, K = 0.95f, Working = true }), ("again", new StageView { Act = Fault.Overheat, Step = 1, K = 0.3f, Working = true }) })
                 {
                     v.Set = StageView.Road; v.Key = key++; v.Player = s.player; v.Car = car.transform; v.Truck = s.towTemplate.transform; v.Title = "MECHANIC"; v.Line = "";
-                    for (float t = 0f; t < 2.6f; t += Time.deltaTime) { Assert.IsTrue(JobStage.Show(v)); yield return null; }
+                    int frames = 0; for (float t = 0f; t < (name == "first" ? 0.05f : 2.6f); t += Time.deltaTime, frames++) { Assert.IsTrue(JobStage.Show(v)); yield return null; }
                     var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt;
                     while (!snap.done) { JobStage.Show(v); yield return null; }
-                    Object.Destroy(snap); Assert.IsTrue(JobStage.Instance.OnTheStreet);
+                    Object.Destroy(snap); Assert.IsTrue(JobStage.Instance.OnTheStreet); Debug.Log("[StreetShots] " + when + " " + name + " after " + frames + " frames");
                     var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
                     string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(85)); int parts = (b64.Length + 5999) / 6000;
                     for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] {0} {1}/{2} {3}", "street-" + when + "-" + name, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
