@@ -351,7 +351,7 @@ namespace StreetEmpire.Game
             if (arc != null)
             {
                 arc.enabled = bite;
-                if (bite) { arc.transform.position = CutPoint + (man.position + Vector3.up - CutPoint).normalized * 0.25f; arc.intensity = Random.Range(1.2f, 3.2f) * (Plated ? (Part == W ? 0.12f : 0.4f) : 1f);   // a bare rim right under the light burns out }
+                if (bite) { arc.transform.position = CutPoint + (man.position + Vector3.up - CutPoint).normalized * 0.25f; arc.intensity = Random.Range(1.2f, 3.2f) * (Plated ? (Part == W ? 0.12f : 0.4f) : 1f); }   // a bare rim right under the light burns out
             }
             if (bite && Time.time >= nextSpark) { nextSpark = Time.time + 0.04f; CombatFx.Sparks(CutPoint, 4); }
             Seam(bite);
