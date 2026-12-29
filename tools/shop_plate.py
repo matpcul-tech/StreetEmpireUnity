@@ -67,7 +67,7 @@ def main(fa, fb, out):
     door = side(a, A, 'L', da) * (1 - k) + side(b, B, 'R', db) * k; plain = side(a, A, 'R', da) * (1 - k) + side(b, B, 'L', db) * k
     U, V = grid(1024, 1024); K = blend(U); Da, Db = np.minimum(U * LONG, 6.6), np.minimum((1 - U) * LONG, 6.6)   # V runs from the door wall (0) to the plain wall (1)
     def flat(e): return grab(a, lerp(edge(A, 'L' + e, Da), edge(A, 'R' + e, Da), V)) * (1 - K) + grab(b, lerp(edge(B, 'R' + e, Db), edge(B, 'L' + e, Db), V)) * K
-    nu, nv = np.meshgrid(np.linspace(4.0, 6.4, 262), np.linspace(0.12, 0.88, 780)); near = grab(a, lerp(edge(A, 'Lb', nu), edge(A, 'Rb', nu), nv))
+    nu, nv = np.meshgrid(np.linspace(4.0, 6.4, 262), np.linspace(0.14, 0.78, 660)); near = grab(a, lerp(edge(A, 'Lb', nu), edge(A, 'Rb', nu), nv))
     door, floor = one_door(door), concrete(flat('b'), near)
     atlas = np.vstack([np.hstack([end(a, A), end(b, B)]), np.hstack([door, plain]), np.hstack([floor, flat('t') * 0.8])])
     soft = cv2.GaussianBlur(atlas, (0, 0), 1.6); atlas = atlas + 0.5 * (atlas - soft) + np.random.default_rng(5).normal(0, 1.5, atlas.shape[:2])[..., None]

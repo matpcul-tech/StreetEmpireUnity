@@ -57,9 +57,13 @@ namespace StreetEmpire.Game
             Pane("Lintel", transform, o + X * (w * DoorLeft) + Y * doorHeight, X * (w * (DoorRight - DoorLeft)), Y * (h - doorHeight), dw, new Rect(DoorLeft, DoorTop, DoorRight - DoorLeft, 1f - DoorTop), pic);
             door = new GameObject("Roll door").transform; door.SetParent(transform, false);
             Pane("Slats", door, new Vector3(-halfX + w * DoorLeft, -doorHeight * 0.5f, -0.06f), X * (w * (DoorRight - DoorLeft)), Y * doorHeight, dw, new Rect(DoorLeft, 0f, DoorRight - DoorLeft, DoorTop), pic);
-            var night = Mat("night", Color.black, 0f, 0f, null, default, new Color(0.012f, 0.03f, 0.065f)); var wet = Mat("alley", new Color(0.03f, 0.035f, 0.045f), 0.5f);
-            Box("Alley", transform, new Vector3(0f, h * 0.5f, -halfZ - 7f), new Vector3(w * 1.6f, h + 4f, 0.1f), night);
-            Box("Alley floor", transform, new Vector3(0f, -0.06f, -halfZ - 3.5f), new Vector3(w * 1.6f, 0.1f, 7f), wet);
+            // the night past the door, closed on every side so no sky shows round its frame
+            var night = Mat("night", Color.black, 0f, 0f, null, default, new Color(0.002f, 0.006f, 0.014f)); float aw = w + 6f, back0 = -halfZ - 0.3f;
+            foreach (var t in new[] {
+                Box("Alley", transform, new Vector3(0f, h * 0.5f, back0 - 6f), new Vector3(aw, h + 6f, 0.1f), night), Box("Alley floor", transform, new Vector3(0f, -0.07f, back0 - 2.85f), new Vector3(aw, 0.1f, 6.4f), night),
+                Box("Alley top", transform, new Vector3(0f, h * 2f, back0 - 2.85f), new Vector3(aw, 0.1f, 6.4f), night),
+                Box("Alley side", transform, new Vector3(-aw * 0.5f, h, back0 - 2.85f), new Vector3(0.1f, h * 2f + 1f, 6.4f), night), Box("Alley side", transform, new Vector3(aw * 0.5f, h, back0 - 2.85f), new Vector3(0.1f, h * 2f + 1f, 6.4f), night) })
+                t.GetComponent<MeshRenderer>().renderingLayerMask = 2u;
 
             // the lamps: one over each side of the car, where he works
             var dark = Mat("dark", new Color(0.05f, 0.05f, 0.055f), 0.3f); var bulb = Mat("bulb", Color.white, 0.1f, 0f, null, default, new Color(6f, 4.4f, 2.6f));
