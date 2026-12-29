@@ -1,0 +1,134 @@
+# Capture only: 30 fps frames of the money count back room. Does not build Android, WebGL, or the Linux server.
+# Dispatch this workflow, or push the throwaway capture branch. GitHub only dispatches a workflow that also
+# exists on the default branch, so a push of this branch starts the same capture job.
+# Personal Unity seat: this job uses its own concurrency group and never cancels Unity CI.
+name: Back room capture
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cursor/backroom-capture-8738
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: backroom-capture
+  cancel-in-progress: false
+
+env:
+  UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+  UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+
+jobs:
+  capture:
+    name: Back room footage
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait if Unity CI is using the personal seat
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Do not cancel anyone else's runs. Wait until Unity CI is idle so this capture does not race the seat.
+          for i in $(seq 1 90); do
+            busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Unity CI" --limit 20 --json status,databaseId,displayTitle,headBranch \
+              --jq '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending" or .status=="requested")] | length')
+            if [ "$busy" = "0" ]; then echo "Unity CI is idle"; exit 0; fi
+            echo "Unity CI still busy ($busy run(s)); waiting 60s ($i/90)"
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow "Unity CI" --limit 10 --json status,databaseId,displayTitle,headBranch,url
+            sleep 60
+          done
+          echo "Unity CI still busy after 90 minutes; stopping so the other runs keep the seat"
+          exit 1
+      - name: List LFS objects
+        run: git lfs ls-files -l | cut -d ' ' -f1 | sort > .lfs-assets-id
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: lfs-
+      - name: Git LFS pull (cache misses only)
+        run: git lfs pull && rm .lfs-assets-id
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-capture-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            Library-capture-
+            Library-test-
+      - name: Add swap (large building imports)
+        run: |
+          sudo swapoff -a || true
+          D=/mnt; [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 30 ] || D=/
+          sudo fallocate -l 16G $D/se-swapfile && sudo chmod 600 $D/se-swapfile && sudo mkswap $D/se-swapfile && sudo swapon $D/se-swapfile || echo "no swap added"
+          free -h; df -h /
+      - uses: game-ci/unity-test-runner@v4
+        id: capture
+        with:
+          testMode: playmode
+          customParameters: -testFilter BackRoomCapture
+          cliVersion: v0.1.76
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Back room capture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backroom-test-results
+          path: ${{ steps.capture.outputs.artifactsPath }}
+          if-no-files-found: warn
+      - name: Encode takes and contact sheet
+        if: always()
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          mkdir -p capture-out/mp4
+          if [ ! -d capture-out ]; then echo "no capture-out"; ls -la; exit 0; fi
+          cat capture-out/takes.txt || true
+          for dir in capture-out/lead-carjack capture-out/lead-drive-night capture-out/lead-bay capture-out/backroom-normal capture-out/backroom-long; do
+            name=$(basename "$dir")
+            if [ -d "$dir" ] && ls "$dir"/frame_*.jpg >/dev/null 2>&1; then
+              ffmpeg -y -framerate 30 -i "$dir/frame_%04d.jpg" -c:v libx264 -pix_fmt yuv420p -crf 16 -preset slow -movflags +faststart "capture-out/mp4/${name}.mp4"
+            else
+              echo "missing frames for $name"
+            fi
+          done
+          # one still from the middle of each take, tiled for a contact sheet
+          sheets=""
+          i=0
+          for name in lead-carjack lead-drive-night lead-bay backroom-normal backroom-long; do
+            dir="capture-out/$name"
+            [ -d "$dir" ] || continue
+            n=$(ls "$dir"/frame_*.jpg | wc -l)
+            [ "$n" -gt 0 ] || continue
+            mid=$(printf "%04d" $(( n / 2 + 1 )))
+            ffmpeg -y -i "$dir/frame_${mid}.jpg" -vf "scale=640:360,drawtext=text='${name}':x=12:y=12:fontsize=22:fontcolor=white:borderw=2:bordercolor=black" "capture-out/mp4/sheet_${name}.jpg" || cp "$dir/frame_${mid}.jpg" "capture-out/mp4/sheet_${name}.jpg"
+            sheets="$sheets capture-out/mp4/sheet_${name}.jpg"
+            i=$((i+1))
+          done
+          if [ "$i" -gt 0 ]; then
+            ffmpeg -y $sheets -filter_complex "tile=${i}x1" capture-out/mp4/contact-sheet.jpg || true
+          fi
+          ls -la capture-out/mp4 || true
+          (cd capture-out && zip -r -q ../backroom-frames.zip .)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backroom-footage
+          path: |
+            capture-out/mp4
+            capture-out/takes.txt
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backroom-frames
+          path: backroom-frames.zip
+          if-no-files-found: warn
+          retention-days: 7
