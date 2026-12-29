@@ -45,6 +45,32 @@ def save(f, j, parts):
     h = json.dumps(j, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); open(f, 'wb').write(struct.pack('<III', 0x46546C67, 2, 20 + len(h) + 8 + len(out)) + struct.pack('<II', len(h), 0x4E4F534A) + h + struct.pack('<II', len(out), 0x004E4942) + out)
 
 KEEP = ('sedan-clean', 'minivan', 'ambulance')      # rebuilt by hand before (clean_cars.py): their curves are right already
+def slivers(j, parts, kind):
+    """Faces thinner than a dot of the sheet have no color there: they showed as black dots along the panels. Each wears what the face at its
+    long side wears, right there. A drawn gap or a trim line is wider than that."""
+    thin = .0015 if kind in KEEP else .004; todo = [q for q in parts if painted(q['mat'])]; T = [q['I'] for q in todo]; P = np.concatenate([(q['P'] * offset(j, q['mesh'])[1] + offset(j, q['mesh'])[0])[i] for q, i in zip(todo, T)]); N_ = np.concatenate([q['N'][i] for q, i in zip(todo, T)]); U = np.concatenate([q['U'][i] for q, i in zip(todo, T)])
+    e = np.stack([np.linalg.norm(P[:, a] - P[:, b], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1); wide = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / (e.max(1) + 1e-9); ok = wide >= thin; _, at = np.unique(np.round(P, 4).reshape(-1, 3), axis=0, return_inverse=True); at = at.reshape(-1, 3); edge = {}
+    for f in range(len(at)):
+        for a, b in ((0, 1), (1, 2), (2, 0)): edge.setdefault((min(at[f, a], at[f, b]), max(at[f, a], at[f, b])), []).append(f)
+    left = [f for f in np.nonzero(~ok)[0] if len(set(at[f])) == 3]; n = len(left)
+    for _ in range(12):
+        rest = []; now = []
+        for f in left:
+            found = False
+            for k in np.argsort(-e[f])[:2]:
+                a, b = ((0, 1), (1, 2), (2, 0))[k]; c = 3 - a - b; g = [x for x in edge[(min(at[f, a], at[f, b]), max(at[f, a], at[f, b]))] if ok[x]]
+                if not g: continue
+                g = max(g, key=lambda x: wide[x]); ia, ib = list(at[g]).index(at[f, a]), list(at[g]).index(at[f, b]); d = P[f, b] - P[f, a]; t = float(np.clip((P[f, c] - P[f, a]) @ d / (d @ d + 1e-12), 0, 1)); mid = U[g].mean(0)
+                for X in (U, N_): xa, xb = X[g, ia].copy(), X[g, ib].copy(); X[f, a], X[f, b], X[f, c] = xa, xb, xa * (1 - t) + xb * t
+                U[f] += (mid - U[f]) * .04; now.append(f); found = True; break
+            if not found: rest.append(f)
+        ok[now] = True; left = rest
+        if not now: break
+    k = 0
+    for q, i in zip(todo, T):
+        m = len(i); C = np.concatenate([q['P'][i], N_[k:k + m], U[k:k + m]], -1).reshape(-1, 8); k += m; Z, inv = np.unique(np.round(C, 5), axis=0, return_inverse=True); q.update(P=Z[:, :3], N=Z[:, 3:6], U=Z[:, 6:8], I=inv.reshape(-1, 3))
+    print(kind, 'slivers', n, 'left', len(left))
+
 painted = lambda m: not any(k in m for k in ('glass', 'wheel', 'decal', 'tire'))
 
 def offset(j, mesh):
@@ -195,10 +221,14 @@ def finish(kind):
         for q in parts:
             if not painted(q['mat']): continue
             t, s = offset(j, q['mesh']); Y = X[W == k].reshape(-1, 8); k += 1; Y[:, :3] = (Y[:, :3] - t) / s; Z, inv = np.unique(np.round(Y, 5), axis=0, return_inverse=True); q.update(P=Z[:, :3], N=Z[:, 3:6], U=Z[:, 6:8], I=inv.reshape(-1, 3))
+        slivers(j, parts, kind)
         if i:      # lamps, stripes and lettering stay whole from afar
             for q, w_ in zip([q for q in parts if painted(q['mat'])], [q for q in models[0][1] if painted(q['mat'])]):
                 if any(x in q['mat'] for x in ('light', 'marking')): (t, s), (t0, s0) = offset(j, q['mesh']), offset(models[0][0], w_['mesh']); q.update(P=((w_['P'] * s0 + t0) - t) / s, N=w_['N'], U=w_['U'], I=w_['I'])
         f = files[i] if not OUT else f'{OUT}{kind}{"" if i == 0 else "-lod1"}.glb'; save(f, j, parts); print(kind, i, 'corners', sum(len(q['P']) for q in parts), 'faces', sum(len(q['I']) for q in parts), 'paint', round(float((paint > .5).mean()), 3), flush=True)
 
 if __name__ == '__main__':
-    for k in sys.argv[1:]: finish(k)
+    for k in sys.argv[1:]:
+        if k.startswith('+'):       # only the last step, on a car that is finished already
+            for f in (f'{M}{k[1:]}.glb', f'{M}LOD1/{k[1:]}.glb'): j, ps = load(f); slivers(j, ps, k[1:]); save(f, j, ps)
+        else: finish(k)
