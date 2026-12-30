@@ -32,7 +32,7 @@ namespace StreetEmpire.EditorTools
         static readonly float[] V2Lengths =
         {
             4.75f, 5.00f, 5.25f, 4.50f, 5.35f, 5.30f, 4.85f, 5.20f, 5.30f, 2.40f, 2.18f, 2.10f,
-            4.05f, 4.85f, 5.25f, 6.80f, 8.80f, 6.70f, 6.70f, 6.80f, 6.90f,
+            4.05f, 4.85f, 5.25f, 6.80f, 7.54f, 6.70f, 6.70f, 6.80f, 6.90f,
             11.80f, 12.20f, 10.00f, 9.80f, 8.60f, 6.50f, 16.15f,
         };
         // wave C: the ones too long for a car's spot at the curb; they take a side of their own

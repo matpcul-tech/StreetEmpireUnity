@@ -55,11 +55,15 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
-        public void TowHitchSitsBehindTheLiftArmsAndFollowsSmoothly()
+        public void ATowedCarTrailsBehindTheTruck()
         {
-            Assert.GreaterOrEqual(TowJob.Gap, 2.4f, "the hitch gap clears the lift arms");
-            Assert.Greater(TowJob.Follow, 1f);
-            Assert.Less(TowJob.Follow, 20f);
+            Assert.Greater(TowJob.Gap, 0.2f, "its nose clears the boom");
+            Assert.AreEqual(0.3f, TowJob.TrailYaw(0f, 0f, -Mathf.Sin(0.3f) * 2.8f, -Mathf.Cos(0.3f) * 2.8f, 0f), 1e-4f, "it points from its back wheels to the arm");
+            Assert.AreEqual(TowJob.MostTurn, TowJob.TrailYaw(0f, 0f, -2.8f, 0f, 0f), 1e-4f, "and never folds into the truck");
+            Assert.AreEqual(Mathf.PI - 0.1f, TowJob.TrailYaw(0f, 0f, -Mathf.Sin(Mathf.PI - 0.1f), -Mathf.Cos(Mathf.PI - 0.1f), Mathf.PI), 1e-3f, "facing south too");
+            float yaw = 0.6f, ax = 0f, az = 0f, rx = -Mathf.Sin(yaw) * 2.8f, rz = -Mathf.Cos(yaw) * 2.8f;
+            for (int i = 0; i < 200; i++) { az += 0.1f; yaw = TowJob.TrailYaw(ax, az, rx, rz, 0f); rx = ax - Mathf.Sin(yaw) * 2.8f; rz = az - Mathf.Cos(yaw) * 2.8f; }
+            Assert.Less(Mathf.Abs(yaw), 0.02f, "pulled along, it comes straight");
         }
 
         [Test]

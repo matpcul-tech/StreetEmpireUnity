@@ -114,7 +114,7 @@ namespace StreetEmpire.Tests
                 bool hood = v.Act == Fault.Battery || v.Act == Fault.Overheat || v.Act == StageView.RoadEngine;
                 if (hood) { Assert.IsTrue(stage.HasHood, what + ": the hood is its own piece"); Assert.Greater(stage.HoodOpen, 50f, what + ": and it is up"); Assert.IsNotNull(GameObject.Find("V8 motor"), what + ": over the motor"); }
                 if (v.Act == Fault.Flat && v.Step > 0) Assert.Greater(stage.CarLift, 0.08f, what + ": up on the jack");
-                if (v.Act == StageView.RoadTow) Assert.AreEqual(v.K > 0.5f ? 0.42f : 0f, stage.CarLift, 0.03f, what + ": the nose lifts once the chains are on");
+                if (v.Act == StageView.RoadTow) Assert.AreEqual(v.K > 0.5f ? 0.42f : 0f, stage.CarLift, 0.03f, what + ": the nose lifts once the wheel arm is shut");
                 yield return null; yield return null; yield return null;
                 Assert.IsFalse(JobStage.Active, what + " closed by itself");
             }
