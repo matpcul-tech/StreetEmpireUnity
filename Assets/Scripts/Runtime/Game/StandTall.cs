@@ -17,7 +17,7 @@ namespace StreetEmpire.Game
         /// <summary>The face is kept this close to level, degrees.</summary>
         public const float FaceUp = -1f, FaceDown = 6f;
         /// <summary>How much of a leg's length it stands on, how far ahead of the ankles the hips stay, and the most the hips rise, meters.</summary>
-        const float Reach = 0.996f, Ahead = 0.035f, MaxRise = 0.03f;
+        const float Reach = 0.996f, Ahead = 0.035f, MaxRise = 0.06f;
         static readonly int Locomotion = Animator.StringToHash("Locomotion"), Speed = Animator.StringToHash("Speed");
 
         public static void Apply(Animator a, Quaternion? headRest)
