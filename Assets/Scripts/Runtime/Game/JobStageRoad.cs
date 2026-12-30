@@ -353,7 +353,7 @@ namespace StreetEmpire.Game
             if (jug != null)
             {
                 bool held = view.Step > 0 && holdT <= 0f; jug.gameObject.SetActive(held); bool run = held && jugTip > 0.8f && view.Working; pour.enabled = run && CombatFx.Instance != null;
-                if (held) { jug.localRotation = Quaternion.Euler(-95f * jugTip, 0f, 0f); jug.position = Me.PalmR - jug.TransformVector(new Vector3(0f, 0.06f, 0.095f));   // by its handle }
+                if (held) { jug.localRotation = Quaternion.Euler(-95f * jugTip, 0f, 0f); jug.position = Me.PalmR - jug.TransformVector(new Vector3(0f, 0.06f, 0.095f)); }   // by its handle
                 if (run) { var spout = set.InverseTransformPoint(jug.TransformPoint(new Vector3(0f, 0.18f, -0.06f))); Chain(pour, spout, Neck(), 0f); }
             }
             if (ready != null) ready.SetColor("_EmissionColor", view.Step >= 2 && view.Beat && holdT <= 0f || holdT > 0f ? new Color(0.1f, 3.4f, 0.4f) : new Color(0.7f, 0.04f, 0.03f));
