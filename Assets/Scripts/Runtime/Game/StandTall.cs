@@ -15,7 +15,9 @@ namespace StreetEmpire.Game
         /// <summary>The most the upper back bends forward of the low back, and the neck forward of the upper back, degrees.</summary>
         public static float MaxRound = 9f, MaxCrane = 14f;
         /// <summary>The face is kept this close to level, degrees.</summary>
-        public const float FaceUp = 2f, FaceDown = 4f;
+        public const float FaceUp = -1f, FaceDown = 6f;
+        /// <summary>How much of a leg's length it stands on, how far ahead of the ankles the hips stay, and the most the hips rise, meters.</summary>
+        const float Reach = 0.996f, Ahead = 0.035f, MaxRise = 0.03f;
         static readonly int Locomotion = Animator.StringToHash("Locomotion"), Speed = Animator.StringToHash("Speed");
 
         public static void Apply(Animator a, Quaternion? headRest)
@@ -54,31 +56,54 @@ namespace StreetEmpire.Game
             }
         }
 
-        /// <summary>Both feet flat at the height they were built to stand at, turned out as the idle has them, the hips let
-        /// down as far as the legs need to reach.</summary>
+        /// <summary>Both feet flat at the height they were built to stand at, turned out as the idle has them, the hips over
+        /// them at the height that leaves the legs near straight, the knees forward.</summary>
         public static void Plant(Animator a, Rest rest)
         {
             if (!On || rest?.feet == null || a == null || !a.isActiveAndEnabled || a.runtimeAnimatorController == null) return;
             if (a.GetCurrentAnimatorStateInfo(0).shortNameHash != Locomotion || a.IsInTransition(0)) return;
             float w = 1f - Mathf.Clamp01(a.GetFloat(Speed) / ArmRest.FadeSpeed); if (w <= 0.01f) return;
             var hips = a.GetBoneTransform(HumanBodyBones.Hips); var t = a.transform; if (hips == null) return;
-            var legs = new (Transform up, Transform low, Transform foot, Vector3 at, Quaternion turn)[2]; float drop = 0f;
+            var legs = new (Transform up, Transform low, Transform foot, Vector3 at, Quaternion turn, Vector3 toe)[2]; float drop = -MaxRise; Vector3 feet = default, over = default;
             for (int i = 0; i < 2; i++)
             {
                 var up = a.GetBoneTransform(i == 0 ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg); var low = a.GetBoneTransform(i == 0 ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg); var foot = a.GetBoneTransform(i == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
                 if (up == null || low == null || foot == null) return;
                 var (high, flat, _) = rest.feet[i]; var ahead = Vector3.ProjectOnPlane(foot.rotation * Quaternion.Inverse(flat) * Vector3.forward, t.up);
                 var turn = Quaternion.LookRotation(ahead.sqrMagnitude > 1e-4f ? ahead : t.forward, t.up) * flat;
-                var at = foot.position; at.y = t.position.y + high; at = Vector3.Lerp(foot.position, at, w); legs[i] = (up, low, foot, at, Quaternion.Slerp(foot.rotation, turn, w));
-                var d = at - up.position; float len = LegEase.Reach * ((low.position - up.position).magnitude + (foot.position - low.position).magnitude), aside = d.x * d.x + d.z * d.z;
+                var at = foot.position; at.y = t.position.y + high; at = Vector3.Lerp(foot.position, at, w); legs[i] = (up, low, foot, at, Quaternion.Slerp(foot.rotation, turn, w), ahead.sqrMagnitude > 1e-4f ? ahead.normalized : t.forward); feet += at * 0.5f; over += up.position * 0.5f;
+            }
+            float lead = Vector3.Dot(over - feet, t.forward); if (lead > Ahead) hips.position -= t.forward * ((lead - Ahead) * w);
+            foreach (var (up, low, foot, at, _, _) in legs)
+            {
+                var d = at - up.position; float len = Reach * ((low.position - up.position).magnitude + (foot.position - low.position).magnitude), aside = d.x * d.x + d.z * d.z;
                 if (len * len > aside) drop = Mathf.Max(drop, -d.y - Mathf.Sqrt(len * len - aside));
             }
-            hips.position -= t.up * drop;
+            hips.position -= t.up * (drop > 0f ? drop : drop * w);
             for (int i = 0; i < 2; i++)
             {
-                var (up, low, foot, at, turn) = legs[i]; LegEase.Solve(up, low, foot, at, turn, t.right);
+                var (up, low, foot, at, turn, toe) = legs[i]; Step(up, low, foot, at, toe); foot.rotation = turn;
                 var toes = a.GetBoneTransform(i == 0 ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes); if (toes != null && rest.feet[i].toes != null) toes.localRotation = Quaternion.Slerp(toes.localRotation, rest.feet[i].toes.Value, w);
             }
+        }
+
+        /// <summary>The leg to its footprint with the knee over the toes.</summary>
+        static void Step(Transform up, Transform low, Transform foot, Vector3 at, Vector3 toe)
+        {
+            float a = (low.position - up.position).magnitude, b = (foot.position - low.position).magnitude; if (a < 1e-4f || b < 1e-4f) return;
+            var d = at - up.position; float c = Mathf.Clamp(d.magnitude, Mathf.Abs(a - b) + 1e-3f, a + b - 1e-4f); d.Normalize();
+            float cos = Mathf.Clamp((a * a + c * c - b * b) / (2f * a * c), -1f, 1f); var pole = Vector3.ProjectOnPlane(toe, d).normalized;
+            var knee = up.position + d * (a * cos) + pole * (a * Mathf.Sqrt(1f - cos * cos));
+            up.rotation = Quaternion.FromToRotation(low.position - up.position, knee - up.position) * up.rotation;
+            low.rotation = Quaternion.FromToRotation(foot.position - low.position, at - low.position) * low.rotation;
+        }
+
+        /// <summary>How far the knee is ahead of the line from hip to ankle, meters.</summary>
+        public static float Knee(Animator a, bool left)
+        {
+            Vector3 P(HumanBodyBones b) => a.GetBoneTransform(b).position;
+            Vector3 up = P(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg), low = P(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg), foot = P(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
+            return Vector3.Dot(Vector3.ProjectOnPlane(low - up, (foot - up).normalized), a.transform.forward);
         }
 
         /// <summary>How far each sole points down from flat (heel up), and how far the ankle is over where it should be, meters.</summary>

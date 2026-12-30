@@ -58,7 +58,7 @@ namespace StreetEmpire.Game
             return Vector3.Angle(l.position - u.position, f.position - l.position);
         }
 
-        internal static void Solve(Transform upper, Transform lower, Transform foot, Vector3 target, Quaternion footRot, Vector3 right)
+        static void Solve(Transform upper, Transform lower, Transform foot, Vector3 target, Quaternion footRot, Vector3 right)
         {
             Vector3 thigh = lower.position - upper.position, shin = foot.position - lower.position;
             float a = thigh.magnitude, b = shin.magnitude;
