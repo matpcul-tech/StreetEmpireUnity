@@ -26,7 +26,7 @@ namespace StreetEmpire.Tests
                 foreach (bool left in new[] { true, false })
                 {
                     var (tip, over) = StandTall.Foot(a, rest, left); Assert.Less(Mathf.Abs(tip), 2f, "the sole is flat, not up on the toes"); Assert.Less(Mathf.Abs(over), 0.01f, "at the height it was built to stand");
-                    float knee = StandTall.Knee(a, left); Assert.Greater(knee, -0.002f, "the knee does not bend back"); Assert.Less(knee, 0.09f, "nor does he crouch");
+                    Assert.Greater(ShotDirector.Knee(a, left), 166f, "his leg is straight"); float knee = StandTall.Knee(a, left); Assert.Greater(knee, -0.002f, "the knee does not bend back"); Assert.Less(knee, 0.09f, "nor does he crouch");
                 }
                 var (round, crane) = StandTall.Bends(a); Assert.Less(round, StandTall.MaxRound + 2f, "his upper back is up"); Assert.Less(crane, StandTall.MaxCrane + 2f, "his head is over his shoulders");
             }

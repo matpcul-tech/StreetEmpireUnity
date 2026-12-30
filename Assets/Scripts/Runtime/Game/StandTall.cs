@@ -17,7 +17,7 @@ namespace StreetEmpire.Game
         /// <summary>The face is kept this close to level, degrees.</summary>
         public const float FaceUp = -1f, FaceDown = 6f;
         /// <summary>How much of a leg's length it stands on, how far ahead of the ankles the hips stay, and the most the hips rise, meters.</summary>
-        const float Reach = 0.996f, Ahead = 0.035f, MaxRise = 0.06f;
+        const float Reach = 0.997f, Ahead = 0.035f, MaxRise = 0.06f;
         static readonly int Locomotion = Animator.StringToHash("Locomotion"), Speed = Animator.StringToHash("Speed");
 
         public static void Apply(Animator a, Quaternion? headRest)
@@ -74,11 +74,19 @@ namespace StreetEmpire.Game
                 var at = foot.position; at.y = t.position.y + high; at = Vector3.Lerp(foot.position, at, w); legs[i] = (up, low, foot, at, Quaternion.Slerp(foot.rotation, turn, w), ahead.sqrMagnitude > 1e-4f ? ahead.normalized : t.forward); feet += at * 0.5f; over += up.position * 0.5f;
             }
             float lead = Vector3.Dot(over - feet, t.forward); if (lead > Ahead) hips.position -= t.forward * ((lead - Ahead) * w);
-            foreach (var (up, low, foot, at, _, _) in legs)
+            // how far each hip joint has to come down (or can go up) for its leg to stand on its footprint near straight
+            float Down((Transform up, Transform low, Transform foot, Vector3 at, Quaternion turn, Vector3 toe) leg)
             {
-                var d = at - up.position; float len = Reach * ((low.position - up.position).magnitude + (foot.position - low.position).magnitude), aside = d.x * d.x + d.z * d.z;
-                if (len * len > aside) drop = Mathf.Max(drop, -d.y - Mathf.Sqrt(len * len - aside));
+                var d = leg.at - leg.up.position; float len = Reach * ((leg.low.position - leg.up.position).magnitude + (leg.foot.position - leg.low.position).magnitude), aside = d.x * d.x + d.z * d.z;
+                return len * len > aside ? -d.y - Mathf.Sqrt(len * len - aside) : 0f;
             }
+            // the idle tips the hips to one side, and then one leg stands and the other bends: level them, the back as it was
+            float uneven = Down(legs[1]) - Down(legs[0]), wide = Vector3.Distance(legs[0].up.position, legs[1].up.position); var spine = a.GetBoneTransform(HumanBodyBones.Spine);
+            if (wide > 0.01f && spine != null)
+            {
+                var back = spine.rotation; hips.rotation = Quaternion.AngleAxis(-Mathf.Clamp(Mathf.Atan2(uneven, wide) * Mathf.Rad2Deg, -8f, 8f) * w, t.forward) * hips.rotation; spine.rotation = back;
+            }
+            drop = Mathf.Max(drop, Down(legs[0]), Down(legs[1]));
             hips.position -= t.up * (drop > 0f ? drop : drop * w);
             for (int i = 0; i < 2; i++)
             {
