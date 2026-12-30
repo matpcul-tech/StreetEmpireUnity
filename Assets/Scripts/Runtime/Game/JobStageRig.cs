@@ -15,7 +15,7 @@ namespace StreetEmpire.Game
         static Texture2D rigSide, rigFront, rigFloor; Transform drip; LineRenderer dripLine; bool rigPics;
 
         /// <summary>Have the pictures ready before the patient is in.</summary>
-        public static void WarmRig() { PropModel.Warm("stretcher"); Plate(ref rigSide, "plate-rig-side"); Plate(ref rigFront, "plate-rig-front"); if (Plate(ref rigFloor, "plate-rig-floor") != null) rigFloor.wrapMode = TextureWrapMode.Mirror; }
+        public static void WarmRig() { PropModel.Warm("stretcher"); PropModel.WarmKit(false); Plate(ref rigSide, "plate-rig-side"); Plate(ref rigFront, "plate-rig-front"); if (Plate(ref rigFloor, "plate-rig-floor") != null) rigFloor.wrapMode = TextureWrapMode.Mirror; }
 
         /// <summary>The inside of it from his pictures. False when they are not there (the plain one stands in).</summary>
         bool BuildRigPlates()
@@ -58,9 +58,10 @@ namespace StreetEmpire.Game
             monitor.localPosition = new Vector3(-0.72f, 1.36f, RigFront - 0.24f); monitor.localRotation = Quaternion.Euler(0f, 30f, 0f);
             var steel = M("steel", 0.4f, 0.42f, 0.45f, 0.6f); Box("Monitor arm", set, new Vector3(-0.68f, 1.36f, RigFront - 0.09f), new Vector3(0.07f, 0.07f, 0.2f), steel);
             drip = new GameObject("Drip").transform; drip.SetParent(set, false); drip.localPosition = new Vector3(bx - 0.12f, RigTall, 1.12f);
+            dripEnd = new Vector3(0.018f, -0.52f, 0f); if (Thing("drip", drip) == null) { dripEnd = new Vector3(0f, -0.46f, 0f);
             Can("Drip hook", drip, new Vector3(0f, -0.09f, 0f), 0.008f, 0.18f, steel);
             Box("Drip bag", drip, new Vector3(0f, -0.29f, 0f), new Vector3(0.12f, 0.21f, 0.035f), M("drip", 0.78f, 0.84f, 0.88f, 0.85f)); Box("Drip label", drip, new Vector3(0f, -0.27f, -0.019f), new Vector3(0.075f, 0.09f, 0.002f), M("white", 0.9f, 0.9f, 0.9f, 0.1f));
-            Can("Drip chamber", drip, new Vector3(0f, -0.43f, 0f), 0.02f, 0.06f, M("drip", 0.78f, 0.84f, 0.88f, 0.85f));
+            Can("Drip chamber", drip, new Vector3(0f, -0.43f, 0f), 0.02f, 0.06f, M("drip", 0.78f, 0.84f, 0.88f, 0.85f)); }
             dripLine = Line("Drip line", set, new Color(0.42f, 0.47f, 0.5f), 0.006f); dripLine.positionCount = 14;
             ChopRoom.Shade(ref streetSoft, made, set, new Vector3(bx + 0.06f, 0f, 0.05f), new Vector2(1.15f, 2.6f), 0.62f); ChopRoom.Shade(ref streetSoft, made, Me.Root, Vector3.zero, new Vector2(0.9f, 0.9f), 0.6f);
         }
@@ -69,7 +70,7 @@ namespace StreetEmpire.Game
         void SwayRig()
         {
             drip.localRotation = Quaternion.Euler(2.2f * Mathf.Sin(age * 1.9f), 12f, 2.8f * Mathf.Sin(age * 1.5f + 1f)); var him = Others[0];
-            var from = set.InverseTransformPoint(drip.TransformPoint(new Vector3(0f, -0.46f, 0f))); var to = new Vector3(him.At.x - 0.25f, Bed + 0.17f + him.At.y, 0.16f);
+            var from = set.InverseTransformPoint(drip.TransformPoint(dripEnd)); var to = new Vector3(him.At.x - 0.25f, Bed + 0.17f + him.At.y, 0.16f);
             for (int i = 0; i < dripLine.positionCount; i++) { float t = i / (dripLine.positionCount - 1f); dripLine.SetPosition(i, Vector3.Lerp(from, to, t) + Vector3.down * 0.16f * Mathf.Sin(t * Mathf.PI)); }
         }
 

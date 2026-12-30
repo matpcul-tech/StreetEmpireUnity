@@ -19,7 +19,7 @@ namespace StreetEmpire.Game
         public static void WarmRide(int which)
         {
             if (Active) return;
-            RideLoad(which); StreetPlate(NightAt(GameClock.Hour));
+            RideLoad(which); StreetPlate(NightAt(GameClock.Hour)); PropModel.WarmKit(false);
         }
 
         static bool RideLoad(int which)
@@ -89,7 +89,7 @@ namespace StreetEmpire.Game
                 Box("Meter case", meter, new Vector3(0f, 0f, 0.025f), new Vector3(0.1f, 0.036f, 0.05f), dark); Box("Meter glass", meter, new Vector3(0f, 0.002f, -0.0005f), new Vector3(0.088f, 0.024f, 0.001f), Glow("meter glass", new Color(0.02f, 0.006f, 0.004f)));
                 Digits(meter, view.Step == 0 ? "2.50" : "18.75", 0.0165f);
             }
-            cash = Box("Cash", set, Vector3.zero, new Vector3(0.14f, 0.012f, 0.07f), M("cash", 0.28f, 0.5f, 0.28f, 0.1f)); cash.gameObject.SetActive(false);
+            cash = Notes(); cash.gameObject.SetActive(false);
         }
 
         /// <summary>Lit numbers the way a meter has them, seven bars each, in the material that lights with it.</summary>

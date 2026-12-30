@@ -54,7 +54,7 @@ namespace StreetEmpire.Game
             if (outside) StreetLight(z, tow); else { Spot(new Vector3(-2.7f, 2.9f, z + 1.3f), new Color(1f, 0.93f, 0.82f), 9f); Spot(new Vector3(2.4f, 2.7f, z + 0.4f), new Color(0.85f, 0.9f, 1f), tow ? 9f : 5f); Spot(new Vector3(-2.4f, 2.6f, z - 2.6f), new Color(1f, 0.9f, 0.75f), 4f); }
             // his toolbox on the road
             var box = new GameObject("Toolbox").transform; box.SetParent(set, false); box.localPosition = tow ? new Vector3(rHalf + 0.95f, 0f, hookZ - 1.15f) : view.Act == Sim.Jobs.Fault.Flat ? new Vector3(rWheel.x - 0.5f, 0f, rWheel.z - 1.25f) : new Vector3(-0.95f, 0f, z + 0.35f); box.localRotation = Quaternion.Euler(0f, 25f, 0f);
-            Box("Box", box, new Vector3(0f, 0.11f, 0f), new Vector3(0.48f, 0.2f, 0.22f), M("red", 0.62f, 0.07f, 0.06f, 0.4f)); Box("Lid", box, new Vector3(0f, 0.225f, 0f), new Vector3(0.49f, 0.03f, 0.23f), dark); Box("Grip", box, new Vector3(0f, 0.27f, 0f), new Vector3(0.2f, 0.03f, 0.03f), steel);
+            if (Thing("toolbox", box) == null) { Box("Box", box, new Vector3(0f, 0.11f, 0f), new Vector3(0.48f, 0.2f, 0.22f), M("red", 0.62f, 0.07f, 0.06f, 0.4f)); Box("Lid", box, new Vector3(0f, 0.225f, 0f), new Vector3(0.49f, 0.03f, 0.23f), dark); Box("Grip", box, new Vector3(0f, 0.27f, 0f), new Vector3(0.2f, 0.03f, 0.03f), steel); }
             beamLamp = Spot(new Vector3(0f, 0.75f, z + 0.7f), new Color(1f, 0.95f, 0.8f), 0f);
             // where he starts, so he steps up to it
             Vector3 at = tow ? new Vector3(rHalf + 0.9f, 0f, hookZ - 0.8f) : view.Act == Sim.Jobs.Fault.Flat ? new Vector3(rWheel.x - 1.0f, 0f, rWheel.z - 0.5f) : new Vector3(0.3f, 0f, z + 0.75f);
@@ -110,7 +110,7 @@ namespace StreetEmpire.Game
 
         void BuildFlat(CarCut cut, Material dark, Material steel)
         {
-            for (int i = 0; i < Sim.Jobs.FaultJob.Lugs; i++) { var a = Lug(i); lugs.Add(Can("Lug", auto, a, 0.03f, 0.03f, steel, Quaternion.Euler(0f, 0f, 90f))); }
+            for (int i = 0; i < Sim.Jobs.FaultJob.Lugs; i++) { var a = Lug(i); lugs.Add(Thing("lugnut", auto, a) ?? Can("Lug", auto, a, 0.03f, 0.03f, steel, Quaternion.Euler(0f, 0f, 90f))); }
             // the spare is the same wheel, stood by him until he lifts it on
             spare = new GameObject("Spare").transform; spare.SetParent(set, false);
             if (badWheel != null)
@@ -119,18 +119,18 @@ namespace StreetEmpire.Game
                 g.AddComponent<MeshFilter>().sharedMesh = badWheel.GetComponent<MeshFilter>().sharedMesh; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterials = badWheel.GetComponent<MeshRenderer>().sharedMaterials; r.shadowCastingMode = ShadowCastingMode.Off;
             }
             else Can("Spare wheel", spare, Vector3.zero, rRadius * 2f, 0.2f, dark, Quaternion.Euler(0f, 0f, 90f));
-            Can("Hub", auto, new Vector3(rWheel.x + 0.13f, rWheel.y, rWheel.z), rRadius * 0.9f, 0.05f, steel, Quaternion.Euler(0f, 0f, 90f));
+            var disk = Thing("rotor", auto, new Vector3(rWheel.x + 0.13f, rWheel.y, rWheel.z)); if (disk != null) disk.localScale = Vector3.one * (rRadius * 0.46f / 0.152f); else Can("Hub", auto, new Vector3(rWheel.x + 0.13f, rWheel.y, rWheel.z), rRadius * 0.9f, 0.05f, steel, Quaternion.Euler(0f, 0f, 90f));
             jackPost = new GameObject("Jack").transform; jackPost.SetParent(set, false); jackPost.localPosition = new Vector3(rWheel.x + 0.22f, 0f, rWheel.z - rRadius - 0.28f);
-            Box("Jack foot", jackPost, new Vector3(0f, 0.02f, 0f), new Vector3(0.24f, 0.04f, 0.24f), dark); Can("Jack post", jackPost, new Vector3(0f, rSill * 0.5f, 0f), 0.08f, rSill, M("red", 0.62f, 0.07f, 0.06f, 0.4f));
-            wrench = Tool("Lug wrench", steel, 0.36f);
+            var jack = Thing("jack", jackPost); if (jack != null) jack.localScale = new Vector3(1f, rSill / 0.28f, 1f); else { Box("Jack foot", jackPost, new Vector3(0f, 0.02f, 0f), new Vector3(0.24f, 0.04f, 0.24f), dark); Can("Jack post", jackPost, new Vector3(0f, rSill * 0.5f, 0f), 0.08f, rSill, M("red", 0.62f, 0.07f, 0.06f, 0.4f)); }
+            wrench = Tool("Lug wrench", "lugwrench", steel, 0.36f);
         }
 
         /// <summary>The lugs round the hub, on the wheel's outer face, in the car's space.</summary>
         Vector3 Lug(int i) { float a = (0.5f + i / (float)Sim.Jobs.FaultJob.Lugs) * Mathf.PI * 2f, r = rRadius * 0.27f; return new Vector3(rWheel.x - 0.015f, rWheel.y + Mathf.Cos(a) * r, rWheel.z + Mathf.Sin(a) * r); }
 
-        Transform Tool(string name, Material m, float length)
+        Transform Tool(string name, string model, Material m, float length)
         {
-            var t = new GameObject(name).transform; t.SetParent(set, false);
+            var t = new GameObject(name).transform; t.SetParent(set, false); wrenchLong = length; if (Thing(model, t) != null) return t;
             Box("Shaft", t, new Vector3(0f, 0f, length * 0.5f), new Vector3(0.028f, 0.028f, length), m); Can("Socket", t, new Vector3(0f, 0f, length), 0.055f, 0.07f, m, Quaternion.Euler(0f, 0f, 90f)); return t;
         }
 
@@ -148,35 +148,38 @@ namespace StreetEmpire.Game
                 foreach (float s in new[] { -1f, 1f }) { Box("Valve cover", nut, new Vector3(s * wide * 0.25f, 0.02f, 0f), new Vector3(wide * 0.24f, 0.08f, room * 0.62f), red, Quaternion.Euler(0f, 0f, s * -16f)); for (int i = 0; i < 4; i++) Can("Plug lead", nut, new Vector3(s * wide * 0.41f, -0.02f, (i - 1.5f) * room * 0.15f), 0.022f, 0.12f, dark, Quaternion.Euler(0f, 0f, s * 60f)); }
                 Can("Air filter", nut, new Vector3(0f, 0.09f, -room * 0.06f), 0.28f, 0.08f, M("filter", 0.1f, 0.1f, 0.11f, 0.4f)); Can("Filter nut", nut, new Vector3(0f, 0.14f, -room * 0.06f), 0.04f, 0.03f, steel); Can("Belt wheel", nut, new Vector3(0f, -0.08f, room * 0.38f), 0.2f, 0.04f, steel, Quaternion.Euler(90f, 0f, 0f));
             }
-            var hose = M("hose", 0.05f, 0.05f, 0.055f, 0.35f); Can("Hose", auto, new Vector3(-wide * 0.42f, engineTop - 0.05f, e1 - 0.06f), 0.05f, 0.26f, hose, Quaternion.Euler(72f, -14f, 0f));
-            Box("Radiator", auto, new Vector3(0f, (low + engineTop) * 0.5f, e1 + 0.06f), new Vector3(wide * 1.5f, engineTop - low, 0.07f), M("radiator", 0.16f, 0.17f, 0.18f, 0.5f)); Can("Filler", auto, Neck() - Vector3.up * 0.03f, 0.07f, 0.06f, steel);
+            var hose = M("hose", 0.05f, 0.05f, 0.055f, 0.35f); if (Thing("hose", auto, new Vector3(-wide * 0.42f, engineTop - 0.05f, e1 - 0.06f), Quaternion.Euler(72f, -14f, 0f)) == null) Can("Hose", auto, new Vector3(-wide * 0.42f, engineTop - 0.05f, e1 - 0.06f), 0.05f, 0.26f, hose, Quaternion.Euler(72f, -14f, 0f));
+            var core = Thing("radiator", auto, new Vector3(0f, (low + engineTop) * 0.5f, e1 + 0.06f)); if (core != null) core.localScale = new Vector3(wide * 1.5f / 1.2f, (engineTop - low) / 0.5f, 1f); else Box("Radiator", auto, new Vector3(0f, (low + engineTop) * 0.5f, e1 + 0.06f), new Vector3(wide * 1.5f, engineTop - low, 0.07f), M("radiator", 0.16f, 0.17f, 0.18f, 0.5f));
+            neck = Thing("neck", auto, Neck() - Vector3.up * 0.02f); filler = Thing("radcap", auto, Neck() - Vector3.up * 0.02f, Quaternion.Euler(0f, 24f, 0f)); if (neck == null) Can("Filler", auto, Neck() - Vector3.up * 0.03f, 0.07f, 0.06f, steel);
             // the battery on the side he stands at, posts up
-            var b = Battery(); Box("Battery", auto, b - Vector3.up * 0.1f, new Vector3(0.26f, 0.18f, 0.17f), M("battery", 0.03f, 0.03f, 0.035f, 0.35f)); Box("Battery label", auto, b + new Vector3(0f, -0.008f, 0.03f), new Vector3(0.24f, 0.004f, 0.08f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f));
-            foreach (float s in new[] { -1f, 1f }) Can("Post", auto, b + new Vector3(s * 0.08f, 0.005f, -0.03f), 0.03f, 0.04f, steel);
+            var b = Battery(); if (Thing("battery", auto, b - Vector3.up * 0.083f) == null) { Box("Battery", auto, b - Vector3.up * 0.1f, new Vector3(0.26f, 0.18f, 0.17f), M("battery", 0.03f, 0.03f, 0.035f, 0.35f)); Box("Battery label", auto, b + new Vector3(0f, -0.008f, 0.03f), new Vector3(0.24f, 0.004f, 0.08f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f));
+            foreach (float s in new[] { -1f, 1f }) Can("Post", auto, b + new Vector3(s * 0.08f, 0.005f, -0.03f), 0.03f, 0.04f, steel); }
             // the work light hung under the hood
             var lamp = Spot(new Vector3(-0.25f, rHoodTop + 0.42f, engineZ + 0.2f), new Color(1f, 0.95f, 0.85f), outside ? 0.45f : 1.6f); lamp.range = 3f;
             if (view.Act == Sim.Jobs.Fault.Battery)
             {
                 gear = new GameObject("Booster").transform; gear.SetParent(set, false); gear.localPosition = new Vector3(rHalf + 0.12f, 0f, rFront + 0.32f);
-                Box("Cart", gear, new Vector3(0f, 0.42f, 0f), new Vector3(0.36f, 0.62f, 0.32f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f)); Box("Panel", gear, new Vector3(0f, 0.75f, 0f), new Vector3(0.34f, 0.05f, 0.3f), dark);
-                foreach (float s in new[] { -1f, 1f }) Can("Cart wheel", gear, new Vector3(s * 0.2f, 0.1f, 0f), 0.2f, 0.05f, dark, Quaternion.Euler(0f, 0f, 90f));
+                bool cart = Thing("charger", gear) != null;
+                if (!cart) { Box("Cart", gear, new Vector3(0f, 0.42f, 0f), new Vector3(0.36f, 0.62f, 0.32f), M("yellow", 0.8f, 0.55f, 0.05f, 0.4f)); Box("Panel", gear, new Vector3(0f, 0.75f, 0f), new Vector3(0.34f, 0.05f, 0.3f), dark);
+                foreach (float s in new[] { -1f, 1f }) Can("Cart wheel", gear, new Vector3(s * 0.2f, 0.1f, 0f), 0.2f, 0.05f, dark, Quaternion.Euler(0f, 0f, 90f)); }
                 // the light that says when to crank; its own material, so it can change
-                ready = new Material(Glow("booster", new Color(0.3f, 0.02f, 0.02f))); made.Add(ready); Box("Crank light", gear, new Vector3(-0.07f, 0.8f, 0.03f), new Vector3(0.13f, 0.06f, 0.13f), ready);
-                Can("Switch", gear, new Vector3(0.09f, 0.81f, 0f), 0.03f, 0.09f, steel);
-                clampR = Box("Red clamp", set, Vector3.zero, new Vector3(0.045f, 0.09f, 0.045f), M("red", 0.62f, 0.07f, 0.06f, 0.4f)); clampB = Box("Black clamp", set, Vector3.zero, new Vector3(0.045f, 0.09f, 0.045f), M("grip", 0.14f, 0.14f, 0.15f, 0.4f));
+                ready = new Material(Glow("booster", new Color(0.3f, 0.02f, 0.02f))); made.Add(ready); Shape(PrimitiveType.Sphere, "Crank light", gear, new Vector3(-0.07f, 0.768f, 0.03f), new Vector3(0.072f, 0.05f, 0.072f), ready);
+                if (!cart) Can("Switch", gear, new Vector3(0.09f, 0.81f, 0f), 0.03f, 0.09f, steel);
+                clampR = Thing("clamp-red", set) ?? Box("Red clamp", set, Vector3.zero, new Vector3(0.045f, 0.09f, 0.045f), M("red", 0.62f, 0.07f, 0.06f, 0.4f)); clampB = Thing("clamp-black", set) ?? Box("Black clamp", set, Vector3.zero, new Vector3(0.045f, 0.09f, 0.045f), M("grip", 0.14f, 0.14f, 0.15f, 0.4f));
                 wireR = Line("Red cable", set, new Color(0.75f, 0.05f, 0.04f), 0.022f); wireB = Line("Black cable", set, new Color(0.03f, 0.03f, 0.035f), 0.022f);
             }
             else if (view.Act == Sim.Jobs.Fault.Overheat)
             {
                 jug = new GameObject("Coolant").transform; jug.SetParent(set, false);
-                Box("Jug", jug, new Vector3(0f, -0.02f, 0f), new Vector3(0.13f, 0.26f, 0.19f), M("bagblue", 0.12f, 0.4f, 0.6f, 0.5f)); Box("Label", jug, new Vector3(0f, -0.03f, 0f), new Vector3(0.134f, 0.1f, 0.15f), M("white", 0.9f, 0.9f, 0.9f, 0.1f)); Can("Spout", jug, new Vector3(0f, 0.14f, -0.06f), 0.05f, 0.07f, M("white", 0.9f, 0.9f, 0.9f, 0.1f));
+                if (Thing("jug", jug) == null) { Box("Jug", jug, new Vector3(0f, -0.02f, 0f), new Vector3(0.13f, 0.26f, 0.19f), M("bagblue", 0.12f, 0.4f, 0.6f, 0.5f)); Box("Label", jug, new Vector3(0f, -0.03f, 0f), new Vector3(0.134f, 0.1f, 0.15f), M("white", 0.9f, 0.9f, 0.9f, 0.1f)); Can("Spout", jug, new Vector3(0f, 0.14f, -0.06f), 0.05f, 0.07f, M("white", 0.9f, 0.9f, 0.9f, 0.1f)); }
                 // the overflow tank on the camera's side, its level and the band to stop in
                 var tank = new GameObject("Tank").transform; tank.SetParent(auto, false); tank.localPosition = new Vector3(-rHalf * 0.5f, engineTop + 0.02f, rFront - 0.42f); tank.localRotation = Quaternion.Euler(0f, -35f, 0f);
-                Box("Tank back", tank, new Vector3(0f, 0.17f, -0.03f), new Vector3(0.2f, 0.36f, 0.05f), M("white", 0.9f, 0.9f, 0.9f, 0.1f)); Box("Green band", tank, new Vector3(0f, 0.32f * 0.8f + 0.01f, 0.0f), new Vector3(0.2f, 0.32f * (Sim.Jobs.FaultJob.GreenHigh - Sim.Jobs.FaultJob.GreenLow), 0.02f), Glow("band", new Color(0.05f, 0.7f, 0.15f)));
-                level = new GameObject("Level").transform; level.SetParent(tank, false); level.localPosition = new Vector3(0f, 0.01f, 0.015f); Box("Coolant level", level, new Vector3(0f, 0.16f, 0f), new Vector3(0.09f, 0.32f, 0.02f), Glow("coolant", new Color(0.05f, 0.55f, 1.3f)));
+                bool bottle = Thing("tank", tank) != null; float gw = bottle ? 0.098f : 0.2f, gz = bottle ? 0f : 0f;
+                if (!bottle) Box("Tank back", tank, new Vector3(0f, 0.17f, -0.03f), new Vector3(0.2f, 0.36f, 0.05f), M("white", 0.9f, 0.9f, 0.9f, 0.1f)); Box("Green band", tank, new Vector3(0f, 0.32f * 0.8f + 0.01f, 0.0f), new Vector3(gw, 0.32f * (Sim.Jobs.FaultJob.GreenHigh - Sim.Jobs.FaultJob.GreenLow), bottle ? 0.004f : 0.02f), Glow("band", new Color(0.05f, 0.7f, 0.15f)));
+                level = new GameObject("Level").transform; level.SetParent(tank, false); level.localPosition = new Vector3(0f, 0.01f, bottle ? 0.002f : 0.015f); Box("Coolant level", level, new Vector3(0f, 0.16f, 0f), bottle ? new Vector3(0.06f, 0.32f, 0.004f) : new Vector3(0.09f, 0.32f, 0.02f), bottle ? Glow("coolant", new Color(0.02f, 0.26f, 0.62f)) : Glow("coolant", new Color(0.05f, 0.55f, 1.3f)));
                 pour = Line("Pour", set, new Color(0.3f, 0.85f, 1.3f), 0.022f);
             }
-            else wrench = Tool("Wrench", steel, 0.24f);
+            else wrench = Tool("Wrench", "wrench", steel, 0.235f);
         }
 
         Vector3 Neck() => new Vector3(0.02f, engineTop + 0.07f, rFront - 0.24f);
@@ -280,12 +283,14 @@ namespace StreetEmpire.Game
                 nextPuff = age + Mathf.Lerp(0.3f, 0.07f, thick); float g = engine ? 0.22f : 0.92f;
                 CombatFx.Steam(set.TransformPoint(new Vector3(Mathf.Sin(age * 7f) * 0.25f, engineTop + 0.1f, Mathf.Min(engineZ + 0.25f, rFront - 0.2f))), new Color(g, g, g, 0.5f * thick));
             }
+            // the cap comes off to pour, and goes back on
+            if (filler != null) { bool off = act == Sim.Jobs.Fault.Overheat && step > 0 && !done; filler.localPosition = off ? Neck() + new Vector3(-0.13f, -0.055f, 0.03f) : Neck() - Vector3.up * 0.02f; }
             if (level != null) { level.localScale = new Vector3(1f, Mathf.Max(0.02f, done ? 0.8f : step > 0 ? k : 0.04f), 1f); }
             if (done) Look(new Vector3(-2.5f, 1.55f, rFront + 2.3f), new Vector3(0f, 0.95f, rFront - 0.4f), 50f);
             else if (step == 0 && !engine) Look(new Vector3(-2.2f, 1.55f, rFront + 1.7f), new Vector3(0.1f, 1.0f, rFront - 0.1f), 50f);
             else Look(new Vector3(-1.55f, 1.72f, rFront + 0.95f + Mathf.Sin(age * 0.3f) * 0.1f), new Vector3(act == Sim.Jobs.Fault.Battery ? 0.3f : 0.12f, engineTop + 0.2f, rFront - 0.18f), 54f);
         }
-        float nextSpark;
+        float nextSpark, wrenchLong;
 
         void PlayCables(float k, float push)
         {
@@ -293,7 +298,7 @@ namespace StreetEmpire.Game
             bool on = view.Step >= 2; float r = on ? 1f : Mathf.SmoothStep(0f, 1f, k * 2.2f), l = on ? 1f : Mathf.SmoothStep(0f, 1f, k * 2.2f - 1.15f);
             clampR.localPosition = Vector3.Lerp(hold + Vector3.right * 0.13f, red, r); clampB.localPosition = Vector3.Lerp(hold - Vector3.right * 0.13f, black, l);
             // facing the car, his left hand is on the car's right
-            if (!on) { Me.Left = clampR.localPosition + Vector3.up * 0.05f; Me.Right = clampB.localPosition + Vector3.up * 0.05f; if (k > 0.44f && k < 0.5f || k > 0.94f) { if (age > nextSpark) { nextSpark = age + 0.2f; CombatFx.Sparks(set.TransformPoint(k < 0.6f ? red : black), 6); } } return; }
+            if (!on) { Me.Left = clampR.localPosition + new Vector3(0f, 0.11f, 0.06f); Me.Right = clampB.localPosition + new Vector3(0f, 0.11f, 0.06f); if (k > 0.44f && k < 0.5f || k > 0.94f) { if (age > nextSpark) { nextSpark = age + 0.2f; CombatFx.Sparks(set.TransformPoint(k < 0.6f ? red : black), 6); } } return; }
             var sw = gear.localPosition + new Vector3(0.05f, 0.88f - push * 0.03f, 0f); Me.Lean = 14f; Me.Look = view.Beat ? -14f : -6f; Me.Left = sw; Me.Right = new Vector3(rHalf * 0.2f, engineTop + 0.14f, rFront - 0.1f);
             if (view.Tapped) CombatFx.Sparks(set.TransformPoint(view.Beat ? red : black), view.Beat ? 14 : 6);
         }
@@ -301,7 +306,7 @@ namespace StreetEmpire.Game
         void PlayCoolant(bool on, float k)
         {
             var n = Neck(); float tip = on ? 1f : 0f; Me.Lean = 20f;
-            Me.Right = n + new Vector3(0.16f, 0.32f + 0.02f * Mathf.Sin(age * 3f), 0.13f); Me.Left = n + new Vector3(0.26f, 0.2f, 0.12f);
+            Me.Right = n + new Vector3(0.05f, 0.31f + 0.01f * Mathf.Sin(age * 3f), 0.2f); Me.Left = n + new Vector3(0.26f, 0.2f, 0.12f);
             jugTip = Mathf.MoveTowards(jugTip, tip, dt / 0.2f);
         }
         float jugTip;
@@ -342,19 +347,20 @@ namespace StreetEmpire.Game
         {
             if (wrench != null && wrench.gameObject.activeSelf)
             {
-                var d = pointAt.HasValue ? set.TransformPoint(pointAt.Value) - Me.HandR : Me.Root.forward - Vector3.up * 0.4f; if (d.sqrMagnitude > 1e-5f) wrench.SetPositionAndRotation(Me.HandR, Quaternion.LookRotation(d));
+                // its head on what he turns, its handle through his palm
+                var d = pointAt.HasValue ? set.TransformPoint(pointAt.Value) - Me.PalmR : Me.Root.forward - Vector3.up * 0.4f; if (d.sqrMagnitude > 1e-5f) wrench.SetPositionAndRotation(pointAt.HasValue ? set.TransformPoint(pointAt.Value) - d.normalized * wrenchLong : Me.PalmR, Quaternion.LookRotation(d));
             }
             if (jug != null)
             {
                 bool held = view.Step > 0 && holdT <= 0f; jug.gameObject.SetActive(held); bool run = held && jugTip > 0.8f && view.Working; pour.enabled = run && CombatFx.Instance != null;
-                if (held) { jug.position = Me.HandR + new Vector3(-0.07f, -0.02f, -0.02f); jug.localRotation = Quaternion.Euler(-95f * jugTip, 0f, 0f); }
+                if (held) { jug.localRotation = Quaternion.Euler(-95f * jugTip, 0f, 0f); jug.position = Me.PalmR - jug.TransformVector(new Vector3(0f, 0.06f, 0.095f));   // by its handle }
                 if (run) { var spout = set.InverseTransformPoint(jug.TransformPoint(new Vector3(0f, 0.18f, -0.06f))); Chain(pour, spout, Neck(), 0f); }
             }
             if (ready != null) ready.SetColor("_EmissionColor", view.Step >= 2 && view.Beat && holdT <= 0f || holdT > 0f ? new Color(0.1f, 3.4f, 0.4f) : new Color(0.7f, 0.04f, 0.03f));
             if (clampR != null && gear != null)
             {
                 bool show = view.Step > 0 && holdAge < 0.4f; clampR.gameObject.SetActive(show); clampB.gameObject.SetActive(show); wireR.enabled = wireB.enabled = show && CombatFx.Instance != null;
-                if (show) { Chain(wireR, gear.localPosition + new Vector3(-0.1f, 0.7f, -0.1f), clampR.localPosition, 0.12f); Chain(wireB, gear.localPosition + new Vector3(-0.14f, 0.66f, -0.05f), clampB.localPosition, 0.16f); }
+                if (show) { Chain(wireR, gear.localPosition + new Vector3(-0.1f, 0.7f, -0.1f), clampR.localPosition + Vector3.up * 0.15f, 0.12f); Chain(wireB, gear.localPosition + new Vector3(-0.14f, 0.66f, -0.05f), clampB.localPosition + Vector3.up * 0.15f, 0.16f); }
             }
         }
     }

@@ -193,16 +193,20 @@ namespace StreetEmpire.Game
         {
             if (set == null) return;
             Me.Pose(set, dt); foreach (var o in Others) o.Pose(set, dt);
-            Props(); if (view.Set == StageView.Road) RoadProps();
+            Props(); ToolProps(); if (view.Set == StageView.Road) RoadProps();
             Shoot();
         }
 
         /// <summary>Things in hands go where the hands ended up.</summary>
         void Props()
         {
-            if (inRight != null) { var d = pointAt.HasValue ? set.TransformPoint(pointAt.Value) - Me.HandR : Me.Root.forward; if (d.sqrMagnitude > 1e-5f) inRight.SetPositionAndRotation(Me.HandR, Quaternion.LookRotation(d)); }
-            if (inLeft != null) inLeft.position = Me.HandL;
-            if (cashIn != null && cash != null) cash.position = (cashIn == Me ? cashIn.HandR : cashIn.HandL) + new Vector3(0f, 0.03f, 0.05f);
+            if (inRight != null) { var d = pointAt.HasValue ? set.TransformPoint(pointAt.Value) - Me.PalmR : Me.Root.forward; if (d.sqrMagnitude > 1e-5f) inRight.SetPositionAndRotation(Me.PalmR, Quaternion.LookRotation(d)); }
+            if (inLeft != null) inLeft.position = Me.PalmL;
+            if (cashIn != null && cash != null)
+            {
+                // the notes stand up out of his fingers, their faces to the camera
+                cash.position = (cashIn == Me ? cashIn.PalmR : cashIn.PalmL) + new Vector3(0f, paper ? 0.035f : 0.03f, paper ? 0f : 0.05f); if (paper) cash.localRotation = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0.1f), Vector3.ProjectOnPlane(new Vector3(0.2f, 0.25f, 1f), new Vector3(0.1f, 1f, 0.1f)));
+            }
         }
         Transform inRight, inLeft; Vector3? pointAt; StageActor cashIn;
 
@@ -293,7 +297,7 @@ namespace StreetEmpire.Game
             }
             // the monitor at the head end, turned to the camera
             monitor = new GameObject("Monitor").transform; monitor.SetParent(set, false); monitor.localPosition = new Vector3(0.5f, 1.5f, 1.62f); monitor.localRotation = Quaternion.Euler(0f, 42f, 0f);
-            Box("Monitor case", monitor, Vector3.zero, new Vector3(0.62f, 0.44f, 0.12f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f));
+            if (Thing("monitor", monitor) == null) Box("Monitor case", monitor, Vector3.zero, new Vector3(0.62f, 0.44f, 0.12f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f));
             screen = Glow("screen", new Color(0.01f, 0.05f, 0.04f)); Box("Monitor screen", monitor, new Vector3(0f, 0.01f, -0.065f), new Vector3(0.54f, 0.35f, 0.01f), screen);
             trace = Line("Trace", monitor, new Color(0.3f, 3.2f, 1.1f), 0.012f);
             if (!pics) { Lamp(new Vector3(-0.1f, h - 0.1f, -0.7f), 3.4f, new Color(0.92f, 0.97f, 1f)); Lamp(new Vector3(-0.1f, h - 0.1f, 0.9f), 3.4f, new Color(0.92f, 0.97f, 1f)); }
@@ -303,13 +307,14 @@ namespace StreetEmpire.Game
             Me = new StageActor(set, "Medic", view.Player.transform, new Vector3(0.34f, 0f, 0.2f), -90f);
             if (pics) FitRig(bx);
             // the things he works with, each shown when its step comes
-            wound = Box("Wound", set, new Vector3(bx, Bed + 0.25f, 0.18f), new Vector3(0.13f, 0.02f, 0.17f), M("blood", 0.36f, 0.01f, 0.01f, 0.6f));
-            bandage = Can("Bandage", set, new Vector3(bx, Bed + 0.12f, 0.18f), 0.4f, 0.03f, M("white", 0.9f, 0.9f, 0.9f, 0.1f), Quaternion.Euler(90f, 0f, 0f));
-            splint = Box("Splint", set, new Vector3(bx + 0.17f, Bed + 0.13f, -0.55f), new Vector3(0.035f, 0.1f, 0.62f), M("orange", 0.9f, 0.32f, 0.04f, 0.3f));
-            bag = Shape(PrimitiveType.Sphere, "Breathing bag", set, Vector3.zero, new Vector3(0.13f, 0.13f, 0.2f), M("bagblue", 0.12f, 0.4f, 0.6f, 0.5f));
+            wound = Thing("pad", set, new Vector3(bx, Bed + 0.24f, 0.18f), Quaternion.Euler(0f, 8f, 0f)) ?? Box("Wound", set, new Vector3(bx, Bed + 0.25f, 0.18f), new Vector3(0.13f, 0.02f, 0.17f), M("blood", 0.36f, 0.01f, 0.01f, 0.6f));
+            bandage = Thing("wrap", set, new Vector3(bx, Bed + 0.135f, 0.18f)) ?? Can("Bandage", set, new Vector3(bx, Bed + 0.12f, 0.18f), 0.3f, 0.06f, M("white", 0.9f, 0.9f, 0.9f, 0.1f), Quaternion.Euler(90f, 0f, 0f));
+            roll = Thing("gauze", set, Vector3.zero, Quaternion.Euler(0f, 90f, 0f)); if (roll != null) roll.gameObject.SetActive(false);
+            splint = BuildSplint(bx);
+            bag = BuildBag();
             var fixAt = new[] { "Glucose", "Cold pack", "Pillow" }; fixes = new Transform[3];
-            for (int i = 0; i < 3; i++) fixes[i] = Box(fixAt[i], set, new Vector3(0.0f, Bed + 0.02f, -0.95f), new Vector3(0.16f, i == 2 ? 0.1f : 0.06f, 0.2f), i == 0 ? M("yellow", 0.8f, 0.55f, 0.05f, 0.4f) : i == 1 ? M("bagblue", 0.12f, 0.4f, 0.6f, 0.5f) : M("white", 0.9f, 0.9f, 0.9f, 0.1f));
-            inRight = Paddle(); inLeft = Paddle();
+            for (int i = 0; i < 3; i++) fixes[i] = Choice(i, fixAt[i]);
+            inRight = Paddle(); inLeft = Paddle(); cordR = Line("Paddle cord", set, new Color(0.03f, 0.03f, 0.035f), 0.012f); cordL = Line("Paddle cord", set, new Color(0.03f, 0.03f, 0.035f), 0.012f);
             foreach (var t in new[] { wound, bandage, splint, bag, inRight, inLeft }) t.gameObject.SetActive(false);
             foreach (var t in fixes) t.gameObject.SetActive(false);
             Look(new Vector3(-2.5f, 1.85f, -1.0f), new Vector3(0f, 1.0f, 0.15f), 46f);
@@ -317,7 +322,7 @@ namespace StreetEmpire.Game
 
         Transform Paddle()
         {
-            var p = new GameObject("Paddle").transform; p.SetParent(set, false);
+            var p = new GameObject("Paddle").transform; p.SetParent(set, false); if (Thing("paddle", p) != null) return p;
             Box("Plate", p, new Vector3(0f, -0.05f, 0.02f), new Vector3(0.1f, 0.03f, 0.13f), M("steel", 0.4f, 0.42f, 0.45f, 0.6f)); Box("Grip", p, new Vector3(0f, 0f, 0.02f), new Vector3(0.05f, 0.07f, 0.12f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f));
             return p;
         }
@@ -332,7 +337,7 @@ namespace StreetEmpire.Game
             Me.Lean = 26f; Me.Crouch = 0.05f; Me.Nod = 16f; Me.Left = Me.Right = null; him.At.y = 0f;
             // his arms lie along him on the mattress
             him.Right = new Vector3(bx - 0.25f, Bed + 0.13f, 0f); him.Left = new Vector3(bx + 0.25f, Bed + 0.13f, 0f);
-            bool pads = inj == Sim.Jobs.Injury.Cardiac && !done; inRight.gameObject.SetActive(pads); inLeft.gameObject.SetActive(pads);
+            bool pads = inj == Sim.Jobs.Injury.Cardiac && !done; padsIn = pads; padsFace = pads && v.Step == 0; if (roll != null) roll.gameObject.SetActive(inj == Sim.Jobs.Injury.Bleeding && v.Step > 0 && !done); inRight.gameObject.SetActive(pads); inLeft.gameObject.SetActive(pads);
             bag.gameObject.SetActive(inj == Sim.Jobs.Injury.NotBreathing && v.Step > 0 && !done);
             if (done) { Me.Lean = 12f; Me.Nod = 8f; Me.Left = chestAt + new Vector3(0.1f, 0.02f, 0.05f); Me.Right = chestAt + new Vector3(0.12f, 0.02f, 0.3f); him.At.y = good ? 0f : -0.01f; }
             else switch (inj)
@@ -349,7 +354,8 @@ namespace StreetEmpire.Game
                     {
                         // round and round with the roll, a turn a tap
                         float a = (taps + Mathf.Clamp01((age - tapAt) / 0.3f)) * Mathf.PI * 2f; if (tapAt < 0f) a = 0f;
-                        bandage.gameObject.SetActive(v.Choice > 0); bandage.localScale = new Vector3(0.36f + 0.012f * v.Choice, 0.02f + 0.022f * v.Choice, 0.36f + 0.012f * v.Choice);
+                        bandage.gameObject.SetActive(v.Choice > 0); wound.gameObject.SetActive(v.Choice < 2);
+                        if (roll != null) { float much = Mathf.Clamp01(v.Choice / (float)Sim.Jobs.TraumaCase.WrapTaps); bandage.localScale = new Vector3(1f + 0.02f * much, 1f + 0.03f * much, 0.35f + 0.75f * much); }
                         Me.Right = belly + new Vector3(0.05f + Mathf.Sin(a) * 0.16f, 0.06f + Mathf.Cos(a) * 0.06f, 0f); Me.Left = belly + new Vector3(0.14f, 0.0f, 0.13f);
                     }
                     break;
@@ -362,20 +368,23 @@ namespace StreetEmpire.Game
                     }
                     else
                     {
-                        float sq = on ? Mathf.Clamp01(k) : 0f; bag.localPosition = face + new Vector3(0.03f, 0.02f, -0.02f); Me.Lean = 34f; bag.localScale = new Vector3(0.14f - 0.07f * sq, 0.14f - 0.05f * sq, 0.2f);
-                        Me.Right = face + new Vector3(0.1f, 0.05f, -0.05f); Me.Left = face + new Vector3(0.07f, -0.02f, 0.07f); him.At.y = sq * 0.015f;
+                        float sq = on ? Mathf.Clamp01(k) : 0f; bag.localPosition = face + new Vector3(0f, 0.0f, 0.02f); Me.Lean = 34f; squeeze.localScale = new Vector3(1f, 1f - 0.45f * sq, 1f - 0.3f * sq);
+                        // one hand holds the mask down, the other squeezes the bag
+                        Me.Left = face + new Vector3(0.1f, 0.07f, -0.03f); Me.Right = face + new Vector3(0.21f, 0.12f - 0.02f * sq, 0.06f); him.At.y = sq * 0.015f;
                     }
                     break;
                 case Sim.Jobs.Injury.BrokenLeg:
                     if (v.Step == 0)
                     {
-                        splint.gameObject.SetActive(true); splint.localPosition = Vector3.Lerp(new Vector3(bx + 0.42f, Bed + 0.32f, -0.55f), new Vector3(bx + 0.17f, Bed + 0.13f, -0.55f), on ? k * 1.4f : 0f);
-                        Me.Right = splint.localPosition + new Vector3(0.05f, 0.05f, -0.05f + 0.2f); Me.Left = splint.localPosition + new Vector3(0.05f, 0.05f, -0.2f);
+                        // held open just over the shin by its two ends, down onto it, and the straps done up
+                        splint.gameObject.SetActive(true); float down = on ? Mathf.SmoothStep(0f, 1f, k * 1.6f) : 0f; splintUp = down >= 1f ? Vector3.zero : new Vector3(0.03f, 0.2f, 0f) * (1f - down);
+                        var leg = Shin(him, out _) + splintUp; Me.Lean = 30f; Me.Crouch = 0.1f; float tug = down >= 1f ? 0.02f * Mathf.Sin(age * 7f) : 0f;
+                        Me.Right = leg + new Vector3(0.12f, 0.1f + tug, 0.13f); Me.Left = leg + new Vector3(0.12f, 0.1f - tug, -0.13f);
                     }
                     else
                     {
                         // the lift: slow and level
-                        splint.gameObject.SetActive(true); float up = on ? 0.13f * Mathf.SmoothStep(0f, 1f, k) : 0f; him.At.y = up; splint.localPosition = new Vector3(bx + 0.17f, Bed + 0.13f + up, -0.55f);
+                        splint.gameObject.SetActive(true); float up = on ? 0.13f * Mathf.SmoothStep(0f, 1f, k) : 0f; him.At.y = up; splintUp = Vector3.zero;
                         Me.Crouch = 0.14f - up * 0.8f; Me.Lean = 30f; Me.Right = new Vector3(bx + 0.16f, Bed + 0.06f + up, 0.1f); Me.Left = new Vector3(bx + 0.16f, Bed + 0.06f + up, -0.6f);
                     }
                     break;
@@ -392,8 +401,9 @@ namespace StreetEmpire.Game
                     if (v.Step == 0) { Me.Right = face + new Vector3(0.09f, -0.03f, -0.13f); Me.Left = new Vector3(bx + 0.2f, Bed + 0.12f, 0.2f); }
                     else
                     {
-                        for (int i = 0; i < 3; i++) { fixes[i].gameObject.SetActive(i == v.Choice); fixes[i].localPosition = new Vector3(-0.02f, top + 0.22f + Mathf.Sin(age * 4f) * 0.01f, 0.45f); }
-                        Me.Right = new Vector3(0.05f, top + 0.18f, 0.45f); Me.Left = new Vector3(bx + 0.2f, Bed + 0.12f, 0.2f); Me.Lean = 18f;
+                        for (int i = 0; i < 3; i++) { fixes[i].gameObject.SetActive(i == v.Choice); }
+                        Me.Lean = 18f; Me.Right = new Vector3(0.05f, top + 0.18f + Mathf.Sin(age * 4f) * 0.006f, 0.45f); Me.Left = new Vector3(bx + 0.2f, Bed + 0.12f, 0.2f);
+                        if (v.Choice == 2) { Me.Right = new Vector3(0.0f, top + 0.16f, 0.62f); Me.Left = new Vector3(0.0f, top + 0.16f, 0.24f); }
                         // a seizure shakes him until it is dealt with
                         if (v.Health >= 0f) him.At.x = bx + Mathf.Sin(age * 31f) * 0.006f;
                     }
@@ -462,14 +472,14 @@ namespace StreetEmpire.Game
             Ring(new Vector3(-0.38f, 0.93f, 0.68f), 0.18f, trim);
             if (pictured) stopInside = Gather("Inside", first);
             var him = Extra(0, stop ? "Driver" : "Passenger", Vector3.zero, 0f);
-            cash = Box("Cash", set, Vector3.zero, new Vector3(0.14f, 0.012f, 0.07f), M("cash", 0.28f, 0.5f, 0.28f, 0.1f)); cash.gameObject.SetActive(false);
+            cash = Notes(stop); cash.gameObject.SetActive(false);
             if (stop)
             {
                 // the driver at the wheel, the officer bent to his window, the patrol car's lights behind
                 him.At = new Vector3(-0.38f, CarFloor, 0.02f); him.Seat = SeatTop - CarFloor + 0.06f;
                 Me = new StageActor(set, "Officer", view.Player.transform, new Vector3(-1.75f, 0f, -0.05f), 90f);
-                tablet = Box("Plate reader", set, Vector3.zero, new Vector3(0.02f, 0.2f, 0.28f), M("dark", 0.05f, 0.05f, 0.06f, 0.3f)); hot = Glow("reader", new Color(0.1f, 0.7f, 1f)); Box("Reader screen", tablet, new Vector3(0.6f, 0f, 0f), new Vector3(0.3f, 0.86f, 0.9f), hot);
-                inRight = new GameObject("Flashlight").transform; inRight.SetParent(set, false); Can("Torch", inRight, new Vector3(0f, 0f, 0.07f), 0.04f, 0.2f, M("dark", 0.05f, 0.05f, 0.06f, 0.3f), Quaternion.Euler(90f, 0f, 0f));
+                tablet = Reader();
+                inRight = new GameObject("Flashlight").transform; inRight.SetParent(set, false); if (Thing("torch", inRight) == null) Can("Torch", inRight, new Vector3(0f, 0f, 0.07f), 0.04f, 0.2f, M("dark", 0.05f, 0.05f, 0.06f, 0.3f), Quaternion.Euler(90f, 0f, 0f));
                 flash = Spot(Vector3.zero, new Color(1f, 0.95f, 0.82f), 0.8f); flash.transform.SetParent(inRight, false); flash.transform.localPosition = new Vector3(0f, 0f, 0.25f); flash.range = 2.2f;
                 red = Spot(new Vector3(-1.4f, 1.5f, -3.4f), new Color(1f, 0.08f, 0.06f), 8f); blue = Spot(new Vector3(0.6f, 1.5f, -3.4f), new Color(0.1f, 0.25f, 1f), 8f);
                 Lamp(new Vector3(0.25f, roof - 0.06f, 0.1f), 0.55f, new Color(1f, 0.86f, 0.66f), false); Spot(new Vector3(-2.3f, 2.6f, 1.2f), new Color(1f, 0.82f, 0.6f), 5f);
@@ -670,7 +680,7 @@ namespace StreetEmpire.Game
                     for (int k = 0; k < 3; k++) { Box("Photo", set, new Vector3(x - 0.23f + k * 0.23f, 1.74f, z1 - 0.105f), new Vector3(0.18f, 0.24f, 0.01f), M("photo", 0.75f, 0.74f, 0.7f, 0.1f)); Shape(PrimitiveType.Sphere, "Face", set, new Vector3(x - 0.23f + k * 0.23f, 1.76f, z1 - 0.11f), new Vector3(0.09f, 0.11f, 0.01f), M("face", 0.2f, 0.18f, 0.16f, 0.1f)); }
                     Box("Note", set, new Vector3(x, 1.24f, z1 - 0.08f), new Vector3(0.3f, 0.2f, 0.01f), M("white", 0.9f, 0.9f, 0.9f, 0.1f));
                 }
-                Box("Case file", set, new Vector3(-0.3f, 0.775f, -0.1f), new Vector3(0.3f, 0.02f, 0.22f), M("folder", 0.7f, 0.55f, 0.3f, 0.1f)); Box("Recorder", set, new Vector3(0.45f, 0.79f, 0.05f), new Vector3(0.16f, 0.05f, 0.1f), dark);
+                if (Thing("casefile", set, new Vector3(-0.3f, 0.768f, -0.1f)) == null) Box("Case file", set, new Vector3(-0.3f, 0.775f, -0.1f), new Vector3(0.3f, 0.02f, 0.22f), M("folder", 0.7f, 0.55f, 0.3f, 0.1f)); if (Thing("recorder", set, new Vector3(0.45f, 0.783f, 0.05f)) == null) Box("Recorder", set, new Vector3(0.45f, 0.79f, 0.05f), new Vector3(0.16f, 0.05f, 0.1f), dark);
                 Box("Mirror", set, new Vector3(-hx + 0.04f, 1.5f, 0.3f), new Vector3(0.02f, 0.9f, 1.9f), M("mirror", 0.1f, 0.13f, 0.15f, 0.9f));
             }
             else
@@ -747,8 +757,9 @@ namespace StreetEmpire.Game
                 beyond = Spot(new Vector3(-0.3f, 2.2f, 3.2f), new Color(1f, 0.8f, 0.55f), 5f); beyond.enabled = false;
             }
             charge = new GameObject("Charge").transform; charge.SetParent(door, false); charge.localPosition = new Vector3(0.12f, 0.12f, -0.07f);
-            for (int i = 0; i < 4; i++) Box("Charge strip", charge, new Vector3(i < 2 ? (i == 0 ? -0.2f : 0.2f) : 0f, i < 2 ? 0f : (i == 2 ? -0.26f : 0.26f), 0f), i < 2 ? new Vector3(0.05f, 0.56f, 0.03f) : new Vector3(0.44f, 0.05f, 0.03f), M("tape", 0.62f, 0.6f, 0.5f, 0.1f));
-            Box("Detonator", charge, new Vector3(0f, 0f, -0.01f), new Vector3(0.12f, 0.09f, 0.05f), dark); led = Glow("led", new Color(0.4f, 0.02f, 0.02f)); Shape(PrimitiveType.Sphere, "Light", charge, new Vector3(0.03f, 0.02f, -0.045f), Vector3.one * 0.03f, led); charge.gameObject.SetActive(false);
+            bool real = Thing("charge", charge) != null;
+            if (!real) for (int i = 0; i < 4; i++) Box("Charge strip", charge, new Vector3(i < 2 ? (i == 0 ? -0.2f : 0.2f) : 0f, i < 2 ? 0f : (i == 2 ? -0.26f : 0.26f), 0f), i < 2 ? new Vector3(0.05f, 0.56f, 0.03f) : new Vector3(0.44f, 0.05f, 0.03f), M("tape", 0.62f, 0.6f, 0.5f, 0.1f));
+            if (!real) Box("Detonator", charge, new Vector3(0f, 0f, -0.01f), new Vector3(0.12f, 0.09f, 0.05f), dark); led = Glow("led", new Color(0.4f, 0.02f, 0.02f)); Shape(PrimitiveType.Sphere, "Light", charge, real ? new Vector3(0.036f, 0.018f, -0.032f) : new Vector3(0.03f, 0.02f, -0.045f), Vector3.one * (real ? 0.016f : 0.03f), led); charge.gameObject.SetActive(false);
             if (!pics) Lamp(new Vector3(0f, h - 0.08f, -0.2f), 3.2f, new Color(1f, 0.93f, 0.78f)); if (!pics) Lamp(new Vector3(0f, h - 0.08f, -2.6f), 1.8f, new Color(1f, 0.93f, 0.78f));
             flash = Spot(new Vector3(0f, 1.3f, 1.3f), new Color(1f, 0.7f, 0.35f), 0f); flash.range = 9f;
             Me = new StageActor(set, "Point man", view.Player.transform, new Vector3(-0.3f, 0f, 0.15f), 0f);
@@ -800,7 +811,7 @@ namespace StreetEmpire.Game
 
         readonly List<Object> made = new List<Object>(); readonly Dictionary<string, Material> mats = new Dictionary<string, Material>(); Shader lit;
 
-        void Palette() { ClearRoad(); ClearStop(); inRight = inLeft = null; pointAt = null; cashIn = null; bandage = wound = splint = bag = monitor = cash = tablet = door = charge = far = null; fixes = cards = stacks = null; red = blue = flash = beyond = null; screen = hot = led = null; }
+        void Palette() { ClearRoad(); ClearStop(); ClearTools(); inRight = inLeft = null; pointAt = null; cashIn = null; bandage = wound = splint = bag = monitor = cash = tablet = door = charge = far = null; fixes = cards = stacks = null; red = blue = flash = beyond = null; screen = hot = led = null; }
 
         Shader Lit()
         {
