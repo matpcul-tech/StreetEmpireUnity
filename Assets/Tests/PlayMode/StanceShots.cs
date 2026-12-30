@@ -23,18 +23,19 @@ namespace StreetEmpire.Tests
             var cam = Camera.main; const int w = 900, h = 700; var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false); cam.aspect = w / (float)h;
             var pm = Object.FindFirstObjectByType<StreetEmpire.Player.PlayerMotor>(); var a = pm.animator; var c = TurfWar.Instance.Center(BlockShots.Block); c.y = 0f;
             GameClock.Frozen = true; GameClock.FrozenHour = 13f;
-            pm.Teleport(c + new Vector3(20.6f, 0.3f, 19.4f), 90f); yield return new WaitForSeconds(1.5f);
+            pm.Teleport(c + new Vector3(20.4f, 0.3f, 15.6f), 0f); yield return new WaitForSeconds(1.5f);
             foreach (var on in new[] { false, true })
             {
                 StandTall.On = on; yield return new WaitForSeconds(2.5f);
                 for (int i = 0; i < 3; i++)
                 {
-                    string n = (on ? "him-new" : "him-was") + i; var p = pm.transform; yield return Snap(n + "-side", p.TransformPoint(new Vector3(-3f, 1.05f, 0f)), p.TransformPoint(new Vector3(0f, 0.95f, 0f)), 42f);
-                    if (i == 0) { yield return Snap(n + "-front", p.TransformPoint(new Vector3(0.9f, 1.2f, 2.8f)), p.TransformPoint(new Vector3(0f, 0.95f, 0f)), 42f); yield return Snap(n + "-back", p.TransformPoint(new Vector3(-0.8f, 1.5f, -2.8f)), p.TransformPoint(new Vector3(0f, 0.95f, 0f)), 42f); yield return Snap(n + "-head", p.TransformPoint(new Vector3(-0.8f, 1.75f, -0.75f)), p.TransformPoint(new Vector3(0f, 1.62f, 0f)), 40f); }
-                    var (round, crane) = StandTall.Bends(a); Debug.Log($"[StanceShots] {n}: upper back {round:0.0}, neck {crane:0.0}, lean {ShotDirector.Lean(a, a.transform):0.0}");
+                    string n = (on ? "him-new" : "him-was") + i; var p = pm.transform; yield return Snap(n + "-side", p.TransformPoint(new Vector3(3f, 1.05f, 0f)), p.TransformPoint(new Vector3(0f, 0.95f, 0f)), 42f);
+                    if (i == 0) { yield return Snap(n + "-front", p.TransformPoint(new Vector3(0.9f, 1.2f, 2.8f)), p.TransformPoint(new Vector3(0f, 0.95f, 0f)), 42f); yield return Snap(n + "-back", p.TransformPoint(new Vector3(-0.8f, 1.5f, -2.8f)), p.TransformPoint(new Vector3(0f, 0.95f, 0f)), 42f); yield return Snap(n + "-feet", p.TransformPoint(new Vector3(1.1f, 0.25f, 0.25f)), p.TransformPoint(new Vector3(0f, 0.12f, 0f)), 45f); yield return Snap(n + "-head", p.TransformPoint(new Vector3(-0.8f, 1.75f, -0.75f)), p.TransformPoint(new Vector3(0f, 1.62f, 0f)), 40f); }
+                    var (round, crane) = StandTall.Bends(a); var rest = pm.GetComponent<StreetEmpire.Player.UprightBody>().AtRest; foreach (bool left in new[] { true, false }) { var (tip, over) = StandTall.Foot(a, rest, left); Debug.Log($"[StanceShots] {n} {(left ? "left" : "right")} foot: tipped {tip:0.0}, ankle {over * 100f:0.0} cm over"); } Debug.Log($"[StanceShots] {n}: upper back {round:0.0}, neck {crane:0.0}, lean {ShotDirector.Lean(a, a.transform):0.0}");
                     yield return new WaitForSeconds(1.1f);
                 }
             }
+            foreach (var o in Object.FindObjectsByType<NpcBody>(FindObjectsSortMode.None)) if (o.animator != null && o.animator.isHuman && o.Speed < 0.1f) { var toes = o.animator.GetBoneTransform(HumanBodyBones.LeftToes); var foot = o.animator.GetBoneTransform(HumanBodyBones.LeftFoot); if (toes != null && foot != null) Debug.Log($"[StanceShots] npc {o.model?.name}: ankle over toes {(foot.position.y - toes.position.y) * 100f:0.0} cm, ankle {(foot.position.y - o.transform.position.y) * 100f:0.0} cm up"); }
             pm.Teleport(c + new Vector3(10f, 0.4f, 17f), 90f);
             foreach (var (when, hour) in new[] { ("day", 13f), ("dusk", 19.1f) })
             {
