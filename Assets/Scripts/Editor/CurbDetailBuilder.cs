@@ -1,4 +1,4 @@
-// Places the near curb chips, gutter slots and sidewalk seams as instanced batches. Scale lives on the
+// Places the near curb cuts, gutter slots and sidewalk seams as instanced batches. Scale lives on the
 // instance matrix so one mesh serves every copy. Draw distance is CurbDetail.Reach (45 m).
 using System.Collections.Generic;
 using System.IO;
@@ -18,7 +18,7 @@ namespace StreetEmpire.EditorTools
             var go = new GameObject("Curb Detail");
             go.transform.SetParent(parent, false);
             var detail = go.AddComponent<CurbDetail>();
-            var chip = Batch("curb-chip", Box(new Vector3(0.42f, 0.055f, 0.16f)), Mat("CurbChip", new Color32(0x78, 0x74, 0x6e, 255), 0.12f));
+            var chip = Batch("curb-cut", MeshMerge.Save(CurbBuilder.Cut(0.014f), $"{MeshDir}/curb-cut.asset", compress: false), Mat("CurbCut", new Color32(0x45, 0x43, 0x40, 255), 0.05f));
             var slot = Batch("gutter-slot", Box(new Vector3(0.62f, 0.018f, 0.11f)), Mat("GutterSlot", new Color32(0x3a, 0x39, 0x37, 255), 0.08f));
             var seam = Batch("walk-seam", Box(new Vector3(1.35f, 0.012f, 0.035f)), Mat("WalkSeam", new Color32(0x4a, 0x48, 0x45, 255), 0.05f));
             var chips = new List<Matrix4x4>();
@@ -32,14 +32,13 @@ namespace StreetEmpire.EditorTools
                 {
                     Vector3 n = N(k), t = T(k);
                     var face = Quaternion.LookRotation(n, Vector3.up);
-                    // no curb stones, gutter slots or seams across a lot's driveway (the dice still roll, so the rest stays put)
+                    // no curb cuts, gutter slots or seams across a lot's driveway (the dice still roll, so the rest stays put)
                     float open = PropBuilder.Drive(b, k) ? PropBuilder.DriveHalf + 0.8f : 0f;
                     for (float s = -18f; s <= 18.01f; s += 2.4f)
                     {
-                        float sc = 0.88f + (float)rng.NextDouble() * 0.28f;
-                        var at = b.center + n * (PropBuilder.CurbLine + 0.22f) + t * (s + Jit(0.12f));
-                        at.y = PropBuilder.SidewalkTop + 0.01f;
-                        var chipAt = Matrix4x4.TRS(at, face, new Vector3(sc, 1f, 0.92f + (float)rng.NextDouble() * 0.16f));
+                        // the cut between two lengths of curb, some worn wider. Loose blocks lay here before and read as litter hovering over the edge
+                        float sc = 0.8f + (float)rng.NextDouble() * 0.6f;
+                        var chipAt = Matrix4x4.TRS(b.center + n * CurbBuilder.Face + t * s, face, new Vector3(sc, 1f, 1f));
                         if (Mathf.Abs(s) >= open) chips.Add(chipAt);
                     }
                     for (float s = -17.5f; s <= 17.51f; s += 3.6f)
@@ -52,7 +51,7 @@ namespace StreetEmpire.EditorTools
                     for (float s = -18f; s <= 18.01f; s += 3f)
                     {
                         float sc = 0.92f + (float)rng.NextDouble() * 0.18f;
-                        var at = b.center + n * 20.55f + t * (s + Jit(0.08f));
+                        var at = b.center + n * 20.55f + t * s;   // on the slab joint
                         at.y = PropBuilder.SidewalkTop + 0.006f;
                         if (Mathf.Abs(s) >= open) seams.Add(Matrix4x4.TRS(at, face * Quaternion.Euler(0f, 90f, 0f), new Vector3(sc, 1f, 1f)));
                     }
@@ -62,7 +61,7 @@ namespace StreetEmpire.EditorTools
             slot.matrices = slots.ToArray();
             seam.matrices = seams.ToArray();
             detail.batches = new[] { chip, slot, seam };
-            Debug.Log($"[CurbDetailBuilder] {chips.Count} curb chips, {slots.Count} gutter slots, {seams.Count} walk seams, 3 instanced batches, culled past {CurbDetail.Reach} m");
+            Debug.Log($"[CurbDetailBuilder] {chips.Count} curb cuts, {slots.Count} gutter slots, {seams.Count} walk seams, 3 instanced batches, culled past {CurbDetail.Reach} m");
             return detail;
         }
 
