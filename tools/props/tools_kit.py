@@ -109,10 +109,29 @@ class Prop:
                 f = s.bm.faces.new([V[y][x], V[y + 1][x], V[y + 1][x + 1], V[y][x + 1]]); f.material_index = i; f.smooth = True
                 lay = s.bm.loops.layers.uv.active
                 for l, (p, q) in zip(f.loops, ((x, y), (x, y + 1), (x + 1, y + 1), (x + 1, y))): l[lay].uv = (p / n, q / n)
+    def outward(s):
+        """Turn every piece the way it is seen from: light let go from its face has to get away. A sheet the wrong way round
+        is not drawn in the game at all."""
+        s.bm.normal_update(); s.bm.faces.ensure_lookup_table(); s.bm.faces.index_update(); tree = BVHTree.FromBMesh(s.bm); rng = np.random.default_rng(1); D = rng.normal(size=(14, 3)); D = [Vector(d / np.linalg.norm(d)) for d in D]; seen = set(); turned = 0
+        def free(f, side):
+            n = f.normal * side; c = f.calc_center_median() + n * 2.5e-4; return sum(tree.ray_cast(c, d if d.dot(n) > 0 else -d, 3.)[0] is None for d in D)
+        for f0 in s.bm.faces:
+            if f0.index in seen: continue
+            piece, todo = [], [f0]; seen.add(f0.index)
+            while todo:
+                f = todo.pop(); piece.append(f)
+                for e in f.edges:
+                    if len(e.link_faces) == 2 and e.is_contiguous:
+                        for g in e.link_faces:
+                            if g.index not in seen: seen.add(g.index); todo.append(g)
+            some = piece[::max(1, len(piece) // 40)]
+            if sum(free(f, -1) - free(f, 1) for f in some) > 0: bmesh.ops.reverse_faces(s.bm, faces=piece); turned += len(piece)
+        s.bm.normal_update()
+        if turned: print(f'  {s.name}: turned {turned} of {len(s.bm.faces)}', flush=True)
     def done(s, fix=True):
         if fix:   # every closed piece faces out; the labels already do
             fs = [f for f in s.bm.faces if not s.mat[f.material_index].startswith('label')]; bmesh.ops.remove_doubles(s.bm, verts=list({v for f in fs for v in f.verts}), dist=1e-6); fs = [f for f in s.bm.faces if not s.mat[f.material_index].startswith('label')]; bmesh.ops.recalc_face_normals(s.bm, faces=fs)
-        bmesh.ops.triangulate(s.bm, faces=s.bm.faces[:]); me = bpy.data.meshes.new(s.name); s.bm.to_mesh(me); s.bm.free(); o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o)
+        bmesh.ops.triangulate(s.bm, faces=s.bm.faces[:]); s.outward(); me = bpy.data.meshes.new(s.name); s.bm.to_mesh(me); s.bm.free(); o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o)
         for m in s.mat: me.materials.append(material(m))
         print('  made', s.name, len(me.polygons), flush=True)
         me.set_sharp_from_angle(angle=math.radians(42)); o['res'] = s.res; return o
@@ -338,6 +357,7 @@ def main():
         sheet = me.uv_layers['sheet']; U = np.empty(len(me.loops) * 2, np.float32); sheet.data.foreach_get('uv', U); T = U.reshape(-1, 3, 2); e, f = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]; ua = np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]).sum() / 2; ar = sum(p.area for p in me.polygons); U *= math.sqrt(ar / ua) * o['res']; sheet.data.foreach_set('uv', U); tot += len(me.polygons)
     bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(shape_method='CONCAVE', rotate=True, margin_method='FRACTION', margin=.0016, scale=True); bpy.ops.object.mode_set(mode='OBJECT'); print(KIT, len(obs), 'tools', tot, 'triangles', flush=True)
     bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.duplicate(); bpy.ops.object.join(); one = bpy.context.view_layer.objects.active; [setattr(o, 'hide_render', True) for o in obs]   # baked as one: a picture this size is slow to fill once per tool
+    if len(sys.argv) > 3: return
     mats = [m for m in bpy.data.materials if m.use_nodes]; tg = []
     for m in mats: t = m.node_tree.nodes.new('ShaderNodeTexImage'); m.node_tree.nodes.active = t; t.select = True; tg.append(t)
     def bake(kind, size, samples):
