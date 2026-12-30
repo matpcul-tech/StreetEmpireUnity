@@ -41,6 +41,7 @@ namespace StreetEmpire.Tests
                     ("talk", new StageView { Set = StageView.Interview, Choice = 1, Options = new[] { "a", "b", "c" } }),
                     ("cab-in", new StageView { Set = StageView.Cab }), ("cab-off", new StageView { Set = StageView.Cab }), ("cab-pay", new StageView { Set = StageView.Cab, Act = 1, Step = 1, Choice = 5 }),
                     ("bus-in", new StageView { Set = StageView.Bus }), ("bus-seats", new StageView { Set = StageView.Bus }), ("bus-rowdy", new StageView { Set = StageView.Bus, Act = 1, K = 0.4f, Working = true }),
+                    ("tow-shut", new StageView { Act = StageView.RoadTow, K = 0.36f, Working = true }), ("tow-up", new StageView { Act = StageView.RoadTow, K = 0.95f, Working = true }),
                     ("rig-bleeding", new StageView { Set = StageView.Rig, Act = Injury.Bleeding, K = 0.5f, Working = true, Health = 0.6f }),
                     ("again", new StageView { Act = Fault.Overheat, Step = 1, K = 0.3f, Working = true }) })
                 {

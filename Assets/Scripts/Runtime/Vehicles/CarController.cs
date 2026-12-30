@@ -20,6 +20,8 @@ namespace StreetEmpire.Vehicles
         public bool bike;
         /// <summary>On the tow truck's hitch: this body follows the truck and does not drive itself.</summary>
         public bool hauled;
+        /// <summary>How fast it is pulled along then, for its back wheels.</summary>
+        [System.NonSerialized] public float rolling;
 
         // scripted input for tests; null means read the player's controls while someone drives
         public float? scriptThrottle, scriptSteer;
@@ -67,6 +69,14 @@ namespace StreetEmpire.Vehicles
             if (GetComponent<CarFx>() == null) gameObject.AddComponent<CarFx>();
         }
 
+        /// <summary>Where its wheels are: the front and back axle along it, half the width between the front ones, and their size.</summary>
+        public void Axles(out float front, out float rear, out float half, out float radius)
+        {
+            var b = box != null ? box : GetComponent<BoxCollider>(); front = b.center.z + b.size.z * 0.29f; rear = b.center.z - b.size.z * 0.29f; half = b.size.x * 0.42f; radius = 0.34f; if (wheels == null || wheels.Length < 2) return;
+            float hi = -1e6f, lo = 1e6f; foreach (var w in wheels) { float z = transform.InverseTransformPoint(w.position).z; hi = Mathf.Max(hi, z); lo = Mathf.Min(lo, z); }
+            if (hi - lo < 1f) return; front = hi; rear = lo; foreach (var w in wheels) { var p = transform.InverseTransformPoint(w.position); if (p.z > hi - 0.3f && Mathf.Abs(p.x) > 0.3f) { half = Mathf.Abs(p.x); if (p.y > 0.2f && p.y < 0.8f) radius = p.y; } }
+        }
+
         void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
@@ -88,8 +98,8 @@ namespace StreetEmpire.Vehicles
             {
                 state.x = transform.position.x; state.z = transform.position.z;
                 state.yaw = transform.eulerAngles.y * Mathf.Deg2Rad; state.heading = state.yaw; state.v = 0f;
-                float hy = RoadGround.Height(transform.position, transform);
-                transform.SetPositionAndRotation(new Vector3(state.x, hy, state.z), Quaternion.Euler(0, state.yaw * Mathf.Rad2Deg, 0));
+                // the wheel arm has it (TowHitch): its nose is up, and only its back wheels turn
+                foreach (var w in wheels) if (transform.InverseTransformPoint(w.position).z < 0f) w.Rotate(rolling / 0.34f * Mathf.Rad2Deg * dt, 0, 0, Space.Self);
                 return;
             }
             Braking = hb || (throttle < -0.1f && state.v > 0.5f) || (throttle > 0.1f && state.v < -0.5f);
