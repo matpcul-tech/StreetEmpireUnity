@@ -19,6 +19,12 @@ namespace StreetEmpire.Vehicles
         static readonly string[] Big = { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
         public static bool IsBig(string model) => model != null && System.Array.IndexOf(Big, model) >= 0;
 
+        /// <summary>The supercars and luxury cars outrun a sedan (28 m/s, 16 m/s²).</summary>
+        static readonly System.Collections.Generic.Dictionary<string, (float top, float pull)> Fast = new()
+        {
+            ["supercar-hyper"] = (40f, 25f), ["supercar-wedge"] = (38f, 24f), ["supercar-gt"] = (36f, 22f), ["luxury-coupe"] = (32f, 19f), ["luxury-convertible"] = (31f, 18f), ["luxury-suv"] = (29f, 17f),
+        };
+
         /// <summary>The cars whose bodies have been rebuilt clean (tools/cars/clean_cars.py): whole panes, sharp lamps, no torn paint.</summary>
         static readonly string[] Cleaned = { "sedan-clean", "minivan" };
         public static bool IsClean(string model) => System.Array.IndexOf(Cleaned, model) >= 0;
@@ -76,6 +82,7 @@ namespace StreetEmpire.Vehicles
             var car = go.AddComponent<CarController>();
             // heavier and slower with length: a sedan near 28 m/s, a bus near 19
             car.stats = new VehicleData { id = kind, maxSpeed = big ? Mathf.Lerp(23f, 18f, Mathf.InverseLerp(6.2f, 13f, len)) : 28f, accel = big ? 9f : 16f, hp = big ? CarPhysics.BigHp : CarPhysics.SedanHp, wheelbase = Mathf.Clamp(len * 0.6f, 2.4f, 7.5f) };
+            if (Fast.TryGetValue(kind, out var fast)) { car.stats.maxSpeed = fast.top; car.stats.accel = fast.pull; }
             if (IsBike(kind))
             {
                 // light and quick off the line; the sport bike is the fastest thing at the curb, the dirt bike the slowest

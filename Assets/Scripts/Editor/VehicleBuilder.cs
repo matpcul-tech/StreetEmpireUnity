@@ -28,13 +28,19 @@ namespace StreetEmpire.EditorTools
             "sedan-clean", "sedan", "police", "coupe", "lowrider", "pickup", "suv", "taxi", "van", "cruiser", "dirt-bike", "sport-bike",
             "hatchback", "minivan", "luxury-sedan", "limo", "tow-truck", "ambulance", "ice-cream-truck", "armored-truck", "swat-van",
             "school-bus", "city-bus", "fire-engine", "garbage-truck", "dump-truck", "semi-tractor", "semi-trailer",
+            "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv",
         };
         static readonly float[] V2Lengths =
         {
             4.75f, 5.00f, 5.25f, 4.50f, 5.35f, 5.30f, 4.85f, 5.20f, 5.30f, 2.40f, 2.18f, 2.10f,
             4.05f, 4.85f, 5.25f, 6.80f, 7.54f, 6.70f, 6.70f, 6.80f, 6.90f,
             11.80f, 12.20f, 10.00f, 9.80f, 8.60f, 6.50f, 16.15f,
+            4.55f, 4.70f, 4.65f, 4.95f, 5.05f, 5.15f,
         };
+        /// <summary>Matthew's supercars and luxury cars (Dec 30, tools/cars/exotic_cars.py): finished before they get here. Their windows are
+        /// the skin of the car itself, cut out along straight lines, so nothing is welded, lifted or filled, and they have a normal map.</summary>
+        public static readonly string[] V2Exotic = { "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv" };
+        public static bool IsExotic(string kind) => System.Array.IndexOf(V2Exotic, kind) >= 0;
         // wave C: the ones too long for a car's spot at the curb; they take a side of their own
         public static readonly string[] V2Big = { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
         public static readonly string[] V2Bikes = { "cruiser", "dirt-bike", "sport-bike" };
@@ -56,6 +62,7 @@ namespace StreetEmpire.EditorTools
         /// near and far car share one copy. No normal map (see tools/car_v2.mjs for why).</summary>
         public static void BindV2(GameObject model, string kind)
         {
+            bool exotic = IsExotic(kind);
             // layer 3: the day fill reaches cars there. Not layer 2: the night fill turns with the camera, which shows on a flat side.
             foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask = (r.renderingLayerMask & ~2u) | 4u;
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
@@ -70,12 +77,17 @@ namespace StreetEmpire.EditorTools
                     string part = m.name.EndsWith("_body") || waveC ? "body" : m.name.EndsWith("_wheel") ? "wheel" : m.name.EndsWith("_glass") ? "glass" : m.name.EndsWith("_decal") ? "decal" : null;
                     if (part == null) continue;
                     // v75u: every car's glass shares one map; the cruiser and the taxi carry their lettering on a cut-out panel
-                    string file = part == "glass" ? "glass.png" : part == "decal" ? $"{kind}_decal.png" : $"{kind}_{part}.jpg";
+                    string file = part == "glass" ? (exotic ? $"{kind}_body.jpg" : "glass.png") : part == "decal" ? $"{kind}_decal.png" : $"{kind}_{part}.jpg";
                     var t = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Cars/V2/{file}");
                     if (t == null) { Debug.LogError($"[VehicleBuilder] no color map for {kind} {part}"); continue; }
                     m.SetTexture("_BaseMap", t); m.SetTexture("_MainTex", t);
                     m.SetTexture("_BumpMap", null); m.DisableKeyword("_NORMALMAP");
-                    if (part == "glass")
+                    if (exotic && part != "wheel")
+                    {
+                        var bump = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Cars/V2/{kind}_normal.jpg");
+                        if (bump == null) Debug.LogError($"[VehicleBuilder] no normal map for {kind}"); else { m.SetTexture("_BumpMap", bump); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); }
+                    }
+                    if (part == "glass" && !exotic)
                     {
                         // dark tinted glass: the map carries the tint and nothing glows, so a window is not a lit
                         // panel at night (the limo, build 7d05e48). A sharp sun glint only, no sky reflection: on the
@@ -96,9 +108,11 @@ namespace StreetEmpire.EditorTools
                     }
                     if (part == "body") { m.SetFloat("_Smoothness", 0.74f); m.SetFloat("_Metallic", 0f); m.SetFloat("_SpecularHighlights", 1f); m.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_EnvironmentReflections", 1f); m.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); }
                     // what shines and what does not, spot by spot: lacquer, chrome, lamps, dull trim, road dirt
-                    var gloss = part == "body" ? AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Cars/V2/{kind}_gloss.png") : null;
+                    var gloss = part == "body" || (exotic && part == "glass") ? AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Cars/V2/{kind}_gloss.png") : null;
                     if (gloss != null) { m.SetTexture("_MetallicGlossMap", gloss); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Metallic", 1f); m.SetFloat("_Smoothness", 1f); m.SetFloat("_SmoothnessTextureChannel", 0f); }
+                    var rim = exotic && part == "wheel" ? AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Cars/V2/{kind}_wheel_gloss.png") : null;
                     if (part == "wheel") m.SetFloat("_Smoothness", 0.3f);
+                    if (rim != null) { m.SetTexture("_MetallicGlossMap", rim); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Metallic", 1f); m.SetFloat("_Smoothness", 1f); m.SetFloat("_SmoothnessTextureChannel", 0f); }
                     if (part == "decal")
                     {
                         m.SetColor("_BaseColor", Color.white); m.SetFloat("_Smoothness", 0.4f);
@@ -199,7 +213,7 @@ namespace StreetEmpire.EditorTools
             model.name = "Model"; model.transform.SetParent(root.transform, false);
             UrpMaterials.Apply(model, "v2-" + kind);
             BindV2(model, kind);
-            MeshIntegrityFix.ApplyVehicle(model);
+            if (!IsExotic(kind)) MeshIntegrityFix.ApplyVehicle(model);
             var bounds = Bounds(model);
             model.transform.localScale *= V2Length(kind) / Mathf.Max(bounds.size.z, 1e-3f);
             CapWidth(model, kind);

@@ -21,7 +21,8 @@ namespace StreetEmpire.Game
         public float near = 70f, far = 130f, drop = 175f, every = 1.5f;
         public IReadOnlyList<JobCar> Cars => cars;
 
-        static readonly string[] Kinds = { "sedan-clean", "sedan", "coupe", "lowrider", "pickup", "suv", "taxi", "van", "hatchback", "minivan", "luxury-sedan", "city-bus", "school-bus" };
+        static readonly string[] Kinds = { "sedan-clean", "sedan", "coupe", "lowrider", "pickup", "suv", "taxi", "van", "hatchback", "minivan", "luxury-sedan", "city-bus", "school-bus",
+            "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv" };
         static readonly string[] Service = { "city-bus", "school-bus" };
         readonly List<JobCar> cars = new(); List<PropBatch> bodies; float t;
 

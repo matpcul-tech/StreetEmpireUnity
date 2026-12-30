@@ -156,7 +156,8 @@ namespace StreetEmpire.Tests
             Assert.IsFalse(carMats.Any(m => m.name.StartsWith("v2-police_body-") || m.name.StartsWith("v2-taxi_body-") || m.name.StartsWith("v2-van_body-")), "the cruiser, the taxi and the van keep their one paint");
             // wave C: the three new cars are in the curb mix, and some of the long vehicles have a side to themselves
             var carKinds = carBatches.Select(b => b.name.Split('@', '#')[0]).Distinct().ToArray();
-            foreach (var car in new[] { "car-hatchback", "car-minivan", "car-luxury-sedan" }) Assert.Contains(car, carKinds, "wave C car at the curb");
+            foreach (var car in new[] { "car-hatchback", "car-minivan", "car-luxury-sedan",
+                "car-supercar-wedge", "car-supercar-gt", "car-supercar-hyper", "car-luxury-coupe", "car-luxury-convertible", "car-luxury-suv" }) Assert.Contains(car, carKinds, "wave C car at the curb");
             var big = new[] { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
             Assert.GreaterOrEqual(big.Count(b => carKinds.Contains("car-" + b)), 4, "long wave C vehicles parked");
             Assert.IsFalse(carKinds.Contains("car-box-truck") || carKinds.Contains("car-ice-cream-truck"), "the box truck and the ice cream truck are held back");
