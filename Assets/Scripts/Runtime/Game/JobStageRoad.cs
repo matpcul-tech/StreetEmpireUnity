@@ -314,12 +314,12 @@ namespace StreetEmpire.Game
             // the arm comes out under the nose, he swings its arms shut behind the tires, then it lifts
             float reach = done ? 1f : Mathf.SmoothStep(0f, 1f, k * 4.5f), shut = done ? 1f : Mathf.SmoothStep(0f, 1f, (k - 0.2f) * 4.2f); var hubs = auto.localPosition + turn * new Vector3(0f, hookRadius, hookZ + 3.4f);
             wheelLift.Pose(hubs - truckAt.localPosition, 0f, hookHalf, hookRadius, reach, shut);
-            bool low = k < 0.5f && !done; Vector3 stand = low ? new Vector3(rHalf + 0.62f, 0f, hookZ - 0.42f) : new Vector3(rHalf + 1f, 0f, hookZ - 0.75f); bool there = Me.Go(stand, 1.3f, dt);
-            if (there) Me.Turn(low ? 285f : 320f, dt);
+            bool low = k < 0.5f && !done; Vector3 stand = low ? new Vector3(rHalf + 0.6f, 0f, hookZ - 0.5f) : new Vector3(rHalf + 1f, 0f, hookZ - 0.75f); bool there = Me.Go(stand, 1.3f, dt);
+            if (there) Me.Turn(low ? 318f : 320f, dt);
             if (low)
             {
-                Me.Crouch = there ? 0.36f : 0f; Me.Lean = there ? 32f : 0f; Me.Nod = 10f;
-                if (there) { Me.Right = truckAt.localPosition + wheelLift.ArmEnd(1) + new Vector3(0.03f, 0.08f, 0f); Me.Left = new Vector3(rHalf + 0.04f, 0.72f, hookZ - 0.55f); }
+                Me.Crouch = there ? 0.46f : 0f; Me.Lean = there ? 46f : 0f; Me.Nod = -6f;
+                if (there) { Me.Right = truckAt.localPosition + wheelLift.ArmEnd(1) + new Vector3(0.03f, 0.08f, 0f); Me.Left = new Vector3(rHalf + 0.03f, 0.62f, hookZ - 0.18f); }
             }
             else
             {
