@@ -51,6 +51,29 @@ namespace StreetEmpire.Tests
             var streetCrew = turf.crewTemplates.Where(x => { var n = x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name; return n.StartsWith("blue-rp-") || n.StartsWith("gold-rp-"); }).Select(x => x.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial).ToArray();
             CollectionAssert.AreEqual(new[] { "blue-rp-m-1", "blue-rp-f-1", "blue-rp-m-1", "gold-rp-m-1", "gold-rp-f-1", "gold-rp-m-1" }, streetCrew.Select(m => m.name).ToArray());
             Assert.IsTrue(streetCrew.All(m => m != null && m.shader.name == "StreetEmpire/Character" && m.GetTexture("_BaseMap") != null && m.GetTexture("_BumpMap") != null), "blue and gold crews use CharacterCloth with their own maps");
+            Assert.AreEqual(4, turf.RosterCount("reds"), "Red Kings unarmed roster");
+            Assert.AreEqual(6, turf.RosterCount("blues"), "Blue Hand unarmed roster");
+            Assert.AreEqual(6, turf.RosterCount("golds"), "Gold Line unarmed roster");
+            Assert.AreEqual(5, turf.RosterCount("greens"));
+            Assert.AreEqual(5, turf.RosterCount("purples"));
+            Assert.AreEqual(5, turf.RosterCount("teals"));
+            Assert.AreEqual(15, turf.RosterCount(Turf.Locals), "Locals unarmed roster");
+            foreach (var crew in Turf.Rivals.Concat(new[] { Turf.Locals }))
+            {
+                int n = turf.RosterCount(crew);
+                string prev = null;
+                var seen = new System.Collections.Generic.HashSet<string>();
+                for (int i = 0; i < n * 8; i++)
+                {
+                    var body = turf.TemplateFor(crew, false);
+                    Assert.IsNotNull(body, crew);
+                    string slug = LookId.Of(body);
+                    if (n > 1) Assert.AreNotEqual(prev, slug, crew + " repeated " + slug + " back to back");
+                    seen.Add(slug);
+                    prev = slug;
+                }
+                Assert.AreEqual(n, seen.Count, crew + " never used every roster body");
+            }
             var c0 = turf.Center(0);
             s.player.Teleport(c0 + new Vector3(0, 0.3f, 12f), 180f);
             yield return null; yield return null;

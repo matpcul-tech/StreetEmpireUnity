@@ -104,6 +104,24 @@ namespace StreetEmpire.Boot
             }
         }
 
+        /// <summary>True when a spawned guard material belongs to this crew. Blue Hand and Gold Line
+        /// keep both the streetwear bodies and the earlier NPC v4 bodies.</summary>
+        public static bool WearsGuard(string crew, string mat)
+        {
+            if (string.IsNullOrEmpty(mat)) return false;
+            switch (Normalize(crew))
+            {
+                case "reds": return mat.StartsWith("reds-");
+                case "blues": return mat.StartsWith("blue-rp-") || mat.StartsWith("blues-");
+                case "golds": return mat.StartsWith("gold-rp-") || mat.StartsWith("golds-");
+                case "greens": return mat.StartsWith("green-");
+                case "purples": return mat.StartsWith("purple-");
+                case "teals": return mat.StartsWith("teal-");
+                case "orange": return mat.StartsWith("orange-rp-");
+                default: return mat.StartsWith("orange-rp-");
+            }
+        }
+
         /// <summary>Same bytes as crews.json: reds, blues, golds, and the player orange.</summary>
         public static Color TurfColor(string crew)
         {
