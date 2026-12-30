@@ -93,7 +93,7 @@ namespace StreetEmpire.Tests
         {
             string rules = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Editor/ModelImportRules.cs"));
             StringAssert.Contains("m.importBlendShapes = IsCharacter(assetPath);", rules);
-            StringAssert.Contains("GetVersion() => 10;", rules);
+            StringAssert.Contains("GetVersion() => 11;", rules);
             string arms = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Editor/GameBuilder.cs"));
             StringAssert.Contains("CopyBlendShapes(src, mesh)", arms);
         }
