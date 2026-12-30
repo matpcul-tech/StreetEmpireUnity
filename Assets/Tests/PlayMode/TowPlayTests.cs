@@ -30,6 +30,13 @@ namespace StreetEmpire.Tests
             m.Teleport(c.transform.TransformPoint(b.center) + c.transform.right * (b.size.x * 0.5f + 0.9f), 0f);
         }
 
+        /// <summary>Its nose is behind the truck, not in it.</summary>
+        static void Clear(CarController truck, CarController car)
+        {
+            var t = truck.GetComponent<BoxCollider>(); var c = car.GetComponent<BoxCollider>(); float back = t.center.z - t.size.z * 0.5f;
+            foreach (float s in new[] { -0.4f, 0f, 0.4f }) { var nose = truck.transform.InverseTransformPoint(car.transform.TransformPoint(c.center + new Vector3(c.size.x * s, 0f, c.size.z * 0.5f))); Assert.Less(nose.z, back + 0.35f, "the towed car's nose stays out of the truck"); }
+        }
+
         [UnityTest, Timeout(480000)]
         public IEnumerator HookItGetInTheTruckAndTowItToTheGarage()
         {
@@ -72,6 +79,10 @@ namespace StreetEmpire.Tests
                 Assert.IsTrue(broken.hauled, "hooked: " + ShiftBoard.Prompt); Assert.IsTrue(played, "the hook-up has its scene");
                 for (t = 0f; t < 5f && JobStage.Active; t += Time.deltaTime) yield return null;
                 Assert.IsFalse(JobStage.Active, "the scene let go");
+                // a chop shop order due now waits for the drop: it used to leave the car standing and the truck went through it
+                ChopShop.NextCrewDrop = 0f; for (int i = 0; i < 10; i++) yield return null;
+                Assert.IsFalse(ChopShop.Has, "no order in the middle of a tow"); Assert.IsNotNull(truck.GetComponentInChildren<WheelLift>(), "the wheel arm is on the truck");
+                Assert.Greater(-Mathf.DeltaAngle(0f, broken.transform.eulerAngles.x), 3f, "its nose is up on the arm"); Clear(truck, broken);
 
                 // Use beside the car on the hook: the truck or nothing, never that car
                 StandBeside(motor, broken); yield return null; user.scriptUse = true; yield return null; yield return null;
@@ -93,6 +104,7 @@ namespace StreetEmpire.Tests
                 for (t = 0f; t < 3f; t += Time.deltaTime)
                 {
                     yield return null; float went = (broken.transform.position - last).magnitude / Mathf.Max(1e-3f, Time.deltaTime); last = broken.transform.position;
+                    Clear(truck, broken);
                     if (t > 0.5f) top = Mathf.Max(top, went); far = Mathf.Max(far, Vector3.Distance(broken.transform.position, truck.transform.position));
                 }
                 truck.scriptThrottle = null; float went3 = Vector3.Distance(began, truck.transform.position), came = Vector3.Distance(towedFrom, broken.transform.position);

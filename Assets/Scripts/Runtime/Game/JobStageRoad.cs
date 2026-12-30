@@ -5,7 +5,7 @@
 //   Battery   hood up, the booster's clamps onto the posts, then the switch: the engine shakes when it cranks
 //   Overheat  hood up in the steam, coolant from the jug, the level climbing in the tank with its green band
 //   Engine    the first quick repair: hood up, wrench in, the smoke thinning
-//   Tow       the chains from the truck's arm to the car's nose, then the nose goes up
+//   Tow       the truck's wheel arm out under the car, its arms swung shut behind the front tires, then the nose goes up
 // Like the other sets it only shows; the rules and clocks are in Sim/Jobs/Faults.cs and Tow.cs.
 using System.Collections.Generic;
 using StreetEmpire.Vehicles;
@@ -26,7 +26,7 @@ namespace StreetEmpire.Game
 
         void ClearRoad()
         {
-            auto = hinge = badWheel = spare = wrench = jug = level = nut = jackPost = clampR = clampB = gear = truckAt = null; lugs.Clear();
+            auto = hinge = badWheel = spare = wrench = jug = level = nut = jackPost = clampR = clampB = gear = truckAt = null; wheelLift = null; lugs.Clear();
             foreach (var l in new[] { wireR, wireB, pour }) if (l != null) Destroy(l.gameObject);
             wireR = wireB = pour = null; beamLamp = null; ready = null; hoodUp = lift = nextPuff = shudder = nextSpark = jugTip = holdAge = 0f; homeOf = null;
         }
@@ -53,12 +53,12 @@ namespace StreetEmpire.Game
             float z = tow ? rFront - 2.4f : rFront;
             if (outside) StreetLight(z, tow); else { Spot(new Vector3(-2.7f, 2.9f, z + 1.3f), new Color(1f, 0.93f, 0.82f), 9f); Spot(new Vector3(2.4f, 2.7f, z + 0.4f), new Color(0.85f, 0.9f, 1f), tow ? 9f : 5f); Spot(new Vector3(-2.4f, 2.6f, z - 2.6f), new Color(1f, 0.9f, 0.75f), 4f); }
             // his toolbox on the road
-            var box = new GameObject("Toolbox").transform; box.SetParent(set, false); box.localPosition = tow ? new Vector3(-rHalf - 1.2f, 0f, z - 1.7f) : view.Act == Sim.Jobs.Fault.Flat ? new Vector3(rWheel.x - 0.5f, 0f, rWheel.z - 1.25f) : new Vector3(-0.95f, 0f, z + 0.35f); box.localRotation = Quaternion.Euler(0f, 25f, 0f);
+            var box = new GameObject("Toolbox").transform; box.SetParent(set, false); box.localPosition = tow ? new Vector3(rHalf + 0.95f, 0f, hookZ - 1.15f) : view.Act == Sim.Jobs.Fault.Flat ? new Vector3(rWheel.x - 0.5f, 0f, rWheel.z - 1.25f) : new Vector3(-0.95f, 0f, z + 0.35f); box.localRotation = Quaternion.Euler(0f, 25f, 0f);
             Box("Box", box, new Vector3(0f, 0.11f, 0f), new Vector3(0.48f, 0.2f, 0.22f), M("red", 0.62f, 0.07f, 0.06f, 0.4f)); Box("Lid", box, new Vector3(0f, 0.225f, 0f), new Vector3(0.49f, 0.03f, 0.23f), dark); Box("Grip", box, new Vector3(0f, 0.27f, 0f), new Vector3(0.2f, 0.03f, 0.03f), steel);
             beamLamp = Spot(new Vector3(0f, 0.75f, z + 0.7f), new Color(1f, 0.95f, 0.8f), 0f);
             // where he starts, so he steps up to it
-            Vector3 at = tow ? new Vector3(-1.5f, 0f, z + 0.9f) : view.Act == Sim.Jobs.Fault.Flat ? new Vector3(rWheel.x - 1.0f, 0f, rWheel.z - 0.5f) : new Vector3(0.3f, 0f, z + 0.75f);
-            Me = new StageActor(set, "Mechanic", view.Player.transform, at, tow || view.Act == Sim.Jobs.Fault.Flat ? 90f : 180f);
+            Vector3 at = tow ? new Vector3(rHalf + 0.9f, 0f, hookZ - 0.8f) : view.Act == Sim.Jobs.Fault.Flat ? new Vector3(rWheel.x - 1.0f, 0f, rWheel.z - 0.5f) : new Vector3(0.3f, 0f, z + 0.75f);
+            Me = new StageActor(set, "Mechanic", view.Player.transform, at, tow ? 300f : view.Act == Sim.Jobs.Fault.Flat ? 90f : 180f);
             if (outside) StreetShade(tow);
             PlayRoad();
         }
@@ -93,6 +93,7 @@ namespace StreetEmpire.Game
             float tail = 0f;
             foreach (var r in from.GetComponentsInChildren<MeshRenderer>(true))
             {
+                if (r.GetComponentInParent<Vehicles.WheelLift>(true) != null) continue;   // the scene has its own, that moves
                 bool shown = true; for (var up = r.transform; up != null && up != from; up = up.parent) shown &= up.gameObject.activeSelf; if (!shown) continue;   // a template is off as a whole: only its own parts count
                 var f = r.GetComponent<MeshFilter>(); if (f == null || f.sharedMesh == null) continue;
                 var lod = r.GetComponent<CarLod>(); if (!r.enabled && lod == null) continue;
@@ -181,13 +182,14 @@ namespace StreetEmpire.Game
         Vector3 Neck() => new Vector3(0.02f, engineTop + 0.07f, rFront - 0.24f);
         Vector3 Battery() => new Vector3(rHalf * 0.46f, engineTop + 0.05f, rFront - 0.42f);
 
+        Vehicles.WheelLift wheelLift; float hookZ, hookHalf, hookRadius;
+
         void BuildTow(Material dark, Material steel)
         {
-            // the lift arms of the truck stop short of the car's nose, whatever size the truck is
+            // the truck stands as far off as it does on the street, whatever size it is
             truckAt = new GameObject("Tow truck").transform; truckAt.SetParent(set, false); float tail = view.Truck != null ? Copy(view.Truck, truckAt) : 0f;
-            truckAt.localPosition = new Vector3(0f, 0f, rFront - 3.4f + 1.2f + Mathf.Clamp(tail, 2f, 6f));
-            wireR = Line("Chain left", set, new Color(0.45f, 0.46f, 0.48f), 0.03f); wireB = Line("Chain right", set, new Color(0.45f, 0.46f, 0.48f), 0.03f);
-            clampR = Box("Hook left", set, Vector3.zero, new Vector3(0.06f, 0.1f, 0.05f), steel); clampB = Box("Hook right", set, Vector3.zero, new Vector3(0.06f, 0.1f, 0.05f), steel);
+            truckAt.localPosition = new Vector3(0f, 0f, rFront - 3.4f + Sim.Jobs.TowJob.Gap + Mathf.Clamp(tail, 2f, 6f)); wheelLift = Vehicles.WheelLift.Fit(truckAt);
+            hookHalf = Mathf.Abs(rWheel.x); hookRadius = rRadius; float front = rWheel.z; var from = view.Car != null ? view.Car.GetComponent<Vehicles.CarController>() : null; if (from != null) from.Axles(out front, out _, out hookHalf, out hookRadius); hookZ = front - 3.4f;
         }
 
         // ---------------------------------------------------------------- each frame
@@ -309,25 +311,24 @@ namespace StreetEmpire.Game
             float z = rFront - 3.4f, up = done ? 1f : Mathf.SmoothStep(0f, 1f, (k - 0.5f) * 2f); lift = 0.42f * up;
             // the nose goes up about the back wheels
             float pivot = rBack * 0.62f, deg = Mathf.Atan2(lift, rFront - pivot) * Mathf.Rad2Deg; var turn = Quaternion.Euler(-deg, 0f, 0f); auto.localRotation = turn; auto.localPosition = new Vector3(0f, 0f, -3.4f + pivot) + turn * new Vector3(0f, 0f, -pivot);
-            Vector3 stand = k < 0.5f && !done ? new Vector3(-rHalf - 0.12f, 0f, z + 0.5f) : new Vector3(-rHalf - 0.6f, 0f, z - 0.35f); bool there = Me.Go(stand, 1.3f, dt);
-            if (there) Me.Turn(k < 0.5f && !done ? 130f : 40f, dt);
-            float set1 = Mathf.SmoothStep(0f, 1f, k * 4.4f), set2 = Mathf.SmoothStep(0f, 1f, k * 4.4f - 1.1f);
-            Vector3 nose = new Vector3(0f, 0.42f + lift, z - 0.02f), arm = new Vector3(0f, 0.95f, z + 1.35f), hand = new Vector3(-0.72f, 0.72f, z + 0.35f);
-            clampR.localPosition = Vector3.Lerp(hand, nose - Vector3.right * 0.4f, set1); clampB.localPosition = Vector3.Lerp(set1 < 1f ? hand + Vector3.up * 0.05f : hand, nose + Vector3.right * 0.4f, set2);
-            Chain(wireR, arm - Vector3.right * 0.22f, clampR.localPosition, 0.22f * (1f - up)); Chain(wireB, arm + Vector3.right * 0.22f, clampB.localPosition, 0.22f * (1f - up));
-            if (k < 0.5f && !done)
+            // the arm comes out under the nose, he swings its arms shut behind the tires, then it lifts
+            float reach = done ? 1f : Mathf.SmoothStep(0f, 1f, k * 4.5f), shut = done ? 1f : Mathf.SmoothStep(0f, 1f, (k - 0.2f) * 4.2f); var hubs = auto.localPosition + turn * new Vector3(0f, hookRadius, hookZ + 3.4f);
+            wheelLift.Pose(hubs - truckAt.localPosition, 0f, hookHalf, hookRadius, reach, shut);
+            bool low = k < 0.5f && !done; Vector3 stand = low ? new Vector3(rHalf + 0.6f, 0f, hookZ - 0.5f) : new Vector3(rHalf + 1f, 0f, hookZ - 0.75f); bool there = Me.Go(stand, 1.3f, dt);
+            if (there) Me.Turn(low ? 318f : 320f, dt);
+            if (low)
             {
-                Me.Crouch = there ? 0.32f : 0f; Me.Lean = there ? 34f : 0f; Me.Nod = 10f;
-                if (there) { Me.Right = set1 < 1f ? clampR.localPosition + Vector3.up * 0.05f : Vector3.Lerp(hand, nose - Vector3.right * 0.35f, 0.7f); Me.Left = hand + new Vector3(0.02f, 0f, 0.14f); }
+                Me.Crouch = there ? 0.46f : 0f; Me.Lean = there ? 46f : 0f; Me.Nod = -6f;
+                if (there) { Me.Right = truckAt.localPosition + wheelLift.ArmEnd(1) + new Vector3(0.03f, 0.08f, 0f); Me.Left = new Vector3(rHalf + 0.03f, 0.62f, hookZ - 0.18f); }
             }
             else
             {
                 // clear of it, one hand up: bring it up, hold it there
-                Me.Crouch = 0f; Me.Lean = 2f; Me.Nod = 6f; if (there) { float wave = done ? 0f : Mathf.Sin(age * 7f) * 0.07f; Me.Right = Me.At + new Vector3(0.38f, 1.6f + wave, 0.22f); }
+                Me.Crouch = 0f; Me.Lean = 2f; Me.Nod = 6f; if (there) { float wave = done ? 0f : Mathf.Sin(age * 7f) * 0.07f; Me.Right = Me.At + new Vector3(-0.1f, 1.6f + wave, 0.42f); }
                 if (on && age > nextSpark) { nextSpark = age + 0.3f; shake = 0.006f; }
             }
-            // from the other side of the gap: the truck's arm, the chains, the car's nose, and him past them
-            Look(k < 0.5f && !done ? new Vector3(2.9f, 1.35f, z + 1.75f) : new Vector3(3.7f, 1.5f, z + 2.1f), new Vector3(-0.35f, k < 0.5f && !done ? 0.75f : 0.9f, z + 0.65f), 54f);
+            // from his side: the truck's back, the wheel arm, the car's nose, and him at its front wheel
+            Look(low ? new Vector3(3.5f, 1.2f, z + 1.15f) : new Vector3(4.1f, 1.45f, z + 1.5f), new Vector3(0.25f, low ? 0.6f : 0.85f, z - 0.3f), 54f);
         }
 
         void Chain(LineRenderer l, Vector3 a, Vector3 b, float slack)

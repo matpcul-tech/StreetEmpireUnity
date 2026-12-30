@@ -212,7 +212,13 @@ namespace StreetEmpire.Game
             else if (role == ShiftIds.BusDriver) TickBus(dt, pos);
             else if (role == ShiftIds.CabDriver) TickCab(dt, pos);
             else if (role == ShiftIds.Ems) TickMedic(dt, pos, hold);
-            else if (role == ShiftIds.Mechanic) { if (!TickChop(dt, pos, hold) && !TickTow(dt, pos, hold)) TickWrench(dt, pos, hold); }
+            else if (role == ShiftIds.Mechanic)
+            {
+                // with a car on the wheel arm the tow comes first: a chop shop order that came in then left the car standing where it was
+                // and the truck backed through it (Matthew, Dec 29). The order waits for the drop.
+                bool towing = tow != null && tow.State == TowState.Hooked && !chopInside && chopOutro <= 0f;
+                if (towing ? !TickTow(dt, pos, hold) : !TickChop(dt, pos, hold) && !TickTow(dt, pos, hold)) TickWrench(dt, pos, hold);
+            }
             else
             {
                 TickVisit(pos);
@@ -1955,7 +1961,7 @@ namespace StreetEmpire.Game
             // a lost or wrecked truck is replaced close by, and what was on its hook goes on the new one
             if (session.towTemplate != null && (towTruck == null || towTruck.Wrecked) && driving == null)
             {
-                towTruck = ParkWorkVehicle(session.towTemplate, "Tow truck");
+                towTruck = ParkTow();
                 if (towTruck != null && tow.State == TowState.Hooked) Haul(towTruck, true);
             }
             // the tow truck does the towing; with no truck in the game, whatever he drives does
@@ -1988,7 +1994,7 @@ namespace StreetEmpire.Game
                 tow.Hook(dt, true, working);
                 ShiftBoard.Prompt = "Hold to hook it up.";
                 Stage(new StageView { Set = StageView.Road, Key = towCar.GetInstanceID(), Act = StageView.RoadTow, K = tow.Hold / TowJob.HookSeconds, Working = working, Leavable = true, Car = towCar.transform, Truck = truck != null ? truck.transform : null,
-                    Title = "MECHANIC  \u00b7  TOW CALL", Line = tow.Hold < TowJob.HookSeconds * 0.5f ? "Hold USE to hook the chains." : "Hold USE to lift it." });
+                    Title = "MECHANIC  \u00b7  TOW CALL", Line = tow.Hold < TowJob.HookSeconds * 0.5f ? "Hold USE to set the wheel arm." : "Hold USE to lift it." });
                 if (tow.Event != TowState.Hooked) return true;
                 towLatch = 0f;
                 towFrom = towCar.transform.position; towCar.hasDriver = false; towCar.hauled = true;
@@ -2013,7 +2019,7 @@ namespace StreetEmpire.Game
             {
                 var pay = tow.Drop(Flat(towFrom, bay));
                 float yaw = Mathf.Atan2(driving.transform.forward.x, driving.transform.forward.z) * Mathf.Rad2Deg;
-                towCar.hauled = false;
+                towCar.hauled = false; FoldArm();
                 towCar.Place(bay + driving.transform.right * 3.5f, yaw);
                 JobVehicleSpot.EnsureClear(towCar);
                 Pay(pay);
@@ -2024,6 +2030,13 @@ namespace StreetEmpire.Game
             }
             return true;
         }
+
+        CarController ParkTow()
+        {
+            var t = ParkWorkVehicle(session.towTemplate, "Tow truck"); if (t != null) WheelLift.Fit(t.transform); return t;
+        }
+
+        void FoldArm() { var arm = towTruck != null ? towTruck.GetComponentInChildren<WheelLift>(true) : null; if (arm != null) arm.Fold(); }
 
         bool PlanTow(Vector3 pos)
         {
@@ -2041,40 +2054,17 @@ namespace StreetEmpire.Game
             towCar = car;
             towName = place.name;
             tow = new TowJob();
-            if (towTruck == null || Flat(towTruck.transform.position, pos) > 220f) towTruck = ParkWorkVehicle(session.towTemplate, "Tow truck");
+            if (towTruck == null || Flat(towTruck.transform.position, pos) > 220f) towTruck = ParkTow();
             session.Say("Call: a breakdown at " + towName + ". Tow it to the garage." + (towTruck != null ? " Your tow truck is close by." : ""), 3.5f);
             return true;
         }
 
-        /// <summary>The towed car rides behind the lift arms. The pose is damped so a corner does not snap
-        /// the body through the arms or jitter off the hitch.</summary>
-        void Haul(CarController truck, bool now)
-        {
-            if (towCar == null || truck == null || truck == towCar) return;
-            towCar.hauled = true;
-            float back = HalfLength(truck) + HalfLength(towCar) + TowJob.Gap;
-            var f = truck.transform.forward; f.y = 0f; if (f.sqrMagnitude < 1e-6f) f = Vector3.forward; else f.Normalize();
-            float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-            var want = truck.transform.position - f * back;
-            want.y = RoadGround.Height(want, towCar.transform);
-            // set on the hitch at once when it goes on, or when something moved the truck across town
-            float k = now || Flat(towCar.transform.position, want) > 9f ? 1f : 1f - Mathf.Exp(-TowJob.Follow * Time.deltaTime);
-            var at = Vector3.Lerp(towCar.transform.position, want, k);
-            at.y = want.y;
-            float nowYaw = Mathf.LerpAngle(towCar.transform.eulerAngles.y, yaw, k);
-            towCar.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, nowYaw, 0f));
-            towCar.state.x = at.x; towCar.state.z = at.z; towCar.state.yaw = nowYaw * Mathf.Deg2Rad; towCar.state.heading = towCar.state.yaw; towCar.state.v = 0f;
-        }
-
-        static float HalfLength(CarController car)
-        {
-            var box = car.GetComponent<BoxCollider>();
-            return box != null ? box.size.z * 0.5f : 2.2f;
-        }
+        /// <summary>The towed car hangs from the wheel arm by its front tires and trails behind the truck.</summary>
+        void Haul(CarController truck, bool now) => TowHitch.Hang(truck, towCar, truck != null ? truck.GetComponentInChildren<WheelLift>(true) : null, now, Time.deltaTime);
 
         void EndTow()
         {
-            if (towCar != null) towCar.hauled = false;
+            if (towCar != null) towCar.hauled = false; FoldArm();
             tow = null; towCar = null;
             towDoneFor = repaired.Count;
         }
