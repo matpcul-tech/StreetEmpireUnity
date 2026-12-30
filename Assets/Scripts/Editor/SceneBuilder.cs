@@ -195,19 +195,19 @@ namespace StreetEmpire.EditorTools
             bool additive = prev.IsValid() && !string.IsNullOrEmpty(prev.path);
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, additive ? NewSceneMode.Additive : NewSceneMode.Single);
             SceneManager.SetActiveScene(scene);
-            // CC0 Poly Haven ground textures (Assets/Art/Textures/Ground), tiled to the size of the box they cover
+            // CC0 ground scans (Assets/Art/Textures/Ground, docs/TEXTURE-CREDITS.md), tiled to the size of the box they cover
             float district = CityLayout.LineCoord(w, Town) - CityLayout.LineCoord(w, 0) + 60;
             var asphalt = TexMat("Asphalt", "worn_asphalt", district / 4.5f, 0.12f, new Color(0.78f, 0.78f, 0.8f));
             var sidewalkStrip = TexMat("SidewalkStrips", "concrete_pavement", 1f, 0.08f, Color.white);
             // the yards are lawn gone a little dry with leaf litter on it (leafy_grass, CC0 Poly Haven): the sparse map
             // under an olive tint read as flat brown mud by day (phone, build 791d03f). The colour patches stay on it.
-            var yard = TexMat("Yard", "leafy_grass", (w.block - 2) / 3f, 0.04f, new Color(0.80f, 0.90f, 0.66f));
+            var yard = TexMat("Yard", "leafy_grass", (w.block - 2) / 3f, 0.04f, new Color(0.74f, 0.78f, 0.60f));
             YardVariation(yard, (w.block - 2) / 11f);
             // the hard ground carries broad tone patches too, so a street is not one tile to the horizon
             GroundVariation(asphalt, district / 38f);
             var outer = TexMat("OuterGround", "sparse_grass", 1600f / 6f, 0.03f, new Color(0.62f, 0.56f, 0.42f));   // dry lots out to the haze, not green lawn
             var line = Mat("LaneYellow", new Color32(0xb5, 0x9a, 0x3a, 255), 0.3f);   // the web center line color
-            var curb = TexMat("Curb", "concrete_pavement", 1f, 0.08f, new Color(0.93f, 0.97f, 1f));
+            var curb = TexMat("Curb", "concrete_pavement", 1f, 0.08f, new Color(1f, 1f, 1f));
 
             var root = new GameObject("Eastside");
             // asphalt under the whole district plus a margin: the streets are what the blocks leave open
@@ -405,6 +405,7 @@ namespace StreetEmpire.EditorTools
                 StorefrontLight(inst, holder, new Color(0.9f, 0.95f, 1f));
             }
             Neon(inst, holder, name, spot.kind, mid, landmark);
+            WallGrain(inst, name);
             var near = inst.GetComponentsInChildren<Renderer>();
             foreach (var r in near) { r.shadowCastingMode = ShadowCastingMode.On; r.receiveShadows = true; }
             Compress(inst, name, "Near");
@@ -714,6 +715,50 @@ namespace StreetEmpire.EditorTools
                 r.sharedMaterials = mats;
             }
         }
+
+        /// <summary>Meters one tile of the wall grain covers.</summary>
+        const float GrainMeters = 2.4f;
+
+        /// <summary>The walls were smooth paint up close: each building's own map is one picture for the whole house, about
+        /// a centimeter a pixel. One small plaster scan (tools/real_surfaces.py), shared by the whole town, is laid over
+        /// every wall in the detail slots: grain in the light, wear in the color, the paint left as it is. The tile is
+        /// sized from how much wall a unit of each building's map covers.</summary>
+        static void WallGrain(GameObject inst, string name)
+        {
+            const string dir = "Assets/Art/Textures/Ground";
+            var tone = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/wall_detail.png"); var bumps = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/wall_detail_normal.jpg");
+            if (tone == null || bumps == null) { Debug.LogError("[SceneBuilder] no wall grain"); return; }
+            var wall = new Dictionary<Material, (double meters, double map)>();
+            foreach (var mf in inst.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = mf.sharedMesh; var mats = mf.GetComponent<MeshRenderer>()?.sharedMaterials; if (mesh == null || mats == null) continue;
+                var v = mesh.vertices; var uv = mesh.uv; if (uv.Length != v.Length) continue; var to = mf.transform.localToWorldMatrix;
+                for (int s = 0; s < Mathf.Min(mesh.subMeshCount, mats.Length); s++)
+                {
+                    var m = mats[s]; if (m == null) continue; string part = Part(m);
+                    // the whole-house maps too: their glass has materials of its own
+                    if (part != "walls" && part != "roof" && !(AtlasFinished.Contains(name) && !part.StartsWith("windows") && part != "sign_lit")) continue;
+                    var tri = mesh.GetTriangles(s); wall.TryGetValue(m, out var sum);
+                    for (int i = 0; i < tri.Length; i += 3)
+                    {
+                        Vector3 a = to.MultiplyVector(v[tri[i + 1]] - v[tri[i]]), b = to.MultiplyVector(v[tri[i + 2]] - v[tri[i]]); Vector2 p = uv[tri[i + 1]] - uv[tri[i]], q = uv[tri[i + 2]] - uv[tri[i]];
+                        double map = System.Math.Abs((double)p.x * q.y - (double)p.y * q.x); if (map < 1e-12) continue;
+                        sum.meters += Vector3.Cross(a, b).magnitude; sum.map += map;
+                    }
+                    wall[m] = sum;
+                }
+            }
+            foreach (var (m, sum) in wall)
+            {
+                if (sum.map <= 0) continue;
+                float tile = Mathf.Clamp((float)System.Math.Sqrt(sum.meters / sum.map) / GrainMeters, 1f, 60f);
+                m.SetTexture("_DetailAlbedoMap", tone); m.SetTextureScale("_DetailAlbedoMap", new Vector2(tile, tile)); m.SetFloat("_DetailAlbedoMapScale", 1f);
+                m.SetTexture("_DetailNormalMap", bumps); m.SetFloat("_DetailNormalMapScale", AtlasFinished.Contains(name) ? 0.7f : 1f); m.EnableKeyword("_DETAIL_MULX2");
+                EditorUtility.SetDirty(m);
+            }
+            if (grained.Add(name)) Debug.Log($"[SceneBuilder] wall grain on {name}: {string.Join(", ", wall.Select(w => $"{Part(w.Key)} {(w.Value.map > 0 ? System.Math.Sqrt(w.Value.meters / w.Value.map) : 0):0.0} m a map"))}");
+        }
+        static readonly HashSet<string> grained = new();
 
         // v75i: AddFar and Level (the Blender decimated Far and Low levels, a Low shadow copy and the LODGroup) are
         // gone at Matthew's request: decimating his finished files broke the walls atlas UVs and the normals.
