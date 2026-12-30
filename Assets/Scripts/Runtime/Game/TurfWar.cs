@@ -498,9 +498,9 @@ namespace StreetEmpire.Game
         {
             string wear = WearKey(crew);
             if (bags.TryGetValue(wear, out var bag) && bag != null && bag.Count == count) return bag;
-            uint seed = (uint)(seed * 16777619L + wear.GetHashCode());
-            if (seed == 0) seed = 1u;
-            bag = new ShuffleBag(count, seed);
+            uint bagSeed = (uint)(this.seed * 16777619L + wear.GetHashCode());
+            if (bagSeed == 0) bagSeed = 1u;
+            bag = new ShuffleBag(count, bagSeed);
             bags[wear] = bag;
             return bag;
         }
