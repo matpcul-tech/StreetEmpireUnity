@@ -605,13 +605,12 @@ namespace StreetEmpire.EditorTools
 
         static void Joints(BlockInfo b, Marks marks)
         {
-            // sidewalk slab joints every 1.5 m across the ring, and a pale curb edge
+            // sidewalk slab joints every 1.5 m across the ring
             for (int k = 0; k < 4; k++)
             {
                 var n = N(k); var t = T(k);
                 for (float s = -21f; s <= 21.01f; s += 1.5f)
                     marks.Line(b.center + n * 20.4f + t * s, n, t, 2.5f, 0.04f, SidewalkTop + 0.003f, "Joint");   // v75c: inside the walk (was 19 to 22 m, over the curb)
-                marks.Line(b.center + n * 21.86f, t, n, 44f, 0.28f, SidewalkTop + 0.003f, "CurbEdge");
             }
         }
 
@@ -1679,7 +1678,6 @@ namespace StreetEmpire.EditorTools
                 {
                     ["White"] = Plain("Marking", new Color(0.66f, 0.65f, 0.61f), 0.25f),   // worn grey like the web crosswalks (9a9a92)
                     ["Joint"] = Plain("SidewalkJoint", new Color(0.30f, 0.30f, 0.30f), 0.05f),   // v75c: neutral (the joints read as orange stripes under per vertex lamp light)
-                    ["CurbEdge"] = Plain("CurbEdge", new Color(0.72f, 0.71f, 0.68f), 0.1f),
                     ["Lot"] = Textured("LotConcrete", "Assets/Art/Textures/Ground/cracked_concrete_basecolor.jpg", "Assets/Art/Textures/Ground/cracked_concrete_normal.jpg", 1f, 0.1f, Color.white),
                     ["Drive"] = Textured("Driveway", "Assets/Art/Textures/Ground/concrete_pavement_basecolor.jpg", "Assets/Art/Textures/Ground/concrete_pavement_normal.jpg", 1f, 0.08f, new Color(0.84f, 0.83f, 0.8f)),
                     ["Decal"] = DecalMat("Decal Ground"),

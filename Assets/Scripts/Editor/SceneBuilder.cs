@@ -198,17 +198,16 @@ namespace StreetEmpire.EditorTools
             // CC0 Poly Haven ground textures (Assets/Art/Textures/Ground), tiled to the size of the box they cover
             float district = CityLayout.LineCoord(w, Town) - CityLayout.LineCoord(w, 0) + 60;
             var asphalt = TexMat("Asphalt", "worn_asphalt", district / 4.5f, 0.12f, new Color(0.78f, 0.78f, 0.8f));
-            var sidewalk = TexMat("Sidewalk", "concrete_pavement", (w.block + 4) / 2.6f, 0.08f, Color.white);
             var sidewalkStrip = TexMat("SidewalkStrips", "concrete_pavement", 1f, 0.08f, Color.white);
             // the yards are lawn gone a little dry with leaf litter on it (leafy_grass, CC0 Poly Haven): the sparse map
             // under an olive tint read as flat brown mud by day (phone, build 791d03f). The colour patches stay on it.
             var yard = TexMat("Yard", "leafy_grass", (w.block - 2) / 3f, 0.04f, new Color(0.80f, 0.90f, 0.66f));
             YardVariation(yard, (w.block - 2) / 11f);
             // the hard ground carries broad tone patches too, so a street is not one tile to the horizon
-            GroundVariation(asphalt, district / 38f); GroundVariation(sidewalk, (w.block + 4) / 23f);
+            GroundVariation(asphalt, district / 38f);
             var outer = TexMat("OuterGround", "sparse_grass", 1600f / 6f, 0.03f, new Color(0.62f, 0.56f, 0.42f));   // dry lots out to the haze, not green lawn
             var line = Mat("LaneYellow", new Color32(0xb5, 0x9a, 0x3a, 255), 0.3f);   // the web center line color
-            var curb = Mat("Curb", new Color32(0x6e, 0x6b, 0x66, 255), 0.1f);
+            var curb = TexMat("Curb", "concrete_pavement", 1f, 0.08f, new Color(0.93f, 0.97f, 1f));
 
             var root = new GameObject("Eastside");
             // asphalt under the whole district plus a margin: the streets are what the blocks leave open
@@ -277,11 +276,8 @@ namespace StreetEmpire.EditorTools
                 bm.district = CityLayout.DistrictOf(b.gx, b.gz, w.grid);
                 blockInfo.Add(new PropBuilder.BlockInfo { id = b.id, center = new Vector3(ux, 0, uz) });
                 // sidewalk slab with a curb edge, then the yard inside (city.js buildBlock)
-                // v75c: the slab keeps its collider; the sidewalk and curb are drawn as a strip per block side (see Ground Tiles)
-                var slab = Box("Sidewalk", bgo.transform, sidewalk, new Vector3(ux, 0.11f, uz), new Vector3(w.block + 4, 0.22f, w.block + 4));
-                Object.DestroyImmediate(slab.GetComponent<MeshRenderer>()); Object.DestroyImmediate(slab.GetComponent<MeshFilter>());
-                SideStrips(bgo.transform, new Vector3(ux, 0, uz), w.block - 2, w.block + 4, 0.22f, "Sidewalk", sidewalkStrip, 2.6f);
-                SideStrips(bgo.transform, new Vector3(ux, 0, uz), w.block + 4, w.block + 4.3f, 0.2f, "Curb", curb, 0f);
+                // v75c: drawn as a strip per block side (see Ground Tiles), stood on through one collider (CurbBuilder)
+                CurbBuilder.Build(bgo.transform, new Vector3(ux, 0, uz), sidewalkStrip, curb, 2.6f);
                 Box("Yard", bgo.transform, yard, new Vector3(ux, 0.12f, uz), new Vector3(w.block - 2, 0.24f, w.block - 2), false);
                 foreach (var spot in CityLayout.BuildingsFor(w, b)) if (PlaceBuilding(spot, bgo.transform)) placed++;
             }
@@ -1017,18 +1013,6 @@ namespace StreetEmpire.EditorTools
             cam.fieldOfView = 55; cam.nearClipPlane = 0.3f; cam.farClipPlane = 800;
             cam.clearFlags = CameraClearFlags.Skybox;
             cam.useOcclusionCulling = true;
-        }
-
-        /// <summary>v75c: a ring (outer size <paramref name="outer"/>, hole <paramref name="inner"/>, top at
-        /// <paramref name="top"/>) as four side boxes named "{name} {side}": the north and south ones run the full
-        /// width, the east and west ones fill between them.</summary>
-        static void SideStrips(Transform parent, Vector3 c, float inner, float outer, float top, string name, Material m, float uvMeters)
-        {
-            float o = outer / 2, i = inner / 2, wd = o - i, mid = (o + i) / 2;
-            Slab($"{name} N", parent, m, c + new Vector3(0, top / 2, mid), new Vector3(outer, top, wd), uvMeters);
-            Slab($"{name} S", parent, m, c + new Vector3(0, top / 2, -mid), new Vector3(outer, top, wd), uvMeters);
-            Slab($"{name} E", parent, m, c + new Vector3(mid, top / 2, 0), new Vector3(wd, top, inner), uvMeters);
-            Slab($"{name} W", parent, m, c + new Vector3(-mid, top / 2, 0), new Vector3(wd, top, inner), uvMeters);
         }
 
         /// <summary>v75c: a render-only box (no bottom face, no collider) with world-space planar UVs, one texture

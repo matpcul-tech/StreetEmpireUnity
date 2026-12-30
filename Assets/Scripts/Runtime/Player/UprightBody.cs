@@ -15,15 +15,18 @@ namespace StreetEmpire.Player
         /// <summary>Ground speed, set by the owner each frame.</summary>
         public float speed;
         public float Lean { get; private set; }
-        Transform spine; Quaternion corrected; bool hasCorrected, hasAvg; float avgLean, weight;
+        Transform spine; Quaternion? headRest; Quaternion corrected; bool hasCorrected, hasAvg; float avgLean, weight;
         static readonly int Locomotion = Animator.StringToHash("Locomotion");
 
         void Start()
         {
-            if (animator != null && animator.isHuman) spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            if (animator != null && animator.isHuman) {
+                spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+                var head = animator.GetBoneTransform(HumanBodyBones.Head); if (head != null) headRest = Quaternion.Inverse(animator.transform.rotation) * head.rotation;
+            }
         }
 
-        void LateUpdate() { Straighten(); LegEase.Apply(animator); ArmRest.Apply(animator); }
+        void LateUpdate() { StandTall.Apply(animator, headRest); Straighten(); LegEase.Apply(animator); ArmRest.Apply(animator); }
 
         void Straighten()
         {
