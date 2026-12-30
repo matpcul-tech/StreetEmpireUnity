@@ -626,6 +626,8 @@ namespace StreetEmpire.Boot
                 PlayerPrefs.SetInt(GraphicsQuality.Key, GraphicsQuality.NextTier(tier));
                 PlayerPrefs.Save();
             }
+            if (GUI.Button(Box(place.ItemShifts), StreetEmpire.Audio.MusicVolume.Label, menuStyle))
+                StreetEmpire.Audio.MusicVolume.Cycle();
             DrawBack(sa, () => SettingsOpen = false);
         }
 
