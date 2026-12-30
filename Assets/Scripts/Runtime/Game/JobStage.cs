@@ -205,7 +205,7 @@ namespace StreetEmpire.Game
             if (cashIn != null && cash != null)
             {
                 // the notes stand up out of his fingers, their faces to the camera
-                cash.position = (cashIn == Me ? cashIn.PalmR : cashIn.PalmL) + new Vector3(0f, paper ? 0.035f : 0.03f, paper ? 0f : 0.05f); if (paper) cash.localRotation = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0.1f), Vector3.ProjectOnPlane(new Vector3(0.2f, 0.25f, 1f), new Vector3(0.1f, 1f, 0.1f)));
+                cash.position = (cashIn == Me ? cashIn.PalmR : cashIn.PalmL) + new Vector3(0f, paper ? 0.08f : 0.03f, paper ? 0.03f : 0.05f); if (paper) cash.localRotation = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0.1f), Vector3.ProjectOnPlane(new Vector3(0.2f, 0.25f, 1f), new Vector3(0.1f, 1f, 0.1f)));
             }
         }
         Transform inRight, inLeft; Vector3? pointAt; StageActor cashIn;
@@ -307,8 +307,8 @@ namespace StreetEmpire.Game
             Me = new StageActor(set, "Medic", view.Player.transform, new Vector3(0.34f, 0f, 0.2f), -90f);
             if (pics) FitRig(bx);
             // the things he works with, each shown when its step comes
-            wound = Thing("pad", set, new Vector3(bx, Bed + 0.24f, 0.18f), Quaternion.Euler(0f, 8f, 0f)) ?? Box("Wound", set, new Vector3(bx, Bed + 0.25f, 0.18f), new Vector3(0.13f, 0.02f, 0.17f), M("blood", 0.36f, 0.01f, 0.01f, 0.6f));
-            bandage = Thing("wrap", set, new Vector3(bx, Bed + 0.135f, 0.18f)) ?? Can("Bandage", set, new Vector3(bx, Bed + 0.12f, 0.18f), 0.3f, 0.06f, M("white", 0.9f, 0.9f, 0.9f, 0.1f), Quaternion.Euler(90f, 0f, 0f));
+            wound = Thing("pad", set, new Vector3(bx, Bed + 0.222f, 0.18f), Quaternion.Euler(0f, 8f, 0f)) ?? Box("Wound", set, new Vector3(bx, Bed + 0.25f, 0.18f), new Vector3(0.13f, 0.02f, 0.17f), M("blood", 0.36f, 0.01f, 0.01f, 0.6f));
+            bandage = Thing("wrap", set, new Vector3(bx, Bed + 0.12f, 0.18f)) ?? Can("Bandage", set, new Vector3(bx, Bed + 0.12f, 0.18f), 0.3f, 0.06f, M("white", 0.9f, 0.9f, 0.9f, 0.1f), Quaternion.Euler(90f, 0f, 0f));
             roll = Thing("gauze", set, Vector3.zero, Quaternion.Euler(0f, 90f, 0f)); if (roll != null) roll.gameObject.SetActive(false);
             splint = BuildSplint(bx);
             bag = BuildBag();
@@ -348,7 +348,7 @@ namespace StreetEmpire.Game
                     {
                         // both hands on the wound, his weight over them
                         float d = on ? -0.03f + Mathf.Sin(age * 9f) * 0.004f : 0.1f; Me.Lean = on ? 34f : 24f;
-                        Me.Right = belly + new Vector3(0.02f, d, -0.03f); Me.Left = belly + new Vector3(0.03f, d + 0.035f, 0.04f);
+                        Me.Right = belly + new Vector3(0.09f, d - 0.03f, 0.03f); Me.Left = belly + new Vector3(0.1f, d + 0.01f, -0.03f);
                     }
                     else
                     {
@@ -368,7 +368,8 @@ namespace StreetEmpire.Game
                     }
                     else
                     {
-                        float sq = on ? Mathf.Clamp01(k) : 0f; bag.localPosition = face + new Vector3(0f, 0.0f, 0.02f); Me.Lean = 34f; squeeze.localScale = new Vector3(1f, 1f - 0.45f * sq, 1f - 0.3f * sq);
+                        float sq = on ? Mathf.Clamp01(k) : 0f; if (him.Posed) face = set.InverseTransformPoint(him.Head) + new Vector3(0f, 0.125f, 0.055f);   // his mouth
+                        bag.localPosition = face; Me.Lean = 34f; squeeze.localScale = new Vector3(1f, 1f - 0.45f * sq, 1f - 0.3f * sq);
                         // one hand holds the mask down, the other squeezes the bag
                         Me.Left = face + new Vector3(0.1f, 0.07f, -0.03f); Me.Right = face + new Vector3(0.21f, 0.12f - 0.02f * sq, 0.06f); him.At.y = sq * 0.015f;
                     }
@@ -377,9 +378,9 @@ namespace StreetEmpire.Game
                     if (v.Step == 0)
                     {
                         // held open just over the shin by its two ends, down onto it, and the straps done up
-                        splint.gameObject.SetActive(true); float down = on ? Mathf.SmoothStep(0f, 1f, k * 1.6f) : 0f; splintUp = down >= 1f ? Vector3.zero : new Vector3(0.03f, 0.2f, 0f) * (1f - down);
+                        splint.gameObject.SetActive(true); float down = on ? Mathf.SmoothStep(0f, 1f, k * 1.6f) : 0f; splintUp = down >= 1f ? Vector3.zero : new Vector3(0.02f, 0.085f, 0f) * (1f - down);
                         var leg = Shin(him, out _) + splintUp; Me.Lean = 30f; Me.Crouch = 0.1f; float tug = down >= 1f ? 0.02f * Mathf.Sin(age * 7f) : 0f;
-                        Me.Right = leg + new Vector3(0.12f, 0.1f + tug, 0.13f); Me.Left = leg + new Vector3(0.12f, 0.1f - tug, -0.13f);
+                        Me.Right = leg + new Vector3(0.13f, 0.055f + tug, 0.13f); Me.Left = leg + new Vector3(0.13f, 0.055f - tug, -0.13f);
                     }
                     else
                     {
@@ -392,7 +393,7 @@ namespace StreetEmpire.Game
                 {
                     // paddles rubbed together while they charge, then on his chest, and he jumps
                     bool charge = v.Step == 0; float rub = charge && on ? Mathf.Sin(age * 22f) * 0.03f : 0f, shock = Push(0.35f);
-                    Vector3 r = charge ? new Vector3(0.02f, top + 0.3f, 0.3f + rub) : chestAt + new Vector3(0.08f, 0.07f, -0.1f), l = charge ? new Vector3(0.02f, top + 0.3f, 0.42f - rub) : chestAt + new Vector3(0.06f, 0.07f, 0.16f);
+                    Vector3 r = charge ? new Vector3(0.02f, top + 0.3f, 0.3f + rub) : chestAt + new Vector3(0.08f, -0.005f, -0.1f), l = charge ? new Vector3(0.02f, top + 0.3f, 0.42f - rub) : chestAt + new Vector3(0.06f, -0.005f, 0.16f);
                     Me.Right = r; Me.Left = l; Me.Lean = charge ? 14f : 30f; him.At.y = shock * 0.09f;
                     if (v.Tapped && v.Beat) { CombatFx.Sparks(set.TransformPoint(chestAt + Vector3.up * 0.06f), 10); shake = 0.02f; }
                     break;

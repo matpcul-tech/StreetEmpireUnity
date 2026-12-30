@@ -92,7 +92,7 @@ namespace StreetEmpire.Game
                 for (int i = 0; i < 3; i++) if (fixes[i].gameObject.activeSelf)
                 {
                     // the small ones in his hand with the label to the camera, the pillow between both
-                    if (i == 2) { fixes[i].position = (Me.PalmR + Me.PalmL) * 0.5f; fixes[i].localRotation = Quaternion.Euler(0f, 90f, 0f); }
+                    if (i == 2) { fixes[i].position = (Me.PalmR + Me.PalmL) * 0.5f + Vector3.up * 0.075f; fixes[i].localRotation = Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(18f, 0f, 0f); }
                     else { fixes[i].position = Me.PalmR + new Vector3(0f, 0.045f, 0f); fixes[i].localRotation = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0f), new Vector3(-1f, 0.2f, -0.45f)); }
                 }
             }

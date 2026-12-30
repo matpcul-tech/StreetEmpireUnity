@@ -128,7 +128,7 @@ namespace StreetEmpire.Game
             float stop = Mathf.Clamp01(1f - t / 0.8f); RideAlong(1.1f * stop * stop);
             hot.SetColor("_EmissionColor", on * (Mathf.Repeat(t, 0.5f) < 0.3f ? 1f : 0.3f));
             float give = Bump(t, 0.35f, 2.6f); him.Lean = 6f + 20f * give + 6f * Bump(t, 0f, 0.8f); him.Left = Vector3.Lerp(new Vector3(0.12f, 0.95f, -0.6f), new Vector3(0.03f, 1.16f, -0.3f), give);
-            bool took = t > 1.5f; if (t > 0.6f && t < 2.5f) Me.Right = took ? Vector3.Lerp(new Vector3(-0.02f, 1.16f, -0.16f), new Vector3(-0.2f, 1.05f, 0.25f), (t - 1.5f) / 0.7f) : new Vector3(-0.02f, 1.16f, -0.16f);
+            bool took = t > 1.5f; if (t > 0.6f && t < 2.5f) Me.Right = took ? Vector3.Lerp(new Vector3(-0.02f, 1.16f, -0.16f), new Vector3(-0.2f, 1.05f, 0.25f), (t - 1.5f) / 0.7f) : new Vector3(-0.07f, 1.06f, -0.13f);
             cash.gameObject.SetActive(t > 0.4f && t < 2.5f); cashIn = took ? Me : him;
             him.Nod = v.Choice >= 4 ? 8f * Mathf.Sin(t * 5f) * Bump(t, 1.4f, 2.6f) : 0f; if (v.Choice < 4 && t > 1.6f) him.Look = 26f * Mathf.Sin((t - 1.6f) * 6f) * Mathf.Exp(-(t - 1.6f));
         }

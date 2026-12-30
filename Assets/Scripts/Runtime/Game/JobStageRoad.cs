@@ -173,7 +173,7 @@ namespace StreetEmpire.Game
                 jug = new GameObject("Coolant").transform; jug.SetParent(set, false);
                 if (Thing("jug", jug) == null) { Box("Jug", jug, new Vector3(0f, -0.02f, 0f), new Vector3(0.13f, 0.26f, 0.19f), M("bagblue", 0.12f, 0.4f, 0.6f, 0.5f)); Box("Label", jug, new Vector3(0f, -0.03f, 0f), new Vector3(0.134f, 0.1f, 0.15f), M("white", 0.9f, 0.9f, 0.9f, 0.1f)); Can("Spout", jug, new Vector3(0f, 0.14f, -0.06f), 0.05f, 0.07f, M("white", 0.9f, 0.9f, 0.9f, 0.1f)); }
                 // the overflow tank on the camera's side, its level and the band to stop in
-                var tank = new GameObject("Tank").transform; tank.SetParent(auto, false); tank.localPosition = new Vector3(-rHalf * 0.5f, engineTop + 0.02f, rFront - 0.42f); tank.localRotation = Quaternion.Euler(0f, -35f, 0f);
+                var tank = new GameObject("Tank").transform; tank.SetParent(auto, false); tank.localPosition = new Vector3(-rHalf * 0.5f, engineTop - 0.08f, rFront - 0.42f); tank.localRotation = Quaternion.Euler(0f, -35f, 0f);
                 bool bottle = Thing("tank", tank) != null; float gw = bottle ? 0.098f : 0.2f, gz = bottle ? 0f : 0f;
                 if (!bottle) Box("Tank back", tank, new Vector3(0f, 0.17f, -0.03f), new Vector3(0.2f, 0.36f, 0.05f), M("white", 0.9f, 0.9f, 0.9f, 0.1f)); Box("Green band", tank, new Vector3(0f, 0.32f * 0.8f + 0.01f, 0.0f), new Vector3(gw, 0.32f * (Sim.Jobs.FaultJob.GreenHigh - Sim.Jobs.FaultJob.GreenLow), bottle ? 0.004f : 0.02f), Glow("band", new Color(0.05f, 0.7f, 0.15f)));
                 level = new GameObject("Level").transform; level.SetParent(tank, false); level.localPosition = new Vector3(0f, 0.01f, bottle ? 0.002f : 0.015f); Box("Coolant level", level, new Vector3(0f, 0.16f, 0f), bottle ? new Vector3(0.06f, 0.32f, 0.004f) : new Vector3(0.09f, 0.32f, 0.02f), bottle ? Glow("coolant", new Color(0.02f, 0.26f, 0.62f)) : Glow("coolant", new Color(0.05f, 0.55f, 1.3f)));
@@ -271,7 +271,7 @@ namespace StreetEmpire.Game
             else if (engine)
             {
                 float a = on ? age * 9f : 0f; var at = nut.localPosition + new Vector3(0.12f, 0.03f, 0.12f); Me.Lean = 34f; pointAt = at;
-                Me.Right = at + new Vector3(0.1f + Mathf.Sin(a) * 0.08f, 0.13f, 0.15f + Mathf.Cos(a) * 0.05f); Me.Left = new Vector3(side - 0.42f, engineTop + 0.12f, rFront - 0.12f);
+                Me.Right = at + new Vector3(0.07f + Mathf.Sin(a) * 0.05f, 0.13f, 0.21f + Mathf.Cos(a) * 0.04f); Me.Left = new Vector3(side - 0.42f, engineTop + 0.12f, rFront - 0.12f);
                 if (on && age > nextSpark) { nextSpark = age + 0.35f; CombatFx.Sparks(set.TransformPoint(at), 4); }
             }
             else if (act == Sim.Jobs.Fault.Battery) PlayCables(k, push);
@@ -348,7 +348,7 @@ namespace StreetEmpire.Game
             if (wrench != null && wrench.gameObject.activeSelf)
             {
                 // its head on what he turns, its handle through his palm
-                var d = pointAt.HasValue ? set.TransformPoint(pointAt.Value) - Me.PalmR : Me.Root.forward - Vector3.up * 0.4f; if (d.sqrMagnitude > 1e-5f) wrench.SetPositionAndRotation(pointAt.HasValue ? set.TransformPoint(pointAt.Value) - d.normalized * wrenchLong : Me.PalmR, Quaternion.LookRotation(d));
+                var d = pointAt.HasValue ? set.TransformPoint(pointAt.Value) - Me.PalmR : Me.Root.forward - Vector3.up * 0.4f; if (d.sqrMagnitude > 1e-5f) wrench.SetPositionAndRotation(pointAt.HasValue ? set.TransformPoint(pointAt.Value) - d.normalized * Mathf.Max(wrenchLong, d.magnitude) : Me.PalmR, Quaternion.LookRotation(d));
             }
             if (jug != null)
             {
