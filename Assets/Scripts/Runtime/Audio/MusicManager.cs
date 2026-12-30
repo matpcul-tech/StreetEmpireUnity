@@ -22,6 +22,8 @@ namespace StreetEmpire.Audio
         const float DuckShot = 0.22f;
 
         public static MusicManager Instance { get; private set; }
+        /// <summary>PlayMode tests leave this off so the long loops stay out of the town tests' memory.</summary>
+        public static bool Allow = true;
         public MusicBed CurrentBed { get; private set; } = MusicBed.Menu;
         public string CurrentClipId { get; private set; } = "";
         public bool RadioOn { get; private set; } = true;
@@ -42,6 +44,7 @@ namespace StreetEmpire.Audio
         {
             if (Instance != null) return;
             if (ServerLaunch.IsDedicated) return;
+            if (!Allow || Application.isBatchMode) return;
             var go = new GameObject("Music");
             DontDestroyOnLoad(go);
             go.AddComponent<MusicManager>();
