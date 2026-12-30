@@ -42,6 +42,12 @@ namespace StreetEmpire.Vehicles
             ["fire-engine"] = new Spot(0.81f, 1.22f, 4.81f, 0.70f, -4.94f),   // v76z29: width capped at 2.55 m
             ["garbage-truck"] = new Spot(0.76f, 1.12f, 4.85f, 1.08f, -4.84f),
             ["dump-truck"] = new Spot(0.93f, 1.15f, 4.16f, 0.70f, -4.24f),   // v76z29: width capped at 2.55 m
+            ["supercar-wedge"] = new Spot(0.64f, 0.48f, 1.91f, 0.59f, -2.05f),   // the six of Dec 30: read off the middle of each lamp
+            ["supercar-gt"] = new Spot(0.70f, 0.60f, 2.07f, 0.74f, -2.20f),
+            ["supercar-hyper"] = new Spot(0.75f, 0.56f, 1.86f, 0.63f, -2.13f),
+            ["luxury-coupe"] = new Spot(0.71f, 0.69f, 2.22f, 0.74f, -2.31f),
+            ["luxury-convertible"] = new Spot(0.74f, 0.70f, 2.25f, 0.83f, -2.37f),
+            ["luxury-suv"] = new Spot(0.77f, 0.92f, 2.31f, 0.96f, -2.46f),
             ["semi-tractor"] = new Spot(0.88f, 0.94f, 3.09f, 0.70f, -3.19f),
         };
 

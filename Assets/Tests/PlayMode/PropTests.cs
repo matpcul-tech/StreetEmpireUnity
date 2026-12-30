@@ -137,7 +137,17 @@ namespace StreetEmpire.Tests
             // v75t: the bodies came out in camouflage on the phone. Their normal maps were images inside the GLB,
             // which Android reads wrongly; the cars carry no normal map now and their color maps are texture files.
             var carMats = carBatches.SelectMany(b => b.materials).Where(m => m != null).Distinct().ToArray();
-            Assert.IsTrue(carMats.All(m => m.GetTexture("_BumpMap") == null && !m.IsKeywordEnabled("_NORMALMAP")), "no car material has a normal map");
+            // The supercars and luxury cars (Dec 30) do carry one, as a texture file of their own like the props and the walls:
+            // it must be that file, never an image from inside the GLB.
+            var exotic = new[] { "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv" };
+            string Exotic(Material m) => exotic.FirstOrDefault(k => m.name.StartsWith($"v2-{k}_"));
+            Assert.IsTrue(carMats.Where(m => Exotic(m) == null).All(m => m.GetTexture("_BumpMap") == null && !m.IsKeywordEnabled("_NORMALMAP")), "no other car material has a normal map");
+            foreach (var m in carMats.Where(m => Exotic(m) != null))
+            {
+                string bump = m.GetTexture("_BumpMap")?.name;
+                if (m.name.EndsWith("_wheel")) Assert.IsNull(bump, $"{m.name} normal map");
+                else { Assert.AreEqual($"{Exotic(m)}_normal", bump, $"{m.name} reads the normal map file"); Assert.IsTrue(m.IsKeywordEnabled("_NORMALMAP"), $"{m.name} normal map on"); }
+            }
             var painted = carMats.Where(m => m.name.Contains("_body") || m.name.EndsWith("_wheel")).ToArray();
             Assert.GreaterOrEqual(painted.Length, 16, "body and wheel materials for the parked cars");
             Assert.IsTrue(painted.All(m => m.GetTexture("_BaseMap") != null), "every body and wheel has its color map");
@@ -156,7 +166,8 @@ namespace StreetEmpire.Tests
             Assert.IsFalse(carMats.Any(m => m.name.StartsWith("v2-police_body-") || m.name.StartsWith("v2-taxi_body-") || m.name.StartsWith("v2-van_body-")), "the cruiser, the taxi and the van keep their one paint");
             // wave C: the three new cars are in the curb mix, and some of the long vehicles have a side to themselves
             var carKinds = carBatches.Select(b => b.name.Split('@', '#')[0]).Distinct().ToArray();
-            foreach (var car in new[] { "car-hatchback", "car-minivan", "car-luxury-sedan" }) Assert.Contains(car, carKinds, "wave C car at the curb");
+            foreach (var car in new[] { "car-hatchback", "car-minivan", "car-luxury-sedan",
+                "car-supercar-wedge", "car-supercar-gt", "car-supercar-hyper", "car-luxury-coupe", "car-luxury-convertible", "car-luxury-suv" }) Assert.Contains(car, carKinds, "wave C car at the curb");
             var big = new[] { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
             Assert.GreaterOrEqual(big.Count(b => carKinds.Contains("car-" + b)), 4, "long wave C vehicles parked");
             Assert.IsFalse(carKinds.Contains("car-box-truck") || carKinds.Contains("car-ice-cream-truck"), "the box truck and the ice cream truck are held back");
@@ -164,7 +175,7 @@ namespace StreetEmpire.Tests
             Assert.Greater(waveC.Length, 6); Assert.IsTrue(waveC.All(m => m.GetTexture("_BaseMap") != null && m.GetTexture("_BaseMap").name.EndsWith("_body")), "wave C paint and trim read the body map");
             var glass = carMats.Where(m => m.name.EndsWith("_glass")).ToArray();
             Assert.GreaterOrEqual(glass.Length, 8, "glass on the parked cars");
-            Assert.IsTrue(glass.All(m => m.GetTexture("_BaseMap") != null && m.GetTexture("_BaseMap").name == "glass"), "every car's glass has the glass map");
+            Assert.IsTrue(glass.All(m => m.GetTexture("_BaseMap") != null && m.GetTexture("_BaseMap").name == (Exotic(m) == null ? "glass" : $"{Exotic(m)}_body")), "every car's glass has the glass map");
             Assert.IsTrue(carBatches.Any(b => b.name.StartsWith("car-cruiser") || b.name.StartsWith("car-dirt-bike") || b.name.StartsWith("car-sport-bike")), "motorcycles at the curb");
             for (int i = 0; i < 3; i++) yield return null;
             if (SystemInfo.supportsInstancing) Assert.Greater(inst.LastDraws, 0, "the instancer draws");

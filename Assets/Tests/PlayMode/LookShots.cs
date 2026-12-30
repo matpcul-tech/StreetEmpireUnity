@@ -26,7 +26,8 @@ namespace StreetEmpire.Tests
     public class LookShots
     {
         static readonly string[] Kinds = { "sedan-clean", "sedan", "coupe", "lowrider", "suv", "pickup", "van", "taxi", "police", "hatchback", "minivan",
-            "luxury-sedan", "limo", "school-bus", "city-bus", "ambulance", "armored-truck", "tow-truck", "fire-engine", "garbage-truck", "swat-van", "dump-truck" };
+            "luxury-sedan", "limo", "school-bus", "city-bus", "ambulance", "armored-truck", "tow-truck", "fire-engine", "garbage-truck", "swat-van", "dump-truck",
+            "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv" };
 
         // whatever happens in the test, the clock, the culling and the street life go back as they were: a failure here
         // once left the clock frozen at 22:00 and failed the opening test after it

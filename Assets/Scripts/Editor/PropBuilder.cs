@@ -617,7 +617,8 @@ namespace StreetEmpire.EditorTools
         // ---------------------------------------------------------------- placing
 
         // the cars people park: plain ones often, the lowrider and the taxi now and then
-        static readonly string[] StreetCars = { "sedan", "sedan-clean", "coupe", "pickup", "hatchback", "suv", "sedan", "van", "minivan", "sedan-clean", "lowrider", "suv", "luxury-sedan", "pickup", "taxi", "coupe", "hatchback", "minivan" };
+        static readonly string[] StreetCars = { "sedan", "sedan-clean", "coupe", "pickup", "hatchback", "suv", "sedan", "van", "minivan", "sedan-clean", "lowrider", "suv", "luxury-sedan", "pickup", "taxi", "coupe", "hatchback", "minivan",
+            "supercar-wedge", "luxury-suv", "supercar-gt", "luxury-convertible", "supercar-hyper", "luxury-coupe" };
         static string StreetCar(int deal) => StreetCars[((deal % StreetCars.Length) + StreetCars.Length) % StreetCars.Length];
 
         // one merged mesh pair for each kind of car, shared by all its paints
@@ -644,8 +645,7 @@ namespace StreetEmpire.EditorTools
                     if (AssetDatabase.LoadAssetAtPath<GameObject>(VehicleBuilder.V2Glb(kind, true)) != null)
                     {
                         var far = VehicleBuilder.ParkedCar(kind, true);
-                        VehicleMeshFix.KeepNearPanes(far, near);
-                        MeshIntegrityFix.ApplyVehicle(far);
+                        if (!VehicleBuilder.IsExotic(kind)) { VehicleMeshFix.KeepNearPanes(far, near); MeshIntegrityFix.ApplyVehicle(far); }
                         lod1 = MeshMerge.Merge(far, m => m, order, false, $"{MeshDir}/Props/car-{kind}-lod1.asset", compress: false);
                         Object.DestroyImmediate(far);
                     }
