@@ -62,9 +62,7 @@ namespace StreetEmpire.EditorTools
         static void Curb(string name, Transform block, Vector3 center, Vector3 n, Vector3 t, Material m)
         {
             var shape = new Shape(); var lines = new List<List<(Vector3 at, Vector3 face)>>(); foreach (var p in Profile) lines.Add(Line(n, t, p.d));
-            // the texture is the walk's paving: the map keeps to one row of it, so its joints fall every 1.2 m along the curb,
-            // counted from the middle of the side
-            float run = 0f; for (int i = 1; i < lines[^1].Count; i++) run -= Vector3.Distance(lines[^1][i].at, lines[^1][i - 1].at) * 0.5f;
+            float run = 0f;
             for (int i = 0; i < lines[0].Count; i++)
             {
                 if (i > 0) run += Vector3.Distance(lines[^1][i].at, lines[^1][i - 1].at);
@@ -72,7 +70,7 @@ namespace StreetEmpire.EditorTools
                 for (int j = 0; j < Profile.Length; j++)
                 {
                     var p = Profile[j]; if (j > 0) across += Vector2.Distance(new Vector2(p.d, p.y), new Vector2(Profile[j - 1].d, Profile[j - 1].y));
-                    shape.Add(lines[j][i].at + Vector3.up * p.y, (lines[j][i].face * p.outN + Vector3.up * p.upN).normalized, new Vector2(run / 3.6f, 0.02f + across * 0.24f));
+                    shape.Add(lines[j][i].at + Vector3.up * p.y, (lines[j][i].face * p.outN + Vector3.up * p.upN).normalized, new Vector2(run, across) / 2.6f);
                 }
             }
             shape.Strip(lines[0].Count, Profile.Length); shape.Put(name, block, center, m);
