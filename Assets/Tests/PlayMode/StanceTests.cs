@@ -22,7 +22,7 @@ namespace StreetEmpire.Tests
             var pm = Object.FindFirstObjectByType<StreetEmpire.Player.PlayerMotor>(); var a = pm.animator; var rest = pm.GetComponent<StreetEmpire.Player.UprightBody>().AtRest; Assert.IsNotNull(rest?.feet, "his feet were measured");
             for (int i = 0; i < 5; i++)
             {
-                yield return new WaitForSeconds(0.5f); yield return new WaitForEndOfFrame();
+                yield return new WaitForSeconds(0.5f); yield return null;
                 foreach (bool left in new[] { true, false })
                 {
                     var (tip, over) = StandTall.Foot(a, rest, left); Assert.Less(Mathf.Abs(tip), 2f, "the sole is flat, not up on the toes"); Assert.Less(Mathf.Abs(over), 0.01f, "at the height it was built to stand");
