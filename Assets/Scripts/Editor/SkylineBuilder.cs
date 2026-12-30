@@ -48,6 +48,8 @@ namespace StreetEmpire.EditorTools
             if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); } else m.shader = shader;
             Texture2D T(string part) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Props/edge-sky__{name}_{part}.jpg"); var color = T("basecolor"); var glow = T("emission");
             m.SetTexture("_BaseMap", color); m.SetColor("_BaseColor", color != null ? Color.white : plain); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal);
+            // street views sit inside the day haze: keep more of the facade and the lit windows than the raw fog would
+            if (name != "city_ground") { m.SetFloat("_Clear", 0.66f); m.SetFloat("_Carry", 0.84f); }
             if (name != "city_ground") m.SetColor("_EmissionColor", Color.black);
             if (glow != null) { m.SetTexture("_EmissionMap", glow); m.SetColor("_EmissionColor", Color.black); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; Lit.Add(m); }
             m.enableInstancing = true; EditorUtility.SetDirty(m); return m;
@@ -98,6 +100,19 @@ namespace StreetEmpire.EditorTools
                 // the streets and roofs between them, seen from high up
                 float len = span + (downtown || name == "south" ? 380f : 0f); s.Quad(Ground, mid + n * half - along * len + Vector3.up * 0.25f, along * len * 2f, n * 380f, Vector2.zero, new Vector2(len * 2f / 320f, 380f / 320f));
                 Put(name, s);
+            }
+            // corner lots between the four sides, so the outer grass does not show through
+            {
+                var s = new Side();
+                void Corner(Vector3 at, Vector3 along, Vector3 outward)
+                {
+                    s.Quad(Ground, at + Vector3.up * 0.25f, along, outward, new Vector2(at.x / 320f, at.z / 320f), new Vector2(along.magnitude / 320f, outward.magnitude / 320f));
+                }
+                Corner(mid + new Vector3(hx, 0f, hz), Vector3.right * 380f, Vector3.forward * 380f);
+                Corner(mid + new Vector3(-hx, 0f, hz), Vector3.forward * 380f, Vector3.left * 380f);
+                Corner(mid + new Vector3(hx, 0f, -hz), Vector3.back * 380f, Vector3.right * 380f);
+                Corner(mid + new Vector3(-hx, 0f, -hz), Vector3.left * 380f, Vector3.back * 380f);
+                Put("corners", s);
             }
             // red lights on the three spires
             var lamp = Skin("beacon", 0f, 0f, Color.black); lamp.SetColor("_EmissionColor", new Color(5f, 0.35f, 0.25f)); lamp.SetFloat("_Carry", 1f); EditorUtility.SetDirty(lamp);

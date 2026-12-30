@@ -41,7 +41,7 @@ namespace StreetEmpire.Tests
                     var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
                     string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(85)); int parts = (b64.Length + 5999) / 6000;
                     for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] sky-{0}-{1} {2}/{3} {4}", when, name, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
-                    if (name == "street-far" && (when == "day" || when == "night"))
+                    if (name == "roof" && (when == "day" || when == "night"))
                     {
                         string path = Path.Combine(dir, $"skyline-{when}.png");
                         File.WriteAllBytes(path, tex.EncodeToPNG());

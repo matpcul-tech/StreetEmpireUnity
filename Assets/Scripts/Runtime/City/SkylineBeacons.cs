@@ -14,7 +14,7 @@ namespace StreetEmpire.City
 
         void Update()
         {
-            block ??= new MaterialPropertyBlock(); float h = Game.GameClock.Hour, night = h < DayCycle.SunriseHour || h > DayCycle.SunsetHour ? 1f : 0.35f;
+            block ??= new MaterialPropertyBlock(); float night = DayCycle.WindowRamp(Game.GameClock.Hour);
             for (int i = 0; i < lamps.Length; i++) if (lamps[i] != null) { block.SetColor(Glow, new Color(9f, 0.55f, 0.4f) * (0.08f + Level(Time.time, i)) * night); lamps[i].SetPropertyBlock(block); }
         }
     }
