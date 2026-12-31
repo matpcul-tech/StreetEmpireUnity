@@ -43,7 +43,7 @@ namespace StreetEmpire.Tests
             MuggerOpening.AutoStart = false; TurfWar.AutoStart = false; Time.timeScale = 1f;
             SceneManager.LoadScene("Eastside");
             for (int i = 0; i < 6; i++) yield return null;
-            player = GameSession.Instance.player;
+            player = GameSession.Instance.player.gameObject;
             var turf = TurfWar.Instance;
             var picks = new List<(string name, GameObject tpl)>();
             void Add(string label, GameObject[] arr, int i) { if (arr != null && i < arr.Length && arr[i] != null) picks.Add((label, arr[i])); }
