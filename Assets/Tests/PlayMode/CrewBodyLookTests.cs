@@ -64,5 +64,30 @@ namespace StreetEmpire.Tests
             }
             Assert.Greater(checkedBodies, 80, "every crew body was checked");
         }
+
+        /// <summary>A light other than the main one has to show on a person. The renderer went to Forward+ and the character
+        /// shader still counted its lights the old way, so every lamp, storefront and fill was lost on people (Dec 31).</summary>
+        [UnityTest]
+        public IEnumerator TheNightFillShowsOnACrewMember()
+        {
+            MuggerOpening.AutoStart = false; Time.timeScale = 1f; SceneManager.LoadScene("Eastside"); yield return null; yield return null;
+            bool frozen = GameClock.Frozen; GameClock.Frozen = true; GameClock.FrozenHour = 22f; var day = Object.FindFirstObjectByType<StreetEmpire.City.DayCycle>(); var cam = Camera.main;
+            var rt = new RenderTexture(200, 200, 24); var tex = new Texture2D(200, 200, TextureFormat.RGB24, false); GameObject man = null;
+            try
+            {
+                var at = new Vector3(0f, 200f, 0f); man = Object.Instantiate(TurfWar.Instance.crewWave5Templates[0], at, Quaternion.identity); man.SetActive(true); foreach (var b in man.GetComponentsInChildren<MonoBehaviour>()) b.enabled = false; foreach (var b in man.GetComponentsInChildren<Rigidbody>()) b.isKinematic = true;
+                var level = new float[2];
+                for (int k = 0; k < 2; k++)
+                {
+                    day.nightFillLevel = k * 2f; for (int i = 0; i < 5; i++) yield return null;
+                    var look = -(day.nightFill.transform.forward); look.y = 0f; look.Normalize(); man.transform.SetPositionAndRotation(at, Quaternion.LookRotation(look));
+                    var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (at + look * 3f + Vector3.up * 1.2f, Quaternion.LookRotation(-look), 40f); while (!snap.done) yield return null; Object.Destroy(snap);
+                    var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, 200, 200), 0, 0); tex.Apply(); RenderTexture.active = prev; foreach (var c in tex.GetPixels(85, 60, 30, 80)) level[k] += c.grayscale / 2400f;
+                }
+                Debug.Log($"[NightFill] a crew member's middle reads {level[0]:0.000} without the night fill and {level[1]:0.000} with a strong one");
+                Assert.AreSame(day.townFill, RenderSettings.sun, "the town fill stays the main light"); Assert.Greater(level[1], level[0] + 0.04f, "the night fill lights him");
+            }
+            finally { GameClock.Frozen = frozen; if (man) Object.Destroy(man); Object.Destroy(rt); Object.Destroy(tex); }
+        }
     }
 }
