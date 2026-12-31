@@ -1057,7 +1057,7 @@ namespace StreetEmpire.Game
             return true;
         }
 
-        static string CarName(CarController car) => car.stats == null ? "car" : car.stats.id.Replace('-', ' ');
+        static string CarName(CarController car) => ParkedCars.Called(car.stats?.id);
 
         bool TickBoost(Vector3 pos)
         {

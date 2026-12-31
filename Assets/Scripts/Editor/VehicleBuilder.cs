@@ -39,7 +39,12 @@ namespace StreetEmpire.EditorTools
         };
         /// <summary>Matthew's supercars and luxury cars (Dec 30, tools/cars/exotic_cars.py): finished before they get here. Their windows are
         /// the skin of the car itself, cut out along straight lines, so nothing is welded, lifted or filled, and they have a normal map.</summary>
-        public static readonly string[] V2Exotic = { "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv" };
+        public static readonly string[] V2Exotic =
+        {
+            "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv",
+            // built from nothing (Dec 30, tools/cars/build_car.py): every everyday car, the cruiser and the cab
+            "sedan-clean", "sedan", "luxury-sedan", "limo", "coupe", "hatchback", "lowrider", "minivan", "pickup", "suv", "van", "police", "taxi",
+        };
         public static bool IsExotic(string kind) => System.Array.IndexOf(V2Exotic, kind) >= 0;
         // wave C: the ones too long for a car's spot at the curb; they take a side of their own
         public static readonly string[] V2Big = { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };

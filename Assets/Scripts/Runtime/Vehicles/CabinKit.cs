@@ -69,7 +69,7 @@ namespace StreetEmpire.Vehicles
             if (!Warm()) return null;
             var root = new GameObject("Cabin").transform; root.SetParent(parent, false);
             float inner = car.Waist - 0.12f, floor = Mathf.Max(car.Sill + 0.03f, car.Belt - 0.76f), tall = car.GlassTop - floor, wide = inner / 0.70f, s = Mathf.Clamp(tall / 1.17f, 0.8f, 1.05f), sx = Mathf.Clamp(inner / 0.80f, 0.8f, 1.1f);
-            float edge = Mathf.Min(car.DoorFront - 0.3f, car.GlassFront - 0.4f), hip = edge - 0.55f, front = car.DoorFront + 0.01f, lap = floor + 0.02f, arch = car.WheelRear + 0.06f;
+            float edge = Mathf.Min(car.DoorFront - 0.3f, car.GlassFront - 0.4f), hip = Mathf.Max(edge - 0.55f, Mathf.Min(Mathf.Max(car.CabBack, car.Back + 0.3f) + 0.46f, edge - 0.44f)), front = car.DoorFront + 0.01f, lap = floor + 0.02f, arch = car.WheelRear + 0.06f;
             foreach (float q in new[] { -1f, 1f }) Put("seat", root, new Vector3(q * inner * 0.48f, lap, hip), new Vector3(sx, s, s));
             // as many rows behind as it has room for, narrower between the back wheels
             float room = Mathf.Max(car.CabBack, car.Back + 0.3f), last = hip, row = hip - 0.92f;

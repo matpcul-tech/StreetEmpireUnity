@@ -87,6 +87,7 @@ namespace StreetEmpire.Vehicles
         }
 
         float glassTop, pillarTop, windshield, hoodFrontY, hoodBackY, hoodFront;
+        bool leans; Vector3 leanN; float leanD;   // the front edge of the door, read off its own window
 
         void Measure(List<Tris> src)
         {
@@ -108,8 +109,9 @@ namespace StreetEmpire.Vehicles
             if (wLo.x > wHi.x) { wLo = new Vector3(-Half, 0f, wheelFront); wHi = new Vector3(-Half * 0.75f, 0.66f, wheelFront + 0.66f); }
             WheelAt = new Vector3(wLo.x, (wLo.y + wHi.y) * 0.5f, (wLo.z + wHi.z) * 0.5f);
             WheelRadius = Mathf.Clamp((wHi.y - wLo.y) * 0.5f, 0.2f, 0.7f);
-            DoorFront = wheelFront - 0.07f;
+            DoorFront = wheelFront - 0.055f;
             DoorBack = DoorFront - Mathf.Clamp((DoorFront - wheelRear) * 0.62f, 0.5f, 1.2f);
+            DoorBack = Pillar(src, DoorBack);
             Sill = 0.2f * Height;
             // the windshield, off the glass near the middle of the car
             float gz = -1e6f; glassTop = 0f;
@@ -138,10 +140,38 @@ namespace StreetEmpire.Vehicles
             HoodTop = Mathf.Max(hoodFrontY, hoodBackY); HoodLow = Mathf.Min(hoodFrontY, hoodBackY);
         }
 
+        /// <summary>Where the front side window ends is where its door ends: the door comes off along the line that is drawn on the car.</summary>
+        float Pillar(List<Tris> src, float otherwise)
+        {
+            var span = new List<Vector2>(); foreach (var t in src) if (t.glass) for (int i = 0; i + 2 < t.v.Count; i += 3)
+            {
+                Vector3 a = t.v[i].p, b = t.v[i + 1].p, c = t.v[i + 2].p;
+                if (Mathf.Min(a.x, Mathf.Min(b.x, c.x)) < 0.55f * Half || Mathf.Abs(Vector3.Cross(b - a, c - a).normalized.x) < 0.7f) continue;
+                span.Add(new Vector2(Mathf.Min(a.z, Mathf.Min(b.z, c.z)), Mathf.Max(a.z, Mathf.Max(b.z, c.z))));
+            }
+            span.Sort((p, q) => q.y.CompareTo(p.y)); if (span.Count == 0) return otherwise;
+            float end = span[0].x; foreach (var s in span) { if (s.y < end - 0.03f) { if (DoorFront - end > 0.5f) break; end = s.x; } else end = Mathf.Min(end, s.x); }
+            float wide = DoorFront - end; if (wide < 0.5f || wide > 1.85f) return otherwise;
+            // and how its front edge leans: from the foot of the glass to the front end of its top edge
+            var pane = new List<Vector3>(); float lo = 1e6f, hi = -1e6f; foreach (var t in src) if (t.glass) for (int i = 0; i + 2 < t.v.Count; i += 3)
+            {
+                Vector3 a = t.v[i].p, b = t.v[i + 1].p, c = t.v[i + 2].p;
+                if (Mathf.Min(a.x, Mathf.Min(b.x, c.x)) < 0.55f * Half || Mathf.Abs(Vector3.Cross(b - a, c - a).normalized.x) < 0.7f || Mathf.Min(a.z, Mathf.Min(b.z, c.z)) < end - 0.01f) continue;
+                foreach (var q in new[] { a, b, c }) { pane.Add(q); lo = Mathf.Min(lo, q.y); hi = Mathf.Max(hi, q.y); }
+            }
+            float foot = -1e6f, head = -1e6f; foreach (var q in pane) { if (q.y < lo + 0.05f) foot = Mathf.Max(foot, q.z); if (q.y > hi - 0.05f) head = Mathf.Max(head, q.z); }
+            if (hi - lo > 0.2f && foot - head > 0.05f && foot - head < 1.6f)
+            {
+                var up = new Vector3(0f, hi - lo, head - foot); leanN = new Vector3(0f, up.z, -up.y).normalized; leanD = 1e6f;
+                foreach (var q in pane) leanD = Mathf.Min(leanD, Vector3.Dot(leanN, q)); leanD -= 0.034f; leans = true;
+            }
+            return end - 0.036f;
+        }
+
         /// <summary>Half the body's width between two heights at the doors: the middle one of what is there, so a mirror or a handle does not count.</summary>
         float Wide(List<Tris> src, float y0, float y1)
         {
-            var x = new List<float>(); foreach (var t in src) if (!t.wheel && !t.glass) foreach (var v in t.v) if (v.p.y > y0 && v.p.y < y1 && v.p.z > DoorBack - 0.4f && v.p.z < DoorFront - 0.3f && Mathf.Abs(v.p.x) > 0.6f * Half) x.Add(Mathf.Abs(v.p.x));
+            var x = new List<float>(); foreach (var t in src) if (!t.wheel && !t.glass) foreach (var v in t.v) if (v.p.y > y0 && v.p.y < y1 && v.p.z > DoorBack - (leans ? 0f : 0.4f) && v.p.z < DoorFront - 0.3f && Mathf.Abs(v.p.x) > 0.6f * Half) x.Add(Mathf.Abs(v.p.x));
             if (x.Count < 6) return 0.88f * Half; x.Sort(); return Mathf.Clamp(x[x.Count / 2], 0.7f * Half, 0.98f * Half);
         }
 
@@ -163,7 +193,7 @@ namespace StreetEmpire.Vehicles
             return new[]
             {
                 new Plane3(new Vector3(side, 0f, 0f), 0.45f * Half), new Plane3(Vector3.up, Sill), new Plane3(Vector3.down, 0.02f - glassTop),
-                new Plane3(Vector3.back, -DoorFront), new Plane3(Vector3.forward, DoorBack), new Plane3(n, Vector3.Dot(n, on)),
+                new Plane3(Vector3.back, -DoorFront), new Plane3(Vector3.forward, DoorBack), leans ? new Plane3(leanN, leanD) : new Plane3(n, Vector3.Dot(n, on)),
             };
         }
 
@@ -340,13 +370,19 @@ namespace StreetEmpire.Vehicles
                     for (int i = 0; i < 4; i++) if (each[i].Count > 0) wheel[i].Add((t.mat, each[i]));
                     continue;
                 }
-                var rest = t.v;
+                var rest = t.v; List<V> ahead = null;
+                if (t.glass)      // the windshield and the back glass stay on the car
+                {
+                    ahead = new List<V>(); rest = new List<V>();
+                    for (int i = 0; i + 2 < t.v.Count; i += 3) { var to = Mathf.Abs(Vector3.Cross(t.v[i + 1].p - t.v[i].p, t.v[i + 2].p - t.v[i].p).normalized.x) < 0.5f ? ahead : rest; to.Add(t.v[i]); to.Add(t.v[i + 1]); to.Add(t.v[i + 2]); }
+                }
                 for (int k = 0; k < 3; k++)
                 {
                     Split(rest, planes[k], out var inside, out var outside);
                     if (inside.Count > 0) parts[k].Add((t.mat, inside));
                     rest = outside;
                 }
+                if (ahead != null && ahead.Count > 0) { ahead.AddRange(rest); rest = ahead; }
                 if (rest.Count > 0) parts[Shell].Add((t.mat, rest));
             }
             for (int s = 0; s < 2; s++) Paths[s] = DoorPath(parts[s], s == 0 ? -1f : 1f);
