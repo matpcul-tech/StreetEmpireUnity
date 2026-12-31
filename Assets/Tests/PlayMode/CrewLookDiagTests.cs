@@ -1,6 +1,6 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using NUnit.Framework;
 using StreetEmpire.Boot;
 using StreetEmpire.Game;
@@ -13,59 +13,76 @@ namespace StreetEmpire.Tests
     [PrebuildSetup(typeof(SceneSetup))]
     public class CrewLookDiagTests
     {
-        [UnityTest]
-        public IEnumerator LogCrewRendererState()
+        [UnityTest, Timeout(600000)]
+        public IEnumerator RenderCrewsBesideThePlayer()
         {
-            MuggerOpening.AutoStart = false; TurfWar.AutoStart = true; Time.timeScale = 1f;
+            MuggerOpening.AutoStart = false; TurfWar.AutoStart = false; Time.timeScale = 1f;
             SceneManager.LoadScene("Eastside");
-            for (int i = 0; i < 8; i++) yield return null;
-            var sb = new StringBuilder();
-            var player = GameSession.Instance != null ? GameSession.Instance.player : null;
-            if (player != null) Dump(sb, "PLAYER", player.gameObject);
+            for (int i = 0; i < 6; i++) yield return null;
+            var player = GameSession.Instance.player;
             var turf = TurfWar.Instance;
-            if (turf != null)
+            Assert.IsNotNull(player); Assert.IsNotNull(turf);
+            var picks = new List<(string name, GameObject tpl)>();
+            void Add(string label, GameObject[] arr, int i) { if (arr != null && i < arr.Length && arr[i] != null) picks.Add((label, arr[i])); }
+            Add("blues-old", turf.crewTemplates, 3);
+            Add("green-old", turf.crewTemplates, 9);
+            var w5 = turf.crewWave5Templates;
+            for (int i = 0; i < w5.Length; i++)
             {
-                foreach (var t in turf.crewTemplates ?? new GameObject[0]) Dump(sb, "crewTemplate", t);
-                foreach (var t in turf.crewWave5Templates ?? new GameObject[0]) Dump(sb, "wave5Template", t);
-                foreach (var t in turf.templates ?? new GameObject[0]) Dump(sb, "localsTemplate", t);
+                var id = w5[i] != null ? w5[i].GetComponent<LookId>() : null;
+                string slug = id ? id.slug : "";
+                if (slug == "blues-m-5" || slug == "green-m-4" || slug == "reds-m-5") picks.Add((slug, w5[i]));
             }
-            foreach (var b in Brawler.All) Dump(sb, "live", b.gameObject);
-            Debug.Log("[CrewLookDiag]\n" + sb);
-            Assert.Pass();
-        }
-
-        static void Dump(StringBuilder sb, string tag, GameObject go)
-        {
-            if (go == null) { sb.AppendLine(tag + " null"); return; }
-            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            Vector3 origin = player.transform.position;
+            var spawned = new List<GameObject>();
+            int k = 0;
+            foreach (var p in picks)
             {
-                var m = r.sharedMaterial;
+                var go = Object.Instantiate(p.tpl);
+                go.SetActive(true);
+                go.name = "Diag " + p.name;
+                Vector3 at = origin + player.transform.right * (1.3f * (k + 1));
+                at.y = origin.y;
+                go.transform.position = at;
+                go.transform.rotation = player.transform.rotation;
+                foreach (var b in go.GetComponentsInChildren<MonoBehaviour>(true))
+                    if (b is Brawler || b is NpcBody) b.enabled = false;
+                CrewSpawnLook.Apply(go, k + 3);
+                spawned.Add(go);
+                var r = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(x => x.enabled);
                 var block = new MaterialPropertyBlock();
-                r.GetPropertyBlock(block);
-                Color bc = block.HasColor("_BaseColor") ? block.GetColor("_BaseColor") : new Color(-1, -1, -1);
-                sb.Append(tag).Append(' ').Append(go.name).Append(" active=").Append(go.activeInHierarchy)
-                  .Append(" rend=").Append(r.GetType().Name).Append('/').Append(r.name)
-                  .Append(" enabled=").Append(r.enabled)
-                  .Append(" layers=").Append(r.renderingLayerMask)
-                  .Append(" probes=").Append(r.lightProbeUsage)
-                  .Append(" recvShadow=").Append(r.receiveShadows)
-                  .Append(" mat=").Append(m ? m.name : "null")
-                  .Append(" shader=").Append(m && m.shader ? m.shader.name : "null")
-                  .Append(" base=").Append(m && m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") ? m.GetTexture("_BaseMap").name : "none")
-                  .Append(" baseColor=").Append(m && m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor").ToString() : "na")
-                  .Append(" mpb=").Append(r.HasPropertyBlock())
-                  .Append(" mpbBase=").Append(bc)
-                  .Append(" scale=").Append(r.transform.lossyScale)
-                  .AppendLine();
-                if (r is SkinnedMeshRenderer s && s.sharedMesh)
-                {
-                    var mesh = s.sharedMesh;
-                    var n = mesh.normals;
-                    sb.Append("    mesh ").Append(mesh.name).Append(" verts=").Append(mesh.vertexCount)
-                      .Append(" normals=").Append(n.Length).Append(" tangents=").Append(mesh.tangents.Length)
-                      .Append(" colors=").Append(mesh.colors.Length).Append(" sub=").Append(mesh.subMeshCount).AppendLine();
-                }
+                if (r) r.GetPropertyBlock(block);
+                Debug.Log("[CrewLookDiag] spawned " + p.name + " layers=" + (r ? r.renderingLayerMask : 0) + " mpb=" + (r && r.HasPropertyBlock()) + " mpbBase=" + (block.HasColor("_BaseColor") ? block.GetColor("_BaseColor").ToString() : "none") + " mat=" + (r && r.sharedMaterial ? r.sharedMaterial.name : "null") + " shader=" + (r && r.sharedMaterial ? r.sharedMaterial.shader.name : "null"));
+                k++;
             }
+            var pr = player.GetComponentsInChildren<SkinnedMeshRenderer>().FirstOrDefault(x => x.enabled && x.sharedMaterial && x.sharedMaterial.shader.name == "StreetEmpire/Character");
+            Debug.Log("[CrewLookDiag] player layers=" + (pr ? pr.renderingLayerMask : 0) + " mpb=" + (pr && pr.HasPropertyBlock()) + " mat=" + (pr && pr.sharedMaterial ? pr.sharedMaterial.name : "null"));
+
+            var cam = Camera.main;
+            foreach (var mb in cam.GetComponents<MonoBehaviour>()) if (mb.GetType().Name == "CinemachineBrain") mb.enabled = false;
+            var hud = GameObject.Find("HUD"); if (hud) hud.SetActive(false);
+            GameClock.Frozen = true;
+            var rt = new RenderTexture(960, 540, 24);
+            var tex = new Texture2D(960, 540, TextureFormat.RGB24, false);
+            foreach (float hour in new[] { 19.35f, 3.33f, 13f })
+            {
+                GameClock.FrozenHour = hour;
+                yield return null; yield return null; yield return null;
+                Vector3 mid = origin + player.transform.right * (1.3f * picks.Count * 0.5f) + Vector3.up * 1.0f;
+                cam.transform.position = mid - player.transform.forward * 6.5f + Vector3.up * 1.6f;
+                cam.transform.LookAt(mid);
+                yield return null;
+                var snap = cam.gameObject.AddComponent<LateSnap>(); snap.cam = cam; snap.rt = rt;
+                while (!snap.done) yield return null;
+                Object.Destroy(snap);
+                var prev = RenderTexture.active; RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, 960, 540), 0, 0); tex.Apply(); RenderTexture.active = prev;
+                string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(80));
+                int parts = (b64.Length + 5999) / 6000;
+                for (int i = 0; i < parts; i++)
+                    Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[CrewShot] h{0} {1}/{2} {3}", hour, i + 1, parts, b64.Substring(i * 6000, System.Math.Min(6000, b64.Length - i * 6000)));
+            }
+            Assert.Pass();
         }
     }
 }
