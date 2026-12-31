@@ -1,6 +1,7 @@
 # Lays photo scans over a building that was painted by a picture generator: real brick at life size, clean trim.
 #   python3 tools/photo_wrap.py <folder with the ambientCG scans> <repo> <out folder>
 # The building's shape, its layout in the picture and the sizes of its files stay as they are. Scans: docs/TEXTURE-CREDITS.md
+# It reads the pictures it replaces, so <repo> must be a copy from before the wrap (the commit before "Photo wrap test").
 import sys, os, json, struct
 import numpy as np, cv2
 from scipy import ndimage as ndi
@@ -84,13 +85,13 @@ def barber(scans, repo, out):
     old = cv2.imread(base + 'Material_0_basecolor.jpg')[..., ::-1].astype(np.float32) / 255; S = old.shape[0]; nz = cv2.imread(base + 'Material_0_normal.jpg').shape[0]; U = [np.concatenate([M['Material_0'][i], M['door'][i]]) for i in range(3)]; pos, nor, tan, bit, ok = texels(*U, S); x, y, right, up = planes(pos, nor)
     paint = cv2.cvtColor(cv2.resize(cv2.imread(f'{scans}/PaintedWood009C/PaintedWood009C_1K-JPG_Color.jpg'), (512, 512), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY).astype(np.float32); stone = cv2.cvtColor(cv2.resize(cv2.imread(f'{scans}/Concrete034/Concrete034_1K-JPG_Color.jpg'), (512, 512), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY).astype(np.float32); paint /= paint.mean(); stone /= stone.mean()
     lin = old ** 2.2; lum = lin @ np.array([.3, .5, .2], np.float32); hi, lo = old.max(2), old.min(2); sat = (hi - lo) / (hi + .02); yellow = (old[..., 0] > old[..., 2] * 1.22) & (old[..., 1] > old[..., 2] * 1.12) & (sat > .18); Z = pos[..., 2] > 1.9
-    H, X = pos[..., 1], pos[..., 0]; pole = (np.abs(X + .37) < .125) & (pos[..., 2] > 2.245) & (H > 1.20) & (H < 2.16); glassy = pole & (H > 1.45) & (H < 2.03)      # its striped glass, and a steel cap at each end
-    pale = (lum > .30) & (sat < .25) & Z & (H > 3.0); roof = nor[..., 1] > .8; step_ = (H < .36) & (np.abs(X) < .9) & Z
-    cast = (H > 4.12) | ((H > .72) & (H < 1.09) & (np.abs(X) > 2.515)) | ((H < .30) & ~step_) | (yellow & (H > .72) & (H < 1.05) & Z)      # cornice, sills and the course at the foot
+    H, X = pos[..., 1], pos[..., 0]; pole = (np.abs(X + .33) < .105) & (pos[..., 2] > 2.245) & (H > 1.38) & (H < 2.27); glassy = pole & (H > 1.57) & (H < 2.09)      # its striped glass, and a steel cap at each end
+    pale = (lum > .30) & (sat < .25) & Z & (H > 3.0); roof = nor[..., 1] > .8; entry = (X > -.36) & (X < 1.02) & Z; step_ = (H < .176) & entry; transom = entry & (X > -.066) & (X < .80) & (H > 2.365) & (H < 2.465)
+    cast = (H > 4.12) | ((H > .72) & (H < 1.09) & (np.abs(X) > 2.515)) | ((H < .30) & ~entry) | ((H > .72) & (H < .878) & Z & ~entry)      # cornice, sills and the course at the foot
     a = fine(paint, x, y, 1.6, .02); b = fine(stone, x, y, 1.4, .02); shade = np.clip(lum / (cv2.GaussianBlur(lum, (0, 0), 5) + 1e-3), .72, 1.25)
-    c = np.array((.050, .058, .064), np.float32) * (a ** .6 * shade ** .5)[..., None]; smooth = np.full(x.shape, .42, np.float32); glass = (cv2.GaussianBlur(lum, (0, 0), 1.5) < .05) & ~yellow & (np.abs(nor[..., 1]) < .5) & Z & (H > .5) & (H < 2.6) & (np.abs(X) < 2.2); c[glass] = lin[glass] * np.array((.9, 1, 1.06), np.float32); smooth[glass] = .6
+    c = np.array((.050, .058, .064), np.float32) * (a ** .6 * shade ** .5)[..., None]; smooth = np.full(x.shape, .42, np.float32); glass = (cv2.GaussianBlur(lum, (0, 0), 1.5) < .05) & ~yellow & (np.abs(nor[..., 1]) < .5) & Z & (H > .5) & (H < 2.6) & (np.abs(X) < 2.2); c[glass] = lin[glass] * np.array((.9, 1, 1.06), np.float32); c[transom] = (.006, .008, .010); smooth[glass | transom] = .6
     for m, tone, s, tex in ((cast, (.40, .37, .31), .14, b), (pale, (.62, .60, .55), .30, a ** .5), (step_, (.26, .25, .235), .12, b), (roof & (H > 3.6) & (H < 4.12), (.10, .098, .095), .10, b)): m = m & ~pole; c[m] = (np.array(tone, np.float32) * (tex * shade)[..., None])[m]; smooth[m] = s
-    turn = (np.arctan2(X + .37, pos[..., 2] - 2.335) / (2 * np.pi) + (H - 1.36) / .42) % 1; stripe = np.where((turn < .25)[..., None], np.array((.42, .018, .022), np.float32), np.where(((turn > .5) & (turn < .75))[..., None], np.array((.016, .05, .24), np.float32), np.array((.72, .71, .68), np.float32)))
+    turn = (np.arctan2(X + .33, pos[..., 2] - 2.335) / (2 * np.pi) + (H - 1.36) / .42) % 1; stripe = np.where((turn < .25)[..., None], np.array((.42, .018, .022), np.float32), np.where(((turn > .5) & (turn < .75))[..., None], np.array((.016, .05, .24), np.float32), np.array((.72, .71, .68), np.float32)))
     c[pole] = (.34, .35, .36); smooth[pole] = .7; c[glassy] = stripe[glassy]; smooth[glassy] = .8; c *= np.clip(1 + .05 * noise(pos, .5, 6), .7, 1.3)[..., None]; t = np.zeros_like(pos); t[..., 2] = 1; h = cv2.GaussianBlur(b, (0, 0), .8); t[..., 0] = np.gradient(h, axis=1) * -.6; t[..., 1] = np.gradient(h, axis=0) * .6; t /= np.linalg.norm(t, axis=2, keepdims=True)
     for name in ('Material_0', 'door'): save(name, c, t, smooth, np.zeros_like(x), ok, nz)
 
