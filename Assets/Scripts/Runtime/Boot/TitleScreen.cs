@@ -11,6 +11,7 @@
 // Web builds can open it with ?title=save (pretend a save exists, to see Continue) or ?title=confirm (the Start over dialog),
 // and ?title=0 or any shot= skips the title so the screenshot tools still land in the game.
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using StreetEmpire.Game;
@@ -481,6 +482,7 @@ namespace StreetEmpire.Boot
             float h = sa.height;
             if (Current == Mode.Loading)
             {
+                DrawBrand(MenuShell.Layout(sa.x, sa.y, sa.width, sa.height, MenuShell.TabHome).Bar);
                 GUI.Label(new Rect(sa.x, sa.y + h * 0.55f, sa.width, h * 0.12f), "Loading...", bodyStyle);
                 return;
             }
@@ -555,24 +557,45 @@ namespace StreetEmpire.Boot
             GUI.Label(new Rect(place.Watch.X, place.Watch.Bottom, place.Watch.W, 22f), BuildLabel(), stamp);
         }
 
+        readonly Dictionary<int, GUIStyle[]> brandCache = new Dictionary<int, GUIStyle[]>();
+        int brandCacheScreen = -1;
+
         void DrawBrand(MenuBox bar)
         {
-            // The logo is drawn big: the two words fill the logo box, and PORT CALDER stays readable under them.
-            int streetSize = Mathf.RoundToInt(bar.H * 0.40f);
-            int empireSize = Mathf.RoundToInt(bar.H * 0.50f);
-            var street = new GUIStyle(brandWhite) { fontSize = streetSize };
-            var empire = new GUIStyle(brandOrange) { fontSize = empireSize };
-            var sub = new GUIStyle(brandSmall) { fontSize = Mathf.Max(brandSmall.fontSize, Mathf.RoundToInt(bar.H * 0.13f)) };
-            float streetH = streetSize * 1.15f;
-            float empireH = empireSize * 1.15f;
+            // Bebas draws its capitals in the upper part of the line box. Keep each word apart, and put PORT CALDER
+            // wholly below EMPIRE so the subtitle stays readable.
+            int key = Mathf.RoundToInt(bar.H);
+            if (brandCacheScreen != Screen.height) { brandCache.Clear(); brandCacheScreen = Screen.height; }
+            if (!brandCache.TryGetValue(key, out var styles))
+            {
+                styles = new[]
+                {
+                    new GUIStyle(brandWhite) { fontSize = Mathf.RoundToInt(bar.H * 0.34f), wordWrap = false, clipping = TextClipping.Overflow },
+                    new GUIStyle(brandOrange) { fontSize = Mathf.RoundToInt(bar.H * 0.41f), wordWrap = false, clipping = TextClipping.Overflow },
+                    new GUIStyle(brandSmall) { fontSize = Mathf.Max(brandSmall.fontSize, Mathf.RoundToInt(bar.H * 0.10f)), wordWrap = false, clipping = TextClipping.Overflow },
+                };
+                float widest = Mathf.Max(styles[0].CalcSize(new GUIContent("STREET")).x, styles[1].CalcSize(new GUIContent("EMPIRE")).x);
+                float available = Mathf.Max(40f, Screen.width - bar.X - 16f);
+                if (widest > available)
+                {
+                    float fit = available / widest;
+                    foreach (var st in styles) st.fontSize = Mathf.Max(12, Mathf.FloorToInt(st.fontSize * fit));
+                }
+                brandCache[key] = styles;
+            }
+            var street = styles[0]; var empire = styles[1]; var sub = styles[2];
+            float streetH = street.fontSize * 1.25f;
+            float empireH = empire.fontSize * 1.25f;
+            float empireY = bar.Y + street.fontSize * 1.0f;
             GUI.Label(new Rect(bar.X, bar.Y, bar.W * 2f, streetH), "STREET", street);
-            GUI.Label(new Rect(bar.X, bar.Y + streetH * 0.80f, bar.W * 2f, empireH), "EMPIRE", empire);
-            float lineY = bar.Y + streetH * 0.80f + empireH * 0.86f;
-            float ruleW = Mathf.Max(72f, bar.H * 0.36f);
+            GUI.Label(new Rect(bar.X, empireY, bar.W * 2f, empireH), "EMPIRE", empire);
+            float subH = sub.fontSize + 12f;
+            float subY = empireY + empire.fontSize * 1.08f;
+            float ruleW = Mathf.Max(72f, bar.H * 0.30f);
             GUI.color = MenuTheme.Accent;
-            GUI.DrawTexture(new Rect(bar.X, lineY, ruleW, Mathf.Max(3f, bar.H * 0.018f)), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(bar.X, subY + subH * 0.5f - 1.5f, ruleW, Mathf.Max(3f, bar.H * 0.014f)), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            Spaced(new Rect(bar.X + ruleW + sub.fontSize * 0.6f, lineY - sub.fontSize * 0.45f, bar.W * 2f, sub.fontSize + 10f), "PORT CALDER", sub);
+            Spaced(new Rect(bar.X + ruleW + sub.fontSize * 0.6f, subY, bar.W * 2f, subH), "PORT CALDER", sub);
         }
 
         static void Spaced(Rect rect, string text, GUIStyle style)

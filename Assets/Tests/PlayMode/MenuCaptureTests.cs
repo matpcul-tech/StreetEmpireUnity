@@ -89,6 +89,11 @@ namespace StreetEmpire.Tests
             var title = host.AddComponent<TitleScreen>();
             title.Portraits = LoadPortraits();
             yield return PaintMenu(title, "home-menu.png");
+            var modeField = typeof(TitleScreen).GetProperty("Current");
+            Assert.IsNotNull(modeField);
+            modeField.SetValue(title, TitleScreen.Mode.Loading);
+            yield return PaintMenu(title, "loading-menu.png");
+            modeField.SetValue(title, TitleScreen.Mode.Menu);
             title.OpenCast(null);
             var tabField = typeof(TitleScreen).GetField("castTab", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsNotNull(tabField);
