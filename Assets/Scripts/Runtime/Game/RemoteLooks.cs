@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using StreetEmpire.Boot;
 using StreetEmpire.City;
 using StreetEmpire.Player;
+using StreetEmpire.Sim.Jobs;
 using StreetEmpire.Vehicles;
 using UnityEngine;
 
