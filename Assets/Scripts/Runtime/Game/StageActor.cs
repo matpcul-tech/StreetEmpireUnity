@@ -29,6 +29,13 @@ namespace StreetEmpire.Game
 
         public Vector3 HandR => handR != null ? handR.position : Root.position + Vector3.up;
         public Vector3 HandL => handL != null ? handL.position : Root.position + Vector3.up;
+        /// <summary>The middle of each palm: what he holds goes there, the bone itself is his wrist.</summary>
+        public Vector3 PalmR => Palm(handR, loR, HandR);
+        public Vector3 PalmL => Palm(handL, loL, HandL);
+        static Vector3 Palm(Transform hand, Transform arm, Vector3 or) => hand == null || arm == null ? or : hand.position + (hand.position - arm.position).normalized * 0.085f;
+        /// <summary>His left leg, below the knee.</summary>
+        public Transform Knee => shL;
+        public Transform Ankle => ftL;
         public Vector3 Head => head != null ? head.position : Root.position + Vector3.up * 1.6f;
         public Vector3 Hips => hips != null ? hips.position : Root.position + Vector3.up * 0.95f;
 

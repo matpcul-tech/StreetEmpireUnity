@@ -19,7 +19,7 @@ namespace StreetEmpire.Game
         static Texture2D breachHall, breachRoom, breachEnd, breachSide; Transform[] splinters; Vector3[] splinterGo; float nextSmoke;
 
         /// <summary>Have the pictures ready before the team is at the door.</summary>
-        public static void WarmBreach() { Plate(ref breachHall, "plate-breach-hall"); Plate(ref breachRoom, "plate-breach-room"); Plate(ref breachEnd, "plate-breach-end"); Plate(ref breachSide, "plate-breach-side"); }
+        public static void WarmBreach() { PropModel.WarmKit(false); Plate(ref breachHall, "plate-breach-hall"); Plate(ref breachRoom, "plate-breach-room"); Plate(ref breachEnd, "plate-breach-end"); Plate(ref breachSide, "plate-breach-side"); }
 
         /// <summary>One wall with a picture thrown on it from the spot it was taken.</summary>
         void Thrown(string name, Transform parent, Vector3 at, Vector3 along, Vector3 up, Vector3 eye, float lens, Vector2 mid, Material m)
