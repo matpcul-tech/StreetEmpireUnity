@@ -209,7 +209,7 @@ namespace StreetEmpire.EditorTools
         }
 
         /// <summary>What a car bumps into things with: its body. The door mirrors of the built cars stand out 14 cm on each side and are left out.</summary>
-        static Vector3 Solid(Vector3 size, string kind) { if (IsExotic(kind) && !kind.StartsWith("supercar") && kind != "luxury-coupe" && kind != "luxury-convertible" && kind != "luxury-suv") size.x -= 0.27f; return size; }
+        public static Vector3 Solid(Vector3 size, string kind) { if (IsExotic(kind) && !kind.StartsWith("supercar") && kind != "luxury-coupe" && kind != "luxury-convertible" && kind != "luxury-suv") size.x -= 0.27f; return size; }
 
         /// <summary>A parked, static copy of a v2 car for the curbs (no controller, no rigidbody), or its far
         /// version. Root at the ground center, nose along +Z, box collider.</summary>
