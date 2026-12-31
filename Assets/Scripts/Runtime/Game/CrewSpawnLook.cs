@@ -31,15 +31,16 @@ namespace StreetEmpire.Game
             }
 
             var tint = new Color(warm, (warm + cool) * 0.5f, cool, 1f);
-            var block = new MaterialPropertyBlock();
+            // A property block on a crew body drops the extra lights that light people at dusk and night
+            // (character fill and night fill). The body keeps its texture but its front goes dark, while the
+            // player, who has no property block, stays lit. Matthew, Dec 31, Barber Shop at 19:21 and
+            // Laundromat at 03:20. The small tint goes on a material copy instead, and any old block is cleared.
             foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                r.GetPropertyBlock(block);
-                Color baseColor = Color.white;
-                if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(BaseColorId))
-                    baseColor = r.sharedMaterial.GetColor(BaseColorId);
-                block.SetColor(BaseColorId, baseColor * tint);
-                r.SetPropertyBlock(block);
+                if (r.HasPropertyBlock()) r.SetPropertyBlock(null);
+                if (r.sharedMaterial == null || !r.sharedMaterial.HasProperty(BaseColorId)) continue;
+                var mat = r.material;
+                mat.SetColor(BaseColorId, r.sharedMaterial.GetColor(BaseColorId) * tint);
             }
         }
 
