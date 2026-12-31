@@ -320,7 +320,8 @@ namespace StreetEmpire.Game
                 }
             }
             else bayT = 0f;
-            if (buy != null)
+            if (ChopScene.Active) text = "";   // USE belongs to the car in the shop: it must not buy a guard for the street above
+            else if (buy != null)
             {
                 int cost = Turf.Cost(world, buy);
                 string what = buy == "recruit" ? "Hire a guard" : buy == "arm" ? "Arm guards" : "Build up " + nb.hustle;

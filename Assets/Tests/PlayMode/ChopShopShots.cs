@@ -74,7 +74,7 @@ namespace StreetEmpire.Tests
             Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside");
             yield return null; yield return null;
             var player = GameSession.Instance.player; var cam = Camera.main; ChopRoom.Warm(); for (int i = 0; i < 10; i++) yield return null;
-            var mark = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).First(m => ParkedCars.Drivable(m) && !ParkedCars.IsBike(m.model) && !ParkedCars.IsBig(m.model));
+            var mark = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => ParkedCars.Drivable(m) && !ParkedCars.IsBike(m.model) && !ParkedCars.IsBig(m.model)).OrderBy(m => m.model == "sedan-clean" ? 0 : 1).First();   // a car with a roof and windows
             string model = mark.model; var car = ParkedCars.Take(mark);
             const int w = 1170, h = 540; var rt = new RenderTexture(w, h, 24); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             ChopScene.Open(car, model, player); var room = ChopScene.Room; Assert.IsTrue(room.Plated);

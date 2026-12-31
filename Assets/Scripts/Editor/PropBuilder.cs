@@ -660,7 +660,7 @@ namespace StreetEmpire.EditorTools
             var car = new GameObject($"Parked {kind}");
             car.transform.SetParent(parent, false);
             car.transform.SetPositionAndRotation(at, rot * Quaternion.Euler(0, Jit(jitter * 6f), lean));
-            var box = car.AddComponent<BoxCollider>(); box.center = batch.lod0.bounds.center; box.size = batch.lod0.bounds.size;
+            var box = car.AddComponent<BoxCollider>(); box.center = batch.lod0.bounds.center; box.size = VehicleBuilder.Solid(batch.lod0.bounds.size, kind);
             var mk = car.AddComponent<PropMarker>(); mk.kind = "parked car"; mk.model = kind; mk.blockId = b.id;
             placed[key].Add(car.transform.localToWorldMatrix);
             tris += MeshMerge.Triangles(batch.lod0);
