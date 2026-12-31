@@ -76,30 +76,32 @@ namespace StreetEmpire.Tests
                     Assert.IsFalse(JobCutscene.Blocking, job.title);
                     Assert.IsTrue(player.inputEnabled, job.title);
                     Assert.AreEqual(scale, Time.timeScale, 0.001f, job.title);
-                    continue;
-                }
-                Assert.AreEqual(intros + 1, JobCutscene.Intros, kind + " intro");
-                Assert.IsTrue(JobCutscene.IsIntro, kind);
-                Assert.AreEqual(kind, JobCutscene.Kind);
-                Assert.AreEqual(job.title, JobCutscene.TitleLine, kind);
-                Assert.AreEqual("$" + job.reward, JobCutscene.SubLine, kind);
-                Assert.IsFalse(player.inputEnabled, kind);
-                if (kind == "fetch")
-                {
-                    Time.timeScale = 0f;
-                    JobCutscene.Instance.Backgrounded();
-                    Assert.AreEqual(scale, Time.timeScale, 0.001f, "background puts the clock back");
-                    Assert.IsTrue(player.inputEnabled, "background gives the sticks back");
-                    Assert.IsFalse(JobCutscene.Blocking);
-                    Assert.IsTrue(brain.enabled);
                 }
                 else
                 {
-                    JobCutscene.Instance.Skip();
-                    Assert.IsFalse(JobCutscene.Blocking, kind);
-                    Assert.IsTrue(player.inputEnabled, kind);
-                    Assert.AreEqual(scale, Time.timeScale, 0.001f, kind);
-                    Assert.IsTrue(brain.enabled, kind);
+                    Assert.AreEqual(intros + 1, JobCutscene.Intros, kind + " intro");
+                    Assert.IsTrue(JobCutscene.IsIntro, kind);
+                    Assert.AreEqual(kind, JobCutscene.Kind);
+                    Assert.AreEqual(job.title, JobCutscene.TitleLine, kind);
+                    Assert.AreEqual("$" + job.reward, JobCutscene.SubLine, kind);
+                    Assert.IsFalse(player.inputEnabled, kind);
+                    if (kind == "fetch")
+                    {
+                        Time.timeScale = 0f;
+                        JobCutscene.Instance.Backgrounded();
+                        Assert.AreEqual(scale, Time.timeScale, 0.001f, "background puts the clock back");
+                        Assert.IsTrue(player.inputEnabled, "background gives the sticks back");
+                        Assert.IsFalse(JobCutscene.Blocking);
+                        Assert.IsTrue(brain.enabled);
+                    }
+                    else
+                    {
+                        JobCutscene.Instance.Skip();
+                        Assert.IsFalse(JobCutscene.Blocking, kind);
+                        Assert.IsTrue(player.inputEnabled, kind);
+                        Assert.AreEqual(scale, Time.timeScale, 0.001f, kind);
+                        Assert.IsTrue(brain.enabled, kind);
+                    }
                 }
                 if (kind == "escape") s.heat = 0f;
                 if (kind == "collect")

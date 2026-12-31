@@ -125,7 +125,8 @@ def render(slug):
     sc.render.engine = 'BLENDER_EEVEE_NEXT'
     sc.eevee.taa_render_samples = 64
     sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'
-    sc.view_settings.exposure = 0.0
+    # Keep light skin and white clothing from washing out under the portrait lights.
+    sc.view_settings.exposure = -0.8
     w = bpy.data.worlds.new('w'); w.use_nodes = True
     w.node_tree.nodes['Background'].inputs[0].default_value = (0.45, 0.45, 0.47, 1)
     w.node_tree.nodes['Background'].inputs[1].default_value = 0.55

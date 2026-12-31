@@ -559,6 +559,7 @@ namespace StreetEmpire.Boot
 
         readonly Dictionary<int, GUIStyle[]> brandCache = new Dictionary<int, GUIStyle[]>();
         int brandCacheScreen = -1;
+        int brandCacheWidth = -1;
 
         void DrawBrand(MenuBox bar)
         {
@@ -566,6 +567,7 @@ namespace StreetEmpire.Boot
             // wholly below EMPIRE so the subtitle stays readable.
             int key = Mathf.RoundToInt(bar.H);
             if (brandCacheScreen != Screen.height) { brandCache.Clear(); brandCacheScreen = Screen.height; }
+            if (brandCacheWidth != Screen.width) { brandCache.Clear(); brandCacheWidth = Screen.width; }
             if (!brandCache.TryGetValue(key, out var styles))
             {
                 styles = new[]
