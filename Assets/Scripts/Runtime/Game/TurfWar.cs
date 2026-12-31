@@ -58,6 +58,9 @@ namespace StreetEmpire.Game
         // Extra guard bodies that are not in the wave slots above. Blue Hand and Gold Line keep their NPC v4 pair.
         public GameObject[] crewSpareTemplates = new GameObject[0];
         public string[] crewSpareIds = new string[0];
+        // Wave 5: more bodies per crew, each tagged with its crew in crewWave5Ids.
+        public GameObject[] crewWave5Templates = new GameObject[0];
+        public string[] crewWave5Ids = new string[0];
         public float bossHp = 150f;
         public Text prompt;
         public GameHud hud; public Minimap radar; public MissionRunner job; public MuggerOpening opening; public ArmGuards arm;
@@ -478,6 +481,11 @@ namespace StreetEmpire.Game
                 {
                     int n = System.Math.Min(crewSpareTemplates.Length, crewSpareIds.Length);
                     for (int i = 0; i < n; i++) if (crewSpareIds[i] == wear) AddUnique(pool, crewSpareTemplates[i]);
+                }
+                if (crewWave5Templates != null && crewWave5Ids != null)
+                {
+                    int n = System.Math.Min(crewWave5Templates.Length, crewWave5Ids.Length);
+                    for (int i = 0; i < n; i++) if (crewWave5Ids[i] == wear) AddUnique(pool, crewWave5Templates[i]);
                 }
             }
             else if ((crew == Turf.You || wear == Turf.You || wear == "orange") && youTemplates != null && youTemplates.Length > 0)

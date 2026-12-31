@@ -146,7 +146,7 @@ namespace StreetEmpire.Tests
             turf.ApplyCrewColors();
             Assert.IsTrue(Close(turf.Tint(Turf.You), turf.CrewColor("player")));
             string back = MatOf(turf.TemplateFor(Turf.You, false));
-            Assert.IsTrue(back.StartsWith("orange-rp-"), back);
+            Assert.IsTrue(back.StartsWith("orange-"), back);
         }
 
         static void Expect(TurfWar turf, int homeIndex, string crew, string colorId)

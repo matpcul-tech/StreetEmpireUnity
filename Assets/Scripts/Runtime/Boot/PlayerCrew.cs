@@ -117,7 +117,7 @@ namespace StreetEmpire.Boot
                 case "greens": return mat.StartsWith("green-");
                 case "purples": return mat.StartsWith("purple-");
                 case "teals": return mat.StartsWith("teal-");
-                case "orange": return mat.StartsWith("orange-rp-");
+                case "orange": return mat.StartsWith("orange-");
                 default: return mat.StartsWith("orange-rp-");
             }
         }

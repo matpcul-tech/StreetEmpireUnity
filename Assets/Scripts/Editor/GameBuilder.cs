@@ -222,9 +222,14 @@ namespace StreetEmpire.EditorTools
             // but the files are still in the project and belong in those crews' guard pools.
             turf.crewSpareTemplates = SpareCrewLooks.Select((look, i) => Fighter($"Spare Crew Template {i + 1}", new Vector3(24, -60, 6 + i * 3), look, false)).ToArray();
             turf.crewSpareIds = SpareCrewIds;
-            // the player's own guards: the two streetwear bodies, the orange hoodie body, then the man again with the bat.
-            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeHoodie, OrangeLooks[0] }
-                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 3)).ToArray();
+            // Wave 5 bodies, each tagged with its crew in crewWave5Ids.
+            turf.crewWave5Templates = Wave5CrewLooks.Select((look, i) => Fighter($"Wave 5 Crew Template {i + 1}", new Vector3(27 + (i % 12) * 3, -60, 6 + (i / 12) * 3), look, false)).ToArray();
+            turf.crewWave5Ids = Wave5CrewIds;
+            // the player's own guards: the two streetwear bodies, the orange hoodie body, the Wave 5 Orange bodies,
+            // then the man again with the bat at the end.
+            var orangeWave5 = Wave5CrewLooks.Where((look, i) => Wave5CrewIds[i] == "orange").ToArray();
+            turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeHoodie }.Concat(orangeWave5).Concat(new[] { OrangeLooks[0] })
+                .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 3 + orangeWave5.Length)).ToArray();
             turf.prompt = pt; turf.hud = hud; turf.radar = radar; turf.job = runner; turf.opening = opening; turf.arm = arm;
             hud.turfTotal = turf.blockIds.Length;
 
@@ -575,27 +580,75 @@ namespace StreetEmpire.EditorTools
         };
         public static readonly string[] SpareCrewIds = { "blues", "blues", "golds", "golds" };
 
+        // Wave 5: new bodies that bring every crew to 15 distinct members (8 men and 7 women).
+        public static readonly Look[] Wave5CrewLooks =
+        {
+            // reds: 11
+            new("Crews", "reds-m-5", 1.80f), new("Crews", "reds-m-6", 1.80f), new("Crews", "reds-m-7", 1.80f),
+            new("Crews", "reds-m-8", 1.80f), new("Crews", "reds-m-9", 1.80f), new("Crews", "reds-m-10", 1.80f),
+            new("Crews", "reds-f-4", 1.68f), new("Crews", "reds-f-5", 1.68f), new("Crews", "reds-f-6", 1.68f),
+            new("Crews", "reds-f-7", 1.68f), new("Crews", "reds-f-8", 1.68f),
+            // blues: 9
+            new("Crews", "blues-m-5", 1.80f), new("Crews", "blues-m-6", 1.80f), new("Crews", "blues-m-7", 1.80f),
+            new("Crews", "blues-m-8", 1.80f), new("Crews", "blues-m-9", 1.80f), new("Crews", "blues-f-4", 1.68f),
+            new("Crews", "blues-f-5", 1.68f), new("Crews", "blues-f-6", 1.68f), new("Crews", "blues-f-7", 1.68f),
+            // golds: 9
+            new("Crews", "golds-m-5", 1.80f), new("Crews", "golds-m-6", 1.80f), new("Crews", "golds-m-7", 1.80f),
+            new("Crews", "golds-m-8", 1.80f), new("Crews", "golds-m-9", 1.80f), new("Crews", "golds-f-4", 1.68f),
+            new("Crews", "golds-f-5", 1.68f), new("Crews", "golds-f-6", 1.68f), new("Crews", "golds-f-7", 1.68f),
+            // greens: 10
+            new("Crews", "green-m-4", 1.80f), new("Crews", "green-m-5", 1.80f), new("Crews", "green-m-6", 1.80f),
+            new("Crews", "green-m-7", 1.80f), new("Crews", "green-m-8", 1.80f), new("Crews", "green-f-3", 1.68f),
+            new("Crews", "green-f-4", 1.68f), new("Crews", "green-f-5", 1.68f), new("Crews", "green-f-6", 1.68f),
+            new("Crews", "green-f-7", 1.68f),
+            // purples: 10
+            new("Crews", "purple-m-4", 1.80f), new("Crews", "purple-m-5", 1.80f), new("Crews", "purple-m-6", 1.80f),
+            new("Crews", "purple-m-7", 1.80f), new("Crews", "purple-m-8", 1.80f), new("Crews", "purple-f-3", 1.68f),
+            new("Crews", "purple-f-4", 1.68f), new("Crews", "purple-f-5", 1.68f), new("Crews", "purple-f-6", 1.68f),
+            new("Crews", "purple-f-7", 1.68f),
+            // teals: 10
+            new("Crews", "teal-m-4", 1.80f), new("Crews", "teal-m-5", 1.80f), new("Crews", "teal-m-6", 1.80f),
+            new("Crews", "teal-m-7", 1.80f), new("Crews", "teal-m-8", 1.80f), new("Crews", "teal-f-3", 1.68f),
+            new("Crews", "teal-f-4", 1.68f), new("Crews", "teal-f-5", 1.68f), new("Crews", "teal-f-6", 1.68f),
+            new("Crews", "teal-f-7", 1.68f),
+            // orange: 12
+            new("Crews", "orange-m-9", 1.80f), new("Crews", "orange-m-4", 1.80f), new("Crews", "orange-m-5", 1.80f),
+            new("Crews", "orange-m-6", 1.80f), new("Crews", "orange-m-7", 1.80f), new("Crews", "orange-m-8", 1.80f),
+            new("Crews", "orange-f-2", 1.68f), new("Crews", "orange-f-3", 1.68f), new("Crews", "orange-f-4", 1.68f),
+            new("Crews", "orange-f-5", 1.68f), new("Crews", "orange-f-6", 1.68f), new("Crews", "orange-f-7", 1.68f),
+        };
+        public static readonly string[] Wave5CrewIds =
+        {
+            "reds", "reds", "reds", "reds", "reds", "reds", "reds", "reds", "reds", "reds",
+            "reds", "blues", "blues", "blues", "blues", "blues", "blues", "blues", "blues", "blues",
+            "golds", "golds", "golds", "golds", "golds", "golds", "golds", "golds", "golds", "greens",
+            "greens", "greens", "greens", "greens", "greens", "greens", "greens", "greens", "greens", "purples",
+            "purples", "purples", "purples", "purples", "purples", "purples", "purples", "purples", "purples", "teals",
+            "teals", "teals", "teals", "teals", "teals", "teals", "teals", "teals", "teals", "orange",
+            "orange", "orange", "orange", "orange", "orange", "orange", "orange", "orange", "orange", "orange",
+            "orange",
+        };
         /// <summary>Every unique guard body a crew can wear, male and female. Bat copies are not extra faces.</summary>
         public static Look[] GuardLooks(string crew)
         {
             switch (crew)
             {
                 case "reds":
-                    return new[] { CrewLooks[0].man, CrewLooks[0].woman, Wave2CrewLooks[0], Wave3CrewLooks[0] };
+                    return new[] { CrewLooks[0].man, CrewLooks[0].woman, Wave2CrewLooks[0], Wave3CrewLooks[0], Wave5CrewLooks[0], Wave5CrewLooks[1], Wave5CrewLooks[2], Wave5CrewLooks[3], Wave5CrewLooks[4], Wave5CrewLooks[5], Wave5CrewLooks[6], Wave5CrewLooks[7], Wave5CrewLooks[8], Wave5CrewLooks[9], Wave5CrewLooks[10] };
                 case "blues":
-                    return new[] { CrewLooks[1].man, CrewLooks[1].woman, Wave2CrewLooks[1], Wave3CrewLooks[1], SpareCrewLooks[0], SpareCrewLooks[1] };
+                    return new[] { CrewLooks[1].man, CrewLooks[1].woman, Wave2CrewLooks[1], Wave3CrewLooks[1], SpareCrewLooks[0], SpareCrewLooks[1], Wave5CrewLooks[11], Wave5CrewLooks[12], Wave5CrewLooks[13], Wave5CrewLooks[14], Wave5CrewLooks[15], Wave5CrewLooks[16], Wave5CrewLooks[17], Wave5CrewLooks[18], Wave5CrewLooks[19] };
                 case "golds":
-                    return new[] { CrewLooks[2].man, CrewLooks[2].woman, Wave2CrewLooks[2], Wave3CrewLooks[2], SpareCrewLooks[2], SpareCrewLooks[3] };
+                    return new[] { CrewLooks[2].man, CrewLooks[2].woman, Wave2CrewLooks[2], Wave3CrewLooks[2], SpareCrewLooks[2], SpareCrewLooks[3], Wave5CrewLooks[20], Wave5CrewLooks[21], Wave5CrewLooks[22], Wave5CrewLooks[23], Wave5CrewLooks[24], Wave5CrewLooks[25], Wave5CrewLooks[26], Wave5CrewLooks[27], Wave5CrewLooks[28] };
                 case "greens":
-                    return new[] { CrewLooks[3].man, CrewLooks[3].woman, Wave2CrewLooks[3], Wave3CrewLooks[3], Wave4CrewLooks[3] };
+                    return new[] { CrewLooks[3].man, CrewLooks[3].woman, Wave2CrewLooks[3], Wave3CrewLooks[3], Wave4CrewLooks[3], Wave5CrewLooks[29], Wave5CrewLooks[30], Wave5CrewLooks[31], Wave5CrewLooks[32], Wave5CrewLooks[33], Wave5CrewLooks[34], Wave5CrewLooks[35], Wave5CrewLooks[36], Wave5CrewLooks[37], Wave5CrewLooks[38] };
                 case "purples":
-                    return new[] { CrewLooks[4].man, CrewLooks[4].woman, Wave2CrewLooks[4], Wave3CrewLooks[4], Wave4CrewLooks[4] };
+                    return new[] { CrewLooks[4].man, CrewLooks[4].woman, Wave2CrewLooks[4], Wave3CrewLooks[4], Wave4CrewLooks[4], Wave5CrewLooks[39], Wave5CrewLooks[40], Wave5CrewLooks[41], Wave5CrewLooks[42], Wave5CrewLooks[43], Wave5CrewLooks[44], Wave5CrewLooks[45], Wave5CrewLooks[46], Wave5CrewLooks[47], Wave5CrewLooks[48] };
                 case "teals":
-                    return new[] { CrewLooks[5].man, CrewLooks[5].woman, Wave2CrewLooks[5], Wave3CrewLooks[5], Wave4CrewLooks[5] };
+                    return new[] { CrewLooks[5].man, CrewLooks[5].woman, Wave2CrewLooks[5], Wave3CrewLooks[5], Wave4CrewLooks[5], Wave5CrewLooks[49], Wave5CrewLooks[50], Wave5CrewLooks[51], Wave5CrewLooks[52], Wave5CrewLooks[53], Wave5CrewLooks[54], Wave5CrewLooks[55], Wave5CrewLooks[56], Wave5CrewLooks[57], Wave5CrewLooks[58] };
                 case "locals":
                     return LocalsTurfLooks;
                 case "orange":
-                    return new[] { OrangeLooks[0], OrangeLooks[1], OrangeHoodie };
+                    return new[] { OrangeLooks[0], OrangeLooks[1], OrangeHoodie, Wave5CrewLooks[59], Wave5CrewLooks[60], Wave5CrewLooks[61], Wave5CrewLooks[62], Wave5CrewLooks[63], Wave5CrewLooks[64], Wave5CrewLooks[65], Wave5CrewLooks[66], Wave5CrewLooks[67], Wave5CrewLooks[68], Wave5CrewLooks[69], Wave5CrewLooks[70] };
                 default:
                     return new Look[0];
             }
