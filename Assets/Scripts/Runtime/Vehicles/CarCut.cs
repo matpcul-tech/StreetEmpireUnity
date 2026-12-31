@@ -201,9 +201,10 @@ namespace StreetEmpire.Vehicles
         {
             var n = new Vector3(0f, hoodFront - HoodBack, hoodBackY - hoodFrontY).normalized;
             var on = new Vector3(0f, hoodBackY - 0.1f, HoodBack);
+            float wide = leans ? 0.78f * Waist : 0.8f * Half;   // a built car's hood ends inside its lamps
             return new[]
             {
-                new Plane3(Vector3.right, -0.8f * Half), new Plane3(Vector3.left, -0.8f * Half), new Plane3(Vector3.forward, HoodBack),
+                new Plane3(Vector3.right, -wide), new Plane3(Vector3.left, -wide), new Plane3(Vector3.forward, HoodBack),
                 new Plane3(Vector3.back, -hoodFront), new Plane3(n, Vector3.Dot(n, on)), new Plane3(Vector3.down, -(HoodTop + 0.12f)),
             };
         }
