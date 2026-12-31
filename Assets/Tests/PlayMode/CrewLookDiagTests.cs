@@ -82,6 +82,33 @@ namespace StreetEmpire.Tests
                 for (int i = 0; i < parts; i++)
                     Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[CrewShot] h{0} {1}/{2} {3}", hour, i + 1, parts, b64.Substring(i * 6000, System.Math.Min(6000, b64.Length - i * 6000)));
             }
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (l.type != LightType.Directional) continue;
+                var data = l.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+                Debug.Log("[CrewLookDiag] light " + l.name + " on=" + l.enabled + " active=" + l.gameObject.activeInHierarchy + " intensity=" + l.intensity.ToString("0.00") + " layers=" + l.renderingLayerMask + " urpLayers=" + (data ? data.renderingLayers.ToString() : "none") + " dir=" + l.transform.forward);
+            }
+            foreach (var go in spawned)
+                foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    r.SetPropertyBlock(null);
+            foreach (float hour in new[] { 19.35f, 3.33f })
+            {
+                GameClock.FrozenHour = hour;
+                yield return null; yield return null; yield return null;
+                Vector3 mid = origin - player.transform.right * (1.15f * picks.Count * 0.5f) + Vector3.up * 1.0f;
+                cam.transform.position = mid + player.transform.forward * 4.2f + Vector3.up * 0.8f;
+                cam.transform.LookAt(mid);
+                yield return null;
+                var snap = cam.gameObject.AddComponent<LateSnap>(); snap.cam = cam; snap.rt = rt;
+                while (!snap.done) yield return null;
+                Object.Destroy(snap);
+                var prev = RenderTexture.active; RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, 960, 540), 0, 0); tex.Apply(); RenderTexture.active = prev;
+                string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(80));
+                int parts = (b64.Length + 5999) / 6000;
+                for (int i = 0; i < parts; i++)
+                    Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[CrewShot] nompb-h{0} {1}/{2} {3}", hour, i + 1, parts, b64.Substring(i * 6000, System.Math.Min(6000, b64.Length - i * 6000)));
+            }
             Assert.Pass();
         }
     }
