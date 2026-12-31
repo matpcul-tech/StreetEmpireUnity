@@ -1961,6 +1961,7 @@ namespace StreetEmpire.Game
             // a lost or wrecked truck is replaced close by, and what was on its hook goes on the new one
             if (session.towTemplate != null && (towTruck == null || towTruck.Wrecked) && driving == null)
             {
+                if (towTruck != null && towTruck.gameObject != null && !towTruck.hasDriver) Destroy(towTruck.gameObject);   // the wreck of the last one
                 towTruck = ParkTow();
                 if (towTruck != null && tow.State == TowState.Hooked) Haul(towTruck, true);
             }
@@ -2043,8 +2044,13 @@ namespace StreetEmpire.Game
             if (!ChopShop.FixBay(out _)) return false;
             if (cabPlaces == null) cabPlaces = CabPlaces();
             if (cabPlaces.Count == 0) return false;
-            var place = PickPlace(pos, 50f, 160f, repaired.Count * 11 + 5);
-            var mark = NextParked(place.at);
+            // a car with no other tow truck standing by it (Matthew, Dec 30): the town parks a few as scenery
+            var place = PickPlace(pos, 50f, 160f, repaired.Count * 11 + 5); PropMarker mark = null; float room = -1f;
+            for (int i = 0; i < cabPlaces.Count && room < TowClear; i++)
+            {
+                var p = PickPlace(pos, 50f, 160f, repaired.Count * 11 + 5 + i); var m = NextParked(p.at); if (m == null || m.model == "tow-truck") continue;
+                float r = NearestTow(m.transform.position); if (r > room) { room = r; mark = m; place = p; }
+            }
             if (mark == null) return false;
             var car = ParkedCars.Take(mark);
             if (car == null || car.stats == null) return false;
@@ -2054,9 +2060,21 @@ namespace StreetEmpire.Game
             towCar = car;
             towName = place.name;
             tow = new TowJob();
-            if (towTruck == null || Flat(towTruck.transform.position, pos) > 220f) towTruck = ParkTow();
+            // the one he left far away goes when a new one comes: there is only ever one of his
+            if (towTruck == null || Flat(towTruck.transform.position, pos) > 220f) { if (towTruck != null && !towTruck.hasDriver) Destroy(towTruck.gameObject); towTruck = ParkTow(); }
             session.Say("Call: a breakdown at " + towName + ". Tow it to the garage." + (towTruck != null ? " Your tow truck is close by." : ""), 3.5f);
             return true;
+        }
+
+        /// <summary>How far a broken-down car keeps from any other tow truck (m).</summary>
+        public const float TowClear = 45f;
+        /// <summary>The nearest tow truck that is not his: one parked as scenery, or one somebody drove off in.</summary>
+        float NearestTow(Vector3 at)
+        {
+            float best = 1000f;
+            foreach (var m in FindObjectsByType<PropMarker>(FindObjectsSortMode.None)) if (m.model == "tow-truck") best = Mathf.Min(best, Flat(m.transform.position, at));
+            foreach (var c in FindObjectsByType<CarController>(FindObjectsSortMode.None)) if (c != towTruck && c.stats != null && c.stats.id == "tow-truck") best = Mathf.Min(best, Flat(c.transform.position, at));
+            return best;
         }
 
         /// <summary>The towed car hangs from the wheel arm by its front tires and trails behind the truck.</summary>
