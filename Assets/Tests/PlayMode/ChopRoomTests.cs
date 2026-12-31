@@ -6,6 +6,7 @@ using NUnit.Framework;
 using StreetEmpire.City;
 using StreetEmpire.Game;
 using StreetEmpire.Player;
+using StreetEmpire.Sim.Data;
 using StreetEmpire.Sim.Jobs;
 using StreetEmpire.Vehicles;
 using Unity.Cinemachine;
