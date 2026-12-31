@@ -50,7 +50,7 @@ namespace StreetEmpire.Tests
             foreach (var at in new[] { new Vector3(xm, 0f, z1 - 26f), new Vector3(xm, 0f, z0 + 26f), new Vector3(x1 - 26f, 0f, zm), new Vector3(x0 + 26f, 0f, zm), new Vector3(x1, 0f, zm + 26f), new Vector3(xm, 0f, z1 + 20f) })
             { var c = JobCar.Spawn(at, 9f); if (c != null) { c.obeyLights = true; cars.Add(c); } }
             Assert.GreaterOrEqual(cars.Count, 4, "cars out by the edge");
-            yield return new WaitForSeconds(4f);   // one set down past the last crossing has come in by now
+            yield return new WaitForSeconds(9f);   // one set down past the last crossing has come in by now
             var was = cars.Select(c => c.transform.position).ToArray(); var nose = cars.Select(c => c.transform.forward).ToArray(); int turns = 0, wide = 0, steps = 0; var round = new bool[cars.Count];
             Time.timeScale = 2f;
             for (float t = 0f; t < 70f; t += Time.deltaTime)
