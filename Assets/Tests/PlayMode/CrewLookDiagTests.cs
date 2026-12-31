@@ -109,6 +109,43 @@ namespace StreetEmpire.Tests
                 for (int i = 0; i < parts; i++)
                     Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[CrewShot] nompb-h{0} {1}/{2} {3}", hour, i + 1, parts, b64.Substring(i * 6000, System.Math.Min(6000, b64.Length - i * 6000)));
             }
+            for (int si = 0; si < spawned.Count; si++)
+            {
+                foreach (var r in spawned[si].GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    var block = new MaterialPropertyBlock();
+                    if (si < 2)
+                    {
+                        r.GetPropertyBlock(block);
+                        Debug.Log("[CrewLookDiag] block " + spawned[si].name + " empty=" + block.isEmpty + " hasBaseMap=" + block.HasTexture("_BaseMap") + " hasBump=" + block.HasTexture("_BumpMap") + " baseMap=" + (block.GetTexture("_BaseMap") ? block.GetTexture("_BaseMap").name : "null"));
+                        r.SetPropertyBlock(null);
+                        var fresh = new MaterialPropertyBlock();
+                        fresh.SetColor("_BaseColor", Color.white);
+                        r.SetPropertyBlock(fresh);
+                    }
+                    else if (si < 4)
+                    {
+                        r.SetPropertyBlock(null);
+                    }
+                }
+            }
+            GameClock.FrozenHour = 3.33f;
+            yield return null; yield return null; yield return null;
+            {
+                Vector3 mid = origin - player.transform.right * (1.15f * picks.Count * 0.5f) + Vector3.up * 1.0f;
+                cam.transform.position = mid + player.transform.forward * 4.2f + Vector3.up * 0.8f;
+                cam.transform.LookAt(mid);
+                yield return null;
+                var snap = cam.gameObject.AddComponent<LateSnap>(); snap.cam = cam; snap.rt = rt;
+                while (!snap.done) yield return null;
+                Object.Destroy(snap);
+                var prev = RenderTexture.active; RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, 960, 540), 0, 0); tex.Apply(); RenderTexture.active = prev;
+                string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(80));
+                int parts = (b64.Length + 5999) / 6000;
+                for (int i = 0; i < parts; i++)
+                    Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[CrewShot] split-h3.33 {0}/{1} {2}", i + 1, parts, b64.Substring(i * 6000, System.Math.Min(6000, b64.Length - i * 6000)));
+            }
             Assert.Pass();
         }
     }
