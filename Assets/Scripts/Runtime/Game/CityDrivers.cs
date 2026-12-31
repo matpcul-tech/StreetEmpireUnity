@@ -18,16 +18,16 @@ namespace StreetEmpire.Game
             if (vehicle == null || string.IsNullOrEmpty(kind)) return;
             if (vehicle.GetComponentInChildren<SeatedDriver>(true) != null) return;
             GameObject[] pool;
-            if (kind == "taxi") pool = cab;
+            if (kind == "taxi" || kind == StreetEmpire.Vehicles.OpenSeat.Kind) pool = cab;   // no roof: an empty one looked like it drove itself
             else if (kind == "city-bus" || kind == "school-bus") pool = bus;
             else return;
             if (pool == null || pool.Length == 0) return;
-            int n = kind == "taxi" ? cabN++ : busN++;
+            int n = pool == cab ? cabN++ : busN++;
             GameObject tpl = null;
             for (int i = 0; i < pool.Length && tpl == null; i++) tpl = pool[(n + i) % pool.Length];
             if (tpl == null) return;
             var who = Instantiate(tpl);
-            who.name = kind == "taxi" ? "Cab driver" : "Bus driver";
+            who.name = kind == "taxi" ? "Cab driver" : pool == cab ? "Driver" : "Bus driver";
             SeatedDriver.Place(who, vehicle.transform, kind);
         }
     }

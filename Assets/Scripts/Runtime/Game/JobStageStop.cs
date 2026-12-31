@@ -139,7 +139,7 @@ namespace StreetEmpire.Game
                 if (done && good)
                 {
                     // the ticket, or his papers back, through the window
-                    Me.Right = new Vector3(side + 0.02f, 1.16f, 0.42f); Me.Nod = 6f; Me.Lean = 14f; cash.gameObject.SetActive(true); cash.localPosition = Me.Right.Value + new Vector3(0.06f, 0.03f, 0f); cash.GetComponent<Renderer>().sharedMaterial = M("white", 0.9f, 0.9f, 0.9f, 0.1f);
+                    Me.Right = new Vector3(side + 0.02f, 1.16f, 0.42f); Me.Nod = 6f; Me.Lean = 14f; cash.gameObject.SetActive(true); cash.localPosition = Me.Right.Value + new Vector3(0.13f, 0.06f, 0f); if (paper) cash.localRotation = Quaternion.LookRotation(new Vector3(0.5f, 1f, 0f), new Vector3(-0.6f, 0.3f, 1f));
                 }
                 else if (!leave)
                 {
