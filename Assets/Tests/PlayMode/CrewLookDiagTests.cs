@@ -44,7 +44,7 @@ namespace StreetEmpire.Tests
                 Vector3 at = origin + player.transform.right * (1.3f * (k + 1));
                 at.y = origin.y;
                 go.transform.position = at;
-                go.transform.rotation = player.transform.rotation;
+                go.transform.rotation = player.transform.rotation * Quaternion.Euler(0f, 180f, 0f);
                 foreach (var b in go.GetComponentsInChildren<MonoBehaviour>(true))
                     if (b is Brawler || b is NpcBody) b.enabled = false;
                 CrewSpawnLook.Apply(go, k + 3);
@@ -69,7 +69,7 @@ namespace StreetEmpire.Tests
                 GameClock.FrozenHour = hour;
                 yield return null; yield return null; yield return null;
                 Vector3 mid = origin + player.transform.right * (1.3f * picks.Count * 0.5f) + Vector3.up * 1.0f;
-                cam.transform.position = mid - player.transform.forward * 6.5f + Vector3.up * 1.6f;
+                cam.transform.position = mid + player.transform.forward * 4.2f + Vector3.up * 0.8f;
                 cam.transform.LookAt(mid);
                 yield return null;
                 var snap = cam.gameObject.AddComponent<LateSnap>(); snap.cam = cam; snap.rt = rt;
