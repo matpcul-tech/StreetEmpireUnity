@@ -44,7 +44,7 @@ namespace StreetEmpire.Boot
                 bool hadLog = PreviousLog.Length > 0;
                 string stamp = InstallStamp();
                 writer = new StreamWriter(path, false, Encoding.UTF8) { AutoFlush = true };
-                startTime = Time.realtimeSinceStartup;
+                startTime = Now;
                 Write($"boot {DateTime.Now:yyyy-MM-dd HH:mm:ss} {Application.version} {LabelText()}");
                 Write("install " + stamp);
                 Write($"device {SystemInfo.deviceModel} | {SystemInfo.operatingSystem} | ram {SystemInfo.systemMemorySize} MB");
@@ -77,7 +77,7 @@ namespace StreetEmpire.Boot
             {
                 if (writer == null || lines > 600) return;
                 lines++;
-                try { writer.WriteLine($"[{Time.realtimeSinceStartup - startTime:0.00}s] {line}"); } catch { }
+                try { writer.WriteLine($"[{Now - startTime:0.00}s] {line}"); } catch { }
             }
         }
 
@@ -87,7 +87,7 @@ namespace StreetEmpire.Boot
             lock (gate)
             {
                 if (writer == null) return;
-                try { writer.WriteLine($"[{Time.realtimeSinceStartup - startTime:0.00}s] {marker}"); } catch { }
+                try { writer.WriteLine($"[{Now - startTime:0.00}s] {marker}"); } catch { }
             }
         }
 
@@ -128,6 +128,11 @@ namespace StreetEmpire.Boot
             return "n/a";
 #endif
         }
+
+        /// <summary>Seconds on a clock of its own. OnLog is called on whatever thread logs, and Unity's Time throws off the main one:
+        /// a network job that logged crashed in here instead of being written down.</summary>
+        static float Now => (float)clock.Elapsed.TotalSeconds;
+        static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
         static void OnLog(string message, string stack, LogType type)
         {
@@ -222,6 +227,6 @@ namespace StreetEmpire.Boot
             _ => "unknown",
         };
 
-        internal static float Since => Time.realtimeSinceStartup - startTime;
+        internal static float Since => Now - startTime;
     }
 }

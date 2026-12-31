@@ -22,7 +22,7 @@ namespace StreetEmpire.Tests
         [UnityTearDown]
         public IEnumerator After()
         {
-            foreach (var c in clients) if (c != null) c.Shutdown();
+            for (int i = 0; i < clients.Count; i++) { if (clients[i] != null) clients[i].Shutdown(); if (i % 5 == 4) yield return null; }
             yield return null; yield return null;
             foreach (var c in clients) if (c != null) Object.Destroy(c.gameObject);
             foreach (var p in prefabs) if (p != null) Object.Destroy(p);
