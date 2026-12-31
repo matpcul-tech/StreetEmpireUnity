@@ -83,7 +83,7 @@ namespace StreetEmpire.Multiplayer
             nm.NetworkConfig = new NetworkConfig
             {
                 NetworkTransport = transport,
-                ConnectionApproval = false,
+                ConnectionApproval = true,   // the same as the server's, or it turns every client away ("Incomplete connection request")
                 EnableSceneManagement = false,
                 ForceSamePrefabs = false,
                 TickRate = (uint)config.TickRate,
