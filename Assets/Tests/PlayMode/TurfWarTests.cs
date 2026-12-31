@@ -86,7 +86,7 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(0, Brawler.All.Count, "your own guard never comes for you");
             Assert.AreEqual(16, turf.youTemplates.Length, "15 Orange bodies, then orange-rp-m-1 holds the bat");
             var orangeMats = turf.youTemplates.Select(t => t.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial).ToArray();
-            CollectionAssert.AreEqual(new[] { "orange-rp-m-1", "orange-rp-f-1", "orange-rp-m-3", "orange-m-2", "orange-m-4", "orange-m-5", "orange-m-6", "orange-m-7", "orange-m-8", "orange-f-2", "orange-f-3", "orange-f-4", "orange-f-5", "orange-f-6", "orange-f-7", "orange-rp-m-1" }, orangeMats.Select(m => m.name).ToArray());
+            CollectionAssert.AreEqual(new[] { "orange-rp-m-1", "orange-rp-f-1", "orange-rp-m-3", "orange-m-9", "orange-m-4", "orange-m-5", "orange-m-6", "orange-m-7", "orange-m-8", "orange-f-2", "orange-f-3", "orange-f-4", "orange-f-5", "orange-f-6", "orange-f-7", "orange-rp-m-1" }, orangeMats.Select(m => m.name).ToArray());
             Assert.IsTrue(orangeMats.All(m => m != null && m.shader.name == "StreetEmpire/Character" && m.GetTexture("_BaseMap") != null && m.GetTexture("_BumpMap") != null), "orange crew uses CharacterCloth with its own maps");
             var mine = Object.FindObjectsByType<TurfGuard>(FindObjectsSortMode.None);
             Assert.IsTrue(mine.Length > 0 && mine.All(g => g.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name.StartsWith("orange-")), "your guards wear the orange streetwear, not a dyed player mesh");

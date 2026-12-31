@@ -82,6 +82,30 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void EveryCrewBodyUsesItsOwnColorMapAndIsVisuallyDistinct()
+        {
+            foreach (var crew in Crews)
+            {
+                var looks = GameBuilder.GuardLooks(crew);
+                var hashes = new List<string>();
+                foreach (var look in looks)
+                {
+                    if (GameBuilder.Wave5CrewLooks.Any(w => w.prefix == look.prefix))
+                        Assert.AreEqual($"Assets/Art/Models/Characters/Crews/{look.prefix}_basecolor.jpg", look.Albedo, look.prefix + " uses its own color map");
+                    if (look.dir != "Crews") continue;
+                    string path = Path.Combine(Application.dataPath, look.Albedo.Substring("Assets/".Length));
+                    Assert.IsTrue(File.Exists(path), look.Albedo);
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                    {
+                        string hash = System.BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path)));
+                        CollectionAssert.DoesNotContain(hashes, hash, crew + " has two bodies with the same color map: " + look.prefix);
+                        hashes.Add(hash);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void EveryCrewHasEightMenAndSevenWomen()
         {
             foreach (var crew in Crews)
@@ -103,7 +127,7 @@ namespace StreetEmpire.Tests
                 "golds-f-7", "golds-m-5", "golds-m-6", "golds-m-7", "golds-m-8", "golds-m-9",
                 "green-f-3", "green-f-4", "green-f-5", "green-f-6", "green-f-7", "green-m-4",
                 "green-m-5", "green-m-6", "green-m-7", "green-m-8", "orange-f-2", "orange-f-3",
-                "orange-f-4", "orange-f-5", "orange-f-6", "orange-f-7", "orange-m-2", "orange-m-4",
+                "orange-f-4", "orange-f-5", "orange-f-6", "orange-f-7", "orange-m-9", "orange-m-4",
                 "orange-m-5", "orange-m-6", "orange-m-7", "orange-m-8", "purple-f-3", "purple-f-4",
                 "purple-f-5", "purple-f-6", "purple-f-7", "purple-m-4", "purple-m-5", "purple-m-6",
                 "purple-m-7", "purple-m-8", "reds-f-4", "reds-f-5", "reds-f-6", "reds-f-7",

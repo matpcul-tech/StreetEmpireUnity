@@ -225,7 +225,6 @@ namespace StreetEmpire.EditorTools
             // Wave 5 bodies, each tagged with its crew in crewWave5Ids.
             turf.crewWave5Templates = Wave5CrewLooks.Select((look, i) => Fighter($"Wave 5 Crew Template {i + 1}", new Vector3(27 + (i % 12) * 3, -60, 6 + (i / 12) * 3), look, false)).ToArray();
             turf.crewWave5Ids = Wave5CrewIds;
-            // the player's own guards: the two streetwear bodies, the orange hoodie body, then the man again with the bat.
             // the player's own guards: the two streetwear bodies, the orange hoodie body, the Wave 5 Orange bodies,
             // then the man again with the bat at the end.
             var orangeWave5 = Wave5CrewLooks.Where((look, i) => Wave5CrewIds[i] == "orange").ToArray();
@@ -613,7 +612,7 @@ namespace StreetEmpire.EditorTools
             new("Crews", "teal-f-4", 1.68f), new("Crews", "teal-f-5", 1.68f), new("Crews", "teal-f-6", 1.68f),
             new("Crews", "teal-f-7", 1.68f),
             // orange: 12
-            new("Crews", "orange-m-2", 1.80f), new("Crews", "orange-m-4", 1.80f), new("Crews", "orange-m-5", 1.80f),
+            new("Crews", "orange-m-9", 1.80f), new("Crews", "orange-m-4", 1.80f), new("Crews", "orange-m-5", 1.80f),
             new("Crews", "orange-m-6", 1.80f), new("Crews", "orange-m-7", 1.80f), new("Crews", "orange-m-8", 1.80f),
             new("Crews", "orange-f-2", 1.68f), new("Crews", "orange-f-3", 1.68f), new("Crews", "orange-f-4", 1.68f),
             new("Crews", "orange-f-5", 1.68f), new("Crews", "orange-f-6", 1.68f), new("Crews", "orange-f-7", 1.68f),
