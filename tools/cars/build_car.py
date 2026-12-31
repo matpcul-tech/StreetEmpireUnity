@@ -617,7 +617,7 @@ def finish(kind, out, colors):
                 q = V.copy()
                 if sg < 0: q[:, :, [0, 3]] *= -1; q = q[:, ::-1]
                 nodes.append((f'wheel_{a}{l}', (sg * spec['track'], spec['wheel_r'], zw), 'wheel', q))
-        path = f"{out}/{'LOD1/' if lod else ''}{kind}.glb"; write(path, clean(nodes)); print(path, 'faces', [len(n[3]) for n in nodes][:3], os.path.getsize(path), flush=True)
+        path = f"{out}/{'LOD1/' if lod else ''}{kind}.glb"; nodes[0] = (*nodes[0][:3], back_wall(spec, nodes[0][3])); write(path, clean(nodes)); print(path, 'faces', [len(n[3]) for n in nodes][:3], os.path.getsize(path), flush=True)
 
 STUFF = {PAINT: ((.55, .56, .58), .15, .22), GLASS: ((.012, .016, .018), 0, .05), BLACK: ((.018, .018, .02), 0, .5), CHROME: ((.75, .76, .78), 1, .12), HEAD: ((.75, .78, .8), .5, .08), TAIL: ((.35, .008, .01), 0, .1), AMBER: ((.75, .25, .01), 0, .1), GRILLE: ((.03, .03, .032), 0, .4), PLATE: ((.7, .7, .66), 0, .4), MIRROR: ((.6, .65, .7), 1, .02), UNDER: ((.012, .012, .012), 0, .9), REVERSE: ((.8, .82, .84), .3, .1), STEEL: ((.55, .56, .57), .9, .28), RUBBER: ((.022, .022, .022), 0, .85), DISC: ((.10, .10, .10), .6, .5), BLUE: ((.01, .05, .55), 0, .08), SIGN: ((.85, .82, .70), 0, .3)}
 VIEWS = [((3.7, 1.7, 5.9), (0, .7, .15)), ((-3.7, 1.9, -5.9), (0, .7, -.15)), ((9.6, 1.2, 0), (0, .75, 0))]
