@@ -101,7 +101,7 @@ namespace StreetEmpire.Sim.Jobs
                 case "bus-f-1": return "BUS B";
                 case "cab-m-1": return "CAB A";
                 case "cab-f-1": return "CAB B";
-                case "ems-m-1": return "EMS";
+                case "ems-m-1": return "EMS A";
                 case "ems-f-1": return "EMS B";
                 case "mech-m-1": return "MECHANIC";
                 case "reds-m-3": return "RED A";

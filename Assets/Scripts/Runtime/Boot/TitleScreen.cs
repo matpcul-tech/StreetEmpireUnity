@@ -557,15 +557,22 @@ namespace StreetEmpire.Boot
 
         void DrawBrand(MenuBox bar)
         {
-            float streetH = bar.H * 0.34f;
-            float empireH = bar.H * 0.46f;
-            GUI.Label(new Rect(bar.X, bar.Y, bar.W, streetH), "STREET", brandWhite);
-            GUI.Label(new Rect(bar.X, bar.Y + streetH * 0.78f, bar.W, empireH), "EMPIRE", brandOrange);
-            float lineY = bar.Y + streetH + empireH * 0.62f;
+            // The logo is drawn big: the two words fill the logo box, and PORT CALDER stays readable under them.
+            int streetSize = Mathf.RoundToInt(bar.H * 0.40f);
+            int empireSize = Mathf.RoundToInt(bar.H * 0.50f);
+            var street = new GUIStyle(brandWhite) { fontSize = streetSize };
+            var empire = new GUIStyle(brandOrange) { fontSize = empireSize };
+            var sub = new GUIStyle(brandSmall) { fontSize = Mathf.Max(brandSmall.fontSize, Mathf.RoundToInt(bar.H * 0.13f)) };
+            float streetH = streetSize * 1.15f;
+            float empireH = empireSize * 1.15f;
+            GUI.Label(new Rect(bar.X, bar.Y, bar.W * 2f, streetH), "STREET", street);
+            GUI.Label(new Rect(bar.X, bar.Y + streetH * 0.80f, bar.W * 2f, empireH), "EMPIRE", empire);
+            float lineY = bar.Y + streetH * 0.80f + empireH * 0.86f;
+            float ruleW = Mathf.Max(72f, bar.H * 0.36f);
             GUI.color = MenuTheme.Accent;
-            GUI.DrawTexture(new Rect(bar.X, lineY, Mathf.Min(72f, bar.W * 0.16f), 3f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(bar.X, lineY, ruleW, Mathf.Max(3f, bar.H * 0.018f)), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            Spaced(new Rect(bar.X + Mathf.Min(84f, bar.W * 0.2f), lineY - brandSmall.fontSize * 0.35f, bar.W * 0.75f, brandSmall.fontSize + 8f), "PORT CALDER", brandSmall);
+            Spaced(new Rect(bar.X + ruleW + sub.fontSize * 0.6f, lineY - sub.fontSize * 0.45f, bar.W * 2f, sub.fontSize + 10f), "PORT CALDER", sub);
         }
 
         static void Spaced(Rect rect, string text, GUIStyle style)
@@ -823,14 +830,18 @@ namespace StreetEmpire.Boot
             var view = new Rect(frame.Cards.X, frame.Cards.Y, frame.Cards.W, frame.Cards.H);
             var inner = new Rect(0f, 0f, Mathf.Max(contentW, frame.Cards.W), Mathf.Max(contentH, frame.Cards.H));
             if (grid.Scrolls) castScroll = GUI.BeginScrollView(view, castScroll, inner);
-            float x0 = grid.Scrolls ? 0f : frame.Cards.X + Mathf.Max(0f, (frame.Cards.W - contentW) * 0.5f);
-            float y0 = grid.Scrolls ? 0f : frame.Cards.Y;
+            // Each row is centered on its own, so a short last row (Investigator) or a tab with one or two faces
+            // sits in the middle instead of leaving a hole on one side.
+            float y0 = grid.Scrolls ? 0f : frame.Cards.Y + Mathf.Max(0f, (frame.Cards.H - contentH) * 0.5f);
             int drawn = 0;
             for (int i = 0; i < slots.Length; i++)
             {
                 if (slots[i].Group != group) continue;
-                int col = drawn % grid.Columns;
-                int row = drawn / grid.Columns;
+                int row = drawn < CastLayout.MaxColumns ? 0 : 1;
+                int col = row == 0 ? drawn : drawn - CastLayout.MaxColumns;
+                int inRow = CastLayout.RowCount(count, row);
+                float rowW = inRow * grid.CardW + Mathf.Max(0, inRow - 1) * grid.Gap;
+                float x0 = grid.Scrolls ? 0f : frame.Cards.X + Mathf.Max(0f, (frame.Cards.W - rowW) * 0.5f);
                 var rect = new Rect(
                     x0 + col * (grid.CardW + grid.Gap),
                     y0 + row * (grid.CardH + grid.Gap),
@@ -1207,7 +1218,7 @@ namespace StreetEmpire.Boot
                 case "BUS B": return "bus-f-1";
                 case "CAB A": return "cab-m-1";
                 case "CAB B": return "cab-f-1";
-                case "EMS": return "ems-m-1";
+                case "EMS": case "EMS A": return "ems-m-1";
                 case "EMS B": return "ems-f-1";
                 case "MECHANIC": return "mech-m-1";
                 default: return label;

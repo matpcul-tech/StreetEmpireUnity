@@ -45,26 +45,17 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(player.inputEnabled);
             for (int i = 0; i < Kinds.Length; i++) Assert.IsTrue(JobCutscene.Known(Kinds[i]), Kinds[i]);
 
-            // Unc's Bag Back. Skip must put the clock and the feet back, even if something zeroed the clock.
+            // Unc's Bag Back starts straight into play: no intro clip and no in-engine intro, and the sticks stay his.
             int intros = JobCutscene.Intros;
             runner.scriptTalk = true;
             yield return null;
-            Assert.AreEqual(intros + 1, JobCutscene.Intros, "Bag Back intro");
-            Assert.IsTrue(JobCutscene.Blocking);
-            Assert.IsTrue(JobCutscene.IsIntro);
-            Assert.AreEqual("hook", JobCutscene.Kind);
-            Assert.AreEqual("Bag Back", JobCutscene.TitleLine);
-            Assert.AreEqual("$120", JobCutscene.SubLine);
-            Assert.IsFalse(player.inputEnabled, "the shot takes the sticks");
-            Assert.IsFalse(brain.enabled, "the game camera is on the shot");
-            Assert.IsNotNull(GameObject.Find("Job Shot UI"));
-            Time.timeScale = 0f;
-            JobCutscene.Instance.Skip();
-            Assert.IsFalse(JobCutscene.Blocking);
-            Assert.IsFalse(JobCutscene.IsIntro);
-            Assert.IsTrue(player.inputEnabled, "skip gives the sticks back");
-            Assert.AreEqual(scale, Time.timeScale, 0.001f, "skip puts the clock back");
-            Assert.IsTrue(brain.enabled, "skip gives the camera back");
+            Assert.AreEqual(MissionRunner.State.GetBag, runner.Stage, "Bag Back started");
+            Assert.AreEqual(intros, JobCutscene.Intros, "no Bag Back intro");
+            Assert.IsFalse(JobCutscene.Blocking, "nothing holds the town after talking to Unc");
+            Assert.IsFalse(JobVideo.Blocking, "no Unc clip");
+            Assert.IsTrue(player.inputEnabled, "the sticks stay his");
+            Assert.AreEqual(scale, Time.timeScale, 0.001f, "the clock keeps running");
+            Assert.IsTrue(brain.enabled, "the game camera stays on");
 
             foreach (var kind in Kinds)
             {
@@ -79,6 +70,14 @@ namespace StreetEmpire.Tests
                 intros = JobCutscene.Intros;
                 board.scriptTalk = true;
                 yield return null;
+                if (JobCutscene.IsUncJob(job))
+                {
+                    Assert.AreEqual(intros, JobCutscene.Intros, job.title + ": Unc's jobs play no intro");
+                    Assert.IsFalse(JobCutscene.Blocking, job.title);
+                    Assert.IsTrue(player.inputEnabled, job.title);
+                    Assert.AreEqual(scale, Time.timeScale, 0.001f, job.title);
+                    continue;
+                }
                 Assert.AreEqual(intros + 1, JobCutscene.Intros, kind + " intro");
                 Assert.IsTrue(JobCutscene.IsIntro, kind);
                 Assert.AreEqual(kind, JobCutscene.Kind);
