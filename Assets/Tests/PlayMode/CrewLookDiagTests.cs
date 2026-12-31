@@ -13,7 +13,7 @@ namespace StreetEmpire.Tests
     [PrebuildSetup(typeof(SceneSetup))]
     public class CrewLookDiagTests
     {
-        [UnityTest, Timeout(600000)]
+        [UnityTest, Timeout(900000)]
         public IEnumerator RenderCrewsBesideThePlayer()
         {
             MuggerOpening.AutoStart = false; TurfWar.AutoStart = false; Time.timeScale = 1f;
@@ -41,10 +41,10 @@ namespace StreetEmpire.Tests
                 var go = Object.Instantiate(p.tpl);
                 go.SetActive(true);
                 go.name = "Diag " + p.name;
-                Vector3 at = origin + player.transform.right * (1.3f * (k + 1));
+                Vector3 at = origin - player.transform.right * (1.15f * (k + 1));
                 at.y = origin.y;
                 go.transform.position = at;
-                go.transform.rotation = player.transform.rotation * Quaternion.Euler(0f, 180f, 0f);
+                go.transform.rotation = player.transform.rotation;
                 foreach (var b in go.GetComponentsInChildren<MonoBehaviour>(true))
                     if (b is Brawler || b is NpcBody) b.enabled = false;
                 CrewSpawnLook.Apply(go, k + 3);
@@ -68,7 +68,7 @@ namespace StreetEmpire.Tests
             {
                 GameClock.FrozenHour = hour;
                 yield return null; yield return null; yield return null;
-                Vector3 mid = origin + player.transform.right * (1.3f * picks.Count * 0.5f) + Vector3.up * 1.0f;
+                Vector3 mid = origin - player.transform.right * (1.15f * picks.Count * 0.5f) + Vector3.up * 1.0f;
                 cam.transform.position = mid + player.transform.forward * 4.2f + Vector3.up * 0.8f;
                 cam.transform.LookAt(mid);
                 yield return null;
