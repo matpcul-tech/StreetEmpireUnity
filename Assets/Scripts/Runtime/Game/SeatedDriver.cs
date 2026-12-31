@@ -37,14 +37,14 @@ namespace StreetEmpire.Game
                 anim.applyRootMotion = false;
                 anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 anim.SetBool(VehicleUser.RidingId, true);
-                if (kind == OpenSeat.Kind) { seat.ride = vehicle; seat.turnWas = vehicle.eulerAngles.y; seat.open = new OpenSeat(body.transform, anim); }
+                if (kind == OpenSeat.Kind) { anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;   /* his seat is found from where the clip has his hips */ seat.ride = vehicle; seat.turnWas = vehicle.eulerAngles.y; seat.open = new OpenSeat(body.transform, anim); }
             }
         }
 
         /// <summary>Out of the seat, on foot, at a point beside the vehicle.</summary>
         public void StandUp(Vector3 at, float yaw)
         {
-            open = null; var anim = GetComponentInChildren<Animator>();
+            var anim = GetComponentInChildren<Animator>(); if (open != null && anim != null) anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms; open = null;
             if (anim != null) anim.SetBool(VehicleUser.RidingId, false);
             transform.SetParent(null, true);
             transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
