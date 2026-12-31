@@ -18,7 +18,7 @@ namespace StreetEmpire.Game
         public bool Plated { get; private set; }
 
         /// <summary>Have the pictures ready before the car is in the door.</summary>
-        public static void Warm() { JobStage.Plate(ref plateShop, "plate-shop"); MotorModel.Warm(); CabinKit.Warm(); }
+        public static void Warm() { JobStage.Plate(ref plateShop, "plate-shop"); MotorModel.Warm(); CabinKit.Warm(); PropModel.WarmKit(true); }
 
         /// <summary>A flat piece of wall showing part of the atlas: cell in atlas pixels from the top left (x, y, w, h), and the share of it to show.</summary>
         void Pane(string name, Transform parent, Vector3 at, Vector3 along, Vector3 up, Rect cell, Rect part, Material m)

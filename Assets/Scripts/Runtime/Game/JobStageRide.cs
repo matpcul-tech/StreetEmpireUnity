@@ -19,7 +19,7 @@ namespace StreetEmpire.Game
         public static void WarmRide(int which)
         {
             if (Active) return;
-            RideLoad(which); StreetPlate(NightAt(GameClock.Hour));
+            RideLoad(which); StreetPlate(NightAt(GameClock.Hour)); PropModel.WarmKit(false);
         }
 
         static bool RideLoad(int which)
@@ -89,7 +89,7 @@ namespace StreetEmpire.Game
                 Box("Meter case", meter, new Vector3(0f, 0f, 0.025f), new Vector3(0.1f, 0.036f, 0.05f), dark); Box("Meter glass", meter, new Vector3(0f, 0.002f, -0.0005f), new Vector3(0.088f, 0.024f, 0.001f), Glow("meter glass", new Color(0.02f, 0.006f, 0.004f)));
                 Digits(meter, view.Step == 0 ? "2.50" : "18.75", 0.0165f);
             }
-            cash = Box("Cash", set, Vector3.zero, new Vector3(0.14f, 0.012f, 0.07f), M("cash", 0.28f, 0.5f, 0.28f, 0.1f)); cash.gameObject.SetActive(false);
+            cash = Notes(); cash.gameObject.SetActive(false);
         }
 
         /// <summary>Lit numbers the way a meter has them, seven bars each, in the material that lights with it.</summary>
@@ -128,7 +128,7 @@ namespace StreetEmpire.Game
             float stop = Mathf.Clamp01(1f - t / 0.8f); RideAlong(1.1f * stop * stop);
             hot.SetColor("_EmissionColor", on * (Mathf.Repeat(t, 0.5f) < 0.3f ? 1f : 0.3f));
             float give = Bump(t, 0.35f, 2.6f); him.Lean = 6f + 20f * give + 6f * Bump(t, 0f, 0.8f); him.Left = Vector3.Lerp(new Vector3(0.12f, 0.95f, -0.6f), new Vector3(0.03f, 1.16f, -0.3f), give);
-            bool took = t > 1.5f; if (t > 0.6f && t < 2.5f) Me.Right = took ? Vector3.Lerp(new Vector3(-0.02f, 1.16f, -0.16f), new Vector3(-0.2f, 1.05f, 0.25f), (t - 1.5f) / 0.7f) : new Vector3(-0.02f, 1.16f, -0.16f);
+            bool took = t > 1.5f; if (t > 0.6f && t < 2.5f) Me.Right = took ? Vector3.Lerp(new Vector3(-0.02f, 1.16f, -0.16f), new Vector3(-0.2f, 1.05f, 0.25f), (t - 1.5f) / 0.7f) : new Vector3(-0.07f, 1.06f, -0.13f);
             cash.gameObject.SetActive(t > 0.4f && t < 2.5f); cashIn = took ? Me : him;
             him.Nod = v.Choice >= 4 ? 8f * Mathf.Sin(t * 5f) * Bump(t, 1.4f, 2.6f) : 0f; if (v.Choice < 4 && t > 1.6f) him.Look = 26f * Mathf.Sin((t - 1.6f) * 6f) * Mathf.Exp(-(t - 1.6f));
         }

@@ -538,6 +538,7 @@ namespace StreetEmpire.Game
             foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { Car.DoorFront - 0.2f, back * 0.42f })
             {
                 var j = new GameObject("Jack stand").transform; j.SetParent(transform, false); j.localPosition = new Vector3(s * Car.Half * 0.62f, 0f, z); jacks.Add(j);
+                var stand = PropModel.Tool("jackstand", j, Vector3.zero, Quaternion.Euler(0f, 90f, 0f)); if (stand != null) { stand.localScale = new Vector3(1f, jy / 0.4f, 1f); continue; }
                 Box("Foot", j, new Vector3(0f, 0.02f, 0f), new Vector3(0.26f, 0.04f, 0.26f), foot);
                 Box("Post", j, new Vector3(0f, jy * 0.5f, 0f), new Vector3(0.09f, jy, 0.09f), post);
                 Box("Saddle", j, new Vector3(0f, jy - 0.02f, 0f), new Vector3(0.17f, 0.04f, 0.1f), foot);
@@ -603,8 +604,9 @@ namespace StreetEmpire.Game
         {
             var body = Mat("impact body", new Color(0.55f, 0.06f, 0.04f), 0.45f); var grip = Mat("grip", new Color(0.05f, 0.05f, 0.05f), 0.25f); var steel = Mat("blade", new Color(0.5f, 0.5f, 0.52f), 0.6f, 0.8f);
             tool = new GameObject("Impact wrench").transform; tool.SetParent(transform, false);
+            if (PropModel.Tool("impact", tool, Vector3.zero) == null) {
             Can("Motor", tool, new Vector3(0f, 0.03f, 0.08f), 0.085f, 0.15f, body, Quaternion.Euler(90f, 0f, 0f)); Can("Hammer case", tool, new Vector3(0f, 0.03f, 0.19f), 0.07f, 0.08f, steel, Quaternion.Euler(90f, 0f, 0f));
-            Box("Grip", tool, new Vector3(0f, -0.045f, 0.02f), new Vector3(0.036f, 0.13f, 0.05f), grip, Quaternion.Euler(-12f, 0f, 0f)); Box("Pack", tool, new Vector3(0f, -0.12f, 0.03f), new Vector3(0.065f, 0.045f, 0.1f), grip);
+            Box("Grip", tool, new Vector3(0f, -0.045f, 0.02f), new Vector3(0.036f, 0.13f, 0.05f), grip, Quaternion.Euler(-12f, 0f, 0f)); Box("Pack", tool, new Vector3(0f, -0.12f, 0.03f), new Vector3(0.065f, 0.045f, 0.1f), grip); }
             disc = Can("Socket", tool, new Vector3(0f, 0.03f, 0.265f), 0.032f, 0.07f, steel, Quaternion.Euler(90f, 0f, 0f));
             arc = new GameObject("Spark light").AddComponent<Light>(); arc.transform.SetParent(transform, false);
             arc.type = LightType.Point; arc.color = new Color(1f, 0.72f, 0.4f); arc.range = 2f; arc.shadows = LightShadows.None; arc.enabled = false;
