@@ -22,16 +22,16 @@ namespace StreetEmpire.Tests
         }
 
         [UnityTest, Timeout(60000)]
-        public IEnumerator FiveSoundtrackClipsLoadFromResources()
+        public IEnumerator EightKingRandoClipsLoadFromResources()
         {
             foreach (var id in MusicScore.AllClipIds)
             {
                 string path = Path.Combine(Application.dataPath, "Resources/Music/" + id + ".ogg");
                 Assert.IsTrue(File.Exists(path), "missing " + path);
-                Assert.Greater(new FileInfo(path).Length, 1000000, id + " should be a full loop file");
+                Assert.Greater(new FileInfo(path).Length, 1000000, id + " should be a full song file");
                 var clip = Resources.Load<AudioClip>("Music/" + id);
                 Assert.IsNotNull(clip, "missing Music/" + id);
-                Assert.Greater(clip.length, 60f, id + " should be a long loop");
+                Assert.Greater(clip.length, 60f, id + " should be a full song");
                 Assert.AreEqual(2, clip.channels, id);
                 Resources.UnloadAsset(clip);
                 yield return null;
