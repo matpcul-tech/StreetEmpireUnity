@@ -22,7 +22,7 @@ namespace StreetEmpire.Tests
         }
 
         [UnityTest, Timeout(60000)]
-        public IEnumerator NineKingRandoClipsLoadFromResources()
+        public IEnumerator TenKingRandoClipsLoadFromResources()
         {
             foreach (var id in MusicScore.AllClipIds)
             {

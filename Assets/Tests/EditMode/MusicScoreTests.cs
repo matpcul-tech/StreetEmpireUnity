@@ -34,9 +34,9 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
-        public void ThePoolIsTheNineKingRandoSongsAndNothingElse()
+        public void ThePoolIsTheTenKingRandoSongsAndNothingElse()
         {
-            Assert.AreEqual(9, MusicScore.AllClipIds.Length);
+            Assert.AreEqual(10, MusicScore.AllClipIds.Length);
             CollectionAssert.AreEqual(MusicScore.AllClipIds, MusicScore.PlaylistIds);
             var seen = new HashSet<string>();
             foreach (var id in MusicScore.AllClipIds)
@@ -47,7 +47,7 @@ namespace StreetEmpire.Tests
             }
             string dir = Path.Combine(Application.dataPath, "Resources/Music");
             var files = Directory.GetFiles(dir, "*.ogg");
-            Assert.AreEqual(9, files.Length, "only the 9 King Rando songs should be in Resources/Music");
+            Assert.AreEqual(10, files.Length, "only the 10 King Rando songs should be in Resources/Music");
             foreach (var f in files)
                 StringAssert.StartsWith("kingrando_", Path.GetFileName(f));
         }

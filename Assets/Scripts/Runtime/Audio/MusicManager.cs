@@ -1,7 +1,7 @@
 // King Rando soundtrack with a 1.75 s crossfade and no hard cuts. Two streaming sources swap roles.
 // The title screen plays "Hook (Chorus)". On foot by day or night, while wanted or in a chase, and on
-// the car radio, the 9 King Rando songs play as one shuffled playlist: each song plays through once,
-// no song repeats until all 9 have played, and never the same song twice in a row.
+// the car radio, the 10 King Rando songs play as one shuffled playlist: each song plays through once,
+// no song repeats until all 10 have played, and never the same song twice in a row.
 // Changing state in play does not cut a song; the next song comes when the current one ends.
 // The radio NEXT TRACK button (or N) skips to the next song in the playlist.
 // There is no mixer in this project, so music ducks on the source while a clip or job shot is up.
