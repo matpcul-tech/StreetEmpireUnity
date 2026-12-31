@@ -137,7 +137,7 @@ namespace StreetEmpire.Tests
         public void EveryCharacterKeepsHumanoidShouldersAndLevelArms()
         {
             var files = CharacterFbx();
-            Assert.AreEqual(153, files.Length, "character roster");
+            Assert.AreEqual(224, files.Length, "character roster");
             var misses = new System.Collections.Generic.List<string>();
             foreach (var path in files)
             {
@@ -300,6 +300,45 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
+        public void Wave5BodiesAreInTheRoster()
+        {
+            var files = CharacterFbx();
+            foreach (var slug in new[]
+            {
+                "blues-f-4", "blues-f-5", "blues-f-6", "blues-f-7", "blues-m-5", "blues-m-6",
+                "blues-m-7", "blues-m-8", "blues-m-9", "golds-f-4", "golds-f-5", "golds-f-6",
+                "golds-f-7", "golds-m-5", "golds-m-6", "golds-m-7", "golds-m-8", "golds-m-9",
+                "green-f-3", "green-f-4", "green-f-5", "green-f-6", "green-f-7", "green-m-4",
+                "green-m-5", "green-m-6", "green-m-7", "green-m-8", "orange-f-2", "orange-f-3",
+                "orange-f-4", "orange-f-5", "orange-f-6", "orange-f-7", "orange-m-2", "orange-m-4",
+                "orange-m-5", "orange-m-6", "orange-m-7", "orange-m-8", "purple-f-3", "purple-f-4",
+                "purple-f-5", "purple-f-6", "purple-f-7", "purple-m-4", "purple-m-5", "purple-m-6",
+                "purple-m-7", "purple-m-8", "reds-f-4", "reds-f-5", "reds-f-6", "reds-f-7",
+                "reds-f-8", "reds-m-10", "reds-m-5", "reds-m-6", "reds-m-7", "reds-m-8",
+                "reds-m-9", "teal-f-3", "teal-f-4", "teal-f-5", "teal-f-6", "teal-f-7",
+                "teal-m-4", "teal-m-5", "teal-m-6", "teal-m-7", "teal-m-8"
+            })
+            {
+                CollectionAssert.Contains(files, "Assets/Art/Models/Characters/Crews/" + slug + ".fbx", slug);
+                var importer = AssetImporter.GetAtPath("Assets/Art/Models/Characters/Crews/" + slug + ".fbx") as ModelImporter;
+                Assert.IsNotNull(importer, slug + " importer");
+                Assert.AreEqual(ModelImporterAnimationType.Human, importer.animationType, slug + " humanoid");
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/Characters/Crews/" + slug + ".fbx");
+                Assert.IsNotNull(prefab, slug);
+                int mixamo = prefab.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith("mixamorig:"));
+                Assert.AreEqual(52, mixamo, slug + " Mixamo bones");
+                var anim = prefab.GetComponentInChildren<Animator>(true);
+                Assert.IsTrue(anim != null && anim.avatar != null && anim.avatar.isValid && anim.avatar.isHuman, slug + " avatar");
+                foreach (var bone in new[] { HumanBodyBones.Hips, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes, HumanBodyBones.Head })
+                {
+                    var tr = anim.GetBoneTransform(bone);
+                    Assert.IsNotNull(tr, slug + " " + bone);
+                    StringAssert.StartsWith("mixamorig:", tr.name, slug + " " + bone);
+                }
+            }
+        }
+
+        [Test]
         public void ConvertPipelineHasNoShoulderHold()
         {
             string tools = Path.Combine(Application.dataPath, "../tools");
@@ -319,7 +358,7 @@ namespace StreetEmpire.Tests
         public void HangingArmsKeepShouldersSmooth()
         {
             var files = CharacterFbx();
-            Assert.AreEqual(153, files.Length, "character roster");
+            Assert.AreEqual(224, files.Length, "character roster");
             var misses = new System.Collections.Generic.List<string>();
             foreach (var path in files)
             {
