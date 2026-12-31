@@ -371,6 +371,11 @@ namespace StreetEmpire.Vehicles
                     continue;
                 }
                 var rest = t.v; List<V> ahead = null;
+                if (t.glass && finished) for (int i = 0; i + 2 < t.v.Count; i += 3)      // the light in a window lies across it on a slant, whatever the street picture did there
+                {
+                    var n = Vector3.Cross(t.v[i + 1].p - t.v[i].p, t.v[i + 2].p - t.v[i].p).normalized; bool flank = Mathf.Abs(n.x) > 0.5f;
+                    for (int k = 0; k < 3; k++) { var q = t.v[i + k]; float along = flank ? q.p.z : q.p.x + 0.35f; q.uv = new Vector2(along * 0.62f + (q.p.y - Belt) * 0.42f, (q.p.y - Belt) * 0.8f); t.v[i + k] = q; }
+                }
                 if (t.glass)      // the windshield and the back glass stay on the car
                 {
                     ahead = new List<V>(); rest = new List<V>();

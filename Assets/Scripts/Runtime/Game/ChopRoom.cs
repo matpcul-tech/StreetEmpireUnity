@@ -516,6 +516,7 @@ namespace StreetEmpire.Game
             if (twoSided.TryGetValue(m, out var c)) return c;
             c = new Material(m) { name = m.name }; if (Plated && m.name.Contains("body")) c.SetFloat("_Smoothness", 0.8f);   // paint, under the lamps
             c.SetFloat("_Cull", (float)CullMode.Off); c.doubleSidedGI = true; c.SetShaderPassEnabled("ShadowCaster", false);
+            if (Plated && m.name.Contains("wheel")) c.SetColor("_BaseColor", new Color(0.55f, 0.55f, 0.57f));   // under the lamp the rims burned out and the tires went brown
             made.Add(c); twoSided[m] = c; return c;
         }
 
