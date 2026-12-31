@@ -73,11 +73,13 @@ namespace StreetEmpire.Multiplayer
 
         /// <summary>Load tests put a whole room of players in one process: only the server's bridge may touch the city's statics.</summary>
         public static bool FakePlayers;
-        bool Hooked => !FakePlayers || IsServer;
+        /// <summary>This bridge feeds the city. Set at spawn: by the time it is taken down it no longer knows it was the server.</summary>
+        bool hooked;
 
         public override void OnNetworkSpawn()
         {
-            if (!Hooked) return;
+            if (FakePlayers && !IsServer) return;
+            hooked = true;
             PlayerSync.Clear();
             IncidentFeed.Clock = () => NetworkManager != null ? NetworkManager.ServerTime.TimeAsFloat : UnityEngine.Time.time;
             IncidentFeed.Send = (kind, x, z, hurt, seed) => ReportIncidentRpc(kind, x, z, hurt, seed);
@@ -98,7 +100,17 @@ namespace StreetEmpire.Multiplayer
 
         public override void OnNetworkDespawn()
         {
-            if (!Hooked) { base.OnNetworkDespawn(); return; }
+            Unhook();
+            base.OnNetworkDespawn();
+        }
+
+        public override void OnDestroy() { Unhook(); base.OnDestroy(); }
+
+        /// <summary>The city goes back to playing alone, however the room ended.</summary>
+        void Unhook()
+        {
+            if (!hooked) return;
+            hooked = false;
             PlayerSync.Clear();
             Incidents.OnListChanged -= OnIncidents;
             IncidentFeed.Clock = null;
@@ -110,7 +122,6 @@ namespace StreetEmpire.Multiplayer
             ShiftSync.RemoteCity = false;
             ShiftSync.RemoteCount = 0;
             ShiftSync.HasLocal = false;
-            base.OnNetworkDespawn();
         }
 
         public RoleSwitchResult LastRoleSwitch { get; private set; }
@@ -283,7 +294,7 @@ namespace StreetEmpire.Multiplayer
 
         void Update()
         {
-            if (!IsSpawned || !Hooked) return;
+            if (!IsSpawned || !hooked) return;
             SendPoses();
             CopyJobs();
             CopyRoles();
@@ -339,7 +350,7 @@ namespace StreetEmpire.Multiplayer
         void PosesRpc(PoseNet[] poses, RpcParams rpcParams = default)
         {
             PosesHeard += poses.Length; PoseBytes += poses.Length * PoseNet.Bytes;
-            if (!Hooked) return;
+            if (!hooked) return;
             float now = UnityEngine.Time.unscaledTime;
             for (int i = 0; i < poses.Length; i++) PlayerSync.Receive(poses[i].ToPose(), now);
         }

@@ -26,7 +26,8 @@ namespace StreetEmpire.Tests
             yield return null; yield return null;
             foreach (var c in clients) if (c != null) Object.Destroy(c.gameObject);
             foreach (var p in prefabs) if (p != null) Object.Destroy(p);
-            clients.Clear(); prefabs.Clear(); RoomServer.Stop(); yield return null;
+            clients.Clear(); prefabs.Clear(); RoomServer.Stop(); yield return null; yield return null;
+            Assert.IsNull(IncidentFeed.Send, "a closed room lets go of the city, or the next knockout is reported to nobody");
             NetworkWorldBridge.FakePlayers = false; PlayerSync.Clear(); ShiftSync.HasLocal = false; ShiftSync.RemoteCount = 0; MuggerOpening.AutoStart = true;
         }
 
