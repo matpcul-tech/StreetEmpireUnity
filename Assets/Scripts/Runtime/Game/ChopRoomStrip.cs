@@ -108,6 +108,20 @@ namespace StreetEmpire.Game
         Vector3 Handle(int part) => Hung(part, new Vector3(SideOf(part) * (Car.Half * 0.88f + 0.02f), Car.Height * 0.55f, Car.DoorBack + 0.13f));
         Vector3 Lip(float x) => Hung(H, new Vector3(x * Car.Half, Car.HoodLow, front - 0.3f));
 
+        /// <summary>How close he has to be to the spot of the work for the cut to count. The first step up to the part has to be finished
+        /// (12 cm). Once the work has begun he follows it along: on a door he starts at the handle by its back edge and then steps in to the
+        /// hinges at its front edge, and on a long door those two places are more than 0.8 m apart. With a flat 0.8 m he was out of reach the
+        /// moment the door swung open, the cut started over, and the open door never came off (Matthew, Dec 31: the executive sedan).</summary>
+        float FollowReach(int part, float k)
+        {
+            if (k <= 0f) return 0.12f;
+            float reach = 0.8f;
+            if (part < 0 || part > W) return reach;
+            var first = Spot(part, 0f);
+            for (int i = 1; i <= 10; i++) reach = Mathf.Max(reach, (Spot(part, i / 10f) - first).magnitude + 0.25f);
+            return reach;
+        }
+
         /// <summary>Where he stands for it.</summary>
         Vector3 Spot(int part, float k)
         {

@@ -173,7 +173,7 @@ namespace StreetEmpire.Game
                         float left = (to - at).magnitude;
                         at = left < 0.02f ? to : Vector3.MoveTowards(at, Way(at, to), Walk * dt);
                         // once he has begun he follows the work along; only the first step up to the car has to be finished
-                        Ready = (to - at).magnitude < (hold > 0f ? 0.8f : 0.12f);
+                        Ready = (to - at).magnitude < FollowReach(Part, hold);
                     }
                 }
                 else if (Part >= 0 && off[Part]) Part = -1;
