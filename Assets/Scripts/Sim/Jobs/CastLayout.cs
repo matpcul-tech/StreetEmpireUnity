@@ -42,15 +42,22 @@ namespace StreetEmpire.Sim.Jobs
             public bool Scrolls;
         }
 
+        /// <summary>Cards across the top row. The crew tab has eight faces, four and four.</summary>
+        public const int MaxColumns = 4;
+
+        /// <summary>
+        /// One card size for every tab. The size is the one that fits four cards across and two rows down in the card area,
+        /// so a tab with one, two or seven faces draws the same card as the crew tab. Rows are centered by the screen.
+        /// </summary>
         public static Grid Cards(MenuBox area, int count)
         {
             if (count < 1) count = 1;
-            int rows = count >= 3 ? 2 : 1;
-            int cols = (count + rows - 1) / rows;
+            int rows = count > MaxColumns ? 2 : 1;
+            int cols = count > MaxColumns ? MaxColumns : count;
             float gap = CardGap;
             float name = NameBand;
-            float byW = (area.W - gap * (cols - 1)) / cols;
-            float byH = (area.H - gap * (rows - 1) - name * rows) / rows;
+            float byW = (area.W - gap * (MaxColumns - 1)) / MaxColumns;
+            float byH = (area.H - gap - name * 2f) / 2f;
             if (byW < 1f) byW = 1f;
             if (byH < 1f) byH = 1f;
             float photo = byW < byH ? byW : byH;
@@ -65,6 +72,14 @@ namespace StreetEmpire.Sim.Jobs
                 Gap = gap,
                 Scrolls = needW > area.W + 1f,
             };
+        }
+
+        /// <summary>How many cards sit on a row. The top row fills first.</summary>
+        public static int RowCount(int count, int row)
+        {
+            if (count < 1) count = 1;
+            if (count <= MaxColumns) return row == 0 ? count : 0;
+            return row == 0 ? MaxColumns : count - MaxColumns;
         }
 
         public static int Widest(CastSlot[] slots)
@@ -103,7 +118,7 @@ namespace StreetEmpire.Sim.Jobs
             float tabY = back.Bottom + 12f;
             float tabsH = rows * tabH + (rows - 1) * gap;
             float cardsY = tabY + tabsH + 12f;
-            float cardsH = y + h - cardsY - 16f;
+            float cardsH = y + h - cardsY - 28f;
             if (cardsH < 180f) cardsH = 180f;
             float cardGap = 12f;
             float cardW = (innerW - cardGap * (widest - 1)) / widest;
