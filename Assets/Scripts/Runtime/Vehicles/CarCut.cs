@@ -217,7 +217,7 @@ namespace StreetEmpire.Vehicles
                 int Top(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
                 for (int i = 0; i < n; i++) { var q = Vector3Int.RoundToInt(t.v[i].p * 1000f); if (!seen.TryGetValue(q, out int k)) { k = up.Count; up.Add(k); seen[q] = k; } id[i] = k; }
                 for (int i = 0; i < n; i += 3) { up[Top(id[i + 1])] = Top(id[i]); up[Top(id[i + 2])] = Top(id[i]); }
-                var outside = new HashSet<int>(); for (int i = 0; i < n; i++) { var p = t.v[i].p; if (Mathf.Abs(p.x) > 0.93f * Waist || p.y > GlassTop + 0.03f || p.y < Sill || p.z > GlassFront + 0.02f || p.z < CabBack - 0.1f) outside.Add(Top(id[i])); }
+                var outside = new HashSet<int>(); for (int i = 0; i < n; i++) { var p = t.v[i].p; if (Mathf.Abs(p.x) > 0.93f * Waist || p.y > GlassTop + 0.03f || p.y < Sill || p.z > GlassFront + 0.02f || p.z < CabBack - 0.1f || p.z < Back + 0.14f) outside.Add(Top(id[i])); }
                 var keep = new List<V>(n); for (int i = 0; i < n; i += 3) if (outside.Contains(Top(id[i]))) { keep.Add(t.v[i]); keep.Add(t.v[i + 1]); keep.Add(t.v[i + 2]); }
                 if (keep.Count < n) { t.v.Clear(); t.v.AddRange(keep); }
             }

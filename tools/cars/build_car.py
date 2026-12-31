@@ -123,7 +123,7 @@ class Car:
         cr = sum(SEG[:5]); j0, j1 = m - 1 - cr, m - 1 + cr; b0, b1, out_ = s.c['bumper']; k = np.where((zs > b0) | (zs < b1), 1., 0.); P = np.concatenate([P[:, :j0 + 1], P[:, j0:j1 + 1], P[:, j1:]], 1); lo_ = slice(j0 + 1, j1 + 2)
         ctr = np.stack([np.zeros(n), np.zeros(n), np.clip(zs, -s.L + .55, s.L - .55)], 1)[:, None]; d = P[:, lo_] - ctr; d[..., 1] = 0; d /= np.linalg.norm(d, axis=2, keepdims=True) + 1e-9; fade = np.clip((P[:, lo_, 1] - .20) / .06, 0, 1); P[:, lo_] += d * (k[:, None] * fade * out_)[..., None]; P[:, [j0 + 1, j1 + 1], 1] -= .006 * k[:, None]; W = P.shape[1]
         du, dv = np.gradient(P, axis=0), np.gradient(P, axis=1); N = np.cross(du, dv); N /= np.linalg.norm(N, axis=2, keepdims=True) + 1e-9
-        c = np.array([0, .6, 0]); 
+        N[:, [0, -1], 0] = 0; N /= np.linalg.norm(N, axis=2, keepdims=True) + 1e-9; c = np.array([0, .6, 0])
         if (N * (P - c)).sum(2).mean() < 0: N = -N
         F = []; 
         def quad(a, b, c_, d): F.append((a, b, c_)); F.append((a, c_, d))
@@ -554,14 +554,44 @@ def back_wall(spec, S):
     """The back of the front wheel's well kept ahead of the door."""
     S = S.copy(); z = spec['front'] - spec['wheel_r'] - .0535; q = (S[..., 5] > .4) & (S[..., 2] < z) & (S[..., 2] > z - .036) & (S[..., 1] < 1.); S[..., 2][q] = z; return S
 
+def needles(S):
+    """Triangles thinner than a hair lie in whatever is beside them: the same way of facing and the same place in the picture. On their own they were bright and dark specks."""
+    S = S.copy(); P = S[:, :, :3]; mid = np.abs(P[:, :, 0]) < 1e-4; q = mid & (np.abs(S[:, :, 3]) < .5); S[..., 3][q] = 0; S[:, :, 3:6] /= np.linalg.norm(S[:, :, 3:6], axis=2, keepdims=True) + 1e-12
+    e = np.roll(P, -1, 1) - P; L = np.linalg.norm(e, axis=2); area = np.linalg.norm(np.cross(e[:, 0], e[:, 1]), axis=1); f = np.cross(e[:, 0], e[:, 1]) / (area[:, None] + 1e-15); high = area / (L.max(1) + 1e-12); bad = high < .0015; done = ~bad; k = np.round(P * 1e4).astype(np.int64); at = {}
+    for i in range(len(S)):
+        for j in range(3): at.setdefault(tuple(sorted((tuple(k[i, j]), tuple(k[i, (j + 1) % 3])))), []).append(i)
+    for _ in range(6):
+        new = []
+        for i in np.nonzero(~done)[0]:
+            for j in np.argsort(-L[i]):
+                near = [m for m in at[tuple(sorted((tuple(k[i, j]), tuple(k[i, (j + 1) % 3]))))] if m != i and done[m] and abs(f[m] @ S[i, :, 3:6].mean(0)) > .5]
+                if not near: continue
+                m = near[0]; a, b, c = P[m]; u, v = b - a, c - a; uu, uv, vv = u @ u, u @ v, v @ v; D = uu * vv - uv * uv
+                if D < 1e-18: continue
+                for t in range(3): w = P[i, t] - a; y, z = (vv * (w @ u) - uv * (w @ v)) / D, (uu * (w @ v) - uv * (w @ u)) / D; n = S[m, 0, 3:8] * (1 - y - z) + S[m, 1, 3:8] * y + S[m, 2, 3:8] * z; S[i, t, 3:6] = n[:3] / (np.linalg.norm(n[:3]) + 1e-12); S[i, t, 6:8] = n[3:]
+                f[i] = f[m]; new.append(i); break
+        done[new] = True
+        if not new: break
+    return S
+
+def dark(B):
+    """All the glass is one dark tint: every pane reads the same quiet spot in the middle of the widest one, away from any paint."""
+    if not len(B): return B
+    m = np.zeros((1024, 1024), np.uint8); [cv2.fillConvexPoly(m, np.round(t * 1024).astype(np.int32), 1) for t in B[:, :, 6:8]]; d = cv2.distanceTransform(np.pad(m, 1), cv2.DIST_L2, 5)[1:-1, 1:-1]; y, x = np.unravel_index(d.argmax(), d.shape); r = d.max() / 1024 * .55
+    B = B.copy(); X = B[:, :, :3].reshape(-1, 3); q = np.stack([X[:, 2] + .31 * X[:, 0], X[:, 1] * 1.7 + .23 * X[:, 0]], 1); c = (q.max(0) + q.min(0)) / 2; q = (q - c) / np.abs(q - c).max() * r * .7; B[:, :, 6:8] = (q + [(x + .5) / 1024, (y + .5) / 1024]).reshape(-1, 3, 2); return B
+
+def clean(nodes):
+    """Body and glass looked at as one sheet, then welded."""
+    A, B = nodes[0][3], nodes[1][3]; both_ = needles(np.concatenate([A, B])); A, B = both_[:len(A)], dark(both_[len(A):]); return [(n, at, m, weld(q)) for (n, at, m, _), q in zip(nodes, [A, B] + [n[3] for n in nodes[2:]])]
+
 def repack(path):
     """A car already written, welded again."""
     import json, struct
     d = open(path, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + n]); b = d[28 + n:]; mats = ['body', 'glass', 'wheel']; get = lambda i: (lambda a: np.frombuffer(b, {5126: '<f4', 5123: '<u2'}[a['componentType']], a['count'] * {'VEC3': 3, 'VEC2': 2, 'SCALAR': 1}[a['type']], j['bufferViews'][a['bufferView']]['byteOffset']).reshape(a['count'], -1))(j['accessors'][i]); nodes = []
     for q in j['nodes']:
         if 'mesh' not in q: continue
-        r = j['meshes'][q['mesh']]['primitives'][0]; A = r['attributes']; V = np.concatenate([get(A['POSITION']), get(A['NORMAL']), get(A['TEXCOORD_0'])], 1).astype(float); nodes.append((q['name'], q.get('translation'), mats[r['material']], weld(back_wall(CARS[os.path.basename(path)[:-4]], V[get(r['indices']).reshape(-1)].reshape(-1, 3, 8)) if r['material'] == 0 else V[get(r['indices']).reshape(-1)].reshape(-1, 3, 8))))
-    write(path, nodes); print(path, os.path.getsize(path))
+        r = j['meshes'][q['mesh']]['primitives'][0]; A = r['attributes']; V = np.concatenate([get(A['POSITION']), get(A['NORMAL']), get(A['TEXCOORD_0'])], 1).astype(float); X = V[get(r['indices']).reshape(-1)].reshape(-1, 3, 8); X = back_wall(CARS[os.path.basename(path)[:-4]], X) if r['material'] == 0 else X; nodes.append((q['name'], q.get('translation'), mats[r['material']], X))
+    write(path, clean(nodes)); print(path, os.path.getsize(path))
 
 def finish(kind, out, colors):
     """The whole car to files: the pictures, and the model near and far."""
@@ -587,7 +617,7 @@ def finish(kind, out, colors):
                 q = V.copy()
                 if sg < 0: q[:, :, [0, 3]] *= -1; q = q[:, ::-1]
                 nodes.append((f'wheel_{a}{l}', (sg * spec['track'], spec['wheel_r'], zw), 'wheel', q))
-        path = f"{out}/{'LOD1/' if lod else ''}{kind}.glb"; write(path, [(n, at, m, weld(q)) for n, at, m, q in nodes]); print(path, 'faces', [len(n[3]) for n in nodes][:3], os.path.getsize(path), flush=True)
+        path = f"{out}/{'LOD1/' if lod else ''}{kind}.glb"; write(path, clean(nodes)); print(path, 'faces', [len(n[3]) for n in nodes][:3], os.path.getsize(path), flush=True)
 
 STUFF = {PAINT: ((.55, .56, .58), .15, .22), GLASS: ((.012, .016, .018), 0, .05), BLACK: ((.018, .018, .02), 0, .5), CHROME: ((.75, .76, .78), 1, .12), HEAD: ((.75, .78, .8), .5, .08), TAIL: ((.35, .008, .01), 0, .1), AMBER: ((.75, .25, .01), 0, .1), GRILLE: ((.03, .03, .032), 0, .4), PLATE: ((.7, .7, .66), 0, .4), MIRROR: ((.6, .65, .7), 1, .02), UNDER: ((.012, .012, .012), 0, .9), REVERSE: ((.8, .82, .84), .3, .1), STEEL: ((.55, .56, .57), .9, .28), RUBBER: ((.022, .022, .022), 0, .85), DISC: ((.10, .10, .10), .6, .5), BLUE: ((.01, .05, .55), 0, .08), SIGN: ((.85, .82, .70), 0, .3)}
 VIEWS = [((3.7, 1.7, 5.9), (0, .7, .15)), ((-3.7, 1.9, -5.9), (0, .7, -.15)), ((9.6, 1.2, 0), (0, .75, 0))]
