@@ -6,6 +6,7 @@ using NUnit.Framework;
 using StreetEmpire.City;
 using StreetEmpire.Game;
 using StreetEmpire.Player;
+using StreetEmpire.Sim.Data;
 using StreetEmpire.Sim.Jobs;
 using StreetEmpire.Vehicles;
 using Unity.Cinemachine;
@@ -25,8 +26,10 @@ namespace StreetEmpire.Tests
             yield return null; yield return null;
             var s = GameSession.Instance; var player = s.player; var cam = Camera.main;
             var brain = cam.GetComponent<CinemachineBrain>(); float far = cam.farClipPlane;
-            var mark = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None)
-                .First(m => ParkedCars.Drivable(m) && !ParkedCars.IsBike(m.model) && !ParkedCars.IsBig(m.model));
+            // the executive sedan, whose long doors stopped coming off after the cars were rebuilt (Matthew, Dec 31); it used to be whichever car came first
+            var marks = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None);
+            var mark = marks.FirstOrDefault(m => ParkedCars.Drivable(m) && m.model == "luxury-sedan")
+                ?? marks.First(m => ParkedCars.Drivable(m) && !ParkedCars.IsBike(m.model) && !ParkedCars.IsBig(m.model));
             string model = mark.model;
             var car = ParkedCars.Take(mark);
             Assert.IsNotNull(car, "a car to chop");
@@ -83,6 +86,101 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(brain == null || brain.enabled, "the street camera is back");
             Assert.Greater(cam.farClipPlane, 100f, "and sees far again (was " + far + ")");
             Object.Destroy(car.gameObject);
+        }
+    
+        // Every everyday car, and the luxury cars built the same way: each door, the hood and all four wheels have to come off.
+        static readonly string[] StrippableCars =
+        {
+            "luxury-sedan", "sedan", "sedan-clean", "coupe", "hatchback", "lowrider", "minivan", "pickup", "suv", "van", "limo", "police", "taxi",
+            "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv",
+        };
+
+        static PropBatch BodyOf(string kind)
+        {
+            var inst = Object.FindFirstObjectByType<PropInstancer>();
+            if (inst == null || inst.batches == null) return null;
+            foreach (var b in inst.batches)
+                if (b != null && b.lod0 != null && b.name != null && b.name.Split('@', '#')[0] == "car-" + kind) return b;
+            return null;
+        }
+
+        static CarController CarOf(string kind, PropBatch b, Vector3 at)
+        {
+            var go = new GameObject("Chop test " + kind);
+            go.transform.position = at;
+            var model = new GameObject("Model"); model.transform.SetParent(go.transform, false);
+            model.AddComponent<MeshFilter>().sharedMesh = b.lod0;
+            model.AddComponent<MeshRenderer>().sharedMaterials = b.materials;
+            CarLod.Attach(model, b.lod0, b.lod1, b.lod1Distance);
+            var car = go.AddComponent<CarController>();
+            car.stats = new VehicleData { id = kind, maxSpeed = 28f, accel = 16f, hp = 100f };
+            return car;
+        }
+
+        /// <summary>Runs the shop the way ShiftDirector does, with a fixed step so the result does not depend on the frame rate.
+        /// releaseAfterOpen lets go of USE once the left door has swung open, then holds it again, as a player does.</summary>
+        static string Strip(string kind, PropBatch body, PlayerMotor player, bool releaseAfterOpen, out bool[] done, out int wheels)
+        {
+            var car = CarOf(kind, body, player.transform.position + Vector3.forward * 6f);
+            var room = ChopRoom.Open(car, player);
+            done = new bool[4]; wheels = 0;
+            if (room == null) { Object.Destroy(car.gameObject); return kind + " could not be cut"; }
+            var work = new ChopWork();
+            const float dt = 1f / 30f;
+            float t = 0f; bool released = false, holding = true; float releaseT = 0f;
+            var came = new bool[4];
+            while (!work.Complete && t < 150f)
+            {
+                t += dt;
+                if (releaseAfterOpen && !released)
+                {
+                    var hinge = room.transform.Find("Car on the jacks/Door hinge");
+                    if (hinge != null && Quaternion.Angle(Quaternion.identity, hinge.localRotation) > 60f) { released = true; releaseT = 0f; }
+                }
+                if (released && releaseT < 1.5f) { releaseT += dt; holding = false; } else holding = true;
+                room.Step(dt, Vector2.zero, holding, work.Share, work.Done, work.WheelsOff);
+                int near = room.Part;
+                bool ready = room.Ready && holding;
+                work.Tick(dt, near, ready);
+                for (int i = 0; i < 4; i++) came[i] |= work.Done[i];
+            }
+            // the room takes a wheel off on the step after the work counts it, so step once more before counting
+            room.Step(dt, Vector2.zero, false, work.Share, work.Done, work.WheelsOff);
+            wheels = room.WheelsOff;
+            done = (bool[])work.Done.Clone();
+            string why = work.Complete ? null : kind + (releaseAfterOpen ? " (let go after the door opened)" : "") + " not stripped in " + t.ToString("0") + " s: left door " + work.Done[0] + ", right door " + work.Done[1] + ", hood " + work.Done[2] + ", wheels " + room.WheelsOff + "/4";
+            room.Close();
+            Object.Destroy(car.gameObject);
+            return why;
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EveryCarGivesUpBothDoorsTheHoodAndItsWheels()
+        {
+            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside");
+            yield return null; yield return null;
+            var player = GameSession.Instance.player;
+            var missing = new System.Collections.Generic.List<string>();
+            var failed = new System.Collections.Generic.List<string>();
+            foreach (var kind in StrippableCars)
+            {
+                var body = BodyOf(kind);
+                if (body == null) { missing.Add(kind); continue; }
+                foreach (bool release in new[] { false, true })
+                {
+                    string why = Strip(kind, body, player, release, out var done, out int wheels);
+                    if (why != null) failed.Add(why);
+                    else
+                    {
+                        Assert.IsTrue(done[CarCut.LeftDoor] && done[CarCut.RightDoor] && done[CarCut.Hood] && done[CarCut.Wheels], kind + " lost every part");
+                        Assert.AreEqual(4, wheels, kind + " lost all four wheels");
+                    }
+                }
+                yield return null;
+            }
+            ChopScene.Close();
+            Assert.IsEmpty(missing, "every strippable car is in the street: missing " + string.Join(", ", missing));
+            Assert.IsEmpty(failed, string.Join(" | ", failed));
         }
     }
 }
