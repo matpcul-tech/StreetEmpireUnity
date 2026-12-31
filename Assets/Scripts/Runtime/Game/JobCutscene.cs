@@ -79,12 +79,18 @@ namespace StreetEmpire.Game
         public static void Show(MissionData m, bool intro, bool success, Transform giver, Vector3 aim, Transform watch)
         {
             if (m == null || !Known(m.kind)) return;
+            // Unc's jobs start straight into play: no lip-synced clip and no in-engine intro. The job scenes that play
+            // during the work are the cinematics now. Outro and fail shots are unchanged.
+            if (intro && IsUncJob(m)) { Debug.Log("[JobCutscene] no intro for " + m.title + ", Unc's jobs start in play"); return; }
             var cs = Ensure();
             // The first intro of each kind is a lip-synced clip (JobVideo). A shot capture holds the last in-engine frame, so it never uses one.
             // When there is no clip to play, or the clip cannot, the in-engine shot below plays exactly as before.
             if (intro && !HoldLastFrame && JobVideo.TryPlay(m, () => { if (cs != null) cs.BeginShot(m, intro, success, giver, aim, watch); })) return;
             cs.BeginShot(m, intro, success, giver, aim, watch);
         }
+
+        /// <summary>A job Unc hands out (Bag Back, Corner Collection, Chop Job, Take Over, Run the City).</summary>
+        public static bool IsUncJob(MissionData m) => m != null && m.by == "Unc";
 
         /// <summary>Drop a shot and put input, camera, and clock back. Used when a job is cleaned up.</summary>
         public static void Release() { JobVideo.Abort(); if (Instance != null) Instance.End(true); }

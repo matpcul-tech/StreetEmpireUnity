@@ -95,6 +95,18 @@ namespace StreetEmpire.Tests
             {
                 var m = First(all, kind);
                 Assert.IsNotNull(m, kind);
+                if (JobCutscene.IsUncJob(m))
+                {
+                    int uncPlays = JobVideo.Plays, uncIntros = JobCutscene.Intros;
+                    ShowIntro(m);
+                    Assert.IsFalse(JobVideo.Blocking, m.title + ": Unc's jobs play no clip");
+                    Assert.IsFalse(JobCutscene.Blocking, m.title + ": Unc's jobs play no intro");
+                    Assert.AreEqual(uncPlays, JobVideo.Plays);
+                    Assert.AreEqual(uncIntros, JobCutscene.Intros);
+                    Assert.AreEqual(Scale, Time.timeScale, 0.001f, m.title);
+                    yield return null;
+                    continue;
+                }
                 Assert.IsFalse(JobVideo.IsSeen(kind), kind + " is new");
                 int intros = JobCutscene.Intros, plays = JobVideo.Plays;
                 ShowIntro(m);
@@ -125,7 +137,7 @@ namespace StreetEmpire.Tests
                 Assert.IsTrue(player.inputEnabled);
                 yield return null;
             }
-            Assert.AreEqual(playsAtStart + JobCutscene.Kinds.Length, JobVideo.Plays, "every kind played exactly once");
+            Assert.AreEqual(playsAtStart + JobCutscene.Kinds.Length - 4, JobVideo.Plays, "every kind but Unc's four played exactly once");
         }
 
         [UnityTest, Timeout(180000)]
@@ -185,6 +197,13 @@ namespace StreetEmpire.Tests
                 ShowIntro(m);
                 Assert.IsFalse(JobVideo.Blocking, m.title + " never plays a clip");
                 Assert.AreEqual(plays, JobVideo.Plays);
+                if (JobCutscene.IsUncJob(m))
+                {
+                    Assert.AreEqual(intros, JobCutscene.Intros, m.title + ": Unc's jobs play no intro");
+                    Assert.IsFalse(JobCutscene.Blocking, m.title);
+                    yield return null;
+                    continue;
+                }
                 Assert.AreEqual(intros + 1, JobCutscene.Intros, m.title + " keeps the in-engine intro");
                 Assert.IsTrue(JobCutscene.IsIntro);
                 JobCutscene.Instance.Skip();
@@ -197,6 +216,12 @@ namespace StreetEmpire.Tests
             {
                 var m = First(all, kind);
                 ShowIntro(m);
+                if (JobCutscene.IsUncJob(m))
+                {
+                    Assert.IsFalse(JobVideo.Blocking, m.title + ": Unc's jobs play no clip");
+                    Assert.IsFalse(JobCutscene.Blocking, m.title);
+                    continue;
+                }
                 Assert.IsTrue(JobVideo.Blocking, kind + " clip still plays for its own first mission (" + m.title + ")");
                 JobVideo.NotifyEnded();
                 Assert.IsTrue(JobVideo.IsSeen(kind));

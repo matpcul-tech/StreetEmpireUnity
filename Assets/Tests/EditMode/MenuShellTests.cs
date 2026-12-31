@@ -134,6 +134,20 @@ namespace StreetEmpire.Tests
             Assert.IsFalse(crewGrid.Scrolls, "eight crew cards fit the landscape");
             var investigator = CastLayout.Cards(land.Cards, 7);
             Assert.AreEqual(2, investigator.Rows);
+            // One card size on every tab: one, two, seven or eight faces all draw the crew card.
+            foreach (int n in new[] { 1, 2, 7 })
+            {
+                var g = CastLayout.Cards(land.Cards, n);
+                Assert.AreEqual(crewGrid.CardW, g.CardW, 0.01f, n + " faces: same card width");
+                Assert.AreEqual(crewGrid.CardH, g.CardH, 0.01f, n + " faces: same card height");
+                Assert.IsFalse(g.Scrolls, n + " faces fit");
+            }
+            Assert.AreEqual(crewGrid.CardW, investigator.CardW, 0.01f, "investigator cards match the crew cards");
+            var phoneGrid = CastLayout.Cards(phone0(slots), 2);
+            Assert.AreEqual(CastLayout.Cards(phone0(slots), 8).CardW, phoneGrid.CardW, 0.01f, "portrait: same card on every tab");
+            Assert.LessOrEqual(2f * crewGrid.CardH + crewGrid.Gap, land.Cards.H + 0.01f, "two rows and their names stay inside the card area");
+            Assert.AreEqual(3, CastLayout.RowCount(7, 1), "investigator: three on the second row");
+            Assert.AreEqual(2, CastLayout.RowCount(2, 0));
             Assert.IsFalse(investigator.Scrolls);
             Assert.GreaterOrEqual(land.Back.H, 64f);
             var phone = CastLayout.Place(0f, 0f, 1080f, 2340f, CastLayout.Widest(slots));
@@ -196,5 +210,7 @@ namespace StreetEmpire.Tests
                 }
             }
         }
-    }
+    
+        static MenuBox phone0(CastSlot[] slots) => CastLayout.Place(0f, 0f, 1080f, 2340f, CastLayout.Widest(slots)).Cards;
+}
 }

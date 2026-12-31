@@ -80,6 +80,32 @@ namespace StreetEmpire.Tests
             Assert.Greater(new FileInfo(Path.Combine(dir, "hud-top-left.png")).Length, 4000, "hud capture");
         }
 
+        [UnityTest]
+        public IEnumerator CaptureHomeAndShiftCards()
+        {
+            Screen.SetResolution(2340, 1080, false);
+            yield return null;
+            host = new GameObject("Menu Capture Cards");
+            var title = host.AddComponent<TitleScreen>();
+            title.Portraits = LoadPortraits();
+            yield return PaintMenu(title, "home-menu.png");
+            var modeField = typeof(TitleScreen).GetProperty("Current");
+            Assert.IsNotNull(modeField);
+            modeField.SetValue(title, TitleScreen.Mode.Loading);
+            yield return PaintMenu(title, "loading-menu.png");
+            modeField.SetValue(title, TitleScreen.Mode.Menu);
+            title.OpenCast(null);
+            var tabField = typeof(TitleScreen).GetField("castTab", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(tabField);
+            for (int t = 0; t < CastLayout.Tabs.Length; t++)
+            {
+                tabField.SetValue(title, t);
+                yield return PaintMenu(title, "shifts-" + CastLayout.TabLabel[t].ToLowerInvariant() + ".png");
+            }
+            for (int t = 0; t < CastLayout.Tabs.Length; t++)
+                Assert.Greater(new FileInfo(Path.Combine(dir, "shifts-" + CastLayout.TabLabel[t].ToLowerInvariant() + ".png")).Length, 8000, "shift card capture " + t);
+        }
+
         // GUIUtility.EndGUI is null here because this method is not an OnGUI event.
         // The shot is taken from MenuShot.OnGUI, where IMGUI is already running.
         IEnumerator PaintMenu(TitleScreen title, string name)
@@ -170,7 +196,9 @@ namespace StreetEmpire.Tests
         static RolePortraitTable LoadPortraits()
         {
             var table = ScriptableObject.CreateInstance<RolePortraitTable>();
-            var slugs = RoleLineup.All;
+            var slugs = new string[RoleLineup.All.Length + RoleLineup.CrewWear.Length];
+            RoleLineup.All.CopyTo(slugs, 0);
+            RoleLineup.CrewWear.CopyTo(slugs, RoleLineup.All.Length);
             var faces = new Sprite[slugs.Length];
             for (int i = 0; i < slugs.Length; i++)
             {

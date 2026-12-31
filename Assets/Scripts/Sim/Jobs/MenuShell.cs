@@ -97,7 +97,7 @@ namespace StreetEmpire.Sim.Jobs
                 return Portal(place, gap, playH, innerX, innerW);
 
             float colW = place.Tall ? innerW * 0.86f : innerW * 0.40f;
-            float logoH = place.Tall ? Clamp(h * 0.14f, 150f, 260f) : Clamp(h * 0.22f, 120f, 220f);
+            float logoH = place.Tall ? Clamp(h * 0.17f, 180f, 420f) : Clamp(h * 0.36f, 180f, 400f);
             place.Bar = new MenuBox { X = innerX, Y = y + gap, W = colW, H = logoH };
             float playHHome = place.Tall ? Clamp(h * 0.065f, 84f, 120f) : Clamp(h * 0.085f, 72f, 108f);
             float cursor = place.Bar.Bottom + gap * 0.6f;
