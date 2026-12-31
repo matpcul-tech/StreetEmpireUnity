@@ -23,6 +23,9 @@ namespace StreetEmpire.Tests
             StringAssert.Contains("_SE_RimColor", src);
             StringAssert.Contains("#pragma multi_compile _ _LIGHT_LAYERS", src);
             StringAssert.Contains("IsMatchingLightLayer", src);
+            StringAssert.Contains("#pragma multi_compile _ _CLUSTER_LIGHT_LOOP", src, "Forward+ hands out its lights by cluster");
+            StringAssert.Contains("LIGHT_LOOP_BEGIN", src);
+            StringAssert.Contains("URP_FP_DIRECTIONAL_LIGHTS_COUNT", src);
             StringAssert.Contains("LightMode\" = \"DepthNormals\"", src);
             Assert.AreEqual(1, Count(src, "LightMode\" = \"UniversalForward\""), "one forward pass");
             StringAssert.DoesNotContain("multi_compile_instancing", src);

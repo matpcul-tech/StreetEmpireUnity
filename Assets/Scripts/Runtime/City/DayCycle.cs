@@ -50,10 +50,9 @@ namespace StreetEmpire.City
         public const float NightMoon = 0.17f, NightReflection = 0.20f;
         /// <summary>The night fill on people and cars (SceneBuilder's "Night Fill" light): its brightness at full night, and
         /// where it comes from, off the camera's heading: down from above, and round to one side.
-        /// It has to stay dimmer than the town fill is at night (0.30 in the keys): with the sun off URP takes the
-        /// brightest directional light as its main light, and that has to remain the Town Fill, which lights
-        /// everything. At 0.42 this light took its place and the crosswalks, drawn as one mesh for the whole town,
-        /// lost the fill and went dark.</summary>
+        /// With the sun off URP takes the brightest directional light as its main light unless RenderSettings.sun names
+        /// one, and that has to be the Town Fill, which lights everything: when this light once took its place the
+        /// crosswalks, drawn as one mesh for the whole town, lost the fill and went dark. Update names it.</summary>
         public Light nightFill;
         /// <summary>Car bodies at night give back this share of their own colour, the same from every side. They had
         /// a light of their own aimed from over the camera's shoulder (and the people's fill before it): a flat side
@@ -73,10 +72,12 @@ namespace StreetEmpire.City
         public Light townFill;
         /// <summary>The town's share of the fill for a sun elevation in degrees: 0 from 6 degrees up, 1 at 1 degree and below.</summary>
         public static float TownShare(float elevation) => 1f - Smooth(1f, 6f, elevation);
-        // 0.24, under the town fill (0.30), so this light never becomes the main light. The cool edge moved onto
-        // the character shader. What is left here is a warm fill on the camera side, so a face at the 3.2 m
-        // pull-up picks up the lamps instead of a blue wash.
-        public const float NightFill = 0.24f, NightFillPitch = 22f, NightFillYaw = -28f;
+        // Dec 31 (Matthew: "whats up with the lighting", six men in the middle of the road all but black): it was held at
+        // 0.24, under the town fill, so that it would not become the main light. The Town Fill is named the main light
+        // now (RenderSettings.sun, see Update), so this one can be as bright as people need between two lamps.
+        public const float NightFill = 0.50f, NightFillPitch = 22f, NightFillYaw = -28f;
+        /// <summary>The night fill as it is in the game; the photo tests turn it.</summary>
+        public float nightFillLevel = NightFill;
         float lastGlow = -1, lastSky = -1;
         Color[] windowBase = new Color[0], signBase = new Color[0];
 
@@ -225,13 +226,16 @@ namespace StreetEmpire.City
             float fillKey = L(a.fill, b.fill), townShare = TownShare(elev);
             if (fill) fill.intensity = fillKey * (1f - townShare);
             if (townFill) { townFill.intensity = fillKey * townShare; townFill.enabled = townFill.intensity > 0.005f; }
+            // the main light by name: the sun while it is up, then the Town Fill, however bright the others are
+            var main = townFill && townFill.enabled && !(sun && sun.enabled) ? townFill : sun;
+            if (main && RenderSettings.sun != main) RenderSettings.sun = main;
             if (nightFill)
             {
                 // a warm fill on people only (rendering layer 2), from over the camera's shoulder, up with the night.
                 // The cool edge is the character shader's rim, so this side can carry lamp warmth onto a face at the
-                // 3.2 m pull-up. It stays dimmer than the town fill (see NightFill). Cars are off it: on a long flat
+                // 3.2 m pull-up. Cars are off it: on a long flat
                 // side a light that turns with the camera shows (see CarGlow).
-                float level = NightFill * Night;
+                float level = nightFillLevel * Night;
                 var cam = level > 0.005f ? Camera.main : null;
                 nightFill.enabled = cam != null;
                 if (cam != null)

@@ -37,6 +37,7 @@ Shader "StreetEmpire/Character"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
@@ -151,16 +152,30 @@ Shader "StreetEmpire/Character"
                     color += ClothLight(albedo, n, viewDir, mainLight, specPower, specWeight);
 
                 #if defined(_ADDITIONAL_LIGHTS)
-                uint count = GetAdditionalLightsCount();
-                for (uint i = 0u; i < count; i++)
+                // The renderer is Forward+ (GraphicsSetup), where GetAdditionalLightsCount is 0 and the lights come from the
+                // screen's clusters: the directional ones in a loop of their own, then the rest through LIGHT_LOOP_BEGIN,
+                // as in URP's Lighting.hlsl. Without this no lamp, storefront, moon or fill ever reached a person.
+                InputData inputData = (InputData)0;   // the name LIGHT_LOOP_BEGIN reads
+                inputData.positionWS = input.positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                #if USE_CLUSTER_LIGHT_LOOP
+                [loop] for (uint d = 0u; d < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); d++)
                 {
-                    Light add = GetAdditionalLight(i, input.positionWS);
+                    Light sky = GetAdditionalLight(d, input.positionWS);
                     #if defined(_LIGHT_LAYERS)
-                    if (!IsMatchingLightLayer(add.layerMask, meshRenderingLayers))
-                        continue;
+                    if (IsMatchingLightLayer(sky.layerMask, meshRenderingLayers))
                     #endif
-                    color += ClothLight(albedo, n, viewDir, add, specPower, specWeight);
+                        color += ClothLight(albedo, n, viewDir, sky, specPower, specWeight);
                 }
+                #endif
+                uint count = GetAdditionalLightsCount();
+                LIGHT_LOOP_BEGIN(count)
+                    Light add = GetAdditionalLight(lightIndex, input.positionWS);
+                    #if defined(_LIGHT_LAYERS)
+                    if (IsMatchingLightLayer(add.layerMask, meshRenderingLayers))
+                    #endif
+                        color += ClothLight(albedo, n, viewDir, add, specPower, specWeight);
+                LIGHT_LOOP_END
                 #endif
 
                 color += albedo * SampleSH(n);
