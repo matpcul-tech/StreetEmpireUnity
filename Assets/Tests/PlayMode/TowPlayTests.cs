@@ -70,6 +70,10 @@ namespace StreetEmpire.Tests
                 Assert.IsNull(GameObject.Find("Objective Marker"), "and no floating marker"); Assert.IsNull(GameObject.Find("Route Line"), "nor a line on the road");
 
                 var broken = Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).Where(c => c != truck).OrderBy(c => (c.transform.position - goal).sqrMagnitude).First();
+                // no other tow truck standing by it (Matthew, Dec 30)
+                var others = Object.FindObjectsByType<StreetEmpire.City.PropMarker>(FindObjectsSortMode.None).Where(m => m.model == "tow-truck").Select(m => m.transform.position).ToList();
+                foreach (var o in others) Assert.Greater(Vector3.Distance(o, broken.transform.position), ShiftDirector.TowClear - 1f, "another tow truck by the car he is sent for");
+                Assert.AreEqual(1, Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).Count(c => c.name == "Tow truck"), "one tow truck of his");
                 truck.Place(broken.transform.position + broken.transform.forward * 9f, broken.transform.eulerAngles.y); truck.state.v = 0f;
                 yield return null; yield return null; user.scriptUse = true; yield return null; yield return null;
                 Assert.IsNull(user.Car, "out of the truck"); StandBeside(motor, broken); for (int i = 0; i < 10; i++) yield return null;

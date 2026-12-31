@@ -24,6 +24,10 @@ namespace StreetEmpire.Vehicles
                 case "school-bus":
                     root = new Vector3(-0.52f, 0.90f, 4.20f);
                     return true;
+                // open to the sky: OpenSeat sits him in it every frame, this is only where he starts
+                case OpenSeat.Kind:
+                    root = new Vector3(OpenSeat.Hips.x, 0f, OpenSeat.Hips.z);
+                    return true;
                 default:
                     root = default;
                     return false;

@@ -81,7 +81,7 @@ namespace StreetEmpire.Game
         public void Door(bool entering)
         {
             if (!JobCutscene.DrivingNow()) return;
-            if (user != null && user.Riding) return;
+            if (user != null && user.Shown) return;
             if (JobCutscene.Blocking) return;
             StopDoor(true);
             doorExit = !entering;
@@ -93,7 +93,7 @@ namespace StreetEmpire.Game
             if (door != null) { StopCoroutine(door); door = null; }
             doorExit = false;
             if (reset) ResetModel();
-            if (anim != null && (user == null || !user.Riding)) anim.SetBool(VehicleUser.RidingId, false);
+            if (anim != null && (user == null || !user.Shown)) anim.SetBool(VehicleUser.RidingId, false);
         }
 
         void ResetModel()
@@ -183,8 +183,8 @@ namespace StreetEmpire.Game
                 yield return null;
             }
             ResetModel();
-            if (anim != null && (user == null || !user.Riding)) anim.SetBool(VehicleUser.RidingId, false);
-            if (entering && user != null && user.Car != null && !user.Riding)
+            if (anim != null && (user == null || !user.Shown)) anim.SetBool(VehicleUser.RidingId, false);
+            if (entering && user != null && user.Car != null && !user.Shown)
                 for (int i = 0; i < rends.Length; i++) if (rends[i] != null) rends[i].enabled = false;
             door = null; doorExit = false;
         }

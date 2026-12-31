@@ -22,6 +22,11 @@ namespace StreetEmpire.Player
         public CarController Car { get; private set; }
         /// <summary>On a motorcycle: seated in the open, not hidden inside.</summary>
         public bool Riding { get; private set; }
+        /// <summary>In a car with no roof: sat in its seat, not hidden inside (OpenSeat).</summary>
+        public bool Open => open != null;
+        /// <summary>He can be seen while he drives: on a bike or in an open car.</summary>
+        public bool Shown => Riding || Open;
+        OpenSeat open;
         /// <summary>Where his feet-level root sits on a bike, from the bike's own origin on the road (the seated clip
         /// drops his hips to chair height, so the root rides above the ground), and the camera distance.</summary>
         public Vector3 bikeSeat = new Vector3(0f, 0.3f, -0.14f);   // first photos: at -0.3 he sat on the tail, short of the bars
@@ -75,6 +80,7 @@ namespace StreetEmpire.Player
                 transform.position += rot * Vector3.forward * Forward;
                 PoseRider(rot);
             }
+            else if (open != null) open.Pose(Car.transform, Car.state.steer);
             else transform.SetPositionAndRotation(Car.transform.position, Car.transform.rotation);
         }
 
@@ -215,9 +221,10 @@ namespace StreetEmpire.Player
             Fit = BikeRiderFit.For(Car.stats != null ? Car.stats.id : null);
             Tuck = Riding ? Fit.baseTuck : 0f; Forward = 0f; fitted = false; haveLast = false; mountedAt = Time.time;
             if (Riding && spine == null) FindBones();
-            if (!Riding) foreach (var r in renderers) r.enabled = false;
-            if (motor.animator != null) motor.animator.SetBool(RidingId, Riding);
-            if (!Riding) StreetEmpire.Game.JobPose.On(motor).Door(true);
+            open = OpenSeat.Is(Car) ? new OpenSeat(transform, motor.animator) : null;
+            if (!Shown) foreach (var r in renderers) r.enabled = false;
+            if (motor.animator != null) motor.animator.SetBool(RidingId, Shown);
+            if (!Shown) StreetEmpire.Game.JobPose.On(motor).Door(true);
             // the camera backs off for a long vehicle
             var body = Car.GetComponent<BoxCollider>();
             SetCamera(Car.cameraTarget != null ? Car.cameraTarget : Car.transform, Riding ? bikeRadius : Mathf.Max(carRadius, body != null ? body.size.z * 0.95f + 1.9f : carRadius), CarPitch);
@@ -229,7 +236,7 @@ namespace StreetEmpire.Player
             var car = Car; if (car == null) return;
             bool stepOut = !Riding && !car.bike;
             car.hasDriver = false; Car = null;
-            Riding = false; Tuck = 0f; Forward = 0f; lean = null; if (motor.animator != null) motor.animator.SetBool(RidingId, false);
+            Riding = false; open = null; Tuck = 0f; Forward = 0f; lean = null; if (motor.animator != null) motor.animator.SetBool(RidingId, false);
             var t = car.transform;
             car.SeatOnRoad();
             Vector3 pos = t.position - t.right * exitOffset;

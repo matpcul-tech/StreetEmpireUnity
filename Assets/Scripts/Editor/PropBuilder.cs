@@ -507,7 +507,7 @@ namespace StreetEmpire.EditorTools
                 void Wall(string n, Vector3 c, Vector3 size)
                 {
                     var g = new GameObject(n); g.transform.SetParent(root, false); g.transform.position = c;
-                    g.AddComponent<BoxCollider>().size = size; g.isStatic = true;
+                    g.AddComponent<BoxCollider>().size = size; g.AddComponent<TownEdge>(); g.isStatic = true;
                 }
                 Wall("Town Edge W", new Vector3(wx0 - Thick / 2, Tall / 2, mid.z), new Vector3(Thick, Tall, wz1 - wz0 + Thick * 2));
                 Wall("Town Edge E", new Vector3(wx1 + Thick / 2, Tall / 2, mid.z), new Vector3(Thick, Tall, wz1 - wz0 + Thick * 2));
