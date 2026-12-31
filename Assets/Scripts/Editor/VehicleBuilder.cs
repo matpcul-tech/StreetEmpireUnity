@@ -39,7 +39,12 @@ namespace StreetEmpire.EditorTools
         };
         /// <summary>Matthew's supercars and luxury cars (Dec 30, tools/cars/exotic_cars.py): finished before they get here. Their windows are
         /// the skin of the car itself, cut out along straight lines, so nothing is welded, lifted or filled, and they have a normal map.</summary>
-        public static readonly string[] V2Exotic = { "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv" };
+        public static readonly string[] V2Exotic =
+        {
+            "supercar-wedge", "supercar-gt", "supercar-hyper", "luxury-coupe", "luxury-convertible", "luxury-suv",
+            // built from nothing (Dec 30, tools/cars/build_car.py): every everyday car, the cruiser and the cab
+            "sedan-clean", "sedan", "luxury-sedan", "limo", "coupe", "hatchback", "lowrider", "minivan", "pickup", "suv", "van", "police", "taxi",
+        };
         public static bool IsExotic(string kind) => System.Array.IndexOf(V2Exotic, kind) >= 0;
         // wave C: the ones too long for a car's spot at the curb; they take a side of their own
         public static readonly string[] V2Big = { "city-bus", "tow-truck", "ambulance", "garbage-truck", "school-bus", "limo", "armored-truck", "dump-truck", "fire-engine", "swat-van", "semi-tractor", "semi-trailer" };
@@ -203,6 +208,9 @@ namespace StreetEmpire.EditorTools
             return car;
         }
 
+        /// <summary>What a car bumps into things with: its body. The door mirrors of the built cars stand out 14 cm on each side and are left out.</summary>
+        public static Vector3 Solid(Vector3 size, string kind) { if (IsExotic(kind) && !kind.StartsWith("supercar") && kind != "luxury-coupe" && kind != "luxury-convertible" && kind != "luxury-suv") size.x -= 0.27f; return size; }
+
         /// <summary>A parked, static copy of a v2 car for the curbs (no controller, no rigidbody), or its far
         /// version. Root at the ground center, nose along +Z, box collider.</summary>
         public static GameObject ParkedCar(string kind, bool far = false)
@@ -220,7 +228,7 @@ namespace StreetEmpire.EditorTools
             bounds = Bounds(model);
             model.transform.localPosition += new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
             bounds = Bounds(model);
-            var box = root.AddComponent<BoxCollider>(); box.center = bounds.center; box.size = bounds.size;
+            var box = root.AddComponent<BoxCollider>(); box.center = bounds.center; box.size = Solid(bounds.size, kind);
             foreach (var r in model.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; r.receiveShadows = true; }
             return root;
         }
@@ -234,7 +242,7 @@ namespace StreetEmpire.EditorTools
             UrpMaterials.Apply(model, modelName);
             BindTextures(model, modelName);
             if (modelName.StartsWith("v2-")) BindV2(model, modelName.Substring(3));
-            MeshIntegrityFix.ApplyVehicle(model);
+            if (!modelName.StartsWith("v2-") || !IsExotic(modelName.Substring(3))) MeshIntegrityFix.ApplyVehicle(model);   // a car that comes finished is left as it is
             var bounds = Bounds(model);
             model.transform.localScale *= (length / Mathf.Max(bounds.size.z, 1e-3f));
             bounds = Bounds(model);
@@ -242,7 +250,7 @@ namespace StreetEmpire.EditorTools
             bounds = Bounds(model);
 
             var box = root.AddComponent<BoxCollider>();
-            box.center = bounds.center; box.size = bounds.size;
+            box.center = bounds.center; box.size = Solid(bounds.size, modelName.StartsWith("v2-") ? modelName.Substring(3) : "");
             var rb = root.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None;
             var car = root.AddComponent<CarController>();
             car.stats = stats;

@@ -25,9 +25,17 @@ namespace StreetEmpire.Vehicles
             ["supercar-hyper"] = (40f, 25f), ["supercar-wedge"] = (38f, 24f), ["supercar-gt"] = (36f, 22f), ["luxury-coupe"] = (32f, 19f), ["luxury-convertible"] = (31f, 18f), ["luxury-suv"] = (29f, 17f),
         };
 
-        /// <summary>The cars whose bodies have been rebuilt clean (tools/cars/clean_cars.py): whole panes, sharp lamps, no torn paint.</summary>
-        static readonly string[] Cleaned = { "sedan-clean", "minivan" };
+        /// <summary>The cars built clean from nothing (tools/cars/build_car.py) that can come to the shop.</summary>
+        static readonly string[] Cleaned = { "sedan-clean", "sedan", "luxury-sedan", "coupe", "hatchback", "lowrider", "minivan", "pickup", "suv", "van" };
         public static bool IsClean(string model) => System.Array.IndexOf(Cleaned, model) >= 0;
+
+        /// <summary>What people call it: "family sedan", not the file's "sedan-clean".</summary>
+        static readonly System.Collections.Generic.Dictionary<string, string> Names = new()
+        {
+            ["sedan-clean"] = "family sedan", ["sedan"] = "classic sedan", ["luxury-sedan"] = "executive sedan", ["coupe"] = "sport coupe", ["hatchback"] = "wagon", ["lowrider"] = "lowrider", ["minivan"] = "minivan",
+            ["pickup"] = "pickup", ["suv"] = "SUV", ["van"] = "work van", ["limo"] = "limo", ["supercar-wedge"] = "wedge supercar", ["supercar-gt"] = "GT supercar", ["supercar-hyper"] = "hypercar", ["luxury-suv"] = "luxury SUV",
+        };
+        public static string Called(string model) => string.IsNullOrEmpty(model) ? "car" : Names.TryGetValue(model, out var n) ? n : model.Replace('-', ' ');
 
         public static bool Drivable(PropMarker m) => m != null && m.kind == "parked car" && System.Array.IndexOf(Fixed, m.model) < 0 && m.GetComponent<CarController>() == null;
 
