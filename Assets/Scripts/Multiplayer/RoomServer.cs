@@ -67,6 +67,14 @@ namespace StreetEmpire.Multiplayer
         public static bool StartClient(RoomConfig config, string address)
         {
             Stop();
+            var nm = MakeClient(config, address, out prefab);
+            nm.StartClient();
+            return nm.IsClient;
+        }
+
+        /// <summary>A client ready to start. The load test makes many of them in one process.</summary>
+        public static NetworkManager MakeClient(RoomConfig config, string address, out GameObject prefab)
+        {
             var root = new GameObject("NetworkManager");
             Keep(root);
             var nm = root.AddComponent<NetworkManager>();
@@ -87,8 +95,7 @@ namespace StreetEmpire.Multiplayer
             prefab.AddComponent<NetworkWorldBridge>();
             Stamp(prefabObject, 0x51EE1701);
             nm.AddNetworkPrefab(prefab);
-            nm.StartClient();
-            return nm.IsClient;
+            return nm;
         }
 
         public static void Stop()

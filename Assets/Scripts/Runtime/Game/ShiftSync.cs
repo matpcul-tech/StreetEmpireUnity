@@ -7,6 +7,8 @@ namespace StreetEmpire.Game
     {
         public ulong Id;
         public int Code;
+        /// <summary>CrewId's number: 0 none, 1 red, 2 blue, 3 orange, 4 gold.</summary>
+        public int Crew;
     }
 
     public struct ShiftPing
@@ -33,7 +35,7 @@ namespace StreetEmpire.Game
         public static int CuffToken;
         public static bool HasLocal;
         public static ulong LocalId;
-        public static RemoteSeat[] Remotes = new RemoteSeat[16];
+        public static RemoteSeat[] Remotes = new RemoteSeat[64];
         public static int RemoteCount;
         public static ulong WantedCrew;
         public static bool RemoteCity;
