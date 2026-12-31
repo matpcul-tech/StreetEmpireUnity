@@ -144,6 +144,8 @@ namespace StreetEmpire.Tests
                 work.Tick(dt, near, ready);
                 for (int i = 0; i < 4; i++) came[i] |= work.Done[i];
             }
+            // the room takes a wheel off on the step after the work counts it, so step once more before counting
+            room.Step(dt, Vector2.zero, false, work.Share, work.Done, work.WheelsOff);
             wheels = room.WheelsOff;
             done = (bool[])work.Done.Clone();
             string why = work.Complete ? null : kind + (releaseAfterOpen ? " (let go after the door opened)" : "") + " not stripped in " + t.ToString("0") + " s: left door " + work.Done[0] + ", right door " + work.Done[1] + ", hood " + work.Done[2] + ", wheels " + room.WheelsOff + "/4";
