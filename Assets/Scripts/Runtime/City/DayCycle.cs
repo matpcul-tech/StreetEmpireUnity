@@ -75,7 +75,7 @@ namespace StreetEmpire.City
         // Dec 31 (Matthew: "whats up with the lighting", six men in the middle of the road all but black): it was held at
         // 0.24, under the town fill, so that it would not become the main light. The Town Fill is named the main light
         // now (RenderSettings.sun, see Update), so this one can be as bright as people need between two lamps.
-        public const float NightFill = 0.70f, NightFillPitch = 22f, NightFillYaw = -28f;
+        public const float NightFill = 0.50f, NightFillPitch = 22f, NightFillYaw = -28f;
         /// <summary>The night fill as it is in the game; the photo tests turn it.</summary>
         public float nightFillLevel = NightFill;
         float lastGlow = -1, lastSky = -1;
