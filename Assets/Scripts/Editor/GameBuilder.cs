@@ -159,6 +159,8 @@ namespace StreetEmpire.EditorTools
             GameObject Fighter(string name, Vector3 at, Look look, bool bat)
             {
                 var m = Character(name, at, 0, look, true);
+                var id = m.AddComponent<LookId>();
+                id.slug = look.prefix;
                 var h = m.AddComponent<Health>(); h.max = h.hp = 50;
                 m.AddComponent<HitReaction>();
                 m.AddComponent<Brawler>();
@@ -216,6 +218,10 @@ namespace StreetEmpire.EditorTools
             turf.crewWave3Templates = Wave3CrewLooks.Select((look, k) => Fighter($"{CrewLooks[k].crew} Wave 3 Template", new Vector3(18, -60, 6 + k * 3), look, false)).ToArray();
             // Wave 4 fifth body for the three new rival crews (null entries for crews without a fifth guard body)
             turf.crewWave4Templates = Wave4CrewLooks.Select((look, k) => look.prefix == null ? null : Fighter($"{CrewLooks[k].crew} Wave 4 Template", new Vector3(21, -60, 6 + k * 3), look, false)).ToArray();
+            // NPC v4 Blue Hand and Gold Line bodies. Streetwear replaced them as the first man and woman,
+            // but the files are still in the project and belong in those crews' guard pools.
+            turf.crewSpareTemplates = SpareCrewLooks.Select((look, i) => Fighter($"Spare Crew Template {i + 1}", new Vector3(24, -60, 6 + i * 3), look, false)).ToArray();
+            turf.crewSpareIds = SpareCrewIds;
             // the player's own guards: the two streetwear bodies, the orange hoodie body, then the man again with the bat.
             turf.youTemplates = new[] { OrangeLooks[0], OrangeLooks[1], OrangeHoodie, OrangeLooks[0] }
                 .Select((look, i) => Fighter($"Orange Template {i + 1}", new Vector3(i * 3, -60, 18), look, i == 3)).ToArray();
@@ -559,6 +565,41 @@ namespace StreetEmpire.EditorTools
             new("Crews", "purple-m-3", 1.80f),
             new("Crews", "teal-m-3", 1.80f),
         };
+        // NPC v4 bodies that left the first man and woman slots when Blue Hand and Gold Line got streetwear.
+        public static readonly Look[] SpareCrewLooks =
+        {
+            new("Crews", "blues-m-3", 1.80f),
+            new("Crews", "blues-f-2", 1.68f),
+            new("Crews", "golds-m-3", 1.80f),
+            new("Crews", "golds-f-2", 1.68f),
+        };
+        public static readonly string[] SpareCrewIds = { "blues", "blues", "golds", "golds" };
+
+        /// <summary>Every unique guard body a crew can wear, male and female. Bat copies are not extra faces.</summary>
+        public static Look[] GuardLooks(string crew)
+        {
+            switch (crew)
+            {
+                case "reds":
+                    return new[] { CrewLooks[0].man, CrewLooks[0].woman, Wave2CrewLooks[0], Wave3CrewLooks[0] };
+                case "blues":
+                    return new[] { CrewLooks[1].man, CrewLooks[1].woman, Wave2CrewLooks[1], Wave3CrewLooks[1], SpareCrewLooks[0], SpareCrewLooks[1] };
+                case "golds":
+                    return new[] { CrewLooks[2].man, CrewLooks[2].woman, Wave2CrewLooks[2], Wave3CrewLooks[2], SpareCrewLooks[2], SpareCrewLooks[3] };
+                case "greens":
+                    return new[] { CrewLooks[3].man, CrewLooks[3].woman, Wave2CrewLooks[3], Wave3CrewLooks[3], Wave4CrewLooks[3] };
+                case "purples":
+                    return new[] { CrewLooks[4].man, CrewLooks[4].woman, Wave2CrewLooks[4], Wave3CrewLooks[4], Wave4CrewLooks[4] };
+                case "teals":
+                    return new[] { CrewLooks[5].man, CrewLooks[5].woman, Wave2CrewLooks[5], Wave3CrewLooks[5], Wave4CrewLooks[5] };
+                case "locals":
+                    return LocalsTurfLooks;
+                case "orange":
+                    return new[] { OrangeLooks[0], OrangeLooks[1], OrangeHoodie };
+                default:
+                    return new Look[0];
+            }
+        }
         // NPC v4: the four other bodies a player can pick. In the project, not yet selectable in the game.
         public static readonly Look[] PlayerLooks =
         {

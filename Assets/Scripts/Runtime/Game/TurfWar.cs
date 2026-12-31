@@ -55,6 +55,9 @@ namespace StreetEmpire.Game
         public GameObject[] crewWave3Templates = new GameObject[0];
         // Wave 4: fifth body for the new rival crews (greens, purples, teals), in crewTemplateIds order.
         public GameObject[] crewWave4Templates = new GameObject[0];
+        // Extra guard bodies that are not in the wave slots above. Blue Hand and Gold Line keep their NPC v4 pair.
+        public GameObject[] crewSpareTemplates = new GameObject[0];
+        public string[] crewSpareIds = new string[0];
         public float bossHp = 150f;
         public Text prompt;
         public GameHud hud; public Minimap radar; public MissionRunner job; public MuggerOpening opening; public ArmGuards arm;
@@ -70,7 +73,9 @@ namespace StreetEmpire.Game
 
         class Body { public GameObject go; public Health hp; public int block, slot; public string crew; public bool raider, friendly, gone; }
         readonly List<Body> bodies = new();
-        float syncT, saveT; int look;
+        readonly Dictionary<string, ShuffleBag> bags = new();
+        readonly Dictionary<string, List<GameObject>> pools = new();
+        float syncT, saveT; int spawnSerial;
 
         void Awake()
         {
@@ -107,6 +112,8 @@ namespace StreetEmpire.Game
         {
             foreach (var b in bodies) if (b.go != null) Destroy(b.go);
             bodies.Clear();
+            bags.Clear();
+            pools.Clear();
             var s = GameSession.Instance;
             State = Turf.Create(world, blockIds, Turf.TownStarts(world, blockIds), seed, s != null ? s.cash : 150);
             PlayerPrefs.DeleteKey(SaveKey); NameBlocks(); Paint();
@@ -431,6 +438,8 @@ namespace StreetEmpire.Game
             var go = Instantiate(pick, new Vector3(at.x, 0.3f, at.z), face.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(face) : Quaternion.identity);
             go.name = name;
             var h = go.GetComponent<Health>(); h.max = h.hp = hp;
+            if (bat) CrewSpawnLook.AttachBat(go, BatSource(crew));
+            CrewSpawnLook.Apply(go, ++spawnSerial);
             return go;
         }
 
@@ -439,40 +448,91 @@ namespace StreetEmpire.Game
         GameObject ChooseBody(string crew, bool bat, GameObject forced, int blockId = -1, int slot = 0)
         {
             if (forced != null) return forced;
-            string wear = crew;
-            if (crew == Turf.You)
-            {
-                string chosen = PlayerCrew.WearId(PlayerCrew.Current());
-                if (!string.IsNullOrEmpty(chosen)) wear = chosen;
-            }
+            var pool = PoolFor(crew);
+            if (pool == null || pool.Count == 0) return BatSource(crew);
+            int idx = BagFor(crew, pool.Count).Next();
+            return pool[idx];
+        }
+
+        /// <summary>How many unique unarmed bodies this crew can wear.</summary>
+        public int RosterCount(string crew)
+        {
+            var pool = PoolFor(crew);
+            return pool != null ? pool.Count : 0;
+        }
+
+        List<GameObject> PoolFor(string crew)
+        {
+            string wear = WearKey(crew);
+            if (pools.TryGetValue(wear, out var had) && had != null && had.Count > 0) return had;
+            var pool = new List<GameObject>(8);
             int k = crewTemplateIds != null ? System.Array.IndexOf(crewTemplateIds, wear) : -1;
             if (k >= 0 && crewTemplates != null && crewTemplates.Length >= (k + 1) * 3)
             {
-                if (bat) return crewTemplates[k * 3 + 2];
-                var pool = new List<GameObject>(5) { crewTemplates[k * 3], crewTemplates[k * 3 + 1] };
-                if (crew != Turf.You)
+                AddUnique(pool, crewTemplates[k * 3]);
+                AddUnique(pool, crewTemplates[k * 3 + 1]);
+                if (crewExtraTemplates != null && k < crewExtraTemplates.Length) AddUnique(pool, crewExtraTemplates[k]);
+                if (crewWave3Templates != null && k < crewWave3Templates.Length) AddUnique(pool, crewWave3Templates[k]);
+                if (crewWave4Templates != null && k < crewWave4Templates.Length) AddUnique(pool, crewWave4Templates[k]);
+                if (crewSpareTemplates != null && crewSpareIds != null)
                 {
-                    if (crewExtraTemplates != null && k < crewExtraTemplates.Length && crewExtraTemplates[k] != null)
-                        pool.Add(crewExtraTemplates[k]);
-                    if (crewWave3Templates != null && k < crewWave3Templates.Length && crewWave3Templates[k] != null)
-                        pool.Add(crewWave3Templates[k]);
-                    if (crewWave4Templates != null && k < crewWave4Templates.Length && crewWave4Templates[k] != null)
-                        pool.Add(crewWave4Templates[k]);
+                    int n = System.Math.Min(crewSpareTemplates.Length, crewSpareIds.Length);
+                    for (int i = 0; i < n; i++) if (crewSpareIds[i] == wear) AddUnique(pool, crewSpareTemplates[i]);
                 }
-                int idx = blockId >= 0 ? PickTemplateIndex(pool.Count, blockId, slot) : (look++ % pool.Count);
-                return pool[idx];
             }
-            if (crew == Turf.You && youTemplates != null && youTemplates.Length > 0)
+            else if ((crew == Turf.You || wear == Turf.You || wear == "orange") && youTemplates != null && youTemplates.Length > 0)
             {
                 int n = youTemplates.Length;
-                if (bat || n == 1) return youTemplates[n - 1];
-                int idx = blockId >= 0 ? PickTemplateIndex(n - 1, blockId, slot) : (look++ % (n - 1));
-                return youTemplates[idx];
+                int last = n > 1 ? n - 1 : n;
+                for (int i = 0; i < last; i++) AddUnique(pool, youTemplates[i]);
             }
-            if (templates == null || templates.Length == 0) return null;
-            if (bat || templates.Length == 1) return templates[templates.Length - 1];
-            int localIdx = blockId >= 0 ? PickTemplateIndex(templates.Length - 1, blockId, slot) : (look++ % (templates.Length - 1));
-            return templates[localIdx];
+            else if (templates != null && templates.Length > 0)
+            {
+                int last = templates.Length > 1 ? templates.Length - 1 : templates.Length;
+                for (int i = 0; i < last; i++) AddUnique(pool, templates[i]);
+            }
+            if (pool.Count > 0) pools[wear] = pool;
+            return pool;
+        }
+
+        ShuffleBag BagFor(string crew, int count)
+        {
+            string wear = WearKey(crew);
+            if (bags.TryGetValue(wear, out var bag) && bag != null && bag.Count == count) return bag;
+            uint bagSeed = (uint)(this.seed * 16777619L + wear.GetHashCode());
+            if (bagSeed == 0) bagSeed = 1u;
+            bag = new ShuffleBag(count, bagSeed);
+            bags[wear] = bag;
+            return bag;
+        }
+
+        string WearKey(string crew)
+        {
+            if (crew == Turf.You)
+            {
+                string chosen = PlayerCrew.WearId(PlayerCrew.Current());
+                if (!string.IsNullOrEmpty(chosen)) return chosen;
+                return "orange";
+            }
+            return string.IsNullOrEmpty(crew) ? Turf.Locals : crew;
+        }
+
+        GameObject BatSource(string crew)
+        {
+            string wear = WearKey(crew);
+            int k = crewTemplateIds != null ? System.Array.IndexOf(crewTemplateIds, wear) : -1;
+            if (k >= 0 && crewTemplates != null && crewTemplates.Length >= (k + 1) * 3) return crewTemplates[k * 3 + 2];
+            if ((crew == Turf.You || wear == "orange") && youTemplates != null && youTemplates.Length > 0) return youTemplates[youTemplates.Length - 1];
+            if (templates != null && templates.Length > 0) return templates[templates.Length - 1];
+            return null;
+        }
+
+        static void AddUnique(List<GameObject> pool, GameObject body)
+        {
+            if (body == null) return;
+            string id = LookId.Of(body);
+            for (int i = 0; i < pool.Count; i++) if (LookId.Of(pool[i]) == id) return;
+            pool.Add(body);
         }
 
         static readonly Vector3[] Posts = { new Vector3(2.6f, 0, 2f), new Vector3(-2.8f, 0, -1.6f), new Vector3(-2.8f, 0, 6f) };
