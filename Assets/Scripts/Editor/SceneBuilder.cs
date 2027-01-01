@@ -393,6 +393,7 @@ namespace StreetEmpire.EditorTools
             if (name == "store-takeout") { HangBoard(inst, holder, "takeout-sign", 0.004f, 4.48f, 6.05f, 0.88f); StorefrontLight(inst, holder, new Color(1f, 0.35f, 0.15f)); }
             if (name == "store-check-cashing") { HangBoard(inst, holder, "check-cashing-sign", 0.055f, 3.50f, 8.20f, 0.72f); StorefrontLight(inst, holder, new Color(0.3f, 1f, 0.45f)); }
             if (name == "store-barber") { HangBoard(inst, holder, "barber-sign", -0.114f, 3.522f, 3.85f, 0.45f); StorefrontLight(inst, holder, new Color(0.85f, 0.9f, 1f)); }
+            if (name == "store-bodega") { HangBoard(inst, holder, "market-sign", 0f, 4.62f, 6.04f, 0.84f); StorefrontLight(inst, holder, new Color(0.75f, 1f, 0.7f)); }   // its board was blank
             if (name == "civic-clinic") HangBoard(inst, holder, "clinic-sign", -0.1f, 3.80f, 5.90f, 0.66f);   // its own sign band is blank
             if (name == "shop-auto-garage") { HangBoard(inst, holder, "auto-sign", -0.085f, 3.885f, 9.85f, 0.66f); StorefrontLight(inst, holder, new Color(1f, 0.7f, 0.2f)); }
             if (name == "shop-gas-station")

@@ -167,7 +167,8 @@ def store(scans, repo, out, name):
         H = pos[..., 1]; top = H.max(); foot = np.clip(1 - H / .6, 0, 1) ** 1.5; streak = np.clip(.5 + .8 * noise(pos * np.array([1, .12, 1], np.float32), .16, 3), 0, 1)
         c = c * np.clip(1 + .07 * noise(pos, .9, 1) + .05 * noise(pos, .28, 2), .6, 1.4)[..., None] * (1 - .34 * foot * np.clip(.8 + .3 * noise(pos, .2, 4), 0, 1.2) - .16 * streak * np.clip((H - 3.) / 1.2, 0, 1))[..., None]
         lin = old ** 2.2; grey = (old.max(2) - old.min(2)) < .14; grain = np.where(grey, fine(stone, x, y, 1.4, step), fine(paint, x, y, 1.6, step) ** .6); rest = lin * np.clip(grain, .6, 1.4)[..., None]
-        rest[inside] = (.012, .013, .015); new = c * w + rest * (1 - w); k = 1.4; nn = fine(bump, x, y, size, step); d = right * (nn[..., :1] * k) + up * (nn[..., 1:2] * k) + nor * nn[..., 2:3]; d /= np.linalg.norm(d, axis=2, keepdims=True) + 1e-9
+        rest[inside] = (.012, .013, .015)
+        new = c * w + rest * (1 - w); k = 1.4; nn = fine(bump, x, y, size, step); d = right * (nn[..., :1] * k) + up * (nn[..., 1:2] * k) + nor * nn[..., 2:3]; d /= np.linalg.norm(d, axis=2, keepdims=True) + 1e-9
         t = np.stack([(d * tan).sum(2), (d * bit).sum(2), np.clip((d * nor).sum(2), .05, 1)], 2); flat = cv2.resize(cv2.imread(f'{base}{mat}_normal.jpg')[..., ::-1].astype(np.float32) / 127.5 - 1, (S, S)); t = t * w + flat * (1 - w); t /= np.linalg.norm(t, axis=2, keepdims=True) + 1e-9
         smooth = (.10 + .12 * fine(red, x, y, size, step)) * w[..., 0] + was[..., 3] * (1 - w[..., 0]); metal = was[..., 2] * (1 - w[..., 0]); keep(f'{out}/{name}__{mat}', new, t, smooth, metal, ok, nz)
 
