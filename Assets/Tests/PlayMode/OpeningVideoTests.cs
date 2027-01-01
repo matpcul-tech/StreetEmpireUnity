@@ -142,7 +142,7 @@ namespace StreetEmpire.Tests
         }
 
         [UnityTest, Timeout(180000)]
-        public IEnumerator WatchOpeningButtonReplaysWithoutChangingTheGame()
+        public IEnumerator WatchingTheOpeningAgainDoesNotChangeTheGame()
         {
             MuggerOpening.AutoStart = false;
             OpeningVideo.SetUrlOverride(StandInPath());
@@ -152,12 +152,10 @@ namespace StreetEmpire.Tests
             yield return null;
             var s = GameSession.Instance;
             var job = Object.FindFirstObjectByType<MissionRunner>();
-            var button = GameObject.Find(OpeningVideo.ReplayButtonName);
-            Assert.IsNotNull(button, "the Watch Opening button is on the HUD");
             Assert.IsFalse(OpeningVideo.Blocking);
             float cash = s.cash; int rep = s.rep; var stage = job.Stage; bool input = s.player.inputEnabled;
-            button.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
-            Assert.IsTrue(OpeningVideo.Blocking, "pressing it plays the clip");
+            Assert.IsTrue(OpeningVideo.Replay());
+            Assert.IsTrue(OpeningVideo.Blocking, "the clip plays");
             Assert.AreEqual(0f, Time.timeScale, 0.001f);
             Assert.IsFalse(s.player.inputEnabled);
             Assert.IsFalse(OpeningVideo.Replay(), "a second replay while it shows is refused");
@@ -168,6 +166,28 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(cash, s.cash); Assert.AreEqual(rep, s.rep);
             Assert.AreEqual(stage, job.Stage, "no job was started");
             StringAssert.DoesNotContain(OpeningVideo.UncLine, s.Message ?? "");
+        }
+
+        [UnityTest]
+        public IEnumerator TheMenuButtonAsksOnceThenGoesToTheTitle()
+        {
+            MuggerOpening.AutoStart = false;
+            var real = StreetEmpire.Boot.TitleScreen.Loader; string loaded = null;
+            SceneManager.LoadScene("Eastside");
+            yield return null;
+            yield return null;
+            StreetEmpire.Boot.TitleScreen.Loader = n => loaded = n;
+            try
+            {
+                var button = GameObject.Find(OpeningVideo.MenuButtonName);
+                Assert.IsNotNull(button, "a way back to the title is on the HUD");
+                button.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                Assert.IsNull(loaded, "one stray tap does not leave the game");
+                StringAssert.Contains("LEAVE", button.GetComponentInChildren<UnityEngine.UI.Text>().text);
+                button.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                Assert.AreEqual("Boot", loaded);
+            }
+            finally { StreetEmpire.Boot.TitleScreen.Loader = real; StreetEmpire.Boot.BootScreen.Seen = false; }
         }
     }
 }

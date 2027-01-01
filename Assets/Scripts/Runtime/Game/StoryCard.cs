@@ -206,9 +206,12 @@ namespace StreetEmpire.Game
             StoryCard.ShowEnding(MenuTheme.Accent, "THE STREET", "PORT CALDER KNOWS YOUR NAME", body, 20.4f, MainMenu);
         }
 
-        static void MainMenu()
+        /// <summary>Back to the title, with everything kept.</summary>
+        public static void MainMenu()
         {
+            Time.timeScale = 1f;
             if (TurfWar.Instance != null) TurfWar.Instance.Save();
+            if (ShiftSync.RemoteCity) OnlineLaunch.Cancel();   // out of the room first
             OnlineArrival.Clear();
             BootScreen.Seen = true;
             TitleScreen.Loader("Boot");

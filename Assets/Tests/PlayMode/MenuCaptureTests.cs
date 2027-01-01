@@ -193,7 +193,7 @@ namespace StreetEmpire.Tests
             Object.Destroy(tex);
         }
 
-        static RolePortraitTable LoadPortraits()
+        internal static RolePortraitTable LoadPortraits()
         {
             var table = ScriptableObject.CreateInstance<RolePortraitTable>();
             var slugs = new string[RoleLineup.All.Length + RoleLineup.CrewWear.Length];

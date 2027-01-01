@@ -8,7 +8,7 @@
 //   New Game on the title screen          the save is wiped first, so the clip plays, then Bag Back starts
 //   a game with no progress               the same, every launch until the player has made progress
 //   Continue / a saved game               never (the clip has nothing to do with a save)
-//   Watch Opening (title screen or HUD)   any time; it changes nothing in the game, it only holds the town while it runs
+//   Watch Opening (title screen)          any time; it changes nothing in the game, it only holds the town while it runs
 // Every step logs with the prefix [OpeningVideo] (adb logcat -s Unity) so a failure on a phone can be read.
 using System;
 using System.Collections;
@@ -26,7 +26,7 @@ namespace StreetEmpire.Game
         /// <summary>Path under StreamingAssets. Replace this one file when the opening changes.</summary>
         public const string RelativePath = "Opening/one-block.mp4";
         public const string UncLine = "You still got your feet under you. Sit down.";
-        public const string ReplayButtonName = "Watch Opening Button";
+        public const string MenuButtonName = "Main Menu Button";
         const string Tag = "[OpeningVideo] ";
         /// <summary>Seconds Prepare may take before the clip is given up on and the game carries on.</summary>
         public const float PrepareTimeout = VideoOverlay.PrepareTimeout;
@@ -58,7 +58,7 @@ namespace StreetEmpire.Game
 
         Phase phase = Phase.Off;
         VideoOverlay overlay;
-        GameObject replayButton;
+        GameObject menuButton;
         PlayerMotor player;
         float savedScale = 1f;
         bool savedInput = true, locked, replay;
@@ -86,7 +86,7 @@ namespace StreetEmpire.Game
         void Start()
         {
             if (standalone) return;
-            BuildReplayButton();
+            BuildMenuButton();
             if (!Allow || !MuggerOpening.AutoStart || OnlineArrival.Active) return;
             var opening = FindFirstObjectByType<MuggerOpening>();
             if (opening != null && opening.Stage != MuggerOpening.Beat.Waiting) return;
@@ -159,10 +159,11 @@ namespace StreetEmpire.Game
 
         void Update()
         {
-            if (replayButton != null)
+            if (menuButton != null)
             {
+                if (askedAt > 0f && Time.unscaledTime - askedAt > 3f) { askedAt = -10f; if (menuLabel != null) menuLabel.text = "MAIN MENU"; }
                 bool show = !Blocking && !JobCutscene.Blocking;
-                if (replayButton.activeSelf != show) replayButton.SetActive(show);
+                if (menuButton.activeSelf != show) menuButton.SetActive(show);
             }
             if (phase == Phase.Playing) overlay.Tick();
         }
@@ -197,7 +198,7 @@ namespace StreetEmpire.Game
         }
 
         /// <summary>
-        /// Watch the opening again (the title screen's Watch Opening, or the HUD button). It changes nothing in the game: the town is held
+        /// Watch the opening again (the title screen's Watch Opening). It changes nothing in the game: the town is held
         /// while the clip runs, then everything is put back, no job starts and no save is written. done runs when the clip ends, is
         /// skipped or cannot play. False (and done does not run) when it cannot start now: a clip or a cut scene is already showing,
         /// there is no clip, or in a game the player is down.
@@ -279,13 +280,14 @@ namespace StreetEmpire.Game
             }
         }
 
-        /// <summary>The Watch Opening button: top right of the HUD, under the graphics button. Built here so no scene needs rebuilding.</summary>
-        void BuildReplayButton()
+        /// <summary>The way back to the title, top right of the HUD under the graphics button (it used to be Watch Opening, which the title
+        /// has). It asks once: the first tap turns it into LEAVE? for three seconds. Built here so no scene needs rebuilding.</summary>
+        void BuildMenuButton()
         {
-            if (replayButton != null) return;
+            if (menuButton != null) return;
             var hud = GameObject.Find("HUD");
             if (hud == null) return;
-            var go = new GameObject(ReplayButtonName, typeof(RectTransform));
+            var go = new GameObject(MenuButtonName, typeof(RectTransform));
             var r = (RectTransform)go.transform;
             r.SetParent(hud.transform, false);
             r.anchorMin = r.anchorMax = Vector2.one;
@@ -296,7 +298,7 @@ namespace StreetEmpire.Game
             bg.color = new Color(0f, 0f, 0f, 0.45f);
             var btn = go.AddComponent<Button>();
             btn.targetGraphic = bg;
-            btn.onClick.AddListener(() => Replay());
+            btn.onClick.AddListener(PressMenu);
             var label = NewRect("Label", r);
             var t = label.gameObject.AddComponent<Text>();
             t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -304,8 +306,19 @@ namespace StreetEmpire.Game
             t.alignment = TextAnchor.MiddleCenter;
             t.color = Color.white;
             t.raycastTarget = false;
-            t.text = "WATCH OPENING";
-            replayButton = go;
+            t.text = "MAIN MENU";
+            menuLabel = t;
+            menuButton = go;
+        }
+
+        Text menuLabel;
+        float askedAt = -10f;
+
+        public void PressMenu()
+        {
+            if (Blocking || JobCutscene.Blocking || StoryCard.Showing) return;
+            if (Time.unscaledTime - askedAt > 3f) { askedAt = Time.unscaledTime; if (menuLabel != null) menuLabel.text = "LEAVE?"; return; }
+            StoryEnding.MainMenu();
         }
 
         static RectTransform NewRect(string name, Transform parent) => VideoOverlay.NewRect(name, parent);

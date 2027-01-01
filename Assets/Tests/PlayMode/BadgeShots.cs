@@ -23,7 +23,7 @@ namespace StreetEmpire.Tests
         public IEnumerator TheBadgeOnCamera()
         {
             SaveGame.Wipe(); Screen.SetResolution(1170, 540, false); yield return null;
-            var book = new GameObject("Title"); var title = book.AddComponent<TitleScreen>(); title.Portraits = Portraits(); yield return null;
+            var book = new GameObject("Title"); var title = book.AddComponent<TitleScreen>(); title.Portraits = MenuCaptureTests.LoadPortraits(); yield return null;
             title.PressNewGame(); yield return Paint("badge-1-sides", title, null);
             Object.Destroy(book);
             ShiftDirector.SpawnBodies = true; TitleScreen.Loader = n => SceneManager.LoadScene(n);
@@ -53,14 +53,6 @@ namespace StreetEmpire.Tests
             StoryCard.Instance.Press(); yield return null;
             StoryEnding.Allow = true; StoryEnding.Street(GameSession.Instance); until = Time.realtimeSinceStartup + 20f; while (!StoryCard.Showing && Time.realtimeSinceStartup < until) yield return null;
             yield return new WaitForSecondsRealtime(11f); yield return Paint("badge-7-street-end", StoryCard.Instance, Camera.main);
-        }
-
-        static RolePortraitTable Portraits()
-        {
-#if UNITY_EDITOR
-            foreach (var g in UnityEditor.AssetDatabase.FindAssets("t:RolePortraitTable")) return UnityEditor.AssetDatabase.LoadAssetAtPath<RolePortraitTable>(UnityEditor.AssetDatabase.GUIDToAssetPath(g));
-#endif
-            return null;
         }
 
         const int W = 1170, H = 540;
