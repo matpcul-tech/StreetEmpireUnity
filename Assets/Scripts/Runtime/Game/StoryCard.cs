@@ -189,6 +189,17 @@ namespace StreetEmpire.Game
             StoryCard.ShowEnding(MenuTheme.Accent, "THE STREET", "PORT CALDER KNOWS YOUR NAME", body, 20.4f, MainMenu);
         }
 
+        /// <summary>Over the town while the next one loads behind it. It goes with the scene it was made in.</summary>
+        public static void Cover(string line)
+        {
+            var c = CardCanvas.Make(null, "Loading Cover", 130);
+            c.Full(Color.black);
+            c.Words(c.Root, line, 60, 560, 1200, 84, 64, Color.white, TextAnchor.LowerLeft, true);
+            c.Words(c.Root, "Loading...", 62, 648, 600, 36, 26, new Color(0.7f, 0.7f, 0.7f), TextAnchor.UpperLeft, false);
+            var s = GameSession.Instance;
+            if (s != null && s.player != null) s.player.inputEnabled = false;
+        }
+
         /// <summary>Back to the title, with everything kept.</summary>
         public static void MainMenu()
         {
@@ -197,6 +208,7 @@ namespace StreetEmpire.Game
             if (ShiftSync.RemoteCity) OnlineLaunch.Cancel();   // out of the room first
             OnlineArrival.Clear();
             BootScreen.Seen = true;
+            Cover("PORT CALDER");
             TitleScreen.Loader("Boot");
         }
     }

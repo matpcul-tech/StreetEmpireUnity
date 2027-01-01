@@ -16,6 +16,9 @@ using UnityEngine.TestTools;
 
 namespace StreetEmpire.Tests
 {
+    // Left out of the full run like the photo classes: each test fills a whole town with people, and three of them took the
+    // test machine's memory and the machine with it (Jan 1). Run one at a time by name after touching the police shifts.
+    [Category("Photos")]
     [PrebuildSetup(typeof(SceneSetup))]
     public class BadgePlayTests
     {

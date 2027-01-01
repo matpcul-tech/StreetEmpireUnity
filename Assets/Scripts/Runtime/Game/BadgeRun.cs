@@ -56,7 +56,7 @@ namespace StreetEmpire.Game
             BadgeFile.Advance(s);
             BadgeStory.Store();
             if (BadgeFile.Finished(s)) { at = At.Working; End(s); return; }
-            if (BadgeFile.Slug(s) != was) { at = At.Leaving; if (BadgeStory.Resume()) return; }
+            if (BadgeFile.Slug(s) != was) { at = At.Leaving; if (BadgeStory.Resume()) { StoryEnding.Cover("REPORTING TO " + BadgeRank.Name(BadgeFile.Now(s).Rank)); return; } }
             at = At.Start; wait = 0.2f;
         }
 
