@@ -22,9 +22,9 @@ namespace StreetEmpire.Tests
         }
 
         [UnityTest, Timeout(60000)]
-        public IEnumerator TheKingRandoClipsLoadFromResources()
+        public IEnumerator EverySongAndInstrumentalLoadsFromResources()
         {
-            foreach (var id in MusicScore.AllClipIds)
+            foreach (var id in System.Linq.Enumerable.Concat(MusicScore.PlaylistIds, MusicScore.BedIds))
             {
                 string path = Path.Combine(Application.dataPath, "Resources/Music/" + id + ".ogg");
                 Assert.IsTrue(File.Exists(path), "missing " + path);
