@@ -134,7 +134,7 @@ namespace StreetEmpire.EditorTools
             // and the roughness maps at 1024, the Meshy trim atlas (Material_0) at its own 1024
             // v75g: the white house walls keep their normal and roughness at 2048 too (its stucco lives in the normal map); v75h: Matthew's v3 house-02, apt-mixed-use and barber too
             bool building = assetPath.StartsWith("Assets/Art/Textures/Buildings/");
-            int max = prop ? Size(assetPath, normal, data, hero) : building ? (assetPath.Contains("__walls_basecolor") || (assetPath.Contains("__walls_") && (assetPath.Contains("house-01-bungalow") || assetPath.Contains("house-02-two-story") || assetPath.Contains("apt-mixed-use") || assetPath.Contains("store-barber"))) ? 2048 : 1024) : hero ? 2048 : 1024;
+            int max = prop ? Size(assetPath, normal, data, hero) : building ? (assetPath.Contains("__walls_basecolor") || assetPath.EndsWith("store-bodega__Material_0_basecolor.jpg") || assetPath.EndsWith("store-pawn__Material_0_basecolor.jpg") /* most of their front brick is there */ || (assetPath.Contains("__walls_") && (assetPath.Contains("house-01-bungalow") || assetPath.Contains("house-02-two-story") || assetPath.Contains("apt-mixed-use") || assetPath.Contains("store-barber"))) ? 2048 : 1024) : hero ? 2048 : 1024;
             if (assetPath.StartsWith("Assets/Art/Textures/Cars/V2/") && assetPath.Contains("_body")) max = 2048;   // every face has its own place since tools/cars/finish_car.py
             if (assetPath.StartsWith("Assets/Art/Models/Characters/Player/player_")) max = 2048;   // his body and his head side by side on one 2048 x 1024 sheet (tools/player_head_swap.py)
             t.mipmapEnabled = true; t.maxTextureSize = max;
