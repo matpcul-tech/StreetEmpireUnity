@@ -98,6 +98,7 @@ namespace StreetEmpire.Game
         void Start()
         {
             if (session != null) session.PlayerDown += OnPlayerDown;
+            if (BadgeStory.Active && session != null && GetComponent<BadgeRun>() == null) gameObject.AddComponent<BadgeRun>();
         }
 
         /// <summary>Wasted, not busted: an EMS medic runs over and gets him up where he fell (docs/ROLES.md, step 5).
@@ -189,7 +190,7 @@ namespace StreetEmpire.Game
         {
             if (hud == null) hud = Object.FindFirstObjectByType<StreetEmpire.UI.GameHud>();
             if (hud == null) return;
-            string goals = Live && ShiftSync.DailyText != null ? ShiftSync.DailyText() : "";
+            string goals = BadgeStory.Playing ? BadgeStory.Hud() : Live && ShiftSync.DailyText != null ? ShiftSync.DailyText() : "";
             string prompt = Live && !JobStage.Active ? ShiftBoard.Prompt : "";   // a job scene shows its own line
             hud.ShowShift(goals, prompt);
         }
@@ -203,6 +204,7 @@ namespace StreetEmpire.Game
             if (role != ShiftIds.Mechanic && chopInside) ExitChop();
             // the end of a job scene is up: the shift waits for it
             if (JobStage.Holding) { ClaimUse(); return; }
+            if (StoryCard.Showing) { ClaimUse(); return; }   // a chapter card is up
             var pos = session.player.transform.position;
             bool hold = Holding();
             // a hot car nobody strips (no mechanic on this side) is gone after a while: an NPC crew worked it
@@ -415,7 +417,7 @@ namespace StreetEmpire.Game
             if (playerCase.Phase == 5)
             {
                 Aim(spot, "RAID"); if (SpawnBodies && Flat(pos, spot) < 60f) JobStage.WarmBreach();
-                if (breach == null) { breach = new Breach(raids); breachCover = false; breachBlown = false; }
+                if (breach == null) { breach = new Breach(BadgeStory.Wants(JobVerb.Rescue) ? 1 : raids); breachCover = false; breachBlown = false; }
                 if (Flat(pos, spot) > 6f) { ShiftBoard.Prompt = "Raid the " + crewName + " spot."; return; }
                 // stack up at the door and breach it (Sim/Jobs/Breach.cs)
                 bool atDoor = Flat(pos, spot) <= Breach.DoorMeters;
@@ -1122,12 +1124,22 @@ namespace StreetEmpire.Game
         /// between calls pull over traffic. Every fourth driver runs, and then it is a chase.</summary>
         void TickPatrol(float dt, Vector3 pos, bool hold)
         {
+            EnsureCruiser(pos);
             if (releaseCar != null && releaseAt > 0f && Time.time >= releaseAt) { releaseCar.stopped = false; releaseCar = null; releaseAt = -1f; }
             if (runner != null) { TickRunner(dt, pos, hold); return; }
             if (stop != null && stop.Phase > 0 && stop.Phase < 4 && stopCar != null) { TickStop(dt, pos, hold); return; }
             var call = IncidentFeed.Board.Nearest(ShiftIds.Investigator, pos.x, pos.z, IncidentFeed.Now, 220f);
             if (call != null && call.Secured) call = UnsecuredCall(pos);
+            if (call == null && BadgeStory.Wants(JobVerb.Secure) && Time.time >= nextStoryCall)
+            {
+                // the chapter is about calls: with a quiet radio, one comes in
+                nextStoryCall = Time.time + 8f;
+                sceneKind = sceneKind == IncidentKind.StolenCar ? IncidentKind.Robbery : IncidentKind.StolenCar;
+                call = IncidentFeed.Report(sceneKind, ScenePoint(pos), sceneKind == IncidentKind.Robbery);
+                if (call != null && call.Secured) call = null;
+            }
             if (call != null) { TickSecure(dt, pos, hold, call); return; }
+            if (ToCruiser(pos)) return;   // a stop is made from the car
             var car = TrafficAhead(pos);
             if (car == null) { ShiftBoard.Prompt = "Patrol the streets."; return; }
             stopCar = car;
@@ -1136,6 +1148,42 @@ namespace StreetEmpire.Game
             stop.Begin(stops % PatrolRule.RunEvery == PatrolRule.RunEvery - 1);
             stops++;
             TickStop(dt, pos, hold);
+        }
+
+        // the patrol car: parked at the curb near him when the shift starts and again when he has lost it. Its roof lights run
+        // on the way to a call and in a chase, and traffic pulls over for them. He used to have to borrow a parked car.
+        CarController squad;
+        EmergencyLights squadLights;
+        float nextStoryCall, nextSquadTry, respondT = -10f;
+
+        void EnsureCruiser(Vector3 pos)
+        {
+            if (!SpawnBodies || session.cruiserTemplate == null) return;
+            var user = session.player.GetComponent<VehicleUser>();
+            bool driving = squad != null && user != null && user.Car == squad;
+            if (squad == null || squad.Wrecked || (!driving && Flat(squad.transform.position, pos) > 160f))
+            {
+                if (InCar() || Time.time < nextSquadTry) return;
+                nextSquadTry = Time.time + 3f;
+                if (squad != null) Destroy(squad.gameObject);
+                squad = ParkWorkVehicle(session.cruiserTemplate, "Patrol car");
+                if (squad == null) return;
+                squadLights = EmergencyLights.FitPolice(squad.gameObject);
+                session.Say("Your patrol car is parked close by.", 2.5f);
+            }
+            bool chasing = stop != null && stop.Phase > 0 && stop.Phase < 4 && stopCar != null;
+            bool code = driving && (chasing || Time.time - respondT < 0.5f);
+            if (squadLights != null) squadLights.on = code || (chasing && stop.Phase == 2 && Flat(squad.transform.position, stopCar.transform.position) < 30f);
+            JobCar.Lights = code && !chasing ? squad.transform : null;
+        }
+
+        /// <summary>The way to his car on foot, until he is in it. False once he has it, or is close enough to work on foot.</summary>
+        bool ToCruiser(Vector3 pos)
+        {
+            if (squad == null || InCar() || Flat(squad.transform.position, pos) > 60f) return false;
+            Aim(squad.transform.position, "PATROL CAR");
+            ShiftBoard.Prompt = "Patrol: get in your car.";
+            return true;
         }
 
         Incident UnsecuredCall(Vector3 pos)
@@ -1156,6 +1204,7 @@ namespace StreetEmpire.Game
         {
             var at = new Vector3(call.X, 0f, call.Z);
             Aim(at, "CALL");
+            respondT = Time.time;
             if (secure == null) secure = new HoldJob(JobVerb.Secure, PatrolRule.HoldSecure);
             if (call != secureCall) { secureCall = call; secureLatch = 0f; runnerFor = -1; }
             // one call in three, the suspect is still there and bolts when the patrol gets close
@@ -1929,6 +1978,7 @@ namespace StreetEmpire.Game
             at += (yaw == 0f ? Vector3.right : Vector3.back) * 2.2f;
             var go = Instantiate(template, at, Quaternion.Euler(0f, yaw, 0f));
             go.name = name;
+            var chaser = go.GetComponent<PoliceCruiser>(); if (chaser != null) DestroyImmediate(chaser);   // his own car, not one on the hunt
             go.SetActive(true);
             var car = go.GetComponent<CarController>();
             if (car == null) { Destroy(go); return null; }
@@ -2452,6 +2502,7 @@ namespace StreetEmpire.Game
         void Pay(PayLine line, ulong target = 0)
         {
             if (line.Verb == 0) return;
+            BadgeStory.Note(line.Verb);
             int token = ++tokens;
             int result = ShiftSync.Submit != null ? ShiftSync.Submit(line.Verb, token, line.Meter, line.Flags, target) : -2;
             Debug.Log("[Shift] job verb " + line.Verb + " token " + token + " paid " + result);
