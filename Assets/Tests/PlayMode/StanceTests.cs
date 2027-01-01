@@ -30,7 +30,8 @@ namespace StreetEmpire.Tests
                 }
                 var (round, crane) = StandTall.Bends(a); Assert.Less(round, StandTall.MaxRound + 2f, "his upper back is up"); Assert.Less(crane, StandTall.MaxCrane + 2f, "his head is over his shoulders");
             }
-            var skin = pm.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.enabled && s.sharedMesh.GetBlendShapeIndex(ShoulderCorrective.LeftShape) >= 0); var mesh = skin.sharedMesh; int n = mesh.vertexCount;
+            // the older bodies' shoulders (the player's closer fitting one has no such shapes): Unc's
+            var skin = GameObject.Find("Unc").GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.enabled && s.sharedMesh.GetBlendShapeIndex(ShoulderCorrective.LeftShape) >= 0); var mesh = skin.sharedMesh; int n = mesh.vertexCount;
             foreach (var shape in new[] { ShoulderCorrective.LeftShape, ShoulderCorrective.RightShape }) { var dn = new Vector3[n]; mesh.GetBlendShapeFrameVertices(mesh.GetBlendShapeIndex(shape), 0, new Vector3[n], dn, new Vector3[n]); Assert.Greater(dn.Count(d => d.magnitude > 0.1f), 50, shape + " carries the light of the hanging shoulder"); }
         }
 
