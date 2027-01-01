@@ -52,6 +52,13 @@ namespace StreetEmpire.Game
                 }
                 return;
             }
+            if (Peace.On && d < reach && car == null)
+            {
+                // no hands: he stays on you, and a couple of seconds of that is an arrest
+                body.Face(target); body.Move(Vector3.zero, dt);
+                s.Cuffing();
+                return;
+            }
             if (d < reach && car == null)
             {
                 body.Face(target); body.Move(Vector3.zero, dt);

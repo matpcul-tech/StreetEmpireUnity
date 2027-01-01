@@ -138,6 +138,7 @@ namespace StreetEmpire.Game
             if (m == null) return false;
             if (!Allow) return false;
             if (!JobCutscene.Known(m.kind)) return false;
+            if (Peace.NoClip(m.kind)) { Debug.Log(Tag + "no clip for " + m.title + " in the contest build, the in-engine intro stays"); return false; }
             if (Excluded(m)) { Debug.Log(Tag + "no clip for " + m.title + " (#" + m.index + "), the in-engine intro stays"); return false; }
             if (IsSeen(m.kind)) { Debug.Log(Tag + "already seen " + m.kind + ", the in-engine intro plays for " + m.title); return false; }
             if (Blocking || OpeningVideo.Blocking) return false;

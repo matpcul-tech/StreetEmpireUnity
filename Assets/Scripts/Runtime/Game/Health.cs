@@ -10,7 +10,9 @@ namespace StreetEmpire.Game
         public float max = 100, hp = 100;
         /// <summary>Web parity: armor points from the shop. They soak damage before health does.</summary>
         public float armor;
-        public bool Down => hp <= 0;
+        public bool Down => hp <= 0 || GaveUp;
+        /// <summary>He backed down (Peace): out of it like a man on the ground, but on his feet and walking away.</summary>
+        public bool GaveUp { get; private set; }
         public event Action<float, GameObject> Damaged;   // amount, source
         public event Action<GameObject> KnockedOut;       // source
 
@@ -24,6 +26,14 @@ namespace StreetEmpire.Game
             Damaged?.Invoke(amount, source);
             if (hp <= 0) { KnockedOut?.Invoke(source); IncidentFeed.Knockout(this, source); }
             CombatFx.Report(this, amount, source);   // rings, numbers, sparks, dust
+        }
+
+        /// <summary>He backs down without a scratch. Everybody who waits for him to be out of it hears about it.</summary>
+        public void GiveUp(GameObject source)
+        {
+            if (Down) return;
+            GaveUp = true;
+            KnockedOut?.Invoke(source);
         }
 
         public void Restore(float to = -1) => hp = to < 0 ? max : Mathf.Min(max, to);

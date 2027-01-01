@@ -22,8 +22,9 @@ namespace StreetEmpire.Game
 
         void Update()
         {
-            if (health.Down == down) return;
-            down = health.Down; CharacterAnim.SetDown(animator, down);
+            bool fell = health.Down && !health.GaveUp;
+            if (fell == down) return;
+            down = fell; CharacterAnim.SetDown(animator, down);
         }
     }
 }

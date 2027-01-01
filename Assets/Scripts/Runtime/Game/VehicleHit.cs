@@ -28,7 +28,7 @@ namespace StreetEmpire.Game
             var half = box.size * 0.5f + new Vector3(0.12f, 0.08f, 0.18f);
             int n = Physics.OverlapBoxNonAlloc(center, half, hits, rot, ~0, QueryTriggerInteraction.Ignore);
             seen.Clear();
-            bool knock = Mathf.Abs(speed) >= KnockSpeed;
+            bool knock = !Peace.On && Mathf.Abs(speed) >= KnockSpeed;   // Peace: they jump out of the way
             for (int i = 0; i < n; i++)
             {
                 var other = hits[i];

@@ -31,6 +31,7 @@ namespace StreetEmpire.UI
         void Update()
         {
             ApplyLayout();
+            HideHit();
             var s = GameSession.Instance; if (s == null) return;
             if (cash) cash.text = $"${Mathf.FloorToInt(s.cash)}";
             int st = s.Stars;
@@ -41,7 +42,7 @@ namespace StreetEmpire.UI
                 float h = GameClock.Hour;   // the same clock the sun follows (DayCycle)
                 clock.text = $"{Mathf.FloorToInt(h):00}:{Mathf.FloorToInt(h % 1f * 60f):00}";
             }
-            if (weapon) { if (combat == null && s.player != null) combat = s.player.GetComponent<StreetEmpire.Player.PlayerCombat>(); weapon.text = (combat != null ? combat.Weapon.ToUpperInvariant() : "FISTS") + (s.playerHealth != null && s.playerHealth.armor >= 1f ? "   ARMOR " + Mathf.CeilToInt(s.playerHealth.armor) : ""); }
+            if (weapon) { if (combat == null && s.player != null) combat = s.player.GetComponent<StreetEmpire.Player.PlayerCombat>(); weapon.text = (Peace.On ? "" : combat != null ? combat.Weapon.ToUpperInvariant() : "FISTS") + (s.playerHealth != null && s.playerHealth.armor >= 1f ? "   ARMOR " + Mathf.CeilToInt(s.playerHealth.armor) : ""); }
             if (hpFill && s.playerHealth) hpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(s.playerHealth.hp / s.playerHealth.max), 1f);
             bool crew = PlayingShift.IsCrew();
             if (sub) sub.text = crew
@@ -74,6 +75,20 @@ namespace StreetEmpire.UI
             if (string.IsNullOrEmpty(goals)) daily.text = prompt ?? "";
             else if (string.IsNullOrEmpty(prompt)) daily.text = goals;
             else daily.text = goals + "\n" + prompt;
+        }
+
+        Transform hit;
+        /// <summary>No HIT button while nobody fights (Peace).</summary>
+        void HideHit()
+        {
+            if (hit == null)
+            {
+                var canvas = GetComponentInParent<Canvas>(); if (canvas == null) return;
+                foreach (var t in canvas.rootCanvas.GetComponentsInChildren<Transform>(true))
+                    if (t.name == "Hit" && t.parent != null && t.parent.name == "FootButtons") { hit = t; break; }
+                if (hit == null) { hit = transform; return; }   // this canvas has none: stop looking
+            }
+            if (hit != transform && hit.gameObject.activeSelf == Peace.On) hit.gameObject.SetActive(!Peace.On);
         }
 
         void NudgeLeft()

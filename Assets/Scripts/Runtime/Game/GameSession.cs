@@ -107,6 +107,7 @@ namespace StreetEmpire.Game
         void Update()
         {
             float dt = Time.deltaTime;
+            if (cuffT > 0f && cuffFrame < Time.frameCount - 1) cuffT = Mathf.Max(0f, cuffT - dt);
             if (msgT > 0) { msgT -= dt; if (msgT <= 0) Message = ""; }
             cops.RemoveAll(c => c == null); cruisers.RemoveAll(c => c == null);
             if (player == null) return;
@@ -179,12 +180,28 @@ namespace StreetEmpire.Game
             return true;
         }
 
+        float cuffT; int cuffFrame;
+        /// <summary>An officer is right on the player this frame (Peace). Stay there long enough and it is an arrest; step away and the count runs back.</summary>
+        public void Cuffing()
+        {
+            PoliceContact();
+            if (downT > 0 || cuffFrame == Time.frameCount) return;
+            cuffFrame = Time.frameCount;
+            if (cuffT <= 0f) Say("They are putting the cuffs on. Move!", 2f);
+            cuffT += Time.deltaTime;
+            if (cuffT < Peace.CuffTime) return;
+            cuffT = 0f; arrested = true;
+            OnPlayerDown();
+            arrested = false;
+        }
+        bool arrested;
+
         void OnPlayerDown()
         {
             if (downT > 0) return;
             var user = player.GetComponent<VehicleUser>();
             if (user != null && user.Car != null) user.Exit();
-            downBusted = heat >= police.bustedHeat;
+            downBusted = arrested || heat >= police.bustedHeat;
             float lost = Mathf.Floor(cash * (downBusted ? police.bailBusted : police.bailWasted));
             cash -= lost; LastBail = lost;
             if (downBusted) Busts++; else Wasted++;

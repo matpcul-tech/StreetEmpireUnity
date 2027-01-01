@@ -44,6 +44,7 @@ namespace StreetEmpire.Game
         public static string Pick(float hp, float max, string weapon, float armor)
         {
             if (hp < max * 0.7f) return "patch";
+            if (Peace.On) return null;   // no bat and no armor on the counter
             if (weapon == "fists") return "bat";
             if (armor < ArmorPoints * 0.5f) return "armor";
             return null;

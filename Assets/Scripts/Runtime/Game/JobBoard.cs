@@ -165,7 +165,7 @@ namespace StreetEmpire.Game
             Running = true; timeLeft = m.time; downs0 = s.Busts + s.Wasted;
             count = step = hits = 0; followed = lost = close = hitCool = alive = 0; blockId = -1; points.Clear(); hostiles.Clear(); carKinds = null; anyCar = false;
             ReleasePeople(); spoke = false; lastLine = "";
-            s.Say(string.Join("\n", m.brief.Append(m.intro)), 6f);
+            s.Say(string.Join("\n", Peace.Brief(m).Append(Peace.Intro(m))), 6f);
             if (m.heat > 0) s.AddHeat(m.heat);
             var p = s.player.transform.position;
             switch (m.kind)
@@ -404,7 +404,7 @@ namespace StreetEmpire.Game
                     Health mark = null; float md = float.MaxValue;
                     foreach (var h in hostiles) if (h != null && !h.Down) { float d = Flat(p, h.transform.position); if (d < md) { md = d; mark = h; } }
                     if (mark != null && !spoke && md < JobPerson.Notice) { spoke = true; s.Say($"{who}: \"{JobLines.Line(m, 0)}\"", 2.5f); }
-                    Go(mark != null ? mark.transform.position : blockId >= 0 && turf != null ? turf.Center(blockId) : p, who.ToUpperInvariant(), $"Knock out {m.need} {who}. {count} of {m.need}.");
+                    Go(mark != null ? mark.transform.position : blockId >= 0 && turf != null ? turf.Center(blockId) : p, who.ToUpperInvariant(), (Peace.On ? $"Stand your ground. Back {m.need} {who} off." : $"Knock out {m.need} {who}.") + $" {count} of {m.need}.");
                     break;
                 }
                 case "defend":
@@ -440,7 +440,7 @@ namespace StreetEmpire.Game
                     var h = hostiles.Count > 0 ? hostiles[0] : null;
                     if (h == null || h.Down) { Pass(); break; }
                     if (!spoke && Flat(p, h.transform.position) < JobPerson.Notice + 4f) { spoke = true; s.Say($"{(string.IsNullOrEmpty(m.who) ? "The mark" : m.who)}: \"{JobLines.Line(m, 0)}\"", 2.5f); }
-                    Go(h.transform.position, "MARK", $"Knock out the {(string.IsNullOrEmpty(m.who) ? "mark" : m.who)}.");
+                    Go(h.transform.position, "MARK", (Peace.On ? "Stand up to the " : "Knock out the ") + $"{(string.IsNullOrEmpty(m.who) ? "mark" : m.who)}.");
                     break;
                 }
                 default:

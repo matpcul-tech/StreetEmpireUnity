@@ -54,18 +54,13 @@ namespace StreetEmpire.Tests
             tow.SetActive(false);
 
             // the puddle nearest him, as a driver sees it
-            var look = Object.FindFirstObjectByType<NightLook>(); Vector3? at = null; float best = 1e9f;
-            foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
-            {
-                var r = f.GetComponent<MeshRenderer>(); if (r == null || f.sharedMesh == null || look.wet == null) continue; int sub = System.Array.IndexOf(r.sharedMaterials, look.wet); if (sub < 0 || sub >= f.sharedMesh.subMeshCount) continue;
-                var v = f.sharedMesh.vertices; var t = f.sharedMesh.GetTriangles(sub);
-                for (int i = 0; i + 2 < t.Length; i += 3) { var p = f.transform.TransformPoint((v[t[i]] + v[t[i + 1]] + v[t[i + 2]]) / 3f); float d = (p - here).sqrMagnitude; if (d < best) { best = d; at = p; } }
-            }
-            Assert.IsTrue(at.HasValue, "a puddle"); var wet = at.Value;
+            // (PropBuilder lays one in the road in front of every street lamp; the built mesh is not readable, so go by the lamp)
+            var lamp = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => m.model == "street-lamp-1").OrderBy(m => (m.transform.position - here).sqrMagnitude).FirstOrDefault();
+            Assert.IsNotNull(lamp, "a street lamp"); var wet = lamp.transform.position - lamp.transform.forward * 2.15f; wet.y = 0f;
             foreach (var (when, hour) in new[] { ("dawn", 5.3f), ("dusk", 18.9f), ("night", 22f), ("day", 13f) })
             {
                 GameClock.FrozenHour = hour; yield return Live(30);
-                yield return Snap("puddle-" + when, wet + new Vector3(0.6f, 3.4f, -5.5f), wet + new Vector3(0f, 0f, 1.2f), 55f, 1170, 540);
+                yield return Snap("puddle-" + when, wet - lamp.transform.forward * 5f + Vector3.up * 3f, wet, 60f, 1170, 540);
             }
 
         }

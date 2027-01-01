@@ -109,7 +109,7 @@ namespace StreetEmpire.Game
             Target = HookDrop(); Stage = State.GetBag; TimeLeft = mission.time;
             bag.position = Target + Vector3.up * 0.25f; Show(true);
             var s = GameSession.Instance;
-            s.Say(string.Join("\n", mission.brief.Append(mission.intro)), 6f);
+            s.Say(string.Join("\n", Peace.Brief(mission).Append(Peace.Intro(mission))), 6f);
             JobCutscene.Show(mission, true, true, giver, Target, bag);
         }
 

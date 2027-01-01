@@ -15,7 +15,7 @@ namespace StreetEmpire.Player
         /// <summary>Puts a weapon in the player's hand. Only the bat for now.</summary>
         public bool Give(string id)
         {
-            if (id != "bat" || bat == null || bat.range <= 0f) return false;
+            if (Peace.On || id != "bat" || bat == null || bat.range <= 0f) return false;
             Weapon = "bat"; range = bat.range; damage = bat.damage; cooldown = bat.cooldown; knockback = bat.knockback;
             if (batProp) batProp.SetActive(true);
             return true;
@@ -29,6 +29,7 @@ namespace StreetEmpire.Player
         void Update()
         {
             cd -= Time.deltaTime;
+            if (Peace.On) { scriptAttack = false; return; }   // no fistfights in the contest build
             if (StreetEmpire.Game.JobCutscene.Blocking || StreetEmpire.Game.JobCutscene.AtePointer || StreetEmpire.Game.OpeningVideo.Blocking)
             {
                 wasLocked = Cursor.lockState == CursorLockMode.Locked;

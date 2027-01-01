@@ -13,7 +13,7 @@ namespace StreetEmpire.Game
         public const float Heat = 6f;
         /// <summary>Every Nerve-th driver fights for his car.</summary>
         public const int Nerve = 5;
-        public static readonly string[] Lines = { "That is my car!", "Give it back!", "You are dead, you hear me?" };
+        public static readonly string[] Lines = { "That is my car!", "Give it back!", "I am calling this in!" };
         /// <summary>Cars taken this session.</summary>
         public static int Count;
 
@@ -46,7 +46,7 @@ namespace StreetEmpire.Game
 
             var s = GameSession.Instance; string line = Lines[Count % Lines.Length];
             // one driver in five wants the car back: he does not run, he comes for the thief (45 hp, fists)
-            bool angry = Count % Nerve == Nerve - 1; Vector3 door = at - t.right * 2.2f;
+            bool angry = !Peace.On && Count % Nerve == Nerve - 1; Vector3 door = at - t.right * 2.2f;
             if (s != null) { s.AddHeat(Heat); s.Say(angry ? "You jacked a ride. This one wants it back." : $"You jacked a ride. \"{line}\"", 3f); }
             var seated = go.GetComponentInChildren<SeatedDriver>(true);
             if (seated != null) seated.StandUp(door + Vector3.up * 0.1f, yaw);
