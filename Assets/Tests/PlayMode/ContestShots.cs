@@ -65,6 +65,19 @@ namespace StreetEmpire.Tests
 
         }
 
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheStorefrontsOnCamera()
+        {
+            yield return Town(); var here = GameSession.Instance.player.transform.position; GameClock.FrozenHour = 15f;
+            foreach (var model in new[] { "store-bodega", "store-pawn", "store-laundromat", "store-takeout", "store-check-cashing" })
+            {
+                var b = Object.FindObjectsByType<BuildingMarker>(FindObjectsSortMode.None).Where(m => m.model == model).OrderBy(m => (m.transform.position - here).sqrMagnitude).FirstOrDefault();
+                if (b == null) { Debug.Log("no " + model + " in town"); continue; }
+                var at = b.transform.position; var f = b.transform.forward; GameSession.Instance.player.Teleport(at + f * 16f + b.transform.right * 8f + Vector3.up * 0.2f, 0f); yield return Live(25);
+                yield return Snap(model, at + f * 13.5f + b.transform.right * 3f + Vector3.up * 1.8f, at + Vector3.up * 2.4f, 52f, 1100, 620);
+            }
+        }
+
         Camera cam;
 
         IEnumerator Town()

@@ -405,7 +405,7 @@ namespace StreetEmpire.EditorTools
                 StorefrontLight(inst, holder, new Color(0.9f, 0.95f, 1f));
             }
             Neon(inst, holder, name, spot.kind, mid, landmark);
-            if (name != "store-barber") WallGrain(inst, name);   // wrapped in a real brick scan (tools/photo_wrap.py): no plaster over it
+            if (!(name is "store-barber" or "store-bodega" or "store-pawn" or "store-laundromat" or "store-takeout" or "store-check-cashing")) WallGrain(inst, name);   // those are wrapped in real brick and plaster scans (tools/photo_wrap.py): no plaster over it
             var near = inst.GetComponentsInChildren<Renderer>();
             foreach (var r in near) { r.shadowCastingMode = ShadowCastingMode.On; r.receiveShadows = true; }
             Compress(inst, name, "Near");

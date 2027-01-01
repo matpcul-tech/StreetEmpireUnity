@@ -142,3 +142,17 @@ Assets/Art/Textures/Ground/wall_detail* -filter -diff -merge -text
 Assets/Art/Textures/Buildings/store-barber__walls_* -filter -diff -merge -text
 Assets/Art/Textures/Buildings/store-barber__door_* -filter -diff -merge -text
 Assets/Art/Textures/Buildings/store-barber__Material_0_* -filter -diff -merge -text
+# the newspaper box, its lettering the right way round on all four sides: kept in git itself
+Assets/Art/Models/Props/newspaper-box.glb -filter -diff -merge binary
+Assets/Art/Textures/Props/newspaper-box__news_basecolor.jpg -filter -diff -merge -text
+# five more storefronts wrapped in photo scans (tools/photo_wrap.py store): kept in git itself
+Assets/Art/Textures/Buildings/store-bodega__walls_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-bodega__Material_0_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-pawn__walls_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-pawn__Material_0_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-laundromat__walls_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-laundromat__Material_0_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-takeout__walls_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-takeout__Material_0_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-check-cashing__walls_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-check-cashing__Material_0_* -filter -diff -merge -text
