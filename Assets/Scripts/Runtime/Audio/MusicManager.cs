@@ -1,6 +1,9 @@
-// Soundtrack beds with a 1.75 s crossfade and no hard cuts. Two streaming sources swap roles.
-// Palm City on the title and daytime foot. After Dark at night. Night Blocks while wanted.
-// In a vehicle the radio rotates Sunset Cruise, Take the City, Palm City, and After Dark.
+// King Rando soundtrack with a 1.75 s crossfade and no hard cuts. Two streaming sources swap roles.
+// The title screen plays "Hook (Chorus)". On foot by day or night, while wanted or in a chase, and on
+// the car radio, the 12 King Rando songs play as one shuffled playlist: each song plays through once,
+// no song repeats until all 12 have played, and never the same song twice in a row.
+// Changing state in play does not cut a song; the next song comes when the current one ends.
+// The radio NEXT TRACK button (or N) skips to the next song in the playlist.
 // There is no mixer in this project, so music ducks on the source while a clip or job shot is up.
 using StreetEmpire.Boot;
 using StreetEmpire.Game;
@@ -22,7 +25,7 @@ namespace StreetEmpire.Audio
         const float DuckShot = 0.22f;
 
         public static MusicManager Instance { get; private set; }
-        /// <summary>PlayMode tests leave this off so the long loops stay out of the town tests' memory.</summary>
+        /// <summary>PlayMode tests leave this off so the long songs stay out of the town tests' memory.</summary>
         public static bool Allow = true;
         public MusicBed CurrentBed { get; private set; } = MusicBed.Menu;
         public string CurrentClipId { get; private set; } = "";
@@ -38,6 +41,9 @@ namespace StreetEmpire.Audio
         GameObject nextButton, radioButton;
         Text radioLabel;
         bool clipsWarned;
+        readonly MusicPlaylist playlist = new MusicPlaylist(MusicScore.PlaylistIds);
+        bool skipRequested;
+        bool pausedByApp;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Install()
@@ -71,7 +77,7 @@ namespace StreetEmpire.Audio
             child.transform.SetParent(transform, false);
             var src = child.AddComponent<AudioSource>();
             src.playOnAwake = false;
-            src.loop = true;
+            src.loop = false;
             src.spatialBlend = 0f;
             src.priority = 64;
             src.volume = 0f;
@@ -83,14 +89,60 @@ namespace StreetEmpire.Audio
         {
             ReadRadioKeys();
             var want = DesiredBed();
-            string id = MusicScore.ClipId(want, RadioIndex);
             CurrentBed = want;
-            CurrentClipId = id;
-            if (id != liveId) BeginCrossfade(id);
+            string id = ChooseClip(want);
+            if (!string.IsNullOrEmpty(id) && (id != liveId || RestartSameSong)) BeginCrossfade(id);
+            RestartSameSong = false;
+            CurrentClipId = liveId;
             TickFade();
             ApplyVolumes();
             SyncRadioHud();
         }
+
+        bool RestartSameSong;
+
+        /// <summary>Pick what should play now, or null to keep the current song playing through.</summary>
+        string ChooseClip(MusicBed want)
+        {
+            if (want == MusicBed.Menu)
+            {
+                skipRequested = false;
+                // The menu song repeats with a crossfade when it ends.
+                if (liveId == MusicScore.MenuClip && (NearEnd() || SongStopped())) { RestartSameSong = true; return MusicScore.MenuClip; }
+                return MusicScore.MenuClip;
+            }
+            if (string.IsNullOrEmpty(liveId))
+            {
+                skipRequested = false;
+                return playlist.Next();
+            }
+            if (skipRequested)
+            {
+                skipRequested = false;
+                // NEXT TRACK only changes the song while the radio is playing in a car.
+                if (want == MusicBed.Radio) return playlist.Next();
+            }
+            // Coming back from the menu, the menu song keeps playing through if it is still going.
+            if (NearEnd() || SongStopped()) return playlist.Next();
+            return null;
+        }
+
+        bool NearEnd()
+        {
+            if (fading || live == null || live.clip == null || pausedByApp) return false;
+            if (!live.isPlaying) return false;
+            float left = live.clip.length - live.time;
+            return left <= MusicScore.CrossfadeSeconds;
+        }
+
+        bool SongStopped()
+        {
+            // A non looping song that ran out: not playing, and the play head is back at the start.
+            if (fading || live == null || live.clip == null || pausedByApp || Application.isBatchMode) return false;
+            return !live.isPlaying && live.time <= 0.01f && liveHeardPlaying;
+        }
+
+        bool liveHeardPlaying;
 
         MusicBed DesiredBed()
         {
@@ -116,10 +168,13 @@ namespace StreetEmpire.Audio
         {
             var clip = Load(id);
             if (clip == null) return;
+            // Remember the menu song so the first gameplay pick is not the same song right after it.
+            if (CurrentBed == MusicBed.Menu) playlist.NotePlayed(id);
+            liveHeardPlaying = false;
             if (string.IsNullOrEmpty(liveId) || live.clip == null)
             {
                 live.clip = clip;
-                live.loop = true;
+                live.loop = false;
                 if (!Application.isBatchMode) live.Play();
                 liveId = id;
                 fading = false;
@@ -129,7 +184,7 @@ namespace StreetEmpire.Audio
                 return;
             }
             idle.clip = clip;
-            idle.loop = true;
+            idle.loop = false;
             idle.volume = 0f;
             if (!Application.isBatchMode) idle.Play();
             fade = 0f;
@@ -142,6 +197,7 @@ namespace StreetEmpire.Audio
 
         void TickFade()
         {
+            if (live != null && live.isPlaying) liveHeardPlaying = true;
             if (!fading) return;
             fade += Time.unscaledDeltaTime / MusicScore.CrossfadeSeconds;
             if (fade < 1f) return;
@@ -162,22 +218,12 @@ namespace StreetEmpire.Audio
             {
                 live.volume = target;
                 idle.volume = 0f;
-                KeepLooping(live);
                 return;
             }
             float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(fade));
             // Incoming source is idle until the swap at the end of the fade.
             idle.volume = Mathf.Lerp(fadeFromIdle, target, t);
             live.volume = Mathf.Lerp(fadeFromLive, 0f, t);
-            KeepLooping(live);
-            KeepLooping(idle);
-        }
-
-        static void KeepLooping(AudioSource src)
-        {
-            if (src == null || src.clip == null) return;
-            src.loop = true;
-            if (!Application.isBatchMode && !src.isPlaying && src.volume > 0.001f) src.Play();
         }
 
         float TargetGain()
@@ -210,7 +256,8 @@ namespace StreetEmpire.Audio
         public void SkipRadio()
         {
             if (!RadioOn) RadioOn = true;
-            RadioIndex = MusicScore.NextRadio(RadioIndex);
+            RadioIndex++;
+            skipRequested = true;
         }
 
         public void ToggleRadio()
@@ -280,6 +327,7 @@ namespace StreetEmpire.Audio
         void OnApplicationPause(bool paused)
         {
             if (Application.isBatchMode) return;
+            pausedByApp = paused;
             if (paused) { a.Pause(); b.Pause(); }
             else { if (a.clip != null) a.UnPause(); if (b.clip != null) b.UnPause(); }
         }
