@@ -49,7 +49,7 @@ namespace StreetEmpire.Tests
                     yield return null;
                     if (StoryCard.Showing) { StoryCard.Instance.Press(); continue; }
                     t += Time.deltaTime; held += Time.deltaTime;
-                    if (ShiftBoard.Prompt != last) { last = ShiftBoard.Prompt; Debug.Log("[BadgeBot] " + t.ToString("0.0") + "s " + last + " | " + s.Message); }
+                    if (ShiftBoard.Prompt != last) { last = ShiftBoard.Prompt; Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[BadgeBot] {0}s {1} | {2}", t.ToString("0.0"), last, s.Message); }
                     var accuse = (Accusation)Field(d, "accuse"); bool press;
                     if (accuse != null) { var scene = (CrimeScene)Field(d, "scene"); press = scene != null && accuse.ShowingName == scene.Setup.Crew; if (press && down && held > 0.3f) press = false; }
                     else press = down ? held < 1.9f : held > 0.15f;
@@ -63,25 +63,25 @@ namespace StreetEmpire.Tests
             finally { InputSystem.RemoveDevice(pad); }
         }
 
-        [UnityTest, Timeout(600000)]
+        [UnityTest, Timeout(300000)]
         public IEnumerator ARaidIsArrestsAndARescue()
         {
-            yield return Play(5, () => BadgeFile.Complete(BadgeStory.Save), 400f);
+            yield return Play(5, () => BadgeFile.Complete(BadgeStory.Save), 170f);
             Assert.AreEqual(1, BadgeStory.Save.Rescued); Assert.AreEqual(1, BadgeStory.Save.Raids);
             Assert.GreaterOrEqual(BadgeStory.Save.Arrests, 1, "cuffed, not knocked out");
         }
 
-        [UnityTest, Timeout(600000)]
+        [UnityTest, Timeout(300000)]
         public IEnumerator ACaseGoesFromTheTapeToTheRightName()
         {
-            yield return Play(2, () => BadgeFile.Complete(BadgeStory.Save), 400f);
+            yield return Play(2, () => BadgeFile.Complete(BadgeStory.Save), 170f);
             Assert.AreEqual(1, BadgeStory.Save.Solved);
         }
 
-        [UnityTest, Timeout(600000)]
+        [UnityTest, Timeout(300000)]
         public IEnumerator ACallComesInWhenTheChapterNeedsOne()
         {
-            yield return Play(1, () => BadgeStory.Save.C0 >= 2, 300f);
+            yield return Play(1, () => BadgeStory.Save.C0 >= 2, 170f);
         }
     }
 }
