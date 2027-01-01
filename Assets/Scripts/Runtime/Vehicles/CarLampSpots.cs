@@ -3,6 +3,8 @@
 // fenders (phone, build 4d5af48). These were read from the front views of each car's own mesh and a ray from ahead
 // to the nose surface at that spot: x is the distance of each lamp from the centre line, y its height, z the nose
 // (or tail) surface there. Tail lamps sit at the same x. Cars not in the table keep the old box rule.
+// A body that is rebuilt needs its row measured again: the tow truck lost a meter off its back and its brake lights stayed
+// where the old tail was, glowing on the road behind it (phone, build ea9ddff). CarLampSpotTests checks every row.
 // Motorcycle lamps are listed apart: one headlamp on the centre line and one tail lamp.
 using System.Collections.Generic;
 using UnityEngine;
@@ -32,23 +34,23 @@ namespace StreetEmpire.Vehicles
             ["minivan"] = new Spot(0.55f, 0.69f, 2.37f, 0.85f, -2.39f, 0.75f),   // built car: the middle of its lamps
             ["luxury-sedan"] = new Spot(0.54f, 0.67f, 2.59f, 0.75f, -2.59f),   // built car: the middle of its lamps
             ["limo"] = new Spot(0.55f, 0.68f, 3.36f, 0.76f, -3.36f),   // built car: the middle of its lamps
-            ["tow-truck"] = new Spot(0.84f, 1.04f, 4.26f, 0.70f, -4.34f),   // v76z29: width capped at 2.55 m
+            ["tow-truck"] = new Spot(0.83f, 1.05f, 3.63f, 0.90f, -3.05f, 0.76f),   // Jan 1: on its own lamps, on the body as it is now
             ["ambulance"] = new Spot(0.76f, 0.94f, 3.19f, 0.86f, -3.15f),
             ["ice-cream-truck"] = new Spot(0.84f, 0.91f, 3.23f, 0.87f, -3.25f),
             ["armored-truck"] = new Spot(0.92f, 1.05f, 3.11f, 1.01f, -3.30f),
             ["swat-van"] = new Spot(0.88f, 1.05f, 3.10f, 1.01f, -3.31f),
-            ["school-bus"] = new Spot(0.72f, 1.08f, 5.73f, 1.04f, -5.90f),
-            ["city-bus"] = new Spot(0.85f, 0.94f, 5.98f, 0.90f, -6.07f),
-            ["fire-engine"] = new Spot(0.81f, 1.22f, 4.81f, 0.70f, -4.94f),   // v76z29: width capped at 2.55 m
+            ["school-bus"] = new Spot(0.72f, 1.08f, 5.80f, 1.04f, -5.76f),   // Jan 1: on its own lamps, on the body as it is now
+            ["city-bus"] = new Spot(0.85f, 0.94f, 5.85f, 0.90f, -6.01f),   // Jan 1: on its own lamps, on the body as it is now
+            ["fire-engine"] = new Spot(0.81f, 1.22f, 4.81f, 1.15f, -4.60f, 0.99f),   // Jan 1: on its own lamps, on the body as it is now
             ["garbage-truck"] = new Spot(0.76f, 1.12f, 4.85f, 1.08f, -4.84f),
-            ["dump-truck"] = new Spot(0.93f, 1.15f, 4.16f, 0.70f, -4.24f),   // v76z29: width capped at 2.55 m
+            ["dump-truck"] = new Spot(0.93f, 1.15f, 4.16f, 1.22f, -4.09f, 0.81f),   // Jan 1: on its own lamps, on the body as it is now
             ["supercar-wedge"] = new Spot(0.64f, 0.48f, 1.91f, 0.59f, -2.05f),   // the six of Dec 30: read off the middle of each lamp
             ["supercar-gt"] = new Spot(0.70f, 0.60f, 2.07f, 0.74f, -2.20f),
             ["supercar-hyper"] = new Spot(0.75f, 0.56f, 1.86f, 0.63f, -2.13f),
             ["luxury-coupe"] = new Spot(0.71f, 0.69f, 2.22f, 0.74f, -2.31f),
             ["luxury-convertible"] = new Spot(0.74f, 0.70f, 2.25f, 0.83f, -2.37f),
             ["luxury-suv"] = new Spot(0.77f, 0.92f, 2.31f, 0.96f, -2.46f),
-            ["semi-tractor"] = new Spot(0.88f, 0.94f, 3.09f, 0.70f, -3.19f),
+            ["semi-tractor"] = new Spot(0.88f, 0.94f, 3.09f, 0.83f, -3.20f, 0.33f),   // Jan 1: on its own lamps, on the body as it is now
         };
 
         /// <summary>Headlamp and tail lamp on a bike, bike space: the lamp on the centre line at this height and depth.</summary>
