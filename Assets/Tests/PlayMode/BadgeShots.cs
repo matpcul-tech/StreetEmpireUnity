@@ -1,8 +1,6 @@
 // Pictures of the side choice, a chapter card, the patrol car with its lights on, and both endings. Logged like LookShots.
-// The cards are IMGUI, so each is painted over the camera's picture from inside an OnGUI (see MenuCaptureTests).
 using System.Collections;
 using System.Linq;
-using System.Reflection;
 using NUnit.Framework;
 using StreetEmpire.Boot;
 using StreetEmpire.Game;
@@ -24,13 +22,13 @@ namespace StreetEmpire.Tests
         {
             SaveGame.Wipe(); Screen.SetResolution(1170, 540, false); yield return null;
             var book = new GameObject("Title"); var title = book.AddComponent<TitleScreen>(); title.Portraits = MenuCaptureTests.LoadPortraits(); yield return null;
-            title.PressNewGame(); yield return Paint("badge-1-sides", title, null);
+            title.PressNewGame(); var eye = new GameObject("Eye").AddComponent<Camera>(); yield return null; yield return Paint("badge-1-sides", title.Sides.View, eye); Object.Destroy(eye.gameObject);
             Object.Destroy(book);
             ShiftDirector.SpawnBodies = true; TitleScreen.Loader = n => SceneManager.LoadScene(n);
             Assert.IsTrue(BadgeStory.StartNew(false)); yield return null; yield return null;
             float until = Time.realtimeSinceStartup + 30f; while (!StoryCard.Showing && Time.realtimeSinceStartup < until) yield return null;
             yield return new WaitForSecondsRealtime(1.5f);
-            yield return Paint("badge-2-chapter", StoryCard.Instance, Camera.main);
+            yield return Paint("badge-2-chapter", StoryCard.Instance.View, Camera.main);
             StoryCard.Instance.Press(); until = Time.realtimeSinceStartup + 20f;
             CarController car = null;
             while (car == null && Time.realtimeSinceStartup < until) { yield return null; car = Object.FindObjectsByType<CarController>(FindObjectsSortMode.None).FirstOrDefault(c => c.name == "Patrol car"); }
@@ -48,11 +46,11 @@ namespace StreetEmpire.Tests
             }
             GameClock.Frozen = false;
             var user = pm.GetComponent<StreetEmpire.Player.VehicleUser>();
-            StoryEnding.Badge(BadgeStory.Save); yield return new WaitForSecondsRealtime(3f); yield return Paint("badge-5-end-early", StoryCard.Instance, Camera.main);
-            yield return new WaitForSecondsRealtime(8f); yield return Paint("badge-6-end", StoryCard.Instance, Camera.main);
+            StoryEnding.Badge(BadgeStory.Save); yield return new WaitForSecondsRealtime(3f); yield return Paint("badge-5-end-early", StoryCard.Instance.View, Camera.main);
+            yield return new WaitForSecondsRealtime(8f); yield return Paint("badge-6-end", StoryCard.Instance.View, Camera.main);
             StoryCard.Instance.Press(); yield return null;
             StoryEnding.Allow = true; StoryEnding.Street(GameSession.Instance); until = Time.realtimeSinceStartup + 20f; while (!StoryCard.Showing && Time.realtimeSinceStartup < until) yield return null;
-            yield return new WaitForSecondsRealtime(11f); yield return Paint("badge-7-street-end", StoryCard.Instance, Camera.main);
+            yield return new WaitForSecondsRealtime(11f); yield return Paint("badge-7-street-end", StoryCard.Instance.View, Camera.main);
         }
 
         const int W = 1170, H = 540;
@@ -64,13 +62,12 @@ namespace StreetEmpire.Tests
             Log(name, rt); Object.Destroy(rt);
         }
 
-        IEnumerator Paint(string name, MonoBehaviour card, Camera cam)
+        /// <summary>The card's own canvas handed to the camera for one frame, over whatever the camera sees.</summary>
+        IEnumerator Paint(string name, CardCanvas card, Camera cam)
         {
-            RenderTexture back = null;
-            if (cam != null) { cam.aspect = W / (float)H; back = new RenderTexture(W, H, 24); var go = new GameObject("Late").AddComponent<LateShot>(); go.cam = cam; go.rt = back; while (!go.done) yield return null; Object.Destroy(go.gameObject); }
-            var p = new GameObject("Painter").AddComponent<Painter>(); p.card = card; p.back = back; p.shot = name;
-            for (int i = 0; i < 10 && !p.done; i++) yield return null;
-            Assert.IsTrue(p.done, name + " was painted"); Object.Destroy(p.gameObject); if (back != null) Object.Destroy(back);
+            cam.aspect = W / (float)H; var rt = new RenderTexture(W, H, 24);
+            var go = new GameObject("Late").AddComponent<LateShot>(); go.cam = cam; go.rt = rt; go.card = card.Canvas; while (!go.done) yield return null; Object.Destroy(go.gameObject);
+            Log(name, rt); Object.Destroy(rt);
         }
 
         static void Log(string name, RenderTexture rt)
@@ -84,22 +81,12 @@ namespace StreetEmpire.Tests
         sealed class LateShot : MonoBehaviour
         {
             public Camera cam; public RenderTexture rt; public bool done;
-            void LateUpdate() { if (done) return; cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; done = true; }
-        }
-
-        sealed class Painter : MonoBehaviour
-        {
-            public MonoBehaviour card; public RenderTexture back; public string shot; public bool done;
-            void OnGUI()
+            public Canvas card;
+            void LateUpdate()
             {
-                if (done || card == null || Event.current.type != EventType.Repaint) return;
-                int w = Screen.width > 16 ? Screen.width : W, h = Screen.height > 16 ? Screen.height : H;
-                var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32); var prev = RenderTexture.active; RenderTexture.active = rt;
-                GL.PushMatrix(); GL.LoadPixelMatrix(0, w, h, 0); GL.Clear(true, true, Color.black);
-                if (back != null) GUI.DrawTexture(new Rect(0, 0, w, h), back);
-                try { card.GetType().GetMethod("OnGUI", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(card, null); }
-                catch (TargetInvocationException ex) when (ex.InnerException != null && ex.InnerException.GetType().Name.Contains("ExitGUI")) { }
-                GL.PopMatrix(); RenderTexture.active = prev; Log(shot, rt); RenderTexture.ReleaseTemporary(rt); done = true;
+                if (done) return;
+                cam.targetTexture = rt; card.renderMode = RenderMode.ScreenSpaceCamera; card.worldCamera = cam; card.planeDistance = cam.nearClipPlane + 0.05f; Canvas.ForceUpdateCanvases();
+                cam.Render(); card.renderMode = RenderMode.ScreenSpaceOverlay; cam.targetTexture = null; done = true;
             }
         }
     }

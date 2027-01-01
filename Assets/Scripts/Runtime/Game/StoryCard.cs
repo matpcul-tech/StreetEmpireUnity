@@ -1,6 +1,6 @@
 // A full screen card over the city: a chapter's brief or result, and the ending of either side. A chapter card holds the
 // town while it is up. The ending lets it run: the camera leaves the player and circles over the block.
-// IMGUI like the title screen, in the same face and colors, so no scene needs a canvas for it.
+// Drawn on its own canvas (CardCanvas), so no scene has to be rebuilt for it and the tests can photograph it.
 using System;
 using StreetEmpire.Boot;
 using StreetEmpire.Player;
@@ -29,7 +29,8 @@ namespace StreetEmpire.Game
         float age, scale = 1f; bool input = true; PlayerMotor player;
         Canvas hud; Camera cam; float fov; Vector3 center; float turn;
         bool clockWas; float hourWas;
-        GUIStyle eyebrow, title, body, button; int styled;
+        public CardCanvas View { get; private set; }
+        GameObject buttons;
 
         public static StoryCard Show(Color accent, string eyebrow, string title, string body, string button, Action done)
         {
@@ -37,6 +38,7 @@ namespace StreetEmpire.Game
             var c = new GameObject("Story Card").AddComponent<StoryCard>();
             c.accent = accent; c.Eyebrow = eyebrow; c.Title = title; c.Body = body; c.Button = button; c.done = done;
             c.Hold(0f);
+            c.Build();
             return c;
         }
 
@@ -44,7 +46,7 @@ namespace StreetEmpire.Game
         public static StoryCard ShowEnding(Color accent, string eyebrow, string title, string body, float hour, Action menu)
         {
             var c = Show(accent, eyebrow, title, body, "KEEP PLAYING", null);
-            c.Ending = true; c.menu = menu;
+            c.Ending = true; c.menu = menu; c.Build();
             Time.timeScale = 1f;
             c.clockWas = GameClock.Frozen; c.hourWas = GameClock.FrozenHour;
             GameClock.Frozen = true; GameClock.FrozenHour = hour;
@@ -107,7 +109,8 @@ namespace StreetEmpire.Game
         void Update()
         {
             age += Time.unscaledDeltaTime;
-            if (!Ending) return;
+            if (View != null) { View.Alpha = Mathf.Clamp01(age / 0.35f); if (age >= (Ending ? EndingGuard : Guard)) { buttons.SetActive(true); View.Taps(); } }
+            if (!Ending || this == null) return;
             // nobody gets to spoil it
             var s = GameSession.Instance;
             if (s == null) return;
@@ -128,51 +131,24 @@ namespace StreetEmpire.Game
             cam.fieldOfView = 50f;
         }
 
-        void OnGUI() => Draw(MenuTheme.Safe(), Screen.width, Screen.height);
-
-        void Styles(float h)
+        void Build()
         {
-            int key = Mathf.RoundToInt(h);
-            if (title != null && styled == key) return;
-            styled = key;
-            var display = Resources.Load<Font>("Fonts/BebasNeue-Regular");
-            eyebrow = new GUIStyle(GUI.skin.label) { font = display, fontSize = Mathf.RoundToInt(h * 0.045f), alignment = TextAnchor.LowerLeft, normal = { textColor = accent } };
-            title = new GUIStyle(eyebrow) { fontSize = Mathf.RoundToInt(h * 0.14f), alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow, normal = { textColor = Color.white } };
-            body = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.042f), alignment = TextAnchor.UpperLeft, wordWrap = true, normal = { textColor = new Color(0.94f, 0.93f, 0.9f) } };
-            button = new GUIStyle(GUI.skin.button) { font = display, fontSize = Mathf.RoundToInt(h * 0.055f), alignment = TextAnchor.MiddleCenter };
-            button.normal.background = button.hover.background = button.active.background = button.focused.background = Texture2D.whiteTexture;
-            button.normal.textColor = button.hover.textColor = button.active.textColor = button.focused.textColor = Color.black;
-        }
-
-        void Draw(Rect sa, float sw, float sh)
-        {
-            float h = sa.height, w = sa.width;
-            Styles(h);
-            float fade = Mathf.Clamp01(age / 0.35f);
-            GUI.color = new Color(0f, 0f, 0f, (Ending ? 0.18f : 0.66f) * fade);
-            GUI.DrawTexture(new Rect(0f, 0f, sw, sh), Texture2D.whiteTexture);
-            GUI.color = new Color(1f, 1f, 1f, fade);
-            GUI.DrawTexture(new Rect(0f, 0f, sw * 0.7f, sh), MenuTheme.LeftFade(), ScaleMode.StretchToFill, true);
-            float x = sa.x + w * 0.06f, cw = w * 0.62f;
-            float fit = title.CalcSize(new GUIContent(Title)).x;
-            if (fit > w * 0.88f) title.fontSize = Mathf.FloorToInt(title.fontSize * w * 0.88f / fit);
-            GUI.Label(new Rect(x, sa.y + h * 0.10f, cw, h * 0.07f), Eyebrow, eyebrow);
-            GUI.Label(new Rect(x, sa.y + h * 0.17f, w * 0.88f, h * 0.16f), Title, title);
-            GUI.color = new Color(accent.r, accent.g, accent.b, fade);
-            GUI.DrawTexture(new Rect(x, sa.y + h * 0.345f, w * 0.09f, Mathf.Max(3f, h * 0.008f)), Texture2D.whiteTexture);
-            GUI.color = new Color(1f, 1f, 1f, fade);
-            GUI.Label(new Rect(x, sa.y + h * 0.385f, cw, h * 0.40f), Body, body);
-            bool ready = age >= (Ending ? EndingGuard : Guard);
-            if (!ready) return;
-            float bh = h * 0.115f, bw = Mathf.Max(w * 0.22f, button.CalcSize(new GUIContent(Button)).x + h * 0.08f);
-            GUI.backgroundColor = accent;
-            if (GUI.Button(new Rect(x, sa.y + h * 0.82f, bw, bh), Button, button)) Press();
-            if (menu != null)
-            {
-                GUI.backgroundColor = new Color(0.85f, 0.85f, 0.85f);
-                if (GUI.Button(new Rect(x + bw + w * 0.02f, sa.y + h * 0.82f, bw, bh), "MAIN MENU", button)) PressMenu();
-            }
-            GUI.backgroundColor = Color.white;
+            if (View != null) Destroy(View.gameObject);
+            View = CardCanvas.Make(transform, "Story Card Canvas", 120);
+            var r = View.Root;
+            View.Full(Ending ? new Color(0f, 0f, 0f, 0.18f) : new Color(0f, 0f, 0f, 0.62f));
+            View.Shade();
+            View.Words(r, Eyebrow, 60, 52, 1100, 44, 34, accent, TextAnchor.LowerLeft, true);
+            View.Words(r, Title, 60, 96, 1400, 120, 104, Color.white, TextAnchor.MiddleLeft, true);
+            View.Block(r, 62, 222, 150, 6, accent);
+            View.Words(r, Body, 60, 250, 900, 320, 29, new Color(0.95f, 0.94f, 0.91f), TextAnchor.UpperLeft, false);
+            buttons = new GameObject("Buttons", typeof(RectTransform));
+            var b = (RectTransform)buttons.transform; b.SetParent(r, false); b.anchorMin = Vector2.zero; b.anchorMax = Vector2.one; b.offsetMin = b.offsetMax = Vector2.zero;
+            float w = Mathf.Max(300f, Button.Length * 19f + 80f);
+            View.Key(b, Button, 60, 592, w, 84, accent, Press);
+            if (menu != null) View.Key(b, "MAIN MENU", 84 + w, 592, 280, 84, new Color(0.86f, 0.86f, 0.86f), PressMenu);
+            buttons.SetActive(false);
+            View.Alpha = 0f;
         }
     }
 

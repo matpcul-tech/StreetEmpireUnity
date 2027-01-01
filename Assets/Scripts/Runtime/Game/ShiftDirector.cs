@@ -86,7 +86,6 @@ namespace StreetEmpire.Game
         readonly List<Health> raidSuspects = new List<Health>();
         HoldJob cuff;
         float cuffLatch;
-        Health lookout;
         /// <summary>The medic running to the player after he went down, and whether this director made him.</summary>
         Worker medicRun;
         bool medicMade;
@@ -301,7 +300,7 @@ namespace StreetEmpire.Game
                 Lookout(scene);
                 return;
             }
-            if (TickLookout(dt, pos, hold)) return;
+            if (runner != null) { TickRunner(dt, pos, hold); return; }
             if (accuse != null) { TickAccuse(dt, role, swat); return; }
             if (SpawnBodies) JobStage.WarmInterview();   // the room for the talk at the end
             var work = scene.Work;
@@ -450,12 +449,20 @@ namespace StreetEmpire.Game
                 }
                 breachBlown = false;
                 playerCase.Arrive();
-                raidSuspects.Clear();
+                raidSuspects.Clear(); raidRunner = false;
                 var turf = TurfWar.Instance;
+                // the blast leaves them on the floor to be cuffed, and one with his feet still under him runs for it. Arrests and
+                // rescues, no beating (Matthew, Jan 1: the game stays non-violent through the contest).
                 for (int i = 0; i < 2 && turf != null; i++)
                 {
+                    bool bolts = i == 1 && SpawnBodies;
+                    if (bolts) { raidRunner = true; continue; }
                     var h = turf.SpawnHostile(warrant, spot + new Vector3(i == 0 ? 2.2f : -2.2f, 0f, 1.5f), false, "Raid suspect", false);
-                    if (h != null) raidSuspects.Add(h);
+                    if (h == null) continue;
+                    var fighter = h.GetComponent<Brawler>(); if (fighter != null) fighter.enabled = false;
+                    h.hp = 0f;
+                    var floor = h.GetComponent<NpcBody>(); if (floor != null) floor.SetDown(true);
+                    raidSuspects.Add(h);
                 }
                 if (breach.Hostage == HostageState.Held && SpawnBodies)
                 {
@@ -469,6 +476,13 @@ namespace StreetEmpire.Game
             }
             for (int i = raidSuspects.Count - 1; i >= 0; i--) if (raidSuspects[i] == null) raidSuspects.RemoveAt(i);
             if (breach != null && breach.Hostage == HostageState.Held && TickHostage(dt, pos, hold)) return;
+            if (runner != null) { TickRunner(dt, pos, hold); return; }
+            if (raidRunner && raidSuspects.Count == 0 && (breach == null || breach.Hostage != HostageState.Held))
+            {
+                raidRunner = false;
+                var who = SpawnNamed(LookPool(SuspectLooks[raids % SuspectLooks.Length]), "Raid runner", spot + (spot - pos).normalized * 6f + Vector3.right * 2f);
+                if (who != null && who.Body != null) { StartRunner(who, true, JobPay.For(JobVerb.Arrest, 1)); session.Say("One is going out the side! Get him.", 2.5f); return; }
+            }
             if (raidSuspects.Count == 0 && breach != null && breach.Hostage == HostageState.Held && hostage != null && hostage.Body != null)
             {
                 Aim(hostage.Body.position, "HOSTAGE");
@@ -499,7 +513,7 @@ namespace StreetEmpire.Game
                 cuffLatch = 0f; cuff.Tick(dt, false, false);
                 var target = standing != null ? standing : raidSuspects[0];
                 Aim(target.transform.position, "RAID");
-                ShiftBoard.Prompt = standing != null ? "Take them down. " + raidSuspects.Count + " left." : "Hold to cuff.";
+                ShiftBoard.Prompt = "Cuff them. " + raidSuspects.Count + " left.";
                 if (breach != null && breach.Hostage == HostageState.Held) ShiftBoard.Prompt += " Hostage: " + breach.HostageLeft + "s.";
                 return;
             }
@@ -521,7 +535,7 @@ namespace StreetEmpire.Game
         Breach breach;
         Worker hostage;
         float breachLatch;
-        bool breachCover, breachBlown;
+        bool breachCover, breachBlown, raidRunner;
         int raids;
 
         /// <summary>A hostage inside, on a clock: get to them and hold to lead them out. True while it takes the button.</summary>
@@ -558,40 +572,17 @@ namespace StreetEmpire.Game
             return true;
         }
 
-        /// <summary>One scene in three, a lookout from the crew that did it is still hanging round, and he comes at whoever
-        /// starts asking questions. Put him down and cuff him: an arrest on top of the clues.</summary>
+        /// <summary>One scene in three, a lookout from the crew that did it is still hanging round, and he runs when somebody
+        /// starts asking questions. Catch him and cuff him: an arrest on top of the clues.</summary>
         void Lookout(CrimeScene at)
         {
-            lookout = null;
-            var turf = TurfWar.Instance;
-            if (turf == null || at.Incident.Seed % 3 != 0) return;
-            string crew = SceneSetup.TurfId(at.Setup.Crew);
-            if (string.IsNullOrEmpty(crew)) return;
+            if (at.Incident.Seed % 3 != 0 || !SpawnBodies) return;
             float a = at.Incident.Seed % 360 * Mathf.Deg2Rad;
             var spot = at.Center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (SceneSetup.TapeRadius + 5f);
-            lookout = turf.SpawnHostile(crew, spot, false, "Lookout", false);
-            if (lookout != null) session.Say("A " + at.Setup.Crew + " lookout is still here!", 3f);
-        }
-
-        /// <summary>The lookout, down and close: cuffing him comes before the evidence. True while that is the job.</summary>
-        bool TickLookout(float dt, Vector3 pos, bool hold)
-        {
-            if (lookout == null || !lookout.Down || Flat(lookout.transform.position, pos) > 2.2f) return false;
-            if (cuff == null) cuff = new HoldJob(JobVerb.Arrest, CaseWork.HoldCuff);
-            Aim(lookout.transform.position, "CUFF");
-            ClaimUse();
-            if (UseDown()) cuffLatch = CaseWork.HoldCuff + 0.4f;
-            bool working = hold || cuffLatch > 0f;
-            if (cuffLatch > 0f) cuffLatch -= dt;
-            ShiftBoard.Prompt = "Hold to cuff.";
-            var cuffed = cuff.Tick(dt, working, true);
-            if (!cuffed.Paid) return true;
-            cuffLatch = 0f;
-            Pay(cuffed);
-            Destroy(lookout.gameObject);
-            lookout = null;
-            session.Say("Lookout cuffed. He is talking.", 2.5f);
-            return true;
+            var who = SpawnNamed(LookPool(SuspectLooks[at.Incident.Seed % SuspectLooks.Length]), "Lookout", spot);
+            if (who == null || who.Body == null) return;
+            StartRunner(who, true, JobPay.For(JobVerb.Arrest, 1));
+            session.Say("A " + at.Setup.Crew + " lookout is still here, and he is running!", 3f);
         }
 
         /// <summary>The nearest open incident for this role, staged. With none open, one is made at a parked car.</summary>
@@ -1732,7 +1723,7 @@ namespace StreetEmpire.Game
             hotCrew.Clear();
             // the fight goes on the room's incident board, so a patrol player can secure it for you
             hotCall = fight ? IncidentFeed.Report(IncidentKind.Fight, medicAt, true) : null;
-            if (fight) session.Say("Call: a fight at " + medicName + ", " + size + " hurt. Shots fired, the crew is still there.", 4f);
+            if (fight) session.Say("Call: a fight at " + medicName + ", " + size + " hurt. The crew is still there.", 4f);
             else if (size > 1) session.Say("Call: a crash at " + medicName + ", " + size + " hurt. Move!", 3.5f);
             else session.Say("Call: someone at " + medicName + ", " + Injury.Name(trauma.Cases[0].InjuryKind) + ". Move!", 3.5f);
         }
@@ -1785,7 +1776,7 @@ namespace StreetEmpire.Game
                     ShiftBoard.Prompt = "EMS: Get in your rig. The call is at " + medicName + "." + Vitals();
                 }
                 if (hot != null && hot.Hot)
-                    ShiftBoard.Prompt = "EMS: Shots fired at " + medicName + ". Wait for police (" + Mathf.CeilToInt(HotScene.PoliceSeconds - hot.Wait) + "s) or go in hot for +$" + JobPay.HotBonus + "." + Vitals();
+                    ShiftBoard.Prompt = "EMS: Scene is not safe at " + medicName + ". Wait for police (" + Mathf.CeilToInt(HotScene.PoliceSeconds - hot.Wait) + "s) or go in hot for +$" + JobPay.HotBonus + "." + Vitals();
                 if (Flat(pos, at) <= Arrive + (many ? 3f : 0.5f))
                 {
                     if (InCar()) ShiftBoard.Prompt = "EMS: Get out and treat " + (many ? "them." : "him.") + Vitals();

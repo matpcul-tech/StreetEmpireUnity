@@ -114,6 +114,7 @@ namespace StreetEmpire.Boot
 
         void OnDestroy()
         {
+            CloseSides();
             if (backdrop != null) Destroy(backdrop);
             if (solidDark != null) Destroy(solidDark);
             if (solidLit != null) Destroy(solidLit);
@@ -352,21 +353,37 @@ namespace StreetEmpire.Boot
             if (Current != Mode.Menu) return false;
             Debug.Log(Tag + "New Game, save exists: " + HasSave);
             OnlineArrival.Clear();
-            Current = HasSave ? Mode.Confirm : Mode.Side;
+            if (HasSave) Current = Mode.Confirm;
+            else OpenSides();
             return true;
         }
 
         public bool ConfirmYes()
         {
             if (Current != Mode.Confirm) return false;
-            Current = Mode.Side;
+            OpenSides();
             return true;
+        }
+
+        public SidePicker Sides { get; private set; }
+
+        void OpenSides()
+        {
+            Current = Mode.Side;
+            Sides = SidePicker.Open(this, backdrop, slug => { var f = Portrait(slug); return f; });
+        }
+
+        void CloseSides()
+        {
+            if (Sides != null) Destroy(Sides.gameObject);
+            Sides = null;
         }
 
         /// <summary>The street: the save is wiped and the crew game starts with its opening.</summary>
         public bool PickStreet()
         {
             if (Current != Mode.Side) return false;
+            CloseSides();
             NewGame();
             return true;
         }
@@ -375,6 +392,7 @@ namespace StreetEmpire.Boot
         public bool PickBadge(bool female)
         {
             if (Current != Mode.Side) return false;
+            CloseSides();
             Debug.Log(Tag + "the badge, female " + female);
             if (!BadgeStory.StartNew(female)) { Current = Mode.Menu; HasSave = SaveGame.Exists(); return false; }
             ContinueRequested = false;
@@ -388,6 +406,7 @@ namespace StreetEmpire.Boot
         public bool LeaveSides()
         {
             if (Current != Mode.Side) return false;
+            CloseSides();
             Current = Mode.Menu;
             return true;
         }
@@ -510,7 +529,7 @@ namespace StreetEmpire.Boot
 
         void OnGUI()
         {
-            if (Current == Mode.Watching) return;
+            if (Current == Mode.Watching || Current == Mode.Side) return;   // the sides are a canvas (SidePicker), and IMGUI would draw over it
             MakeStyles();
             DrawBackdrop();
             var sa = SafeRect();
@@ -524,11 +543,6 @@ namespace StreetEmpire.Boot
             if (Current == Mode.Confirm)
             {
                 DrawConfirm(sa);
-                return;
-            }
-            if (Current == Mode.Side)
-            {
-                DrawSides(sa);
                 return;
             }
             if (Current == Mode.Menu && SettingsOpen)
@@ -853,59 +867,6 @@ namespace StreetEmpire.Boot
             float by = panel.y + ph * 0.56f, bw2 = (pw - 72f) / 2f, bh2 = Mathf.Max(64f, h * 0.15f);
             if (GUI.Button(new Rect(panel.x + 24f, by, bw2, bh2), "YES", yesStyle)) ConfirmYes();
             if (GUI.Button(new Rect(panel.x + 48f + bw2, by, bw2, bh2), "CANCEL", primaryStyle)) ConfirmCancel();
-        }
-
-        static readonly Color Blue = new Color(0.30f, 0.52f, 0.95f);
-
-        /// <summary>Same city, two ways through it. The street on the left, the badge on the right with an officer to pick.</summary>
-        void DrawSides(Rect sa)
-        {
-            float w = sa.width, h = sa.height, gap = Mathf.Max(14f, w * 0.018f);
-            GUI.color = new Color(0f, 0f, 0f, 0.55f);
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            var head = new GUIStyle(brandWhite) { fontSize = Mathf.RoundToInt(h * 0.09f), alignment = TextAnchor.MiddleCenter };
-            GUI.Label(new Rect(sa.x, sa.y + h * 0.02f, w, h * 0.13f), "SAME CITY. PICK YOUR SIDE.", head);
-            float top = sa.y + h * 0.17f, ch = h * 0.66f, side = w * 0.05f, cw = (w - side * 2f - gap) / 2f;
-            var left = new Rect(sa.x + side, top, cw, ch);
-            var right = new Rect(left.xMax + gap, top, cw, ch);
-            var faces = new Rect(left.x + gap, left.y + ch * 0.40f, cw - gap * 2f, ch * 0.56f);
-            SideCard(left, MenuTheme.Accent, "THE STREET", "One block, one crew. Run jobs, hold corners, take the town.");
-            SideCard(right, Blue, "THE BADGE", "Patrol, detective, SWAT. Work the cases and close the town's worst doors.");
-            if (FaceButton(faces, "orange-rp-m-1", "START ON THE BLOCK", MenuTheme.Accent)) PickStreet();
-            float half = (faces.width - gap) / 2f;
-            var one = new Rect(right.x + gap, faces.y, half, faces.height);
-            if (FaceButton(one, "cop-rp-m-1", "PLAY AS HIM", Blue)) PickBadge(false);
-            if (FaceButton(new Rect(one.xMax + gap, faces.y, half, faces.height), "cop-rp-f-1", "PLAY AS HER", Blue)) PickBadge(true);
-            DrawBack(sa, () => LeaveSides());
-        }
-
-        void SideCard(Rect r, Color accent, string name, string line)
-        {
-            if (solidPanel != null) GUI.DrawTexture(r, solidPanel);
-            GUI.color = accent;
-            GUI.DrawTexture(new Rect(r.x, r.y, r.width, Mathf.Max(4f, r.height * 0.012f)), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            var title = new GUIStyle(brandWhite) { fontSize = Mathf.RoundToInt(r.height * 0.15f), alignment = TextAnchor.MiddleLeft, normal = { textColor = accent } };
-            GUI.Label(new Rect(r.x + 24f, r.y + r.height * 0.03f, r.width - 48f, r.height * 0.18f), name, title);
-            var body = new GUIStyle(bodyStyle) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(r.height * 0.056f) };
-            GUI.Label(new Rect(r.x + 24f, r.y + r.height * 0.21f, r.width - 48f, r.height * 0.18f), line, body);
-        }
-
-        /// <summary>A face with its label along the bottom. The whole thing is the button.</summary>
-        bool FaceButton(Rect r, string slug, string label, Color accent)
-        {
-            bool hit = GUI.Button(r, "", buttonStyle);
-            float bar = Mathf.Max(44f, r.height * 0.2f);
-            float s = Mathf.Min(r.width, r.height - bar);
-            DrawFace(new Rect(r.x + (r.width - s) / 2f, r.y, s, s), slug, false);
-            GUI.color = accent;
-            GUI.DrawTexture(new Rect(r.x, r.yMax - bar, r.width, bar), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            var text = new GUIStyle(menuStyle) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Mathf.Min(bar * 0.52f, r.width * 0.115f)), normal = { textColor = Color.black } };
-            text.hover.textColor = text.active.textColor = Color.black;
-            GUI.Label(new Rect(r.x, r.yMax - bar, r.width, bar), label, text);
-            return hit;
         }
 
         void DrawCast(Rect sa)
