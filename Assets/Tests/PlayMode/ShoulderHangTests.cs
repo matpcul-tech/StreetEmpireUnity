@@ -45,12 +45,14 @@ namespace StreetEmpire.Tests
             yield return new WaitForSeconds(2.5f);
             yield return null;
 
-            // The default player is the original main character again. It carries the hang shapes.
+            // The player: his own head on the closer fitting hoodie body (tools/player_head_swap.py), which needs no hang shapes.
             var playerSkin = ActiveSkin(player.gameObject, "player");
             var playerMap = playerSkin.sharedMaterial.GetTexture("_BaseMap");
             Assert.IsNotNull(playerMap, "player color map");
-            Assert.AreEqual("player_basecolor", playerMap.name, "a new game starts in the original main character");
-            CheckStanding(player.gameObject, "player");
+            Assert.AreEqual("player_basecolor", playerMap.name, "a new game starts as the main character");
+            Assert.Less(playerSkin.sharedMesh.GetBlendShapeIndex(ShoulderCorrective.LeftShape), 0, "the old boxy body carried hang shapes");
+            CheckArms(player.gameObject, "player");
+            CheckHangingShoulders(player.gameObject, playerSkin, "player");
             CheckStanding(unc, "Unc");
 
             int checkedPeds = 0;
