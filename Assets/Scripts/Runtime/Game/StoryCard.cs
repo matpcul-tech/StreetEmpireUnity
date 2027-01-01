@@ -52,7 +52,14 @@ namespace StreetEmpire.Game
             GameClock.Frozen = true; GameClock.FrozenHour = hour;
             c.cam = Camera.main;
             if (c.cam != null) { c.fov = c.cam.fieldOfView; c.turn = c.cam.transform.eulerAngles.y; }
-            c.center = c.player != null ? c.player.transform.position : Vector3.zero;
+            // over the middle of town, where there is a town on every side; he may be out by the wall at the edge of it
+            var turf = TurfWar.Instance;
+            if (turf != null && turf.centers != null && turf.centers.Length > 0)
+            {
+                var mid = Vector3.zero; foreach (var at in turf.centers) mid += at;
+                c.center = mid / turf.centers.Length;
+            }
+            else c.center = c.player != null ? c.player.transform.position : Vector3.zero;
             return c;
         }
 
@@ -123,10 +130,10 @@ namespace StreetEmpire.Game
             if (!Ending || cam == null) return;
             float rise = Mathf.SmoothStep(0f, 1f, age / 9f);
             float a = (turn + 180f + age * 4f) * Mathf.Deg2Rad;
-            float r = Mathf.Lerp(7f, 46f, rise), h = Mathf.Lerp(3f, 30f, rise);
+            float r = Mathf.Lerp(30f, 62f, rise), h = Mathf.Lerp(16f, 34f, rise);
             var at = center + new Vector3(Mathf.Sin(a) * r, h, Mathf.Cos(a) * r);
             // look past him over the roofs, so the town fills the frame
-            var look = center + new Vector3(-Mathf.Sin(a), 0f, -Mathf.Cos(a)) * Mathf.Lerp(0f, 30f, rise) + Vector3.up * Mathf.Lerp(1.4f, 4f, rise);
+            var look = center + new Vector3(-Mathf.Sin(a), 0f, -Mathf.Cos(a)) * Mathf.Lerp(10f, 45f, rise) + Vector3.up * Mathf.Lerp(4f, 9f, rise);
             cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(look - at));
             cam.fieldOfView = 50f;
         }
@@ -162,7 +169,7 @@ namespace StreetEmpire.Game
         {
             string body = "No stolen cars on the radio. No tape on the corners.\nThe coffee is still hot, and nobody is calling.\n\n"
                 + "Cases closed  " + s.Solved + "      Arrests  " + s.Arrests + "\nDoors opened  " + s.Raids + "      Hostages home  " + s.Rescued;
-            StoryCard.ShowEnding(StoryCard.Blue, "THE BADGE", "A QUIET MORNING IN PORT CALDER", body, 7.2f, MainMenu);
+            StoryCard.ShowEnding(StoryCard.Blue, "THE BADGE", "A QUIET MORNING IN PORT CALDER", body, 8f, MainMenu);
         }
 
         /// <summary>Unc's last job is done. Waits for the job's own scene, then the town.</summary>

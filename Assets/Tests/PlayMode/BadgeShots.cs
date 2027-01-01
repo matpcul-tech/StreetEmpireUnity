@@ -36,7 +36,7 @@ namespace StreetEmpire.Tests
             Debug.Log("[Badge] prompt: " + ShiftBoard.Prompt + " | car " + Vector3.Distance(car.transform.position, GameSession.Instance.player.transform.position).ToString("0") + " m");
             var t = car.transform; var pm = GameSession.Instance.player;
             pm.Teleport(t.position - t.right * 2.1f + t.forward * 0.6f + Vector3.up * 0.2f, t.eulerAngles.y + 200f);
-            GameClock.Frozen = true;
+            GameClock.Frozen = true; GameSession.Instance.GetComponent<ShiftDirector>().enabled = false;   // it would turn the roof lights off between calls
             foreach (var (when, hour) in new[] { ("day", 14f), ("night", 21f) })
             {
                 GameClock.FrozenHour = hour; for (int i = 0; i < 30; i++) yield return null;
@@ -44,7 +44,7 @@ namespace StreetEmpire.Tests
                 yield return Snap("badge-3-car-" + when, t.position - t.right * 5.2f + t.forward * 4.2f + Vector3.up * 1.9f, t.position + Vector3.up * 0.9f);
                 l.on = true; yield return Snap("badge-4-bar-" + when, t.position - t.right * 2.6f + t.forward * 2.2f + Vector3.up * 2.5f, t.position + Vector3.up * 1.5f);
             }
-            GameClock.Frozen = false;
+            GameClock.Frozen = false; GameSession.Instance.GetComponent<ShiftDirector>().enabled = true;
             var user = pm.GetComponent<StreetEmpire.Player.VehicleUser>();
             StoryEnding.Badge(BadgeStory.Save); yield return new WaitForSecondsRealtime(3f); yield return Paint("badge-5-end-early", StoryCard.Instance.View, Camera.main);
             yield return new WaitForSecondsRealtime(8f); yield return Paint("badge-6-end", StoryCard.Instance.View, Camera.main);
@@ -86,6 +86,7 @@ namespace StreetEmpire.Tests
             {
                 if (done) return;
                 cam.targetTexture = rt; card.renderMode = RenderMode.ScreenSpaceCamera; card.worldCamera = cam; card.planeDistance = cam.nearClipPlane + 0.05f; Canvas.ForceUpdateCanvases();
+                var sides = card.GetComponentInParent<SidePicker>(); if (sides != null) { card.GetComponent<UnityEngine.UI.CanvasScaler>().scaleFactor = H / CardCanvas.Tall; card.GetComponent<UnityEngine.UI.CanvasScaler>().uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ConstantPixelSize; Canvas.ForceUpdateCanvases(); sides.Build(); Canvas.ForceUpdateCanvases(); }
                 cam.Render(); card.renderMode = RenderMode.ScreenSpaceOverlay; cam.targetTexture = null; done = true;
             }
         }

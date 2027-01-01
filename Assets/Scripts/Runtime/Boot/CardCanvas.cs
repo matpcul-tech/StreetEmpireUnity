@@ -122,6 +122,14 @@ namespace StreetEmpire.Boot
             return -1;
         }
 
+        /// <summary>Takes everything off, for a card that lays itself out again at a new width.</summary>
+        public void Clear()
+        {
+            keys.Clear(); pressed = -1;
+            foreach (var r in new[] { screen, Root })
+                for (int i = r.childCount - 1; i >= 0; i--) { var c = r.GetChild(i).gameObject; c.SetActive(false); Destroy(c); }
+        }
+
         void LateUpdate() => Fit();
     }
 }

@@ -85,7 +85,9 @@ namespace StreetEmpire.Game
         At at = At.Start;
         /// <summary>Real seconds the last job's own scene gets before the card comes up.</summary>
         const float Breath = 2.6f;
-        float wait = 0.6f;
+        float wait = 0.8f;
+        /// <summary>Frames of play before the first card: a card holds the clock, and a body that has not taken a pose yet would stand with its arms out behind it.</summary>
+        int settle = 30;
 
         void Update()
         {
@@ -94,7 +96,9 @@ namespace StreetEmpire.Game
             if (JobStage.Active || GameSession.Instance == null || GameSession.Instance.IsDown) { wait = Mathf.Max(wait, 0.6f); return; }
             if (BadgeFile.Complete(s) && at != At.Done) { at = At.Done; wait = Breath; }
             if (at == At.Working) return;
-            if ((wait -= Time.unscaledDeltaTime) > 0f) return;
+            // the frame that loaded the city is seconds long and is not time anybody saw
+            if (settle > 0) settle--;
+            if ((wait -= Mathf.Min(Time.unscaledDeltaTime, 0.1f)) > 0f || settle > 0) return;
             if (at == At.Start)
             {
                 if (BadgeFile.Finished(s)) { at = At.Working; if (!s.Ended) End(s); return; }

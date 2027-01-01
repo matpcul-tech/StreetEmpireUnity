@@ -13,13 +13,18 @@ namespace StreetEmpire.Boot
         {
             var p = new GameObject("Side Picker").AddComponent<SidePicker>();
             p.title = title;
-            p.Build(backdrop, face);
+            p.backdrop = backdrop; p.face = face;
+            p.View = CardCanvas.Make(p.transform, "Side Picker Canvas", 60);
+            p.Build();
             return p;
         }
 
-        void Build(Texture backdrop, Func<string, Sprite> face)
+        Texture backdrop; Func<string, Sprite> face; float laid;
+
+        public void Build()
         {
-            View = CardCanvas.Make(transform, "Side Picker Canvas", 60);
+            View.Clear();
+            laid = View.Wide;
             View.Full(Color.black); View.Picture(backdrop); View.Full(new Color(0f, 0f, 0f, 0.62f));
             float w = View.Wide, gap = 28f, pad = 48f, cw = (w - pad * 2f - gap) / 2f;
             View.Key(View.Root, "BACK", pad, 26, 150, 58, new Color(0.86f, 0.86f, 0.86f), () => title.LeaveSides());
@@ -49,6 +54,11 @@ namespace StreetEmpire.Boot
             View.Hot(card.rectTransform, pick);
         }
 
-        void Update() { if (View != null) View.Taps(); }
+        void Update()
+        {
+            if (View == null) return;
+            if (Mathf.Abs(View.Wide - laid) > 2f) Build();   // the phone was turned, or its safe area came in late
+            View.Taps();
+        }
     }
 }
