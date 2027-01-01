@@ -2,7 +2,7 @@
 # the torn glass, the strip of wall across the door and the flaps in the windows are folded away, and it draws the CLINIC board that hangs on the blank
 # sign band: a 2-triangle board like the other store signs (docs/sovereign-assets/u75p), no cross on it.
 # Run from the repo root: python3 tools/clinic_front.py
-import json, struct
+import json, struct, sys
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
@@ -56,18 +56,17 @@ def mesh():
     open(CLINIC, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(t) + len(f)) + struct.pack("<I4s", len(t), b"JSON") + t + struct.pack("<I4s", len(f), b"BIN\0") + bytes(f)); print("folded", folded)
 
 
-def board():
-    tex = ART + "Textures/Props/clinic-sign__sign_lit_"
-    mask = Image.new("L", (W, H)); d = ImageDraw.Draw(mask); font = ImageFont.truetype(FONT, 92); x = 0
-    word = "CLINIC"; gap = 26; wide = sum(d.textlength(c, font) for c in word) + gap * (len(word) - 1); x = (W - wide) / 2
+def board(prop="clinic-sign", word="CLINIC", ground=(22, 62, 82), edge=(120, 165, 175), light=(120, 200, 220), emissive=(0.75, 0.95, 1), W=1024, H=112, size=92, w=2.95, h=0.66):
+    tex = ART + f"Textures/Props/{prop}__sign_lit_"
+    mask = Image.new("L", (W, H)); d = ImageDraw.Draw(mask); font = ImageFont.truetype(FONT, size); x = 0
+    gap = 26 if word == "CLINIC" else 10; wide = sum(d.textlength(c, font) for c in word) + gap * (len(word) - 1); x = (W - wide) / 2
     for c in word: d.text((x, H / 2 + 2), c, 255, font, anchor="lm"); x += d.textlength(c, font) + gap
     halo = ImageChops.lighter(mask.filter(ImageFilter.GaussianBlur(7)), mask.filter(ImageFilter.GaussianBlur(3)))
-    back = Image.new("RGB", (W, H), (22, 62, 82)); ImageDraw.Draw(back).rectangle((6, 6, W - 7, H - 7), outline=(120, 165, 175), width=2)
+    back = Image.new("RGB", (W, H), ground); ImageDraw.Draw(back).rectangle((6, 6, W - 7, H - 7), outline=edge, width=2)
     base = Image.composite(Image.new("RGB", (W, H), (238, 236, 224)), back, mask); base.save(tex + "basecolor.jpg", quality=93)
-    glow = Image.composite(Image.new("RGB", (W, H), (255, 255, 255)), Image.composite(Image.new("RGB", (W, H), (120, 200, 220)), Image.new("RGB", (W, H)), halo.point(lambda v: int(v * .6))), mask)
+    glow = Image.composite(Image.new("RGB", (W, H), (255, 255, 255)), Image.composite(Image.new("RGB", (W, H), light), Image.new("RGB", (W, H)), halo.point(lambda v: int(v * .6))), mask)
     glow.save(tex + "emission.jpg", quality=93)
     Image.new("RGB", (64, 8), (128, 128, 255)).save(tex + "normal.jpg", quality=95); Image.new("RGBA", (64, 8), (0, 0, 0, 40)).save(tex + "metalsmooth.png")
-    w, h = 2.95, 0.66
     blob = struct.pack("<6H", 0, 1, 2, 0, 2, 3) + struct.pack("<12f", -w, 0, 0, w, 0, 0, w, h, 0, -w, h, 0) + struct.pack("<12f", *([0, 0, 1] * 4)) + struct.pack("<8f", 0, 1, 1, 1, 1, 0, 0, 0)
     views, at = [], 0
     for size in (12, 48, 48, 32): views.append({"buffer": 0, "byteOffset": at, "byteLength": size}); at += size
@@ -77,12 +76,16 @@ def board():
          "materials": [{"name": "sign_lit", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.85}, "emissiveFactor": [1, 1, 1]}],
          "meshes": [{"name": "sign_lit", "primitives": [{"attributes": {"POSITION": 1, "NORMAL": 2, "TEXCOORD_0": 3}, "indices": 0, "material": 0}]}]}
     t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * (-len(t) % 4)
-    open(ART + "Models/Props/clinic-sign.glb", "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(t) + len(blob)) + struct.pack("<I4s", len(t), b"JSON") + t + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
+    open(ART + f"Models/Props/{prop}.glb", "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(t) + len(blob)) + struct.pack("<I4s", len(t), b"JSON") + t + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
     p = ART + "Textures/Props/manifest.json"; s = open(p, encoding="utf-8").read(); m = json.loads(s)
-    if not any(e["prop"] == "clinic-sign" for e in m["materials"]):
-        e = {"prop": "clinic-sign", "material": "sign_lit", "alpha": "OPAQUE", "cutoff": 0.5, "color": [1, 1, 1, 1], "metallic": 0, "roughness": 1, "tiling": [1, 1]}
-        e.update({k: f"clinic-sign__sign_lit_{k}.{x}" for k, x in (("basecolor", "jpg"), ("normal", "jpg"), ("metalsmooth", "png"), ("emission", "jpg"))}); e["emissive"] = [0.75, 0.95, 1]
+    if not any(e["prop"] == prop for e in m["materials"]):
+        e = {"prop": prop, "material": "sign_lit", "alpha": "OPAQUE", "cutoff": 0.5, "color": [1, 1, 1, 1], "metallic": 0, "roughness": 1, "tiling": [1, 1]}
+        e.update({k: f"{prop}__sign_lit_{k}.{x}" for k, x in (("basecolor", "jpg"), ("normal", "jpg"), ("metalsmooth", "png"), ("emission", "jpg"))}); e["emissive"] = list(emissive)
         m["materials"].append(e); open(p, "w", encoding="utf-8").write(json.dumps(m, indent=1, ensure_ascii=False) + ("\n" if s.endswith("\n") else ""))
 
 
-mesh(); board()
+# the bodega's board was blank too
+MARKET = dict(prop="market-sign", word="EASTSIDE MARKET", ground=(18, 58, 40), edge=(150, 170, 120), light=(150, 220, 140), emissive=(0.95, 1, 0.8), H=136, size=80, w=3.02, h=0.80)
+if __name__ == "__main__":
+    if "market" in sys.argv: board(**MARKET)
+    else: mesh(); board()

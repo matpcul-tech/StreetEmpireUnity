@@ -47,7 +47,7 @@ namespace StreetEmpire.Game
                 body.Move(dir * (dist > 6f ? run : 4.2f), dt); return;
             }
             body.Face(target.transform.position); body.Move(Vector3.zero, dt);
-            if (cd <= 0f)
+            if (cd <= 0f && !Peace.On)
             {
                 cd = every; CharacterAnim.Punch(body.animator, swings++ % 2);
                 target.Damage(damage, gameObject); Hits++;

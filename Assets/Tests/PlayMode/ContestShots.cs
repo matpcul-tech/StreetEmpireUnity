@@ -21,9 +21,7 @@ namespace StreetEmpire.Tests
         [UnityTest, Timeout(900000)]
         public IEnumerator TheCoverOnCamera()
         {
-            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; TrafficFlow.AutoStart = false; SceneManager.LoadScene("Eastside"); yield return null; yield return null; BuildingCuller.On = false;
-            var cam = Camera.main; var s = GameSession.Instance; var pm = s.player; var here = pm.transform.position; GameClock.Frozen = true;
-            float x = s.streetX.OrderBy(v => Mathf.Abs(v - here.x)).First(); var spot = new Vector3(x, 0f, here.z);
+            yield return Town(); BuildingCuller.On = false; var s = GameSession.Instance; var pm = s.player; var spot = Spot(out _);
 
             // the patrol car at an angle across the right lane, its roof lights on; him on the left, the officer on the right
             var go = Object.Instantiate(s.cruiserTemplate); var hunt = go.GetComponent<PoliceCruiser>(); if (hunt != null) Object.DestroyImmediate(hunt);
@@ -32,52 +30,71 @@ namespace StreetEmpire.Tests
             var cop = Object.Instantiate(s.copTemplates.FirstOrDefault(c => c.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial.name.StartsWith("cop-rp-m-1")) ?? s.copTemplates[0], spot + new Vector3(1.05f, 0.05f, 0.1f), Quaternion.Euler(0f, 196f, 0f)); cop.SetActive(true);
             foreach (var b in cop.GetComponentsInChildren<MonoBehaviour>()) b.enabled = false;
             pm.Teleport(spot + new Vector3(-1.05f, 0.1f, 0f), 164f); pm.inputEnabled = false;
+            // batch mode draws nothing by itself, and a body no camera draws keeps its built pose: these two move regardless
+            foreach (var a in cop.GetComponentsInChildren<Animator>(true).Concat(pm.GetComponentsInChildren<Animator>(true))) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-            foreach (var (when, hour) in new[] { ("gold", 18.35f), ("dusk", 18.9f), ("blue", 19.3f) })
-            {
-                GameClock.FrozenHour = hour; yield return Live(50);
-                yield return Snap("cover-" + when + "-wide", spot + new Vector3(0f, 1.15f, -5.4f), spot + new Vector3(0.1f, 1.9f, 0f), 44f, 1920, 1080);
-                yield return Snap("cover-" + when + "-left", spot + new Vector3(-1.5f, 1.05f, -4.6f), spot + new Vector3(-0.9f, 1.75f, 0f), 46f, 1920, 1080);
-            }
-            GameClock.FrozenHour = 18.9f; yield return Live(30); yield return Snap("cover-dusk-close", spot + new Vector3(0f, 1.35f, -3.6f), spot + new Vector3(0f, 1.5f, 0f), 42f, 1920, 1080);
+            GameClock.FrozenHour = 18.9f; yield return Live(30); yield return Snap("warm", spot + new Vector3(0f, 1.35f, -3.6f), spot + new Vector3(0f, 1.5f, 0f), 42f, 64, 36); yield return Live(10);   // the first picture after a load has a flat skyline
+            yield return Snap("cover-dusk-close", spot + new Vector3(0f, 1.35f, -3.6f), spot + new Vector3(0f, 1.5f, 0f), 42f, 1600, 900);
 
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheTruckLightsAndThePuddleOnCamera()
+        {
+            yield return Town(); var spot = Spot(out var here); cam.aspect = 1170f / 540f;
             // the trucks from behind, lights on
-            go.SetActive(false); cop.SetActive(false); pm.Teleport(spot + new Vector3(-12f, 0.2f, -12f), 0f); GameClock.FrozenHour = 5.3f;
-            var tow = Object.Instantiate(s.towTemplate); tow.SetActive(true); var truck = tow.GetComponent<CarController>(); truck.Place(spot + new Vector3(0f, 0.05f, 6f), 0f); truck.enabled = false; truck.hasDriver = true; WheelLift.Fit(tow.transform); foreach (var l in tow.GetComponentsInChildren<CarLod>()) l.lod1Distance = 1e6f;
+            GameSession.Instance.player.Teleport(spot + new Vector3(-12f, 0.2f, -12f), 0f); GameClock.FrozenHour = 5.3f;
+            var tow = Object.Instantiate(GameSession.Instance.towTemplate); tow.SetActive(true); var truck = tow.GetComponent<CarController>(); truck.Place(spot + new Vector3(0f, 0.05f, 6f), 0f); truck.enabled = false; truck.hasDriver = true; WheelLift.Fit(tow.transform); foreach (var l in tow.GetComponentsInChildren<CarLod>()) l.lod1Distance = 1e6f;
             yield return Live(40); yield return Snap("lamps-tow-back", spot + new Vector3(0.6f, 2.6f, -5.5f), spot + new Vector3(0f, 1f, 4f), 50f, 1170, 540); yield return Snap("lamps-tow-side", spot + new Vector3(7.5f, 1.8f, 1.5f), spot + new Vector3(0f, 1f, 5f), 55f, 1170, 540);
             tow.SetActive(false);
 
             // the puddle nearest him, as a driver sees it
-            var look = Object.FindFirstObjectByType<NightLook>(); Vector3? at = null; float best = 1e9f;
-            foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
-            {
-                var r = f.GetComponent<MeshRenderer>(); if (r == null || f.sharedMesh == null || look.wet == null) continue; int sub = System.Array.IndexOf(r.sharedMaterials, look.wet); if (sub < 0 || sub >= f.sharedMesh.subMeshCount) continue;
-                var v = f.sharedMesh.vertices; var t = f.sharedMesh.GetTriangles(sub);
-                for (int i = 0; i + 2 < t.Length; i += 3) { var p = f.transform.TransformPoint((v[t[i]] + v[t[i + 1]] + v[t[i + 2]]) / 3f); float d = (p - here).sqrMagnitude; if (d < best) { best = d; at = p; } }
-            }
-            Assert.IsTrue(at.HasValue, "a puddle"); var wet = at.Value;
+            // (PropBuilder lays one in the road in front of every street lamp; the built mesh is not readable, so go by the lamp)
+            var lamp = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => m.model == "street-lamp-1").OrderBy(m => (m.transform.position - here).sqrMagnitude).FirstOrDefault();
+            Assert.IsNotNull(lamp, "a street lamp"); var wet = lamp.transform.position - lamp.transform.forward * 2.15f; wet.y = 0f;
             foreach (var (when, hour) in new[] { ("dawn", 5.3f), ("dusk", 18.9f), ("night", 22f), ("day", 13f) })
             {
                 GameClock.FrozenHour = hour; yield return Live(30);
-                yield return Snap("puddle-" + when, wet + new Vector3(0.6f, 3.4f, -5.5f), wet + new Vector3(0f, 0f, 1.2f), 55f, 1170, 540);
+                yield return Snap("puddle-" + when, wet - lamp.transform.forward * 5f + Vector3.up * 3f, wet, 60f, 1170, 540);
             }
 
-            // batch mode draws nothing by itself and a body no camera draws keeps its built pose: draw every frame as a phone would
-            IEnumerator Live(int frames)
-            {
-                var eyes = new RenderTexture(320, 180, 24);
-                for (int i = 0; i < frames; i++) { cam.transform.SetPositionAndRotation(spot + new Vector3(0f, 1.5f, -6f), Quaternion.identity); cam.targetTexture = eyes; cam.Render(); cam.targetTexture = null; yield return null; }
-                Object.Destroy(eyes);
-            }
+        }
 
-            IEnumerator Snap(string name, Vector3 from, Vector3 to, float fov, int w, int h)
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheStorefrontsOnCamera()
+        {
+            yield return Town(); var here = GameSession.Instance.player.transform.position; GameClock.FrozenHour = 15f;
+            foreach (var model in new[] { "store-bodega", "store-pawn", "store-laundromat", "store-takeout", "store-check-cashing" })
             {
-                var rt = new RenderTexture(w, h, 24) { antiAliasing = 4 }; cam.aspect = w / (float)h;
-                var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (from, Quaternion.LookRotation(to - from), fov); while (!snap.done) yield return null; Object.Destroy(snap);
-                var tex = new Texture2D(w, h, TextureFormat.RGB24, false); var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
-                string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(w > 1200 ? 93 : 85)); int parts = (b64.Length + 5999) / 6000; Object.Destroy(tex); Object.Destroy(rt);
-                for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] {0} {1}/{2} {3}", name, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
+                var b = Object.FindObjectsByType<BuildingMarker>(FindObjectsSortMode.None).Where(m => m.model == model).OrderBy(m => (m.transform.position - here).sqrMagnitude).FirstOrDefault();
+                if (b == null) { Debug.Log("no " + model + " in town"); continue; }
+                var at = b.transform.position; var f = b.transform.forward; GameSession.Instance.player.Teleport(at + f * 16f + b.transform.right * 8f + Vector3.up * 0.2f, 0f); yield return Live(25);
+                yield return Snap(model, at + f * 13.5f + b.transform.right * 3f + Vector3.up * 1.8f, at + Vector3.up * 2.4f, 52f, 1100, 620);
             }
+        }
+
+        Camera cam;
+
+        IEnumerator Town()
+        {
+            Time.timeScale = 1f; MuggerOpening.AutoStart = false; SideHustles.AutoStart = false; SceneManager.LoadScene("Eastside"); yield return null; yield return null;
+            cam = Camera.main; GameClock.Frozen = true;
+        }
+
+        static Vector3 Spot(out Vector3 here)
+        {
+            var s = GameSession.Instance; var p = here = s.player.transform.position; return new Vector3(s.streetX.OrderBy(v => Mathf.Abs(v - p.x)).First(), 0f, p.z);
+        }
+
+        static IEnumerator Live(int frames) { for (int i = 0; i < frames; i++) yield return null; }
+
+        IEnumerator Snap(string name, Vector3 from, Vector3 to, float fov, int w, int h)
+        {
+            int k = w > 1200 ? 2 : 1; var rt = new RenderTexture(w * k, h * k, 24);   // the cover is drawn twice as big and brought down: smooth edges cam.aspect = w / (float)h;
+            var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (from, Quaternion.LookRotation(to - from), fov); while (!snap.done) yield return null; Object.Destroy(snap);
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false); if (k > 1) { var small = new RenderTexture(w, h, 0) { filterMode = FilterMode.Bilinear }; rt.filterMode = FilterMode.Bilinear; Graphics.Blit(rt, small); Object.Destroy(rt); rt = small; } var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
+            string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(w > 1200 ? 93 : 85)); int parts = (b64.Length + 5999) / 6000; Object.Destroy(tex); Object.Destroy(rt);
+            for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] {0} {1}/{2} {3}", name, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
         }
     }
 }

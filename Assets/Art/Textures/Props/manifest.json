@@ -1991,6 +1991,33 @@
     0.95,
     1
    ]
+  },
+  {
+   "prop": "market-sign",
+   "material": "sign_lit",
+   "alpha": "OPAQUE",
+   "cutoff": 0.5,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metallic": 0,
+   "roughness": 1,
+   "tiling": [
+    1,
+    1
+   ],
+   "basecolor": "market-sign__sign_lit_basecolor.jpg",
+   "normal": "market-sign__sign_lit_normal.jpg",
+   "metalsmooth": "market-sign__sign_lit_metalsmooth.png",
+   "emission": "market-sign__sign_lit_emission.jpg",
+   "emissive": [
+    0.95,
+    1,
+    0.8
+   ]
   }
  ]
 }

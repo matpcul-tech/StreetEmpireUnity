@@ -504,7 +504,7 @@ namespace StreetEmpire.Game
             foreach (var h in raidSuspects)
             {
                 float d = (h.transform.position - pos).sqrMagnitude;
-                if (h.Down) { if (d < dd) { dd = d; downed = h; } }
+                if (h.Down && !h.GaveUp) { if (d < dd) { dd = d; downed = h; } }
                 else if (d < ds) { ds = d; standing = h; }
             }
             if (cuff == null) cuff = new HoldJob(JobVerb.Arrest, CaseWork.HoldCuff);
@@ -707,7 +707,7 @@ namespace StreetEmpire.Game
             {
                 StreetEmpire.Sim.Turf.GuardDown(TurfWar.Instance.State, rydeQuietBlock);
                 session.AddHeat(0.6f);
-                done = "Ryde: your crew hand is on their block. One of their guards is down.";
+                done = "Ryde: your crew hand is on their block. One of their guards " + (Peace.On ? "walked off." : "is down.") + "";
             }
             session.Say(done, 3f);
             // one quiet fare in four is a setup
@@ -1427,7 +1427,7 @@ namespace StreetEmpire.Game
             busTrouble = new BusTrouble();
             var walk = busStops.Count == BusRoute.StopCount ? busStops[stopIndex].walk : StopAt(stopIndex);
             rowdy = SpawnNamed(LookPool(SuspectLooks[busStopsDone % SuspectLooks.Length]), "Rowdy rider", walk);
-            session.Say("A rider is starting a fight at the door!", 3f);
+            session.Say(Peace.On ? "A rider is making trouble at the door!" : "A rider is starting a fight at the door!", 3f);
         }
 
         void TickBusTrouble(float dt, Vector3 pos, Vector3 stop, bool hold)
@@ -1457,16 +1457,16 @@ namespace StreetEmpire.Game
             {
                 // two riders hurt: their fares are gone, and it is a call for patrol and EMS
                 playerBus.Aboard = Mathf.Max(0, playerBus.Aboard - BusTrouble.Hurt);
-                IncidentFeed.Report(IncidentKind.Fight, at, true);
-                session.Say("The fight spilled over. Two riders hurt, fares gone.", 3f);
+                if (!Peace.On) IncidentFeed.Report(IncidentKind.Fight, at, true);
+                session.Say(Peace.On ? "Two riders had enough and walked. Fares gone." : "The fight spilled over. Two riders hurt, fares gone.", 3f);
                 int downed = 0;
                 foreach (var r in onBoard)
                 {
                     if (r == null || downed >= BusTrouble.Hurt) continue;
                     r.transform.position = at + new Vector3(1.2f * (downed + 1), 0f, 0.8f);
                     r.SetActive(true);
-                    var body = r.GetComponent<NpcBody>(); if (body != null) body.SetDown(true);
-                    Destroy(r, 30f);
+                    var body = r.GetComponent<NpcBody>(); if (body != null && !Peace.On) body.SetDown(true);
+                    Destroy(r, Peace.On ? 8f : 30f);
                     downed++;
                 }
                 onBoard.RemoveAll(r => r == null || r.activeSelf);
@@ -1718,7 +1718,7 @@ namespace StreetEmpire.Game
             int size = TraumaScene.SizeFor(medicCalls);
             trauma = new TraumaScene(medicCalls * 5 + 2 + (int)(Mathf.Abs(medicAt.x) + Mathf.Abs(medicAt.z)), size, Paramedic);
             medicCall = true;
-            bool fight = size > 1 && medicCalls % 2 == 1;
+            bool fight = !Peace.On && size > 1 && medicCalls % 2 == 1;
             hot = fight ? new HotScene() : null;
             hotCrew.Clear();
             // the fight goes on the room's incident board, so a patrol player can secure it for you
@@ -2891,7 +2891,7 @@ namespace StreetEmpire.Game
             for (int i = 0; i < all.Length; i++)
             {
                 var hp = all[i];
-                if (hp == null || !hp.Down || hp == session.playerHealth) continue;
+                if (hp == null || !hp.Down || hp.GaveUp || hp == session.playerHealth) continue;
                 float d = (hp.transform.position - session.player.transform.position).sqrMagnitude;
                 if (d < bd) { bd = d; best = hp; }
             }

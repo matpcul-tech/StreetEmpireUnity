@@ -149,9 +149,7 @@ namespace StreetEmpire.EditorTools
             ["apt-motel-style"] = (new(99, 89, 78, 255), new(178, 172, 154, 255)),
             ["civic-church"] = (new(53, 41, 37, 255), new(168, 152, 130, 255)),
             ["shop-gas-station"] = (new(36, 27, 24, 255), new(176, 172, 162, 255)),
-            ["store-bodega"] = (new(66, 48, 44, 255), new(104, 128, 116, 255)),
-            ["store-laundromat"] = (new(90, 81, 69, 255), new(152, 162, 168, 255)),
-            ["store-takeout"] = (new(134, 111, 109, 255), new(188, 166, 122, 255)),
+            // the bodega, the laundromat and the takeout are real brick now (tools/photo_wrap.py) and keep their own color
             ["store-pawn"] = (new(98, 95, 91, 255), new(98, 95, 91, 255)),   // v75d: Matthew's v2 file, as it is
             ["house-02-two-story"] = (new(150, 104, 84, 255), new(150, 104, 84, 255)),
             ["house-01-bungalow"] = (new(221, 214, 198, 255), new(221, 214, 198, 255)),
@@ -395,6 +393,7 @@ namespace StreetEmpire.EditorTools
             if (name == "store-takeout") { HangBoard(inst, holder, "takeout-sign", 0.004f, 4.48f, 6.05f, 0.88f); StorefrontLight(inst, holder, new Color(1f, 0.35f, 0.15f)); }
             if (name == "store-check-cashing") { HangBoard(inst, holder, "check-cashing-sign", 0.055f, 3.50f, 8.20f, 0.72f); StorefrontLight(inst, holder, new Color(0.3f, 1f, 0.45f)); }
             if (name == "store-barber") { HangBoard(inst, holder, "barber-sign", -0.114f, 3.522f, 3.85f, 0.45f); StorefrontLight(inst, holder, new Color(0.85f, 0.9f, 1f)); }
+            if (name == "store-bodega") { HangBoard(inst, holder, "market-sign", 0f, 4.62f, 6.04f, 0.84f); StorefrontLight(inst, holder, new Color(0.75f, 1f, 0.7f)); }   // its board was blank
             if (name == "civic-clinic") HangBoard(inst, holder, "clinic-sign", -0.1f, 3.80f, 5.90f, 0.66f);   // its own sign band is blank
             if (name == "shop-auto-garage") { HangBoard(inst, holder, "auto-sign", -0.085f, 3.885f, 9.85f, 0.66f); StorefrontLight(inst, holder, new Color(1f, 0.7f, 0.2f)); }
             if (name == "shop-gas-station")
@@ -405,7 +404,7 @@ namespace StreetEmpire.EditorTools
                 StorefrontLight(inst, holder, new Color(0.9f, 0.95f, 1f));
             }
             Neon(inst, holder, name, spot.kind, mid, landmark);
-            if (name != "store-barber") WallGrain(inst, name);   // wrapped in a real brick scan (tools/photo_wrap.py): no plaster over it
+            if (!(name is "store-barber" or "store-bodega" or "store-pawn" or "store-laundromat" or "store-takeout" or "store-check-cashing")) WallGrain(inst, name);   // those are wrapped in real brick and plaster scans (tools/photo_wrap.py): no plaster over it
             var near = inst.GetComponentsInChildren<Renderer>();
             foreach (var r in near) { r.shadowCastingMode = ShadowCastingMode.On; r.receiveShadows = true; }
             Compress(inst, name, "Near");

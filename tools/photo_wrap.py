@@ -13,7 +13,7 @@ def load(p):
         a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; t = np.dtype({5126: '<f4', 5123: '<u2', 5125: '<u4'}[a['componentType']]); c = {'VEC3': 3, 'VEC2': 2, 'SCALAR': 1, 'VEC4': 4}[a['type']]; o = v.get('byteOffset', 0) + a.get('byteOffset', 0); st = v.get('byteStride') or t.itemsize * c
         r = np.frombuffer(b, np.uint8, st * (a['count'] - 1) + t.itemsize * c, o); return np.lib.stride_tricks.as_strided(r, (a['count'], t.itemsize * c), (st, 1)).copy().view(t).reshape(a['count'], c)
     for m in j['meshes']:
-        for p_ in m['primitives']: A = p_['attributes']; I = g(p_['indices']).ravel().astype(int); out[j['materials'][p_['material']]['name']] = [g(A[k])[I].reshape(-1, 3, c).astype(np.float64) for k, c in (('POSITION', 3), ('NORMAL', 3), ('TEXCOORD_0', 2))]
+        for p_ in m['primitives']: A = p_['attributes']; I = g(p_['indices']).ravel().astype(int); name = j['materials'][p_['material']]['name']; new = [g(A[k])[I].reshape(-1, 3, c).astype(np.float64) for k, c in (('POSITION', 3), ('NORMAL', 3), ('TEXCOORD_0', 2))]; out[name] = [np.concatenate(q) for q in zip(out[name], new)] if name in out else new
     return out
 
 
@@ -31,12 +31,12 @@ def texels(P, N, U, S):
     return pos, nor, tan, bit, ok
 
 
-def brick_sheet(folder, tone, mortar, seed=5, many=4, px=512, size=.98):
+def brick_sheet(folder, tone, mortar, seed=5, many=4, px=512, size=.98, vary=1.):
     """The scan laid four by four, every brick in it a shade of its own: color, the scan's normal, and what is brick. px a meter tile."""
     def pic(n): return cv2.resize(cv2.imread(f'{folder}/Bricks051/Bricks051_1K-JPG_{n}.jpg'), (px, px), interpolation=cv2.INTER_AREA)[..., ::-1].astype(np.float32) / 255
     c, n = pic('Color') ** 2.2, pic('NormalGL') * 2 - 1; red = np.clip((c[..., 0] - c[..., 2]) / (c.sum(2) + 1e-4) * 3.2 - .35, 0, 1); lum = c @ np.array([.3, .5, .2], np.float32)
     red = np.tile(red, (many, many)); lum = np.tile(lum, (many, many)); lab, m = ndi.label(ndi.binary_erosion(red > .55, iterations=2)); near = ndi.distance_transform_edt(lab == 0, return_distances=False, return_indices=True); lab = lab[near[0], near[1]]
-    r = np.random.default_rng(seed); shade = r.normal(1, .13, m + 1).astype(np.float32); warm = r.normal(0, .045, m + 1).astype(np.float32); dark = r.random(m + 1) < .07; shade[dark] *= .62
+    r = np.random.default_rng(seed); shade = r.normal(1, .13 * vary, m + 1).astype(np.float32); warm = r.normal(0, .045 * vary, m + 1).astype(np.float32); dark = r.random(m + 1) < .07; shade[dark] *= 1 - .38 * vary
     face = lum / ndi.mean(lum, red > .55, 1) if False else lum / lum[red > .55].mean(); joint = lum / lum[red < .25].mean(); tint = np.stack([shade[lab] * (1 + warm[lab]), shade[lab], shade[lab] * (1 - 1.6 * warm[lab])], 2)
     col = np.array(tone, np.float32) * (face ** 1.25)[..., None] * tint * red[..., None] + np.array(mortar, np.float32) * joint[..., None] * (1 - red[..., None]); return col, np.tile(n, (many, many, 1)), red, size * many
 
@@ -131,5 +131,54 @@ def cabin(scans, repo, out):
     for n, a in (('cabin-kit-color', srgb(col)), ('cabin-kit-normal', nrm * .5 + .5)): e = cv2.imencode('.jpg', (a[..., ::-1].clip(0, 1) * 255 + .5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]; open(f'{out}/{n}.bytes', 'wb').write(e.tobytes())
 
 
+def rgb(a): return a[..., 0], a[..., 1], a[..., 2]
+
+
+# The stores whose walls were one flat painted color. Each says which texels are wall (r, g, b of the old picture, where
+# the texel is, which way it faces), and what the wall is made of: a brick tone and its joints, or plaster.
+STORES = {
+    'store-bodega': dict(brick=((.29, .088, .062), (.25, .225, .20)), wall=lambda r, g, b, p, n: (r > g * 1.18) & (r > b * 1.10) & (r < .6) & (r > .27), patches=2048),
+    'store-pawn': dict(brick=((.27, .105, .065), (.30, .275, .245)), cap=4.22, patches=2048,
+        wall=lambda r, g, b, p, n: ((r > g * 1.18) & (r > b * 1.18) & (r < .62)) | ((p[..., 1] > 3.06) & (n[..., 2] > .7) & (r < b * 1.3) & (r < .62))),
+    'store-laundromat': dict(brick=((.60, .535, .42), (.47, .415, .325)), vary=.28, wall=lambda r, g, b, p, n: (r > b * 1.17) & (r > .58)),
+    'store-takeout': dict(brick=((.66, .645, .60), (.50, .485, .445)), dado=(1.38, (.25, .024, .024), (.13, .014, .014)), vary=.28, wall=lambda r, g, b, p, n: ((r > .62) & (g > .6)) | ((r > g * 2.2) & ((p[..., 1] < 1.45) | (np.abs(p[..., 2]) < 2.2)))),
+    'store-check-cashing': dict(plaster=(.56, .315, .150), wall=lambda r, g, b, p, n: (r > .56) & (r > b * 1.35) & (r < g * 1.45) & (b > r * .445)),
+}
+
+
+def store(scans, repo, out, name):
+    """A storefront's walls in one real material, at life size and by where each texel is, so the picture's patches meet."""
+    cfg = STORES[name]; base = f'{repo}/Assets/Art/Textures/Buildings/{name}__'; M = load(f'{repo}/Assets/Art/Models/Buildings/{name}.glb'); front = max(m[0][..., 2].max() for m in M.values())
+    paint, stone = (even(scans, n, 512, k) for n, k in (('PaintedWood009C', .9), ('Concrete034', 1.1)))
+    if 'brick' in cfg: col, bump, red, size = brick_sheet(scans, *cfg['brick'], vary=cfg.get('vary', 1)); low = brick_sheet(scans, *cfg['dado'][1:], vary=cfg['vary'])[0] if 'dado' in cfg else None
+    else: size = 2.4; f = even(scans, 'PaintedPlaster004', 1024, 1.1); col = np.array(cfg['plaster'], np.float32) * (f ** .8)[..., None]; bump = scan(scans, 'PaintedPlaster004', 'NormalGL', 1024); red = np.ones(f.shape, np.float32); low = None
+    for mat in ('walls', 'Material_0'):
+        old = cv2.imread(f'{base}{mat}_basecolor.jpg')[..., ::-1].astype(np.float32) / 255; S = old.shape[0]; nz = cv2.imread(f'{base}{mat}_normal.jpg').shape[0]
+        if mat != 'walls' and 'patches' in cfg: nz = nz * cfg['patches'] // S; S = cfg['patches']; old = cv2.resize(old, (S, S), interpolation=cv2.INTER_NEAREST)      # most of its front is in the patches: room for the joints
+        was = cv2.imread(f'{base}{mat}_metalsmooth.png', cv2.IMREAD_UNCHANGED); was = cv2.resize(was, (S, S)).astype(np.float32) / 255
+        P, N, U = M[mat]; pos, nor, tan, bit, ok = texels(P, N, U, S); x, y, right, up = planes(pos, nor); e = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1).sum(); u = np.abs(np.cross(np.pad(U[:, 1] - U[:, 0], ((0, 0), (0, 1))), np.pad(U[:, 2] - U[:, 0], ((0, 0), (0, 1))))[:, 2]).sum(); step = float(np.sqrt(e / u) / S)
+        soft = cv2.GaussianBlur(old, (0, 0), 2.5) if mat == 'walls' else old; side = np.abs(nor[..., 1]) < .6; wall = cfg['wall'](*rgb(soft), pos, nor) & side
+        if mat == 'walls': lum = soft.mean(2); wall = side & ~((lum < .24) & (nor[..., 2] > .5) & (pos[..., 2] > front - 1.2)) & ~((soft[..., 2] < soft[..., 0] * .445) & (soft[..., 1] > .55)) if name != 'store-pawn' else side
+        inside = ((nor[..., 2] > .5) | (np.sign(pos[..., 0]) * nor[..., 0] < -.5)) & (pos[..., 2] < front - .9) & (mat == 'walls'); wall &= ~inside      # seen through the window bars: dark
+        if 'cap' in cfg: wall &= pos[..., 1] < cfg['cap']
+        w = (cv2.GaussianBlur(wall.astype(np.float32), (0, 0), .7) if mat == 'walls' else wall.astype(np.float32))[..., None]
+        c = fine(col, x, y, size, step)
+        if low is not None: c = np.where((pos[..., 1] < cfg['dado'][0])[..., None], fine(low, x, y, size, step), c)
+        H = pos[..., 1]; top = H.max(); foot = np.clip(1 - H / .6, 0, 1) ** 1.5; streak = np.clip(.5 + .8 * noise(pos * np.array([1, .12, 1], np.float32), .16, 3), 0, 1)
+        c = c * np.clip(1 + .07 * noise(pos, .9, 1) + .05 * noise(pos, .28, 2), .6, 1.4)[..., None] * (1 - .34 * foot * np.clip(.8 + .3 * noise(pos, .2, 4), 0, 1.2) - .16 * streak * np.clip((H - 3.) / 1.2, 0, 1))[..., None]
+        lin = old ** 2.2; grey = (old.max(2) - old.min(2)) < .14; grain = np.where(grey, fine(stone, x, y, 1.4, step), fine(paint, x, y, 1.6, step) ** .6); rest = lin * np.clip(grain, .6, 1.4)[..., None]
+        rest[inside] = (.012, .013, .015)
+        new = c * w + rest * (1 - w); k = 1.4; nn = fine(bump, x, y, size, step); d = right * (nn[..., :1] * k) + up * (nn[..., 1:2] * k) + nor * nn[..., 2:3]; d /= np.linalg.norm(d, axis=2, keepdims=True) + 1e-9
+        t = np.stack([(d * tan).sum(2), (d * bit).sum(2), np.clip((d * nor).sum(2), .05, 1)], 2); flat = cv2.resize(cv2.imread(f'{base}{mat}_normal.jpg')[..., ::-1].astype(np.float32) / 127.5 - 1, (S, S)); t = t * w + flat * (1 - w); t /= np.linalg.norm(t, axis=2, keepdims=True) + 1e-9
+        smooth = (.10 + .12 * fine(red, x, y, size, step)) * w[..., 0] + was[..., 3] * (1 - w[..., 0]); metal = was[..., 2] * (1 - w[..., 0]); keep(f'{out}/{name}__{mat}', new, t, smooth, metal, ok, nz)
+
+
+def keep(path, col, nrm, smooth, metal, ok, nz):
+    S = col.shape[0]; jpg = [cv2.IMWRITE_JPEG_QUALITY, 88]; cv2.imwrite(path + '_basecolor.jpg', (np.clip(srgb(spread(col, ok)), 0, 1)[..., ::-1] * 255 + .5).astype(np.uint8), jpg)
+    cv2.imwrite(path + '_normal.jpg', cv2.resize(((spread(nrm, ok) * .5 + .5)[..., ::-1] * 255 + .5).clip(0, 255).astype(np.uint8), (nz, nz), interpolation=cv2.INTER_AREA), jpg)
+    g = np.zeros((S, S, 4), np.uint8); g[..., 0] = g[..., 1] = g[..., 2] = np.clip(spread(metal, ok) * 255, 0, 255); g[..., 3] = np.clip(spread(np.round(smooth * 32) / 32, ok) * 255, 0, 255); cv2.imwrite(path + '_metalsmooth.png', g, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+
+
 if __name__ == '__main__':
     os.makedirs(sys.argv[3], exist_ok=True); barber(*sys.argv[1:4]); tires(*sys.argv[1:4], 'sedan-clean'); cabin(*sys.argv[1:4])
+    for name in STORES: store(*sys.argv[1:4], name)

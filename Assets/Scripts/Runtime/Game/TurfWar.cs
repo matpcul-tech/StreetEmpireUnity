@@ -248,11 +248,11 @@ namespace StreetEmpire.Game
                     else if (e.from == Turf.You) Line($"{CrewName(e.crew)} took {hustle} from you.", 4f);
                     else if (e.block == NearBlock) Line($"{CrewName(e.crew)} took {hustle}.", 3f);
                     return true;
-                case "raid": Line($"{CrewName(e.crew)} are gathering to hit {hustle}. {Mathf.RoundToInt(world.raidGather)}s out.", 4f); return false;
-                case "raidGo": Line($"{CrewName(e.crew)} are hitting {hustle} now.", 3.5f); return false;
+                case "raid": Line($"{CrewName(e.crew)} are gathering to " + (Peace.On ? "take" : "hit") + $" {hustle}. {Mathf.RoundToInt(world.raidGather)}s out.", 4f); return false;
+                case "raidGo": Line($"{CrewName(e.crew)} are " + (Peace.On ? "moving in on" : "hitting") + $" {hustle} now.", 3.5f); return false;
                 case "raidBeaten": if (e.from == Turf.You) Line($"{hustle} held. {CrewName(e.crew)} are gone.", 3.5f); return false;
                 case "recruit": Line($"A guard is on {hustle}. -${e.amount}", 2.5f); return false;
-                case "arm": Line($"Guards on {hustle} got bats and more health. -${e.amount}", 3f); return false;
+                case "arm": Line($"Guards on {hustle} got " + (Peace.On ? "radios and more nerve" : "bats and more health") + $". -${e.amount}", 3f); return false;
                 case "build": Line($"{hustle} is built up. It earns double. -${e.amount}", 3f); return false;
                 case "win": Line("The town is yours. Every block.", 8f); return false;
             }
@@ -270,8 +270,8 @@ namespace StreetEmpire.Game
             if (zb != null && zb.owner != Turf.You)
             {
                 bool raiders = zb.hasRaid && zb.raid.eta <= 0 && zb.raid.n > 0;
-                if (zb.guards > 0) text = $"{zb.guards} guard{(zb.guards > 1 ? "s" : "")} still on {zb.hustle}";
-                else if (raiders) text = $"{CrewName(zb.raid.crew)} are fighting over {zb.hustle}";
+                if (zb.guards > 0) text = $"{zb.guards} guard{(zb.guards > 1 ? "s" : "")} still on {zb.hustle}" + (Peace.On ? ". Stand your ground" : "");
+                else if (raiders) text = $"{CrewName(zb.raid.crew)} are " + (Peace.On ? "crowding" : "fighting over") + $" {zb.hustle}";
                 else text = $"Holding {zb.hustle}   {Mathf.Max(0f, world.captureTime - zb.capT):0.0}s";
             }
             var nb = NearBlock >= 0 ? State.Block(NearBlock) : null;
@@ -334,7 +334,7 @@ namespace StreetEmpire.Game
             else if (buy != null)
             {
                 int cost = Turf.Cost(world, buy);
-                string what = buy == "recruit" ? "Hire a guard" : buy == "arm" ? "Arm guards" : "Build up " + nb.hustle;
+                string what = buy == "recruit" ? "Hire a guard" : buy == "arm" ? Peace.On ? "Equip guards" : "Arm guards" : "Build up " + nb.hustle;
                 text = $"{(ArmGuards.Touch ? "USE" : "E")}  {what} (${cost})";
                 if (PlayerControls.Instance != null && PlayerControls.Instance.UsePressed)
                 {
@@ -435,6 +435,7 @@ namespace StreetEmpire.Game
 
         GameObject Make(Vector3 at, Vector3 face, float hp, bool bat, string name, string crew, GameObject forced = null, int blockId = -1, int slot = 0)
         {
+            if (Peace.On) bat = false;
             var pick = ChooseBody(crew, bat, forced, blockId, slot);
             if (pick == null) return null;
             face.y = 0;

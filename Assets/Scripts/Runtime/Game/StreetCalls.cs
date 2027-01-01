@@ -98,15 +98,15 @@ namespace StreetEmpire.Game
                 case Kind.Incursion:
                     reward = 80; repGain = 8; skim = 0.25f; heatGain = 0f;
                     text = $"{crewName} are pushing this corner. Step in, or let them shake it down.";
-                    fightText = $"{crewName} rush the corner. Drop them or leave.";
-                    leaveText = $"{crewName} rough up the corner and move on."; skimText = $"{crewName} shook $N out of the corner and left.";
+                    fightText = Peace.On ? $"{crewName} are on the corner. Stand your ground or leave." : $"{crewName} rush the corner. Drop them or leave.";
+                    leaveText = $"{crewName} work the corner and move on."; skimText = $"{crewName} shook $N out of the corner and left.";
                     winText = $"You broke the {crewName} push.";
                     break;
                 case Kind.Ambush:
                     reward = 60; repGain = 6; skim = 0f; heatGain = 0f;
                     text = $"Two {crewName} are posted up the block. Face them, or go around.";
                     fightText = $"The {crewName} lookouts come at you.";
-                    leaveText = skimText = "You went around. They pack it in."; winText = "The lookouts are down.";
+                    leaveText = skimText = "You went around. They pack it in."; winText = Peace.On ? "The lookouts walked off." : "The lookouts are down.";
                     break;
                 default:
                     reward = 100; repGain = 4; skim = 0.12f; heatGain = 6f;

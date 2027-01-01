@@ -20,7 +20,9 @@ namespace StreetEmpire.Game
         public float BackOffs { get; private set; }
         public float Reach => bat ? 2.55f : 1.85f;
         /// <summary>Seconds left in the swing being wound up (CombatFx draws the warning ring), 0 when not swinging.</summary>
-        public float Windup => windup;
+        public float Windup => doubt > 0f ? 0.5f * Mathf.Max(0.05f, 1f - doubt / Need) : windup;
+        /// <summary>Peace: how long the player has stood up to him, and how long it takes.</summary>
+        float doubt; float Need => health != null && health.max > 100f ? Peace.BossNerve : Peace.Nerve;
         public static readonly List<Brawler> All = new();
         // Turf guards (TurfWar): a posted brawler holds his post in the middle of his block and only comes for the
         // player once the player is within aggro of the post, or has hit him
@@ -39,6 +41,14 @@ namespace StreetEmpire.Game
         {
             float dt = Time.deltaTime;
             var s = GameSession.Instance; if (s == null || s.player == null) return;
+            if (health.GaveUp)
+            {
+                doubt = 0f; leaveT += dt;
+                var off = Flat(transform.position - s.player.transform.position);
+                body.Move(off.sqrMagnitude > 1e-4f ? off.normalized * 3f : Vector3.zero, dt);
+                if (leaveT > 7f || off.magnitude > 45f) Destroy(gameObject);
+                return;
+            }
             if (health.Down) { windup = 0; downT += dt;   // HitReaction plays the fall
                 if (downT > 6f) Destroy(gameObject); return; }
             var p = s.player.transform.position;
@@ -63,6 +73,7 @@ namespace StreetEmpire.Game
             }
             var user = s.player.GetComponent<VehicleUser>();
             bool inCar = user != null && user.Car != null;
+            if (Peace.On) { StandOff(s, p, to, d, inCar, dt); return; }
             cd -= dt;
             if (windup > 0)
             {
@@ -116,8 +127,26 @@ namespace StreetEmpire.Game
             else { body.Face(p); body.Move(Vector3.zero, dt); }
         }
 
+        /// <summary>No fists: he comes up, squares off, and the nearest one thinks better of it while the player stays close.</summary>
+        void StandOff(GameSession s, Vector3 p, Vector3 to, float d, bool inCar, float dt)
+        {
+            windup = 0f;
+            if (inCar) { doubt = 0f; body.Move(Vector3.zero, dt); return; }
+            int nearer = Nearer(p);
+            float gap = 2.1f + 1.1f * Mathf.Min(nearer, 3);
+            if (d > gap + 0.4f) body.Move(to / Mathf.Max(d, 0.01f) * (style == Style.Rush ? 4.6f : 3.7f), dt);
+            else { body.Face(p); body.Move(Vector3.zero, dt); }
+            if (d > Peace.Close || nearer > 0) { if (d > Peace.Close) doubt = Mathf.Max(0f, doubt - dt); return; }
+            if ((doubt += dt) < Need) return;
+            s.Say("\"" + Peace.BackDown() + "\"", 2f);
+            health.GiveUp(s.player.gameObject);
+        }
+
         /// <summary>One of the two nearest standing brawlers (only they close in and swing).</summary>
-        bool Aggressor(Vector3 p)
+        bool Aggressor(Vector3 p) => Nearer(p) < 2;
+
+        /// <summary>How many standing brawlers are closer to the player than this one.</summary>
+        int Nearer(Vector3 p)
         {
             float mine = Flat(transform.position - p).sqrMagnitude; int nearer = 0;
             foreach (var b in All)
@@ -125,7 +154,7 @@ namespace StreetEmpire.Game
                 if (b == this || b.leave || b.health == null || b.health.Down || (b.posted && !b.Alerted)) continue;
                 if (Flat(b.transform.position - p).sqrMagnitude < mine) nearer++;
             }
-            return nearer < 2;
+            return nearer;
         }
     }
 }
