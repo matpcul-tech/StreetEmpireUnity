@@ -14,11 +14,11 @@ namespace StreetEmpire.City
         public Material road;
         public const float NightSheen = 0.42f;
         /// <summary>Block pass: the puddle material (an asset, PropBuilder.WetMaterial), a mirror. By day it is dull and
-        /// part clear, a damp patch with some sky in it. At night it turns smooth and reflects more than a real mirror
-        /// would (the color above 1): the night sky reflection is too dim to show against the road otherwise.</summary>
+        /// part clear, a damp patch with some sky in it. At night it turns smoother and shows a little of the sky. It used to
+        /// reflect 2.4 to 2.8 times what reached it, and under a dawn sky that was a neon blue blob (phone, build ea9ddff).</summary>
         public Material wet;
-        public const float DayWet = 0.5f, NightWet = 0.86f;
-        public static readonly Color DayWetColor = new(1f, 1f, 1f, 0.8f), NightWetColor = new(2.4f, 2.5f, 2.8f, 1f);
+        public const float DayWet = 0.5f, NightWet = 0.8f;
+        public static readonly Color DayWetColor = new(1f, 1f, 1f, 0.8f), NightWetColor = new(0.8f, 0.82f, 0.86f, 0.75f);
         /// <summary>0 by day, 1 at full night.</summary>
         public float Level { get; private set; }
         /// <summary>The night volume's weight and whether it has a profile (the tests read these).</summary>
