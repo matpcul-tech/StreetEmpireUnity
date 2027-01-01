@@ -137,7 +137,7 @@ def rgb(a): return a[..., 0], a[..., 1], a[..., 2]
 # The stores whose walls were one flat painted color. Each says which texels are wall (r, g, b of the old picture, where
 # the texel is, which way it faces), and what the wall is made of: a brick tone and its joints, or plaster.
 STORES = {
-    'store-bodega': dict(brick=((.20, .056, .040), (.25, .225, .20)), wall=lambda r, g, b, p, n: (r > g * 1.18) & (r > b * 1.10) & (r < .6) & (r > .27), patches=2048),
+    'store-bodega': dict(brick=((.29, .088, .062), (.25, .225, .20)), wall=lambda r, g, b, p, n: (r > g * 1.18) & (r > b * 1.10) & (r < .6) & (r > .27), patches=2048),
     'store-pawn': dict(brick=((.27, .105, .065), (.30, .275, .245)), cap=4.22, patches=2048,
         wall=lambda r, g, b, p, n: ((r > g * 1.18) & (r > b * 1.18) & (r < .62)) | ((p[..., 1] > 3.06) & (n[..., 2] > .7) & (r < b * 1.3) & (r < .62))),
     'store-laundromat': dict(brick=((.60, .535, .42), (.47, .415, .325)), vary=.28, wall=lambda r, g, b, p, n: (r > b * 1.17) & (r > .58)),
@@ -159,6 +159,7 @@ def store(scans, repo, out, name):
         P, N, U = M[mat]; pos, nor, tan, bit, ok = texels(P, N, U, S); x, y, right, up = planes(pos, nor); e = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1).sum(); u = np.abs(np.cross(np.pad(U[:, 1] - U[:, 0], ((0, 0), (0, 1))), np.pad(U[:, 2] - U[:, 0], ((0, 0), (0, 1))))[:, 2]).sum(); step = float(np.sqrt(e / u) / S)
         soft = cv2.GaussianBlur(old, (0, 0), 2.5) if mat == 'walls' else old; side = np.abs(nor[..., 1]) < .6; wall = cfg['wall'](*rgb(soft), pos, nor) & side
         if mat == 'walls': lum = soft.mean(2); wall = side & ~((lum < .24) & (nor[..., 2] > .5) & (pos[..., 2] > front - 1.2)) & ~((soft[..., 2] < soft[..., 0] * .445) & (soft[..., 1] > .55)) if name != 'store-pawn' else side
+        inside = ((nor[..., 2] > .5) | (np.sign(pos[..., 0]) * nor[..., 0] < -.5)) & (pos[..., 2] < front - .9) & (mat == 'walls'); wall &= ~inside      # seen through the window bars: dark
         if 'cap' in cfg: wall &= pos[..., 1] < cfg['cap']
         w = (cv2.GaussianBlur(wall.astype(np.float32), (0, 0), .7) if mat == 'walls' else wall.astype(np.float32))[..., None]
         c = fine(col, x, y, size, step)
@@ -166,7 +167,7 @@ def store(scans, repo, out, name):
         H = pos[..., 1]; top = H.max(); foot = np.clip(1 - H / .6, 0, 1) ** 1.5; streak = np.clip(.5 + .8 * noise(pos * np.array([1, .12, 1], np.float32), .16, 3), 0, 1)
         c = c * np.clip(1 + .07 * noise(pos, .9, 1) + .05 * noise(pos, .28, 2), .6, 1.4)[..., None] * (1 - .34 * foot * np.clip(.8 + .3 * noise(pos, .2, 4), 0, 1.2) - .16 * streak * np.clip((H - 3.) / 1.2, 0, 1))[..., None]
         lin = old ** 2.2; grey = (old.max(2) - old.min(2)) < .14; grain = np.where(grey, fine(stone, x, y, 1.4, step), fine(paint, x, y, 1.6, step) ** .6); rest = lin * np.clip(grain, .6, 1.4)[..., None]
-        new = c * w + rest * (1 - w); k = 1.4; nn = fine(bump, x, y, size, step); d = right * (nn[..., :1] * k) + up * (nn[..., 1:2] * k) + nor * nn[..., 2:3]; d /= np.linalg.norm(d, axis=2, keepdims=True) + 1e-9
+        rest[inside] = (.012, .013, .015); new = c * w + rest * (1 - w); k = 1.4; nn = fine(bump, x, y, size, step); d = right * (nn[..., :1] * k) + up * (nn[..., 1:2] * k) + nor * nn[..., 2:3]; d /= np.linalg.norm(d, axis=2, keepdims=True) + 1e-9
         t = np.stack([(d * tan).sum(2), (d * bit).sum(2), np.clip((d * nor).sum(2), .05, 1)], 2); flat = cv2.resize(cv2.imread(f'{base}{mat}_normal.jpg')[..., ::-1].astype(np.float32) / 127.5 - 1, (S, S)); t = t * w + flat * (1 - w); t /= np.linalg.norm(t, axis=2, keepdims=True) + 1e-9
         smooth = (.10 + .12 * fine(red, x, y, size, step)) * w[..., 0] + was[..., 3] * (1 - w[..., 0]); metal = was[..., 2] * (1 - w[..., 0]); keep(f'{out}/{name}__{mat}', new, t, smooth, metal, ok, nz)
 

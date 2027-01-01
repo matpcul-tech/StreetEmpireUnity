@@ -18,7 +18,7 @@ namespace StreetEmpire.City
         /// reflect 2.4 to 2.8 times what reached it, and under a dawn sky that was a neon blue blob (phone, build ea9ddff).</summary>
         public Material wet;
         public const float DayWet = 0.5f, NightWet = 0.8f;
-        public static readonly Color DayWetColor = new(1f, 1f, 1f, 0.8f), NightWetColor = new(0.8f, 0.82f, 0.86f, 0.75f);
+        public static readonly Color DayWetColor = new(0.55f, 0.58f, 0.62f, 0.72f), NightWetColor = new(0.8f, 0.82f, 0.86f, 0.75f);
         /// <summary>0 by day, 1 at full night.</summary>
         public float Level { get; private set; }
         /// <summary>The night volume's weight and whether it has a profile (the tests read these).</summary>

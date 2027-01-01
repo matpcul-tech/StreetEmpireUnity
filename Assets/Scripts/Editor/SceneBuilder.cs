@@ -149,9 +149,7 @@ namespace StreetEmpire.EditorTools
             ["apt-motel-style"] = (new(99, 89, 78, 255), new(178, 172, 154, 255)),
             ["civic-church"] = (new(53, 41, 37, 255), new(168, 152, 130, 255)),
             ["shop-gas-station"] = (new(36, 27, 24, 255), new(176, 172, 162, 255)),
-            ["store-bodega"] = (new(66, 48, 44, 255), new(104, 128, 116, 255)),
-            ["store-laundromat"] = (new(90, 81, 69, 255), new(152, 162, 168, 255)),
-            ["store-takeout"] = (new(134, 111, 109, 255), new(188, 166, 122, 255)),
+            // the bodega, the laundromat and the takeout are real brick now (tools/photo_wrap.py) and keep their own color
             ["store-pawn"] = (new(98, 95, 91, 255), new(98, 95, 91, 255)),   // v75d: Matthew's v2 file, as it is
             ["house-02-two-story"] = (new(150, 104, 84, 255), new(150, 104, 84, 255)),
             ["house-01-bungalow"] = (new(221, 214, 198, 255), new(221, 214, 198, 255)),

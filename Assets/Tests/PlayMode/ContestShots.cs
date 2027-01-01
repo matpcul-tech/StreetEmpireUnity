@@ -33,12 +33,6 @@ namespace StreetEmpire.Tests
             // batch mode draws nothing by itself, and a body no camera draws keeps its built pose: these two move regardless
             foreach (var a in cop.GetComponentsInChildren<Animator>(true).Concat(pm.GetComponentsInChildren<Animator>(true))) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-            foreach (var (when, hour) in new[] { ("gold", 18.4f), ("dusk", 18.9f) })
-            {
-                GameClock.FrozenHour = hour; yield return Live(50);
-                yield return Snap("cover-" + when + "-wide", spot + new Vector3(0f, 1.15f, -5.4f), spot + new Vector3(0.1f, 1.9f, 0f), 44f, 1600, 900);
-                yield return Snap("cover-" + when + "-left", spot + new Vector3(-1.5f, 1.05f, -4.6f), spot + new Vector3(-0.9f, 1.75f, 0f), 46f, 1600, 900);
-            }
             GameClock.FrozenHour = 18.9f; yield return Live(30); yield return Snap("cover-dusk-close", spot + new Vector3(0f, 1.35f, -3.6f), spot + new Vector3(0f, 1.5f, 0f), 42f, 1600, 900);
 
         }
@@ -95,9 +89,9 @@ namespace StreetEmpire.Tests
 
         IEnumerator Snap(string name, Vector3 from, Vector3 to, float fov, int w, int h)
         {
-            var rt = new RenderTexture(w, h, 24); cam.aspect = w / (float)h;
+            int k = w > 1200 ? 2 : 1; var rt = new RenderTexture(w * k, h * k, 24);   // the cover is drawn twice as big and brought down: smooth edges cam.aspect = w / (float)h;
             var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (from, Quaternion.LookRotation(to - from), fov); while (!snap.done) yield return null; Object.Destroy(snap);
-            var tex = new Texture2D(w, h, TextureFormat.RGB24, false); var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false); if (k > 1) { var small = new RenderTexture(w, h, 0) { filterMode = FilterMode.Bilinear }; rt.filterMode = FilterMode.Bilinear; Graphics.Blit(rt, small); Object.Destroy(rt); rt = small; } var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
             string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(w > 1200 ? 93 : 85)); int parts = (b64.Length + 5999) / 6000; Object.Destroy(tex); Object.Destroy(rt);
             for (int i = 0; i < parts; i++) Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LookShot] {0} {1}/{2} {3}", name, i + 1, parts, b64.Substring(i * 6000, Mathf.Min(6000, b64.Length - i * 6000)));
         }
