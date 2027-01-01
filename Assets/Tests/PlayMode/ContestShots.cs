@@ -33,7 +33,7 @@ namespace StreetEmpire.Tests
             foreach (var b in cop.GetComponentsInChildren<MonoBehaviour>()) b.enabled = false;
             pm.Teleport(spot + new Vector3(-1.05f, 0.1f, 0f), 164f); pm.inputEnabled = false;
 
-            foreach (var (when, hour) in new[] { ("gold", 18.35f), ("dusk", 18.9f), ("blue", 19.3f) })
+            foreach (var (when, hour) in new[] { ("gold", 18.4f), ("dusk", 18.9f) })
             {
                 GameClock.FrozenHour = hour; yield return Live(50);
                 yield return Snap("cover-" + when + "-wide", spot + new Vector3(0f, 1.15f, -5.4f), spot + new Vector3(0.1f, 1.9f, 0f), 44f, 1920, 1080);
@@ -62,12 +62,12 @@ namespace StreetEmpire.Tests
                 yield return Snap("puddle-" + when, wet + new Vector3(0.6f, 3.4f, -5.5f), wet + new Vector3(0f, 0f, 1.2f), 55f, 1170, 540);
             }
 
-            // batch mode draws nothing by itself and a body no camera draws keeps its built pose: draw every frame as a phone would
+            // batch mode draws nothing by itself and a body no camera draws keeps its built pose: these two move regardless
+            // (drawing every frame instead took the software renderer most of an hour)
             IEnumerator Live(int frames)
             {
-                var eyes = new RenderTexture(320, 180, 24);
-                for (int i = 0; i < frames; i++) { cam.transform.SetPositionAndRotation(spot + new Vector3(0f, 1.5f, -6f), Quaternion.identity); cam.targetTexture = eyes; cam.Render(); cam.targetTexture = null; yield return null; }
-                Object.Destroy(eyes);
+                foreach (var a in cop.GetComponentsInChildren<Animator>(true).Concat(pm.GetComponentsInChildren<Animator>(true))) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                for (int i = 0; i < frames; i++) yield return null;
             }
 
             IEnumerator Snap(string name, Vector3 from, Vector3 to, float fov, int w, int h)
