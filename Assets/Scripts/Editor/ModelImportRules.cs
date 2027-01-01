@@ -135,7 +135,9 @@ namespace StreetEmpire.EditorTools
             // v75g: the white house walls keep their normal and roughness at 2048 too (its stucco lives in the normal map); v75h: Matthew's v3 house-02, apt-mixed-use and barber too
             bool building = assetPath.StartsWith("Assets/Art/Textures/Buildings/");
             int max = prop ? Size(assetPath, normal, data, hero) : building ? (assetPath.Contains("__walls_basecolor") || (assetPath.Contains("__walls_") && (assetPath.Contains("house-01-bungalow") || assetPath.Contains("house-02-two-story") || assetPath.Contains("apt-mixed-use") || assetPath.Contains("store-barber"))) ? 2048 : 1024) : hero ? 2048 : 1024;
-            if (assetPath.StartsWith("Assets/Art/Textures/Cars/V2/") && assetPath.Contains("_body")) max = 2048;   // every face has its own place since tools/cars/finish_car.py
+            if (assetPath.StartsWith("Assets/Art/Textures/Cars/V2/") && assetPath.Contains("_body")) max = 2048;
+            if (assetPath.StartsWith("Assets/Art/Models/Characters/Player/player_")) max = 2048;   // his body and his head side by side on one 2048 x 1024 sheet (tools/player_head_swap.py)
+              // every face has its own place since tools/cars/finish_car.py
             t.mipmapEnabled = true; t.maxTextureSize = max;
             // ground textures tile across big boxes and are seen at grazing angles
             if (assetPath.StartsWith("Assets/Art/Textures/Ground/")) { t.wrapMode = UnityEngine.TextureWrapMode.Repeat; t.anisoLevel = 8; t.filterMode = UnityEngine.FilterMode.Trilinear; }

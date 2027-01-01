@@ -14,7 +14,7 @@ namespace StreetEmpire.Tests
     {
         static readonly string[] Rerigged =
         {
-            "Player/player", "Player/player-f-1", "Player/player-f-4", "Player/player-m-2", "Player/player-m-3",
+            "Player/player-f-1", "Player/player-f-4", "Player/player-m-2", "Player/player-m-3",
             "Unc/unc",
             "Cops/cop-m-1", "Cops/cop-m-2",
             "Peds/ped-m-1", "Peds/ped-m-2", "Peds/ped-m-3", "Peds/ped-m-4", "Peds/ped-m-5",
@@ -101,7 +101,7 @@ namespace StreetEmpire.Tests
         [Test]
         public void ReriggedBodiesCarryBoundedHangShapes()
         {
-            Assert.AreEqual(28, Rerigged.Length);
+            Assert.AreEqual(27, Rerigged.Length, "all the older bodies but the player, who wears the closer fitting hoodie now");
             foreach (var slug in Rerigged)
             {
                 string path = "Assets/Art/Models/Characters/" + slug + ".fbx";
