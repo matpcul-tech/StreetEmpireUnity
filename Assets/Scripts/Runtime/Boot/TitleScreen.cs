@@ -1,6 +1,7 @@
 // The title screen, shown in the Boot scene once the crash report (if any) has been dealt with.
 //   Continue        only when a save exists: loads the save straight into play, no opening
-//   New Game        with a save, asks "Start over?" first; on Yes the save is wiped. Then the game loads and a new game
+//   New Game        with a save, asks "Start over?" first. Then it asks which side: the street or the badge, and only then is
+//                   the old save wiped. The badge starts the police story (Game.BadgeStory). On the street, a new game
 //                   plays the One Block opening (a tap skips it) and starts Bag Back on Unc's line. With no clip it
 //                   falls back to the old scuffle opening.
 //   Watch Opening   plays the clip and comes back here; nothing in the game changes
@@ -23,7 +24,7 @@ namespace StreetEmpire.Boot
 {
     public class TitleScreen : MonoBehaviour
     {
-        public enum Mode { Menu, Confirm, Watching, Loading, Online }
+        public enum Mode { Menu, Confirm, Watching, Loading, Online, Side }
 
         public const string GameScene = "Eastside";
         public const string ConfirmText = "Start over? Your current progress will be lost.";
@@ -113,6 +114,7 @@ namespace StreetEmpire.Boot
 
         void OnDestroy()
         {
+            CloseSides();
             if (backdrop != null) Destroy(backdrop);
             if (solidDark != null) Destroy(solidDark);
             if (solidLit != null) Destroy(solidLit);
@@ -127,6 +129,12 @@ namespace StreetEmpire.Boot
             if (Current != Mode.Menu || !HasSave) return false;
             Debug.Log(Tag + "Continue");
             OnlineArrival.Clear();
+            if (BadgeStory.Exists())
+            {
+                if (!BadgeStory.Resume()) return false;
+                Current = Mode.Loading;
+                return true;
+            }
             ContinueRequested = true;
             if (RestoreLook != null) RestoreLook();
             Go();
@@ -339,21 +347,67 @@ namespace StreetEmpire.Boot
             return true;
         }
 
-        /// <summary>With a save: shows the Start over dialog. Without one: starts a new game at once.</summary>
+        /// <summary>With a save: shows the Start over dialog. Without one: straight to picking a side.</summary>
         public bool PressNewGame()
         {
             if (Current != Mode.Menu) return false;
             Debug.Log(Tag + "New Game, save exists: " + HasSave);
             OnlineArrival.Clear();
-            if (HasSave) { Current = Mode.Confirm; return true; }
-            NewGame();
+            if (HasSave) Current = Mode.Confirm;
+            else OpenSides();
             return true;
         }
 
         public bool ConfirmYes()
         {
             if (Current != Mode.Confirm) return false;
+            OpenSides();
+            return true;
+        }
+
+        public SidePicker Sides { get; private set; }
+
+        void OpenSides()
+        {
+            Current = Mode.Side;
+            Sides = SidePicker.Open(this, backdrop, slug => { var f = Portrait(slug); return f; });
+        }
+
+        void CloseSides()
+        {
+            if (Sides != null) Destroy(Sides.gameObject);
+            Sides = null;
+        }
+
+        /// <summary>The street: the save is wiped and the crew game starts with its opening.</summary>
+        public bool PickStreet()
+        {
+            if (Current != Mode.Side) return false;
+            CloseSides();
             NewGame();
+            return true;
+        }
+
+        /// <summary>The badge: the save is wiped and the police story starts on patrol.</summary>
+        public bool PickBadge(bool female)
+        {
+            if (Current != Mode.Side) return false;
+            CloseSides();
+            Debug.Log(Tag + "the badge, female " + female);
+            if (!BadgeStory.StartNew(female)) { Current = Mode.Menu; HasSave = SaveGame.Exists(); return false; }
+            ContinueRequested = false;
+            HasSave = false;
+            Banner = "";
+            Current = Mode.Loading;
+            return true;
+        }
+
+        /// <summary>Back to the menu from the two sides. Nothing was wiped.</summary>
+        public bool LeaveSides()
+        {
+            if (Current != Mode.Side) return false;
+            CloseSides();
+            Current = Mode.Menu;
             return true;
         }
 
@@ -475,7 +529,7 @@ namespace StreetEmpire.Boot
 
         void OnGUI()
         {
-            if (Current == Mode.Watching) return;
+            if (Current == Mode.Watching || Current == Mode.Side) return;   // the sides are a canvas (SidePicker), and IMGUI would draw over it
             MakeStyles();
             DrawBackdrop();
             var sa = SafeRect();
@@ -539,7 +593,7 @@ namespace StreetEmpire.Boot
             {
                 GUI.DrawTexture(Box(place.Play), MenuTheme.ContinueWash(), ScaleMode.StretchToFill, true);
                 if (GUI.Button(Box(place.Play), "CONTINUE", continueStyle)) PressContinue();
-                string status = MenuShell.StatusLine(ReadFacts());
+                string status = BadgeStory.Exists() ? BadgeStory.StatusLine() : MenuShell.StatusLine(ReadFacts());
                 if (!string.IsNullOrEmpty(status))
                     GUI.Label(Box(place.Status), status, statusStyle);
             }

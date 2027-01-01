@@ -79,6 +79,9 @@ namespace StreetEmpire.Tests
             Assert.IsNull(loaded);
             Assert.IsTrue(T.PressNewGame());
             Assert.IsFalse(T.ConfirmShowing, "no save, so nothing to confirm");
+            Assert.AreEqual(TitleScreen.Mode.Side, T.Current, "a new game asks which side");
+            Assert.IsNull(loaded);
+            Assert.IsTrue(T.PickStreet());
             Assert.AreEqual(TitleScreen.GameScene, loaded);
             Assert.IsFalse(TitleScreen.ContinueRequested);
         }
@@ -124,6 +127,8 @@ namespace StreetEmpire.Tests
             yield return Title();
             Assert.IsTrue(T.PressNewGame());
             Assert.IsTrue(T.ConfirmYes());
+            Assert.IsTrue(SaveGame.Exists(), "the save stays until a side is picked");
+            Assert.IsTrue(T.PickStreet());
             Assert.AreEqual(TitleScreen.GameScene, loaded);
             Assert.IsFalse(SaveGame.Exists(), "the save is gone");
             Assert.IsFalse(PlayerPrefs.HasKey(SideHustles.StashKey));
@@ -144,6 +149,7 @@ namespace StreetEmpire.Tests
             T.PressNewGame();
             Assert.IsTrue(T.ConfirmShowing);
             T.ConfirmYes();
+            T.PickStreet();
             yield return null; yield return null;
             var s = GameSession.Instance;
             var opening = UnityEngine.Object.FindFirstObjectByType<MuggerOpening>();
@@ -172,6 +178,7 @@ namespace StreetEmpire.Tests
             yield return Title();
             T.PressNewGame();
             T.ConfirmYes();
+            T.PickStreet();
             yield return null; yield return null;
             var opening = UnityEngine.Object.FindFirstObjectByType<MuggerOpening>();
             var job = UnityEngine.Object.FindFirstObjectByType<MissionRunner>();

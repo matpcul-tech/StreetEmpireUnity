@@ -470,6 +470,7 @@ namespace StreetEmpire.Game
             s.Say($"{lastLine}Job done: {m.title}.{Earned(m)}{said}{hand}", 7f);
             lastLine = "";
             Offer();
+            if (n == null) StoryEnding.Street(this);
         }
 
         /// <summary>Fun audit 5: how long after a failed driving job it starts over, if the player stays in the car.</summary>

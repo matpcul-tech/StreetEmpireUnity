@@ -309,7 +309,7 @@ namespace StreetEmpire.Tests
         [Test]
         public void TreatmentLinesAreEmsOnly()
         {
-            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "EMS: Monitor: VF. SHOCK NOW! [55%]", "EMS: Shots fired at the Laundromat. Wait for police (20s) or go in hot for +$25. [70% 66%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
+            foreach (var line in new[] { "EMS: Hold pressure on the wound. [72%]", "EMS: PUSH! 3/12 [60%]", "EMS: Monitor: VF. SHOCK NOW! [55%]", "EMS: Scene is not safe at the Laundromat. Wait for police (20s) or go in hot for +$25. [70% 66%]", "Delivered to the clinic in 70% shape. $62.", "Lost him. Faster next time." })
             {
                 Assert.IsTrue(ShiftGate.Allows(ShiftIds.Ems, line), line);
                 Assert.IsFalse(ShiftGate.Allows(ShiftIds.Investigator, line), line);

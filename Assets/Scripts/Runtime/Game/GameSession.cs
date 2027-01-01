@@ -143,6 +143,7 @@ namespace StreetEmpire.Game
             if (along.sqrMagnitude < 0.01f) along = Vector3.forward;
             var go = Instantiate(cruiserTemplate, at, Quaternion.LookRotation(along));
             go.name = $"Cruiser {++CruisersSent}"; go.SetActive(true);
+            StreetEmpire.Vehicles.EmergencyLights.FitPolice(go).on = true;
             var car = go.GetComponent<StreetEmpire.Vehicles.CarController>(); car.hp = level.cruiserHp;
             var cr = go.GetComponent<PoliceCruiser>(); cr.riders = n; cr.riderHp = level.officerHp;
             cr.SpawnDistance = Vector2.Distance(new Vector2(at.x, at.z), new Vector2(p.x, p.z));

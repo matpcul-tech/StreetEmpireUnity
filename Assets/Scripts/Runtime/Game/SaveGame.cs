@@ -20,6 +20,7 @@ namespace StreetEmpire.Game
         /// <summary>A save with progress in it: a job done, a block taken or rep earned. A fresh game's start state does not count.</summary>
         public static bool Exists()
         {
+            if (BadgeStory.Exists()) return true;
             if (PlayerPrefs.GetInt(JobBoard.SaveKey, 0) >= 1) return true;
             var j = PlayerPrefs.GetString(TurfWar.SaveKey, "");
             if (string.IsNullOrEmpty(j)) return false;
@@ -40,6 +41,7 @@ namespace StreetEmpire.Game
             PlayerPrefs.DeleteKey(TurfWar.SaveKey);
             PlayerPrefs.DeleteKey(SideHustles.StashKey);
             PlayerPrefs.DeleteKey(ProfileKey);
+            BadgeStory.Wipe();
             JobVideo.ResetSeen();
             LookChoice.Clear();
             PlayerCrew.Clear();

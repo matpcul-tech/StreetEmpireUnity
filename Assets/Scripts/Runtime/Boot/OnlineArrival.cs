@@ -17,10 +17,13 @@ namespace StreetEmpire.Boot
         public static Vector3 Offset;
         public static Vector3 Point;
         public static bool HasPoint;
+        /// <summary>This shift is a chapter of the police story (Game.BadgeStory). Any other way into the city clears it.</summary>
+        public static bool Story;
 
         public static void Set(string role, string crew, string label, int cash, Vector3 offset, int bodyIndex = 0, string profileJson = null)
         {
             Active = true;
+            Story = false;
             Role = role ?? "";
             Crew = crew ?? "";
             Label = string.IsNullOrEmpty(label) ? "SHIFT" : label;
@@ -41,6 +44,7 @@ namespace StreetEmpire.Boot
         public static void Clear()
         {
             Active = false;
+            Story = false;
             Role = "";
             Crew = "";
             Label = "";

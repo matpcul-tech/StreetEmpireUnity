@@ -9,6 +9,8 @@ namespace StreetEmpire.Boot
     {
         public const string NextScene = "Eastside";
         public RolePortraitTable Portraits;
+        /// <summary>Back at the title from inside the game: the last run's crash report was already shown this launch.</summary>
+        public static bool Seen;
         bool showReport, loading, titleUp;
         string report;
         Vector2 scroll;
@@ -25,7 +27,7 @@ namespace StreetEmpire.Boot
                 return;
             }
             BootDiagnostics.Write("boot scene up");
-            showReport = Application.platform == RuntimePlatform.Android && BootDiagnostics.PreviousCrashed;
+            showReport = Application.platform == RuntimePlatform.Android && BootDiagnostics.PreviousCrashed && !Seen;
             if (showReport)
             {
                 var prev = BootDiagnostics.PreviousLog.Split('\n');
