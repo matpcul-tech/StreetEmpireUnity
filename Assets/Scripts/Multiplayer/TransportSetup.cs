@@ -14,6 +14,7 @@ namespace StreetEmpire.Multiplayer
         public static void Apply(UnityTransport transport, RoomConfig config)
         {
             bool webGl = Application.platform == RuntimePlatform.WebGLPlayer;
+            transport.MaxPacketQueueSize = 512;   // a full room sends every player his own packet in the same frame
             transport.UseWebSockets = ShouldUseWebSockets(webGl, config.WebSockets);
             // Listen on every interface. The host's own client connects to localhost.
             // A connect address of 0.0.0.0 makes StartHost wait on a socket that never completes.
@@ -24,6 +25,7 @@ namespace StreetEmpire.Multiplayer
         public static void ApplyRemote(UnityTransport transport, RoomConfig config, string address)
         {
             bool webGl = Application.platform == RuntimePlatform.WebGLPlayer;
+            transport.MaxPacketQueueSize = 512;   // a full room sends every player his own packet in the same frame
             transport.UseWebSockets = ShouldUseWebSockets(webGl, config.WebSockets);
             transport.SetConnectionData(string.IsNullOrWhiteSpace(address) ? "127.0.0.1" : address, config.Port);
         }

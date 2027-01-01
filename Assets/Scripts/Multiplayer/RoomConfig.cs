@@ -1,4 +1,4 @@
-// On-demand room size. A room holds 8 to 16 players (default 8).
+// On-demand room size. A room holds 8 to 50 players (default 8). 50 is what RoomLoadTests runs.
 // MinPlayers (2) is the smallest group that can play once people have joined.
 // It is not a smaller room: a requested size below 8 is raised to 8.
 using System;
@@ -11,7 +11,7 @@ namespace StreetEmpire.Multiplayer
         public const int MinPlayers = 2;
         public const int MinCapacity = 8;
         public const int DefaultMaxPlayers = 8;
-        public const int MaxCapacity = 16;
+        public const int MaxCapacity = 50;
         public const ushort DefaultPort = 7777;
         public const int DefaultTickRate = 30;
         public const float DefaultSyncSeconds = 0.05f;

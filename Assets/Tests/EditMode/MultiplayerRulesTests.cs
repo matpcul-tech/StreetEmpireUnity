@@ -24,14 +24,15 @@ namespace StreetEmpire.Tests
             Assert.AreEqual(0.05f, fresh.SyncSeconds);
             Assert.IsFalse(fresh.WebSockets);
             Assert.AreEqual(2, RoomConfig.MinPlayers);
-            Assert.AreEqual(16, RoomConfig.MaxCapacity);
+            Assert.AreEqual(50, RoomConfig.MaxCapacity);
 
             Assert.AreEqual(8, RoomConfig.ClampMaxPlayers(1));
             Assert.AreEqual(8, RoomConfig.ClampMaxPlayers(2));
             Assert.AreEqual(8, RoomConfig.ClampMaxPlayers(7));
             Assert.AreEqual(12, RoomConfig.ClampMaxPlayers(12));
             Assert.AreEqual(16, RoomConfig.ClampMaxPlayers(16));
-            Assert.AreEqual(16, RoomConfig.ClampMaxPlayers(40));
+            Assert.AreEqual(40, RoomConfig.ClampMaxPlayers(40));
+            Assert.AreEqual(50, RoomConfig.ClampMaxPlayers(400));
         }
 
         [Test]

@@ -71,8 +71,16 @@ namespace StreetEmpire.Multiplayer
 
         public void Bind(MultiplayerSession session) => Session = session;
 
+        /// <summary>Load tests put a whole room of players in one process: only the server's bridge may touch the city's statics.</summary>
+        public static bool FakePlayers;
+        /// <summary>This bridge feeds the city. Set at spawn: by the time it is taken down it no longer knows it was the server.</summary>
+        bool hooked;
+
         public override void OnNetworkSpawn()
         {
+            if (FakePlayers && !IsServer) return;
+            hooked = true;
+            PlayerSync.Clear();
             IncidentFeed.Clock = () => NetworkManager != null ? NetworkManager.ServerTime.TimeAsFloat : UnityEngine.Time.time;
             IncidentFeed.Send = (kind, x, z, hurt, seed) => ReportIncidentRpc(kind, x, z, hurt, seed);
             IncidentFeed.SendClose = (kind, x, z, role) => CloseIncidentRpc(kind, x, z, role);
@@ -92,6 +100,18 @@ namespace StreetEmpire.Multiplayer
 
         public override void OnNetworkDespawn()
         {
+            Unhook();
+            base.OnNetworkDespawn();
+        }
+
+        public override void OnDestroy() { Unhook(); base.OnDestroy(); }
+
+        /// <summary>The city goes back to playing alone, however the room ended.</summary>
+        void Unhook()
+        {
+            if (!hooked) return;
+            hooked = false;
+            PlayerSync.Clear();
             Incidents.OnListChanged -= OnIncidents;
             IncidentFeed.Clock = null;
             IncidentFeed.Send = null;
@@ -102,7 +122,6 @@ namespace StreetEmpire.Multiplayer
             ShiftSync.RemoteCity = false;
             ShiftSync.RemoteCount = 0;
             ShiftSync.HasLocal = false;
-            base.OnNetworkDespawn();
         }
 
         public RoleSwitchResult LastRoleSwitch { get; private set; }
@@ -128,6 +147,7 @@ namespace StreetEmpire.Multiplayer
         {
             if (Session == null) return false;
             bool left = Session.Leave(clientId);
+            field.Remove(clientId);
             if (left) CityPopulation.NoteSeated(Session.Roster.Count);
             if (left && IsSpawned && IsServer) Publish();
             return left;
@@ -274,7 +294,8 @@ namespace StreetEmpire.Multiplayer
 
         void Update()
         {
-            if (!IsSpawned) return;
+            if (!IsSpawned || !hooked) return;
+            SendPoses();
             CopyJobs();
             CopyRoles();
             // old incidents drop off the room's list
@@ -285,6 +306,53 @@ namespace StreetEmpire.Multiplayer
                 roomIncidents.Expire(RoomNow());
                 if (roomIncidents.All.Count != before) PublishIncidents();
             }
+        }
+
+        // ---- where everyone is (PlayerField decides who hears about whom) ----
+        /// <summary>Times a second we say where we are, and the server answers with who is near. The rest of the room comes once a second.</summary>
+        public const float PoseRate = 10f, FarRate = 1f;
+        readonly PlayerField field = new PlayerField();
+        readonly System.Collections.Generic.List<PoseNet> nearList = new System.Collections.Generic.List<PoseNet>(), farList = new System.Collections.Generic.List<PoseNet>();
+        float poseAt, nearAt, farAt;
+        /// <summary>For the load test: poses this client was sent, the bytes they took, and how long the server's last round took.</summary>
+        public int PosesHeard { get; private set; }
+        public int PoseBytes { get; private set; }
+        public double LastRoundMs { get; private set; }
+
+        void SendPoses()
+        {
+            float now = UnityEngine.Time.unscaledTime;
+            if (IsClient && now >= poseAt && PlayerSync.TryLocal(out var mine))
+            {
+                poseAt = now + 1f / PoseRate; mine.Id = NetworkManager.LocalClientId; MoveRpc(PoseNet.From(mine));
+            }
+            if (!IsServer || now < nearAt) return;
+            nearAt = now + 1f / PoseRate; bool far = now >= farAt; if (far) farAt = now + 1f / FarRate;
+            var watch = System.Diagnostics.Stopwatch.StartNew(); field.Expire(now);
+            var ids = NetworkManager.ConnectedClientsIds;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                field.For(ids[i], nearList, far ? farList : null);
+                if (nearList.Count > 0) PosesRpc(nearList.ToArray(), RpcTarget.Single(ids[i], RpcTargetUse.Temp));
+                if (far && farList.Count > 0) PosesRpc(farList.ToArray(), RpcTarget.Single(ids[i], RpcTargetUse.Temp));
+            }
+            LastRoundMs = watch.Elapsed.TotalMilliseconds;
+        }
+
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
+        public void MoveRpc(PoseNet pose, RpcParams rpcParams = default)
+        {
+            pose.Id = (uint)rpcParams.Receive.SenderClientId;   // he can only speak for himself
+            field.Set(pose, UnityEngine.Time.unscaledTime);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable)]
+        void PosesRpc(PoseNet[] poses, RpcParams rpcParams = default)
+        {
+            PosesHeard += poses.Length; PoseBytes += poses.Length * PoseNet.Bytes;
+            if (!hooked) return;
+            float now = UnityEngine.Time.unscaledTime;
+            for (int i = 0; i < poses.Length; i++) PlayerSync.Receive(poses[i].ToPose(), now);
         }
 
         float RoomNow() => NetworkManager.ServerTime.TimeAsFloat;
@@ -326,13 +394,13 @@ namespace StreetEmpire.Multiplayer
 
         void PublishIncidents()
         {
-            while (Incidents.Count > 0) Incidents.RemoveAt(Incidents.Count - 1);
-            var all = roomIncidents.All;
+            var all = roomIncidents.All; incidentsNow.Clear();
             for (int i = 0; i < all.Count; i++)
             {
                 var inc = all[i];
-                Incidents.Add(new IncidentNet { Id = inc.Id, Kind = inc.Kind, Seed = inc.Seed, Open = inc.Open, X = inc.X, Z = inc.Z, At = inc.At, Hurt = (byte)(inc.Hurt ? 1 : 0), Secured = (byte)(inc.Secured ? 1 : 0), Worked = (byte)(inc.Worked ? 1 : 0) });
+                incidentsNow.Add(new IncidentNet { Id = inc.Id, Kind = inc.Kind, Seed = inc.Seed, Open = inc.Open, X = inc.X, Z = inc.Z, At = inc.At, Hurt = (byte)(inc.Hurt ? 1 : 0), Secured = (byte)(inc.Secured ? 1 : 0), Worked = (byte)(inc.Worked ? 1 : 0) });
             }
+            Match(Incidents, incidentsNow);
         }
 
         /// <summary>Every phone takes the room's list as its own board.</summary>
@@ -402,13 +470,13 @@ namespace StreetEmpire.Multiplayer
                 for (int i = 0; i < ids.Length && remoteN < ShiftSync.Remotes.Length; i++)
                 {
                     if (!Session.World.TryGet(ids[i], out var seat)) continue;
-                    ShiftSync.Remotes[remoteN++] = new RemoteSeat { Id = seat.Id, Code = seat.Body };
+                    ShiftSync.Remotes[remoteN++] = new RemoteSeat { Id = seat.Id, Code = seat.Body, Crew = (int)seat.Crew };
                 }
             }
             else
             {
                 for (int i = 0; i < Seats.Count && remoteN < ShiftSync.Remotes.Length; i++)
-                    ShiftSync.Remotes[remoteN++] = new RemoteSeat { Id = Seats[i].ClientId, Code = Seats[i].Body };
+                    ShiftSync.Remotes[remoteN++] = new RemoteSeat { Id = Seats[i].ClientId, Code = Seats[i].Body, Crew = Seats[i].Crew };
             }
             ShiftSync.RemoteCount = remoteN;
         }
@@ -443,14 +511,13 @@ namespace StreetEmpire.Multiplayer
         void Publish()
         {
             if (Session == null) return;
-            while (Seats.Count > 0) Seats.RemoveAt(Seats.Count - 1);
-            while (Turf.Count > 0) Turf.RemoveAt(Turf.Count - 1);
+            seatsNow.Clear(); turfNow.Clear(); jobsNow.Clear();
             var ids = Session.World.PlayerIds();
             for (int i = 0; i < ids.Length; i++)
             {
                 if (!Session.World.TryGet(ids[i], out var seat)) continue;
                 var progress = seat.Profile != null ? seat.Profile.Find(seat.Role) : null;
-                Seats.Add(new SeatNet
+                seatsNow.Add(new SeatNet
                 {
                     ClientId = ids[i],
                     Role = (int)seat.Role,
@@ -468,14 +535,13 @@ namespace StreetEmpire.Multiplayer
             {
                 var owner = Session.World.TurfOwner(b);
                 if (owner == CrewId.None) continue;
-                Turf.Add(new TurfNet { BlockId = b, Crew = (int)owner });
+                turfNow.Add(new TurfNet { BlockId = b, Crew = (int)owner });
             }
-            while (Jobs.Count > 0) Jobs.RemoveAt(Jobs.Count - 1);
             var posted = Session.World.Jobs;
             for (int i = 0; i < posted.Count; i++)
             {
                 var ping = posted[i];
-                Jobs.Add(new JobNet
+                jobsNow.Add(new JobNet
                 {
                     Actor = ping.Actor,
                     Subject = ping.Subject,
@@ -488,6 +554,24 @@ namespace StreetEmpire.Multiplayer
                     Z = ping.Z,
                     Step = ping.Step,
                 });
+            }
+            Match(Seats, seatsNow); Match(Turf, turfNow); Match(Jobs, jobsNow);
+        }
+
+        readonly System.Collections.Generic.List<SeatNet> seatsNow = new System.Collections.Generic.List<SeatNet>();
+        readonly System.Collections.Generic.List<TurfNet> turfNow = new System.Collections.Generic.List<TurfNet>();
+        readonly System.Collections.Generic.List<JobNet> jobsNow = new System.Collections.Generic.List<JobNet>();
+        readonly System.Collections.Generic.List<IncidentNet> incidentsNow = new System.Collections.Generic.List<IncidentNet>();
+
+        /// <summary>Brings a shared list to what it should be by changing only the rows that differ. Every change used to empty all
+        /// the lists and fill them again, so one player earning a dollar sent every phone the whole room.</summary>
+        static void Match<T>(NetworkList<T> list, System.Collections.Generic.List<T> want) where T : unmanaged, IEquatable<T>
+        {
+            while (list.Count > want.Count) list.RemoveAt(list.Count - 1);
+            for (int i = 0; i < want.Count; i++)
+            {
+                if (i >= list.Count) list.Add(want[i]);
+                else if (!list[i].Equals(want[i])) list[i] = want[i];
             }
         }
     }

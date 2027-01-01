@@ -1,4 +1,4 @@
-// Room seats (8 to 16, every role) and crew balance (only players whose shift is Crew).
+// Room seats (8 to 50, every role) and crew balance (only players whose shift is Crew).
 using System.Collections.Generic;
 
 namespace StreetEmpire.Multiplayer
