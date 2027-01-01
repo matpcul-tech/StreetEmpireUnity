@@ -10,47 +10,42 @@ namespace StreetEmpire.Tests
     public class MusicScoreTests
     {
         [Test]
-        public void TitleAlwaysGetsKingRandoHook()
+        public void HisSongsAreOnlyOnTheCarRadio()
         {
             Assert.AreEqual(MusicBed.Menu, MusicScore.Pick(true, true, true, true, true));
-            Assert.AreEqual("kingrando_01_hook", MusicScore.MenuClip);
-            Assert.AreEqual(MusicScore.Hook, MusicScore.MenuClip);
-            Assert.AreEqual("Hook (Chorus)", MusicScore.TitleOf(MusicScore.MenuClip));
-            Assert.IsFalse(MusicScore.UsesPlaylist(MusicBed.Menu));
-        }
-
-        [Test]
-        public void EveryGameplayBedUsesThePlaylist()
-        {
-            Assert.AreEqual(MusicBed.DayFoot, MusicScore.Pick(false, false, false, true, false));
-            Assert.AreEqual(MusicBed.Night, MusicScore.Pick(false, false, false, true, true));
-            Assert.AreEqual(MusicBed.Chase, MusicScore.Pick(false, true, false, true, false));
-            Assert.AreEqual(MusicBed.Chase, MusicScore.Pick(false, true, true, true, true));
             Assert.AreEqual(MusicBed.Radio, MusicScore.Pick(false, false, true, true, false));
+            Assert.AreEqual(MusicBed.Radio, MusicScore.Pick(false, true, true, true, true), "a chase does not turn the radio off");
+            Assert.AreEqual(MusicBed.Chase, MusicScore.Pick(false, true, true, false, true), "with the radio off it does");
+            Assert.AreEqual(MusicBed.Chase, MusicScore.Pick(false, true, false, true, false));
+            Assert.AreEqual(MusicBed.DayFoot, MusicScore.Pick(false, false, false, true, false));
             Assert.AreEqual(MusicBed.DayFoot, MusicScore.Pick(false, false, true, false, false));
             Assert.AreEqual(MusicBed.Night, MusicScore.Pick(false, false, true, false, true));
-            foreach (var bed in new[] { MusicBed.DayFoot, MusicBed.Night, MusicBed.Chase, MusicBed.Radio })
-                Assert.IsTrue(MusicScore.UsesPlaylist(bed), bed.ToString());
+            Assert.IsTrue(MusicScore.UsesPlaylist(MusicBed.Radio));
+            Assert.IsNull(MusicScore.BedClip(MusicBed.Radio, 12f));
+            var heard = new HashSet<string>();
+            foreach (var bed in new[] { MusicBed.Menu, MusicBed.DayFoot, MusicBed.Night, MusicBed.Chase })
+                for (float h = 0f; h < 24f; h += 0.5f)
+                {
+                    Assert.IsFalse(MusicScore.UsesPlaylist(bed), bed.ToString());
+                    string id = MusicScore.BedClip(bed, h);
+                    CollectionAssert.Contains(MusicScore.BedIds, id, bed + " at " + h);
+                    heard.Add(id);
+                }
+            Assert.AreEqual(MusicScore.BedIds.Length, heard.Count, "every instrumental is used somewhere");
         }
 
         [Test]
-        public void ThePoolIsTheNineKingRandoSongsAndNothingElse()
+        public void TheFilesAreTheNineSongsAndFiveInstrumentals()
         {
-            Assert.AreEqual(9, MusicScore.AllClipIds.Length);
+            Assert.AreEqual(9, MusicScore.PlaylistIds.Length);
             Assert.AreEqual("Drop It Low", MusicScore.TitleOf(MusicScore.DropItLow), "his own song, not a cover");
-            CollectionAssert.AreEqual(MusicScore.AllClipIds, MusicScore.PlaylistIds);
-            var seen = new HashSet<string>();
-            foreach (var id in MusicScore.AllClipIds)
-            {
-                StringAssert.StartsWith("kingrando_", id);
-                Assert.IsTrue(seen.Add(id), "duplicate " + id);
-                Assert.AreNotEqual(id, MusicScore.TitleOf(id), id + " needs a title");
-            }
-            string dir = Path.Combine(Application.dataPath, "Resources/Music");
-            var files = Directory.GetFiles(dir, "*.ogg");
-            Assert.AreEqual(9, files.Length, "only the 9 King Rando songs should be in Resources/Music");
-            foreach (var f in files)
-                StringAssert.StartsWith("kingrando_", Path.GetFileName(f));
+            var want = new HashSet<string>();
+            foreach (var id in MusicScore.PlaylistIds) { StringAssert.StartsWith("kingrando_", id); Assert.IsTrue(want.Add(id), "duplicate " + id); }
+            foreach (var id in MusicScore.BedIds) { StringAssert.StartsWith("street_empire_", id); Assert.IsTrue(want.Add(id), "duplicate " + id); }
+            foreach (var id in want) Assert.AreNotEqual(id, MusicScore.TitleOf(id), id + " needs a title");
+            var files = new HashSet<string>();
+            foreach (var f in Directory.GetFiles(Path.Combine(Application.dataPath, "Resources/Music"), "*.ogg")) files.Add(Path.GetFileNameWithoutExtension(f));
+            CollectionAssert.AreEquivalent(want, files);
         }
 
         [Test]
@@ -86,13 +81,13 @@ namespace StreetEmpire.Tests
         }
 
         [Test]
-        public void PlaylistDoesNotFollowTheMenuSongWithTheSameSong()
+        public void APlaylistDoesNotStartWithASongJustHeard()
         {
             for (int seed = 0; seed < 200; seed++)
             {
                 var p = new MusicPlaylist(MusicScore.PlaylistIds, seed);
-                p.NotePlayed(MusicScore.MenuClip);
-                Assert.AreNotEqual(MusicScore.MenuClip, p.Next(), "seed " + seed);
+                p.NotePlayed(MusicScore.Hook);
+                Assert.AreNotEqual(MusicScore.Hook, p.Next(), "seed " + seed);
             }
         }
 
