@@ -1,6 +1,7 @@
 // Which bed the soundtrack should play. The title screen plays King Rando's "Hook (Chorus)".
 // Everywhere else in play (on foot by day or night, wanted or chase, and the car radio) plays from
-// the 12 King Rando songs as one shuffled playlist, see MusicPlaylist.
+// the 9 King Rando songs as one shuffled playlist, see MusicPlaylist. Three more (Juicy Bootie, Snitches, Arm and Hammer)
+// stay out until the Meshy awards are judged: the contest bars sexual and violent content and other people's brands.
 using StreetEmpire.City;
 
 namespace StreetEmpire.Audio
@@ -20,21 +21,18 @@ namespace StreetEmpire.Audio
         public const string DropItLow = "kingrando_07_drop_it_low";
         public const string Untitled = "kingrando_08_untitled";
         public const string BrohoodWars = "kingrando_09_brohood_wars";
-        public const string JuicyBootie = "kingrando_10_juicy_bootie";
-        public const string Snitches = "kingrando_11_snitches";
-        public const string ArmAndHammer = "kingrando_12_arm_and_hammer";
 
         /// <summary>The title screen song.</summary>
         public const string MenuClip = Hook;
 
-        /// <summary>Every song in the game. Gameplay draws from all 12.</summary>
+        /// <summary>Every song in the game. Gameplay draws from all 9.</summary>
         public static readonly string[] AllClipIds =
         {
             Hook, FameGameWhiplash, ClubbinAndPoppin, WeInTheClub,
-            ClickBeTight, BounceThat, DropItLow, Untitled, BrohoodWars, JuicyBootie, Snitches, ArmAndHammer
+            ClickBeTight, BounceThat, DropItLow, Untitled, BrohoodWars
         };
 
-        /// <summary>The gameplay pool: all 12 songs, shared by foot, night, chase, and radio.</summary>
+        /// <summary>The gameplay pool: all 9 songs, shared by foot, night, chase, and radio.</summary>
         public static readonly string[] PlaylistIds = AllClipIds;
 
         public static bool NightAt(float hour) => hour < DayCycle.SunriseHour || hour > DayCycle.SunsetHour;
@@ -62,12 +60,9 @@ namespace StreetEmpire.Audio
                 case WeInTheClub: return "We in the Club";
                 case ClickBeTight: return "Click Be Tight";
                 case BounceThat: return "Bounce That";
-                case DropItLow: return "Drop It Low (Cover)";
+                case DropItLow: return "Drop It Low";
                 case Untitled: return "King Rando Track 8";
                 case BrohoodWars: return "Brohood Wars";
-                case JuicyBootie: return "Juicy Bootie";
-                case Snitches: return "Snitches";
-                case ArmAndHammer: return "Arm and Hammer";
                 default: return clipId ?? "";
             }
         }
