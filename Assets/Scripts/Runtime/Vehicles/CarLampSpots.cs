@@ -13,25 +13,25 @@ namespace StreetEmpire.Vehicles
     {
         public readonly struct Spot
         {
-            public readonly float x, headY, headZ, tailY, tailZ;
-            public Spot(float x, float headY, float headZ, float tailY, float tailZ) { this.x = x; this.headY = headY; this.headZ = headZ; this.tailY = tailY; this.tailZ = tailZ; }
+            public readonly float x, headY, headZ, tailY, tailZ, tailX;
+            public Spot(float x, float headY, float headZ, float tailY, float tailZ, float tailX = 0f) { this.x = x; this.tailX = tailX > 0f ? tailX : x; this.headY = headY; this.headZ = headZ; this.tailY = tailY; this.tailZ = tailZ; }
         }
 
         static readonly Dictionary<string, Spot> Cars = new()
         {
-            ["sedan-clean"] = new Spot(0.65f, 0.55f, 2.28f, 0.51f, -2.34f),
-            ["sedan"] = new Spot(0.79f, 0.69f, 2.29f, 0.65f, -2.33f),
-            ["police"] = new Spot(0.69f, 0.69f, 2.36f, 0.65f, -2.44f),
-            ["coupe"] = new Spot(0.50f, 0.52f, 2.20f, 0.50f, -2.23f),
-            ["lowrider"] = new Spot(0.72f, 0.61f, 2.58f, 0.57f, -2.61f),
-            ["pickup"] = new Spot(0.73f, 0.88f, 2.51f, 0.84f, -2.54f),
-            ["suv"] = new Spot(0.72f, 0.82f, 2.26f, 0.78f, -2.31f),
-            ["taxi"] = new Spot(0.66f, 0.76f, 2.42f, 0.72f, -2.47f),
-            ["van"] = new Spot(0.74f, 1.00f, 2.45f, 0.96f, -2.47f),
-            ["hatchback"] = new Spot(0.60f, 0.62f, 1.91f, 0.58f, -1.97f),
-            ["minivan"] = new Spot(0.57f, 0.74f, 2.24f, 0.70f, -2.29f),
-            ["luxury-sedan"] = new Spot(0.58f, 0.64f, 2.43f, 0.60f, -2.55f),
-            ["limo"] = new Spot(0.58f, 0.75f, 3.19f, 0.72f, -3.28f),   // v76z29: the limo fitted to 6.8 m (0.723 of the mesh)
+            ["sedan-clean"] = new Spot(0.52f, 0.66f, 2.29f, 0.75f, -2.35f),   // built car: the middle of its lamps
+            ["sedan"] = new Spot(0.54f, 0.65f, 2.46f, 0.72f, -2.46f),   // built car: the middle of its lamps
+            ["police"] = new Spot(0.56f, 0.67f, 2.51f, 0.75f, -2.59f),   // built car: the middle of its lamps
+            ["coupe"] = new Spot(0.54f, 0.61f, 2.17f, 0.70f, -2.22f),   // built car: the middle of its lamps
+            ["lowrider"] = new Spot(0.69f, 0.64f, 2.59f, 0.69f, -2.59f),   // built car: the middle of its lamps
+            ["pickup"] = new Spot(0.58f, 0.79f, 2.57f, 0.91f, -2.56f, 0.85f),   // built car: the middle of its lamps
+            ["suv"] = new Spot(0.57f, 0.78f, 2.39f, 0.96f, -2.37f, 0.79f),   // built car: the middle of its lamps
+            ["taxi"] = new Spot(0.56f, 0.68f, 2.56f, 0.75f, -2.56f),   // built car: the middle of its lamps
+            ["van"] = new Spot(0.63f, 0.81f, 2.62f, 0.97f, -2.61f, 0.85f),   // built car: the middle of its lamps
+            ["hatchback"] = new Spot(0.51f, 0.64f, 1.97f, 0.76f, -1.99f, 0.57f),   // built car: the middle of its lamps
+            ["minivan"] = new Spot(0.55f, 0.69f, 2.37f, 0.85f, -2.39f, 0.75f),   // built car: the middle of its lamps
+            ["luxury-sedan"] = new Spot(0.54f, 0.67f, 2.59f, 0.75f, -2.59f),   // built car: the middle of its lamps
+            ["limo"] = new Spot(0.55f, 0.68f, 3.36f, 0.76f, -3.36f),   // built car: the middle of its lamps
             ["tow-truck"] = new Spot(0.84f, 1.04f, 4.26f, 0.70f, -4.34f),   // v76z29: width capped at 2.55 m
             ["ambulance"] = new Spot(0.76f, 0.94f, 3.19f, 0.86f, -3.15f),
             ["ice-cream-truck"] = new Spot(0.84f, 0.91f, 3.23f, 0.87f, -3.25f),

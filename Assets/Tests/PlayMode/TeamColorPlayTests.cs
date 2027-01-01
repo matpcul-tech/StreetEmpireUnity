@@ -139,24 +139,24 @@ namespace StreetEmpire.Tests
                 Assert.IsFalse(mat.StartsWith("orange-rp-"), mat);
             }
 
-            Expect(turf, homeIndex, "blues", "blue-rp-", "blues");
-            Expect(turf, homeIndex, "golds", "gold-rp-", "golds");
-            Expect(turf, homeIndex, "orange", "orange-rp-", "player");
+            Expect(turf, homeIndex, "blues", "blues");
+            Expect(turf, homeIndex, "golds", "golds");
+            Expect(turf, homeIndex, "orange", "player");
             PlayerCrew.Clear();
             turf.ApplyCrewColors();
             Assert.IsTrue(Close(turf.Tint(Turf.You), turf.CrewColor("player")));
             string back = MatOf(turf.TemplateFor(Turf.You, false));
-            Assert.IsTrue(back.StartsWith("orange-rp-"), back);
+            Assert.IsTrue(back.StartsWith("orange-"), back);
         }
 
-        static void Expect(TurfWar turf, int homeIndex, string crew, string prefix, string colorId)
+        static void Expect(TurfWar turf, int homeIndex, string crew, string colorId)
         {
             PlayerCrew.Set(crew);
             turf.ApplyCrewColors();
             Assert.IsTrue(Close(turf.radar.turfColor[homeIndex], turf.CrewColor(colorId)), crew);
             Assert.IsTrue(Close(turf.radar.PlayerTint, turf.CrewColor(colorId)), crew + " fill");
             string mat = MatOf(turf.TemplateFor(Turf.You, false));
-            Assert.IsTrue(mat.StartsWith(prefix), crew + " wore " + mat);
+            Assert.IsTrue(PlayerCrew.WearsGuard(crew, mat), crew + " wore " + mat);
             string rival = MatOf(turf.TemplateFor("reds", false));
             Assert.IsTrue(rival.StartsWith("reds-"), "rival reds stayed " + rival);
         }

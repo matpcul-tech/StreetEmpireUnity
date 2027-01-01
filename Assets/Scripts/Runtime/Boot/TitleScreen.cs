@@ -1,6 +1,7 @@
 // The title screen, shown in the Boot scene once the crash report (if any) has been dealt with.
 //   Continue        only when a save exists: loads the save straight into play, no opening
-//   New Game        with a save, asks "Start over?" first; on Yes the save is wiped. Then the game loads and a new game
+//   New Game        with a save, asks "Start over?" first. Then it asks which side: the street or the badge, and only then is
+//                   the old save wiped. The badge starts the police story (Game.BadgeStory). On the street, a new game
 //                   plays the One Block opening (a tap skips it) and starts Bag Back on Unc's line. With no clip it
 //                   falls back to the old scuffle opening.
 //   Watch Opening   plays the clip and comes back here; nothing in the game changes
@@ -11,6 +12,7 @@
 // Web builds can open it with ?title=save (pretend a save exists, to see Continue) or ?title=confirm (the Start over dialog),
 // and ?title=0 or any shot= skips the title so the screenshot tools still land in the game.
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using StreetEmpire.Game;
@@ -22,7 +24,7 @@ namespace StreetEmpire.Boot
 {
     public class TitleScreen : MonoBehaviour
     {
-        public enum Mode { Menu, Confirm, Watching, Loading, Online }
+        public enum Mode { Menu, Confirm, Watching, Loading, Online, Side }
 
         public const string GameScene = "Eastside";
         public const string ConfirmText = "Start over? Your current progress will be lost.";
@@ -112,6 +114,7 @@ namespace StreetEmpire.Boot
 
         void OnDestroy()
         {
+            CloseSides();
             if (backdrop != null) Destroy(backdrop);
             if (solidDark != null) Destroy(solidDark);
             if (solidLit != null) Destroy(solidLit);
@@ -126,6 +129,12 @@ namespace StreetEmpire.Boot
             if (Current != Mode.Menu || !HasSave) return false;
             Debug.Log(Tag + "Continue");
             OnlineArrival.Clear();
+            if (BadgeStory.Exists())
+            {
+                if (!BadgeStory.Resume()) return false;
+                Current = Mode.Loading;
+                return true;
+            }
             ContinueRequested = true;
             if (RestoreLook != null) RestoreLook();
             Go();
@@ -338,21 +347,67 @@ namespace StreetEmpire.Boot
             return true;
         }
 
-        /// <summary>With a save: shows the Start over dialog. Without one: starts a new game at once.</summary>
+        /// <summary>With a save: shows the Start over dialog. Without one: straight to picking a side.</summary>
         public bool PressNewGame()
         {
             if (Current != Mode.Menu) return false;
             Debug.Log(Tag + "New Game, save exists: " + HasSave);
             OnlineArrival.Clear();
-            if (HasSave) { Current = Mode.Confirm; return true; }
-            NewGame();
+            if (HasSave) Current = Mode.Confirm;
+            else OpenSides();
             return true;
         }
 
         public bool ConfirmYes()
         {
             if (Current != Mode.Confirm) return false;
+            OpenSides();
+            return true;
+        }
+
+        public SidePicker Sides { get; private set; }
+
+        void OpenSides()
+        {
+            Current = Mode.Side;
+            Sides = SidePicker.Open(this, backdrop, slug => { var f = Portrait(slug); return f; });
+        }
+
+        void CloseSides()
+        {
+            if (Sides != null) Destroy(Sides.gameObject);
+            Sides = null;
+        }
+
+        /// <summary>The street: the save is wiped and the crew game starts with its opening.</summary>
+        public bool PickStreet()
+        {
+            if (Current != Mode.Side) return false;
+            CloseSides();
             NewGame();
+            return true;
+        }
+
+        /// <summary>The badge: the save is wiped and the police story starts on patrol.</summary>
+        public bool PickBadge(bool female)
+        {
+            if (Current != Mode.Side) return false;
+            CloseSides();
+            Debug.Log(Tag + "the badge, female " + female);
+            if (!BadgeStory.StartNew(female)) { Current = Mode.Menu; HasSave = SaveGame.Exists(); return false; }
+            ContinueRequested = false;
+            HasSave = false;
+            Banner = "";
+            Current = Mode.Loading;
+            return true;
+        }
+
+        /// <summary>Back to the menu from the two sides. Nothing was wiped.</summary>
+        public bool LeaveSides()
+        {
+            if (Current != Mode.Side) return false;
+            CloseSides();
+            Current = Mode.Menu;
             return true;
         }
 
@@ -474,13 +529,14 @@ namespace StreetEmpire.Boot
 
         void OnGUI()
         {
-            if (Current == Mode.Watching) return;
+            if (Current == Mode.Watching || Current == Mode.Side) return;   // the sides are a canvas (SidePicker), and IMGUI would draw over it
             MakeStyles();
             DrawBackdrop();
             var sa = SafeRect();
             float h = sa.height;
             if (Current == Mode.Loading)
             {
+                DrawBrand(MenuShell.Layout(sa.x, sa.y, sa.width, sa.height, MenuShell.TabHome).Bar);
                 GUI.Label(new Rect(sa.x, sa.y + h * 0.55f, sa.width, h * 0.12f), "Loading...", bodyStyle);
                 return;
             }
@@ -537,7 +593,7 @@ namespace StreetEmpire.Boot
             {
                 GUI.DrawTexture(Box(place.Play), MenuTheme.ContinueWash(), ScaleMode.StretchToFill, true);
                 if (GUI.Button(Box(place.Play), "CONTINUE", continueStyle)) PressContinue();
-                string status = MenuShell.StatusLine(ReadFacts());
+                string status = BadgeStory.Exists() ? BadgeStory.StatusLine() : MenuShell.StatusLine(ReadFacts());
                 if (!string.IsNullOrEmpty(status))
                     GUI.Label(Box(place.Status), status, statusStyle);
             }
@@ -555,17 +611,47 @@ namespace StreetEmpire.Boot
             GUI.Label(new Rect(place.Watch.X, place.Watch.Bottom, place.Watch.W, 22f), BuildLabel(), stamp);
         }
 
+        readonly Dictionary<int, GUIStyle[]> brandCache = new Dictionary<int, GUIStyle[]>();
+        int brandCacheScreen = -1;
+        int brandCacheWidth = -1;
+
         void DrawBrand(MenuBox bar)
         {
-            float streetH = bar.H * 0.34f;
-            float empireH = bar.H * 0.46f;
-            GUI.Label(new Rect(bar.X, bar.Y, bar.W, streetH), "STREET", brandWhite);
-            GUI.Label(new Rect(bar.X, bar.Y + streetH * 0.78f, bar.W, empireH), "EMPIRE", brandOrange);
-            float lineY = bar.Y + streetH + empireH * 0.62f;
+            // Bebas draws its capitals in the upper part of the line box. Keep each word apart, and put PORT CALDER
+            // wholly below EMPIRE so the subtitle stays readable.
+            int key = Mathf.RoundToInt(bar.H);
+            if (brandCacheScreen != Screen.height) { brandCache.Clear(); brandCacheScreen = Screen.height; }
+            if (brandCacheWidth != Screen.width) { brandCache.Clear(); brandCacheWidth = Screen.width; }
+            if (!brandCache.TryGetValue(key, out var styles))
+            {
+                styles = new[]
+                {
+                    new GUIStyle(brandWhite) { fontSize = Mathf.RoundToInt(bar.H * 0.34f), wordWrap = false, clipping = TextClipping.Overflow },
+                    new GUIStyle(brandOrange) { fontSize = Mathf.RoundToInt(bar.H * 0.41f), wordWrap = false, clipping = TextClipping.Overflow },
+                    new GUIStyle(brandSmall) { fontSize = Mathf.Max(brandSmall.fontSize, Mathf.RoundToInt(bar.H * 0.10f)), wordWrap = false, clipping = TextClipping.Overflow },
+                };
+                float widest = Mathf.Max(styles[0].CalcSize(new GUIContent("STREET")).x, styles[1].CalcSize(new GUIContent("EMPIRE")).x);
+                float available = Mathf.Max(40f, Screen.width - bar.X - 16f);
+                if (widest > available)
+                {
+                    float fit = available / widest;
+                    foreach (var st in styles) st.fontSize = Mathf.Max(12, Mathf.FloorToInt(st.fontSize * fit));
+                }
+                brandCache[key] = styles;
+            }
+            var street = styles[0]; var empire = styles[1]; var sub = styles[2];
+            float streetH = street.fontSize * 1.25f;
+            float empireH = empire.fontSize * 1.25f;
+            float empireY = bar.Y + street.fontSize * 1.0f;
+            GUI.Label(new Rect(bar.X, bar.Y, bar.W * 2f, streetH), "STREET", street);
+            GUI.Label(new Rect(bar.X, empireY, bar.W * 2f, empireH), "EMPIRE", empire);
+            float subH = sub.fontSize + 12f;
+            float subY = empireY + empire.fontSize * 1.08f;
+            float ruleW = Mathf.Max(72f, bar.H * 0.30f);
             GUI.color = MenuTheme.Accent;
-            GUI.DrawTexture(new Rect(bar.X, lineY, Mathf.Min(72f, bar.W * 0.16f), 3f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(bar.X, subY + subH * 0.5f - 1.5f, ruleW, Mathf.Max(3f, bar.H * 0.014f)), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            Spaced(new Rect(bar.X + Mathf.Min(84f, bar.W * 0.2f), lineY - brandSmall.fontSize * 0.35f, bar.W * 0.75f, brandSmall.fontSize + 8f), "PORT CALDER", brandSmall);
+            Spaced(new Rect(bar.X + ruleW + sub.fontSize * 0.6f, subY, bar.W * 2f, subH), "PORT CALDER", sub);
         }
 
         static void Spaced(Rect rect, string text, GUIStyle style)
@@ -823,14 +909,18 @@ namespace StreetEmpire.Boot
             var view = new Rect(frame.Cards.X, frame.Cards.Y, frame.Cards.W, frame.Cards.H);
             var inner = new Rect(0f, 0f, Mathf.Max(contentW, frame.Cards.W), Mathf.Max(contentH, frame.Cards.H));
             if (grid.Scrolls) castScroll = GUI.BeginScrollView(view, castScroll, inner);
-            float x0 = grid.Scrolls ? 0f : frame.Cards.X + Mathf.Max(0f, (frame.Cards.W - contentW) * 0.5f);
-            float y0 = grid.Scrolls ? 0f : frame.Cards.Y;
+            // Each row is centered on its own, so a short last row (Investigator) or a tab with one or two faces
+            // sits in the middle instead of leaving a hole on one side.
+            float y0 = grid.Scrolls ? 0f : frame.Cards.Y + Mathf.Max(0f, (frame.Cards.H - contentH) * 0.5f);
             int drawn = 0;
             for (int i = 0; i < slots.Length; i++)
             {
                 if (slots[i].Group != group) continue;
-                int col = drawn % grid.Columns;
-                int row = drawn / grid.Columns;
+                int row = drawn < CastLayout.MaxColumns ? 0 : 1;
+                int col = row == 0 ? drawn : drawn - CastLayout.MaxColumns;
+                int inRow = CastLayout.RowCount(count, row);
+                float rowW = inRow * grid.CardW + Mathf.Max(0, inRow - 1) * grid.Gap;
+                float x0 = grid.Scrolls ? 0f : frame.Cards.X + Mathf.Max(0f, (frame.Cards.W - rowW) * 0.5f);
                 var rect = new Rect(
                     x0 + col * (grid.CardW + grid.Gap),
                     y0 + row * (grid.CardH + grid.Gap),
@@ -1207,7 +1297,7 @@ namespace StreetEmpire.Boot
                 case "BUS B": return "bus-f-1";
                 case "CAB A": return "cab-m-1";
                 case "CAB B": return "cab-f-1";
-                case "EMS": return "ems-m-1";
+                case "EMS": case "EMS A": return "ems-m-1";
                 case "EMS B": return "ems-f-1";
                 case "MECHANIC": return "mech-m-1";
                 default: return label;

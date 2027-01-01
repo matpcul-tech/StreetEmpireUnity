@@ -141,6 +141,14 @@ namespace StreetEmpire.UI
             for (; n < strokes.Count; n++) strokes[n].enabled = false;
         }
 
+        readonly List<PlayerPose> playerPoses = new(); readonly List<bool> playerFresh = new();
+        static readonly Color[] CrewTints = { Color.white, new Color32(0xe8, 0x3b, 0x3b, 255), new Color32(0x3b, 0x82, 0xf6, 255), new Color32(0xff, 0x8a, 0x1a, 255), new Color32(0xf2, 0xc1, 0x2e, 255) };
+        static Color CrewTint(ulong id)
+        {
+            for (int i = 0; i < ShiftSync.RemoteCount && i < ShiftSync.Remotes.Length; i++) if (ShiftSync.Remotes[i].Id == id) return CrewTints[Mathf.Clamp(ShiftSync.Remotes[i].Crew, 0, CrewTints.Length - 1)];
+            return CrewTints[0];
+        }
+
         void LateUpdate()
         {
             var s = GameSession.Instance; var cam = Camera.main;
@@ -167,6 +175,12 @@ namespace StreetEmpire.UI
                 if (h == null || h.Down) continue;
                 bool cop = h.GetComponent<Cop>() != null;
                 Put(ToRadar(h.transform.position, p, yaw), cop ? (flash ? CopRed : CopBlue) : Locals, cop ? 10f : 8f, false, false);
+            }
+            // the other players in the room, near or across town, in their crew's color with a dark ring
+            if (ShiftSync.HasLocal)
+            {
+                PlayerSync.Read(Time.unscaledTime, playerPoses, playerFresh);
+                for (int i = 0; i < playerPoses.Count; i++) if (playerPoses[i].Id != ShiftSync.LocalId && !playerPoses[i].Down) Put(ToRadar(playerPoses[i].At, p, yaw), CrewTint(playerPoses[i].Id), 15f, false, true);
             }
             foreach (var c in s.cruisers) if (c != null) Put(ToRadar(c.transform.position, p, yaw), flash ? CopBlue : CopRed, 13f, false, false);
             bool offer = job != null && job.Stage == MissionRunner.State.Offered;

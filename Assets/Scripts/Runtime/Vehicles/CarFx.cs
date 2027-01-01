@@ -57,7 +57,7 @@ namespace StreetEmpire.Vehicles
                 {
                     float hs = CarLampSpots.HeadSize(s.z), ts = CarLampSpots.TailSize(s.z);
                     heads = new[] { Lamp(transform, "Headlamp L", new Vector3(c.x - cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false), Lamp(transform, "Headlamp R", new Vector3(c.x + cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false) };
-                    tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - cs.x, cs.tailY, cs.tailZ - 0.055f), ts, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + cs.x, cs.tailY, cs.tailZ - 0.055f), ts, tailMat, true) };
+                    tails = new[] { Lamp(transform, "Tail lamp L", new Vector3(c.x - cs.tailX, cs.tailY, cs.tailZ - 0.055f), ts, tailMat, true), Lamp(transform, "Tail lamp R", new Vector3(c.x + cs.tailX, cs.tailY, cs.tailZ - 0.055f), ts, tailMat, true) };
                     y = cs.headY; front = cs.headZ + 0.04f;
                 }
                 else
@@ -113,8 +113,8 @@ namespace StreetEmpire.Vehicles
                 float hs = CarLampSpots.HeadSize(s.z), ts = CarLampSpots.TailSize(s.z);
                 Lamp(root.transform, "Headlamp L", new Vector3(c.x - cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false).SetActive(true);
                 Lamp(root.transform, "Headlamp R", new Vector3(c.x + cs.x, cs.headY, cs.headZ + 0.04f), hs, headMat, false).SetActive(true);
-                Lamp(root.transform, "Tail lamp L", new Vector3(c.x - cs.x, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true).SetActive(true);
-                Lamp(root.transform, "Tail lamp R", new Vector3(c.x + cs.x, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true).SetActive(true);
+                Lamp(root.transform, "Tail lamp L", new Vector3(c.x - cs.tailX, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true).SetActive(true);
+                Lamp(root.transform, "Tail lamp R", new Vector3(c.x + cs.tailX, cs.tailY, cs.tailZ - 0.04f), ts, tailMat, true).SetActive(true);
             }
             else
             {

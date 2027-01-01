@@ -18,7 +18,7 @@ namespace StreetEmpire.Tests
     /// <summary>The test framework calls this round every test of the run (TestRunCallback).</summary>
     public class TestGuard : ITestRunCallback
     {
-        static bool sideHustles, blockLife, traffic, calls, mugger, jobs, dice, persist, turf, frozen, culler, videoAllow, jobVideoAllow, musicAllow;
+        static bool sideHustles, blockLife, traffic, calls, mugger, jobs, dice, persist, turf, frozen, culler, videoAllow, jobVideoAllow, musicAllow, endingAllow;
         static float hour, timeScale; static int jacked;
         /// <summary>How many tests this has wrapped (a test checks it is really running).</summary>
         public static int Wrapped { get; private set; }
@@ -35,6 +35,7 @@ namespace StreetEmpire.Tests
             videoAllow = OpeningVideo.Allow; OpeningVideo.Allow = false; OpeningVideo.ClearUrlOverride();
             jobVideoAllow = JobVideo.Allow; JobVideo.Allow = false; JobVideo.ClearUrlOverride(); JobVideo.DropMemory();
             musicAllow = MusicManager.Allow; MusicManager.Allow = false;
+            endingAllow = StoryEnding.Allow; StoryEnding.Allow = false;
             Random.InitState(20261127);
             Wrapped++;
         }
@@ -47,7 +48,7 @@ namespace StreetEmpire.Tests
             GameClock.Frozen = frozen; GameClock.FrozenHour = hour; BuildingCuller.On = culler; Time.timeScale = timeScale; Carjack.Count = jacked;
             OpeningVideo.Allow = videoAllow; OpeningVideo.ClearUrlOverride();
             JobVideo.Allow = jobVideoAllow; JobVideo.ClearUrlOverride(); JobVideo.DropMemory();
-            MusicManager.Allow = musicAllow;
+            MusicManager.Allow = musicAllow; StoryEnding.Allow = endingAllow;
         }
     }
 

@@ -94,6 +94,9 @@ namespace StreetEmpire.Tests
                 for (int i = 0; i < 5; i++) yield return null;
                 Assert.IsTrue(town.enabled && town.intensity > 0.25f, "the town fill is the night's main fill");
                 Assert.AreEqual(0.30f, fill.intensity + town.intensity, 0.01f, "the two add up to the keyed fill");
+                Assert.AreSame(town, RenderSettings.sun, "the town fill is the main light at night, though the night fill on people is brighter");
+                StreetEmpire.Game.GameClock.FrozenHour = 14f; for (int i = 0; i < 5; i++) yield return null;
+                Assert.AreEqual("Sun", RenderSettings.sun.name, "and the sun by day");
             }
             finally { StreetEmpire.Game.GameClock.Frozen = wasFrozen; StreetEmpire.Game.GameClock.FrozenHour = wasHour; }
             Assert.AreEqual(0f, StreetEmpire.City.DayCycle.TownShare(20f), 1e-4f, "none with the sun well up");

@@ -138,3 +138,7 @@ Assets/Art/Textures/Props/edge-sky__*.jpg !filter !diff !merge -text
 Assets/Art/Textures/Ground/worn_asphalt_*.jpg -filter -diff -merge -text
 Assets/Art/Textures/Ground/concrete_pavement_*.jpg -filter -diff -merge -text
 Assets/Art/Textures/Ground/wall_detail* -filter -diff -merge -text
+# the barbershop wrapped in photo scans (tools/photo_wrap.py): kept in git itself, the machine that made them cannot reach LFS storage
+Assets/Art/Textures/Buildings/store-barber__walls_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-barber__door_* -filter -diff -merge -text
+Assets/Art/Textures/Buildings/store-barber__Material_0_* -filter -diff -merge -text

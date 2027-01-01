@@ -33,7 +33,7 @@ namespace StreetEmpire.Tests
         [Test]
         public void RaidPromptsAreSwatOnly()
         {
-            foreach (var line in new[] { "Raid the Red Kings spot.", "Take them down. 2 left." })
+            foreach (var line in new[] { "Raid the Red Kings spot.", "Cuff them. 2 left." })
             {
                 Assert.IsTrue(ShiftGate.Allows(ShiftIds.Swat, line), line);
                 Assert.IsFalse(ShiftGate.Allows(ShiftIds.Investigator, line), line);

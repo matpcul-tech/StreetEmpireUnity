@@ -99,7 +99,7 @@ def cut(S, poly, axes, facing, limit, reach=(-9, 9)):
     return (np.concatenate(ins) if ins else S[:0]), np.concatenate(outs)
 
 def obj(name, S, tag=None):
-    X = S.reshape(-1, 8); key, first, inv = np.unique(np.round(X[:, :3], 5), axis=0, return_index=True, return_inverse=True); F = inv.reshape(-1, 3); good = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); _, u = np.unique(np.sort(F, 1), axis=0, return_index=True); k = np.zeros(len(F), bool); k[u] = True; good &= k
+    X = S.reshape(-1, 8); key, first, inv = np.unique(np.round(X[:, :3], 5) + 0., axis=0, return_index=True, return_inverse=True); F = inv.reshape(-1, 3); good = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); _, u = np.unique(np.sort(F, 1), axis=0, return_index=True); k = np.zeros(len(F), bool); k[u] = True; good &= k
     F, S = F[good], S[good]; V = X[first, :3]; me = bpy.data.meshes.new(name); me.from_pydata(np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1).tolist(), [], F.tolist()); assert len(me.polygons) == len(F)
     uv = me.uv_layers.new(name='old'); uv.data.foreach_set('uv', np.stack([S[..., 6], 1 - S[..., 7]], -1).astype(np.float32).ravel()); me.uv_layers.new(name='sheet').data.foreach_set('uv', np.stack([S[..., 6], 1 - S[..., 7]], -1).astype(np.float32).ravel())
     a = me.attributes.new('piece', 'INT', 'FACE'); a.data.foreach_set('value', (np.zeros(len(F)) if tag is None else tag[good]).astype(np.int32)); me.polygons.foreach_set('use_smooth', [True] * len(F))

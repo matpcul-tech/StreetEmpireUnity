@@ -8,7 +8,21 @@ namespace StreetEmpire.Multiplayer
 {
     public static class RoomServer
     {
+        const uint WorldHash = 0x51EE1701;
         static GameObject prefab;
+
+        /// <summary>Makes the client's copy of the world and switches it on before it is read. The prefab is kept off so it is not a
+        /// world itself, and Netcode skips the behaviours of a copy that is off: it then read none of the seats, turf or cash.</summary>
+        sealed class WorldCopies : INetworkPrefabInstanceHandler
+        {
+            readonly GameObject from;
+            public WorldCopies(GameObject from) => this.from = from;
+            public NetworkObject Instantiate(ulong ownerClientId, Vector3 position, Quaternion rotation)
+            {
+                var copy = Object.Instantiate(from); copy.name = "World"; copy.SetActive(true); Keep(copy); return copy.GetComponent<NetworkObject>();
+            }
+            public void Destroy(NetworkObject world) { if (world != null) Object.Destroy(world.gameObject); }
+        }
 
         public static NetworkWorldBridge Start(RoomConfig config, bool host)
         {
@@ -40,7 +54,7 @@ namespace StreetEmpire.Multiplayer
             Keep(prefab);
             var prefabObject = prefab.AddComponent<NetworkObject>();
             prefab.AddComponent<NetworkWorldBridge>();
-            Stamp(prefabObject, 0x51EE1701);
+            Stamp(prefabObject, WorldHash);
             nm.AddNetworkPrefab(prefab);
 
             if (host) nm.StartHost();
@@ -53,7 +67,7 @@ namespace StreetEmpire.Multiplayer
             instance.SetActive(true);
             Keep(instance);
             var spawned = instance.GetComponent<NetworkObject>();
-            Stamp(spawned, 0x51EE1701);
+            Stamp(spawned, WorldHash);
             spawned.Spawn();
 
             nm.OnClientDisconnectCallback += id =>
@@ -67,6 +81,14 @@ namespace StreetEmpire.Multiplayer
         public static bool StartClient(RoomConfig config, string address)
         {
             Stop();
+            var nm = MakeClient(config, address, out prefab);
+            nm.StartClient();
+            return nm.IsClient;
+        }
+
+        /// <summary>A client ready to start. The load test makes many of them in one process.</summary>
+        public static NetworkManager MakeClient(RoomConfig config, string address, out GameObject prefab)
+        {
             var root = new GameObject("NetworkManager");
             Keep(root);
             var nm = root.AddComponent<NetworkManager>();
@@ -75,7 +97,7 @@ namespace StreetEmpire.Multiplayer
             nm.NetworkConfig = new NetworkConfig
             {
                 NetworkTransport = transport,
-                ConnectionApproval = false,
+                ConnectionApproval = true,   // the same as the server's, or it turns every client away ("Incomplete connection request")
                 EnableSceneManagement = false,
                 ForceSamePrefabs = false,
                 TickRate = (uint)config.TickRate,
@@ -85,10 +107,10 @@ namespace StreetEmpire.Multiplayer
             Keep(prefab);
             var prefabObject = prefab.AddComponent<NetworkObject>();
             prefab.AddComponent<NetworkWorldBridge>();
-            Stamp(prefabObject, 0x51EE1701);
+            Stamp(prefabObject, WorldHash);
             nm.AddNetworkPrefab(prefab);
-            nm.StartClient();
-            return nm.IsClient;
+            var copy = prefab; nm.OnClientStarted += () => nm.PrefabHandler.AddHandler(WorldHash, new WorldCopies(copy));
+            return nm;
         }
 
         public static void Stop()

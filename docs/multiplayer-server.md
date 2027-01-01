@@ -1,8 +1,12 @@
 # Multiplayer server (phase 2)
 
-Small on-demand rooms. One Linux process hosts one city room for 8 to 16 players. The server owns turf, cash, heat, and hits. Each player also has a city role for the shift they are on.
+Small on-demand rooms. One Linux process hosts one city room for 8 to 50 players. The server owns turf, cash, heat, and hits. Each player also has a city role for the shift they are on.
 
 Offline single-player is still the normal way to launch. Continue, New Game, and Watch Opening do not sign in, do not open a socket, and do not call Unity Gaming Services. Online play starts only from the Online button on the title screen.
+
+## Seeing each other
+
+Each phone says where it is 10 times a second (`MoveRpc`, 16 bytes, unreliable). The server (`PlayerField`) answers each player 10 times a second with the 24 nearest others within 140 m, and once a second with everyone else, for the map. `PlayerSync` smooths the poses and `RemoteLooks` draws the bodies and cars. The server does not check speeds yet, so a changed client could still teleport. Hits between players are not wired yet. `RoomLoadTests` runs a server with 32 and 50 real connections and logs `[RoomLoad]`.
 
 ## Run it locally
 
@@ -23,12 +27,12 @@ The process listens on every interface. A host's own client connects to 127.0.0.
 
 ### Flags and environment
 
-Command line wins over environment variables. Unparseable values are ignored. Sizes below 8 are raised to 8. Sizes above 16 are cut to 16.
+Command line wins over environment variables. Unparseable values are ignored. Sizes below 8 are raised to 8. Sizes above 50 are cut to 50.
 
 | Input | Meaning | Default |
 | --- | --- | --- |
 | `-port` or `PORT` | UDP listen port | 7777 |
-| `-max-players` or `MAX_PLAYERS` | Room size, 8 to 16 | 8 |
+| `-max-players` or `MAX_PLAYERS` | Room size, 8 to 50 | 8 |
 | `-room-id` or `ROOM_ID` | Room id | `local-room` |
 | `-room-name` or `ROOM_NAME` | Room name | `Street Room` |
 | `-tick` | Network tick rate, 10 to 60 | 30 |
@@ -52,7 +56,7 @@ The title screen adds Online next to Continue, New Game, and Watch Opening. That
 
 1. Initialize Services against the linked cloud project, environment `production`.
 2. Sign in with the built-in anonymous provider. There is no email or password screen.
-3. Quick-join a public lobby whose indexed `game` value is `street-empire` and that still has a free seat. If none is open, create one for 8 players (the on-demand floor; the server still clamps 8 to 16).
+3. Quick-join a public lobby whose indexed `game` value is `street-empire` and that still has a free seat. If none is open, create one for 8 players (the on-demand floor; the server still clamps 8 to 50).
 4. The player who created the lobby sends a heartbeat every 10 seconds so the lobby stays up.
 5. Load `player-profile` from Cloud Save. A missing document starts a new profile. Rank, XP, and cash are one slot per role, including the reserved Medic slot. Rank is `1 + xp / 100`.
 6. One tap picks a shift. The offer is exactly three: Crew, Investigator, and Bus Driver. Mechanic and Medic stay in the enum and are not shown. Crew then asks for Red, Blue, Orange, or Gold. Investigator becomes SWAT when the lobby heat is 3 or higher, or when the lobby says a major turf raid is on. Until a server publishes heat, that stays at 0, so the button reads Investigator.

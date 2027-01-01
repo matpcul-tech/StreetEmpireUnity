@@ -30,7 +30,7 @@ namespace StreetEmpire.Sim.Jobs
                 || Has(line, "Ryde:") || Has(line, "Race: ") || Has(line, "wants a race") || Has(line, "chop shop pays") || Has(line, "Sold to the chop shop") || Has(line, "Check the block") || Has(line, "Press to check in") || Has(line, "Check in again");
         }
 
-        public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete") || Has(line, "Raid the ") || Has(line, "Take them down") || Has(line, "Raid at ") || Has(line, "breaching charge") || Has(line, "Stack up at the door") || Has(line, "Charge set") || Has(line, "the hostage out");
+        public static bool IsSwatLine(string line) => Has(line, "Hold to raid") || Has(line, "Raid complete") || Has(line, "Raid the ") || Has(line, "Cuff them.") || Has(line, "Raid at ") || Has(line, "breaching charge") || Has(line, "Stack up at the door") || Has(line, "Charge set") || Has(line, "the hostage out");
 
         public static bool IsCaseLine(string line) =>
             Has(line, "Hold to cuff") || Has(line, "Call: suspect at") || Has(line, "Hold to collect a clue") || Has(line, "Cuffed.") || Has(line, "Clue collected")
@@ -44,7 +44,7 @@ namespace StreetEmpire.Sim.Jobs
             Has(line, "Pick up the fare") || Has(line, "Drop the fare") || Has(line, "Drop them at") || Has(line, "Catch the fare") || Has(line, "Cab: ") || Has(line, "Dispatch is slow") || Has(line, "Your rating") || Has(line, "Premium fare") || Has(line, "collect the fare") || Has(line, "Fare paid");
 
         public static bool IsEmsLine(string line) =>
-            Has(line, "Hold to revive") || Has(line, "EMS: ") || Has(line, "Delivered to the clinic") || Has(line, "Lost him") || Has(line, "Reach the patient") || Has(line, "Reach the scene") || Has(line, "Shots fired") || Has(line, "Call: someone") || Has(line, "Waiting on the next call") || Has(line, "Revived.");
+            Has(line, "Hold to revive") || Has(line, "EMS: ") || Has(line, "Delivered to the clinic") || Has(line, "Lost him") || Has(line, "Reach the patient") || Has(line, "Reach the scene") || Has(line, "Scene is not safe") || Has(line, "Call: someone") || Has(line, "Waiting on the next call") || Has(line, "Revived.");
 
         public static bool IsMechLine(string line) =>
             Has(line, "Hold to repair") || Has(line, "Mechanic: ") || Has(line, "Chop shop: ") || Has(line, "Order in:") || Has(line, "Hold to hook it up") || Has(line, "Tow paid") || Has(line, "breakdown at") || Has(line, "Hold to strip") || Has(line, "Hold USE to strip") || Has(line, "roll it into the shop") || Has(line, "at the shop") || Has(line, "Strip the hot car") || Has(line, "Stripped") || Has(line, "Repairing") || Has(line, "Reach the wreck") || Has(line, "Repaired.") || Has(line, "Clean job");
