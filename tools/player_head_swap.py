@@ -95,7 +95,14 @@ for o, off in ((body, 0), (old, .5)):
     for l in o.data.uv_layers[0].data: l.uv = ((l.uv.x % 1) * .5 + off, l.uv.y % 1)
     o.data.uv_layers[0].name = 'UVMap'
 
-# ---- the bandana: a sheet laid over this sweater and neck, 6 mm off whatever is behind it ----
+def follow(o):
+    """The neck and the bandana on it bend as one, or the neck comes through the cloth when he drops his chin."""
+    for w in o.data.vertices:
+        hd = min(1, max(0, (w.co.z - 1.52) / .04)); sp = min(1, max(0, (1.49 - w.co.z) / .05))
+        for n, x in (('Head', hd), ('Spine2', sp), ('Neck', max(0, 1 - hd - sp))):
+            if x > 0: o.vertex_groups[want.get(n) or 'mixamorig:' + n].add([w.index], x, 'REPLACE')
+
+# ---- the bandana: a sheet laid over this sweater and neck, 6 mm off the sweater and 12 off the neck ----
 bt = bmesh.new(); bt.from_mesh(body.data); tree = BVHTree.FromBMesh(bt); bt.free(); RING = ((1.43, .066, .064, .022), (1.47, .063, .062, .016), (1.505, .061, .061, .004), (1.53, .062, .066, -.010), (1.55, .064, .070, -.018), (1.575, .060, .062, -.018)); rz = [q[0] for q in RING]; NU, NV = 16, 20; Y = np.full((NV + 1, NU + 1), np.nan); XZ = np.zeros((NV + 1, NU + 1, 2))
 for j in range(NV + 1):
     t = .02 + .98 * j / NV; x0, x1 = span(t)
@@ -104,7 +111,7 @@ for j in range(NV + 1):
         if hit is not None: Y[j, i] = hit.y
         rx, ry, yc = (np.interp(z, rz, [q[k] for q in RING]) for k in (1, 2, 3))   # the neck put in below
         if z > rz[0] and abs(x) < rx: Y[j, i] = np.nanmin((Y[j, i], yc - ry * np.sqrt(1 - (x / rx) ** 2)))
-front = np.nanmin(Y); Y = np.where(np.isnan(Y), np.nanmax(Y), Y); soft = cv2.GaussianBlur(np.pad(Y, 3, mode='edge'), (0, 0), 1.6)[3:-3, 3:-3]; Y = np.minimum(Y, soft) - .006
+front = np.nanmin(Y); Y = np.where(np.isnan(Y), np.nanmax(Y), Y); soft = cv2.GaussianBlur(np.pad(Y, 3, mode='edge'), (0, 0), 1.6)[3:-3, 3:-3]; Y = np.minimum(Y, soft) - .006 - .006 * np.clip((XZ[..., 1] - 1.44) / .04, 0, 1)
 # folds running down to the point, deeper toward it
 Y -= .0035 * (np.cos(np.linspace(0, 5 * np.pi, NU + 1))[None] * .5 + .5) * np.linspace(1, .35, NV + 1)[:, None]
 sm = bpy.data.meshes.new('scarf'); ids = lambda j, i: j * (NU + 1) + i
@@ -112,8 +119,7 @@ sm.from_pydata([(XZ[j, i, 0], Y[j, i], XZ[j, i, 1]) for j in range(NV + 1) for i
 for p in sm.polygons: p.use_smooth = True
 scarf = bpy.data.objects.new('scarf', sm); bpy.context.scene.collection.objects.link(scarf)
 for n in ('Head', 'Neck', 'Spine2'): scarf.vertex_groups.new(name=want.get(n) or 'mixamorig:' + n)
-for w in sm.vertices:
-    a = min(1, max(0, (w.co.z - 1.47) / .06)); scarf.vertex_groups[want.get('Neck') or 'mixamorig:Neck'].add([w.index], a, 'REPLACE'); scarf.vertex_groups[want['Spine2']].add([w.index], 1 - a, 'REPLACE')
+follow(scarf)
 # its picture goes where the old sheet has room now: nothing but the head uses it
 used = np.zeros((S, S), np.uint8)
 for p in old.data.polygons: cv2.fillPoly(used, [np.array([((old.data.uv_layers[0].data[i].uv.x - .5) * 2 * S, (old.data.uv_layers[0].data[i].uv.y % 1) * S) for i in p.loop_indices]).round().astype(np.int32)], 1)
@@ -131,10 +137,7 @@ for p in nm.polygons: p.use_smooth = True
 neck = bpy.data.objects.new('neck', nm); bpy.context.scene.collection.objects.link(neck); nl = nm.uv_layers.new(name='UVMap').data
 for l in nm.loops: nl[l.index].uv = ((nx / S) * .5 + .5, ny / S)
 for n in ('Head', 'Neck', 'Spine2'): neck.vertex_groups.new(name=want.get(n) or 'mixamorig:' + n)
-for w in nm.vertices:
-    hd = min(1, max(0, (w.co.z - 1.52) / .04)); sp = min(1, max(0, (1.49 - w.co.z) / .05))
-    for n, x in (('Head', hd), ('Spine2', sp), ('Neck', max(0, 1 - hd - sp))):
-        if x > 0: neck.vertex_groups[want.get(n) or 'mixamorig:' + n].add([w.index], x, 'REPLACE')
+follow(neck)
 
 # ---- colors: his orange, his skin on the hands and neck, dark denim, white shoes ----
 h, s, v = hue_sat(B); L = luma(B); sweater = (h < 30) & (s > .55) & (v > .22)
