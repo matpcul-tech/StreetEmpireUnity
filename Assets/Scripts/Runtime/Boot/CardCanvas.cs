@@ -89,7 +89,8 @@ namespace StreetEmpire.Boot
         public void Face(Transform parent, Sprite s, float x, float y, float w, float h)
         {
             if (s == null) return;
-            var i = At(parent, "Face", x, y, w, h).gameObject.AddComponent<Image>(); i.sprite = s; i.preserveAspect = true; i.raycastTarget = false;
+            var r = At(parent, "Face", x + w * 0.5f, y + h * 0.5f, w, h); r.pivot = new Vector2(0.5f, 0.5f);   // a kept aspect sits on the pivot
+            var i = r.gameObject.AddComponent<Image>(); i.sprite = s; i.preserveAspect = true; i.raycastTarget = false;
         }
 
         public RectTransform Key(Transform parent, string label, float x, float y, float w, float h, Color c, Action act)

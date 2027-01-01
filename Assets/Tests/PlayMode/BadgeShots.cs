@@ -26,7 +26,9 @@ namespace StreetEmpire.Tests
             Object.Destroy(book);
             ShiftDirector.SpawnBodies = true; TitleScreen.Loader = n => SceneManager.LoadScene(n);
             Assert.IsTrue(BadgeStory.StartNew(false)); yield return null; yield return null;
-            float until = Time.realtimeSinceStartup + 30f; while (!StoryCard.Showing && Time.realtimeSinceStartup < until) yield return null;
+            float until = Time.realtimeSinceStartup + 30f; // batch mode draws nothing by itself, and a body no camera has drawn keeps the pose it was built in: draw as a phone would
+            var eyes = new RenderTexture(W, H, 24);
+            while (!StoryCard.Showing && Time.realtimeSinceStartup < until) { var c = Camera.main; if (c != null) { c.targetTexture = eyes; c.Render(); c.targetTexture = null; } yield return null; }
             yield return new WaitForSecondsRealtime(1.5f);
             yield return Paint("badge-2-chapter", StoryCard.Instance.View, Camera.main);
             StoryCard.Instance.Press(); until = Time.realtimeSinceStartup + 20f;

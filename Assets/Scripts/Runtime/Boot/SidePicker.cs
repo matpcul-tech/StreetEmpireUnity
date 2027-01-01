@@ -31,8 +31,10 @@ namespace StreetEmpire.Boot
             View.Words(View.Root, "SAME CITY. PICK YOUR SIDE.", pad + 170, 18, w - (pad + 170) * 2f, 76, 64, Color.white, TextAnchor.MiddleCenter, true);
             Side(pad, cw, MenuTheme.Accent, "THE STREET", "One block, one crew. Run the jobs, hold your corners, and make the town yours.");
             Side(pad + cw + gap, cw, Blue, "THE BADGE", "Patrol, detective, SWAT. Work the cases and shut the last door in town.");
-            Who(pad + 24, cw - 48, face("orange-rp-m-1"), "START ON THE BLOCK", MenuTheme.Accent, () => title.PickStreet());
             float half = (cw - 48f - 20f) / 2f, x = pad + cw + gap + 24f;
+            Who(pad + 24, cw - 48, null, "START ON THE BLOCK", MenuTheme.Accent, () => title.PickStreet());
+            View.Face(View.Root, face("orange-rp-m-1"), pad + 24, 300, half, 284);
+            View.Face(View.Root, face("orange-rp-f-1"), pad + 24 + half + 20f, 300, half, 284);
             Who(x, half, face("cop-rp-m-1"), "PLAY AS HIM", Blue, () => title.PickBadge(false));
             Who(x + half + 20f, half, face("cop-rp-f-1"), "PLAY AS HER", Blue, () => title.PickBadge(true));
         }
