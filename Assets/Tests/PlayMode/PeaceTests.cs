@@ -17,7 +17,7 @@ namespace StreetEmpire.Tests
     public class PeaceTests
     {
         [SetUp] public void On() => Peace.On = true;
-        [TearDown] public void Reset() { Time.timeScale = 1f; MuggerOpening.AutoStart = false; }
+        [TearDown] public void Reset() { JobCutscene.Release(); Time.timeScale = 1f; MuggerOpening.AutoStart = false; }
 
         IEnumerator Town(bool opening)
         {
@@ -58,6 +58,7 @@ namespace StreetEmpire.Tests
             }
             Assert.AreEqual(done + 1, board.Done, "three Red Kings backed off in " + t.ToString("F0") + " s");
             Assert.AreEqual(hp, s.playerHealth.hp, "and still nobody was hit");
+            for (int i = 0; i < 400 && JobCutscene.Blocking; i++) yield return null;   // the payoff shot holds the clock: let it finish
         }
 
         [UnityTest, Timeout(300000)]
