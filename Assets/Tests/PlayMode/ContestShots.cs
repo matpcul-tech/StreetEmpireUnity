@@ -33,7 +33,8 @@ namespace StreetEmpire.Tests
             // batch mode draws nothing by itself, and a body no camera draws keeps its built pose: these two move regardless
             foreach (var a in cop.GetComponentsInChildren<Animator>(true).Concat(pm.GetComponentsInChildren<Animator>(true))) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-            GameClock.FrozenHour = 18.9f; yield return Live(30); yield return Snap("cover-dusk-close", spot + new Vector3(0f, 1.35f, -3.6f), spot + new Vector3(0f, 1.5f, 0f), 42f, 1600, 900);
+            GameClock.FrozenHour = 18.9f; yield return Live(30); yield return Snap("warm", spot + new Vector3(0f, 1.35f, -3.6f), spot + new Vector3(0f, 1.5f, 0f), 42f, 64, 36); yield return Live(10);   // the first picture after a load has a flat skyline
+            yield return Snap("cover-dusk-close", spot + new Vector3(0f, 1.35f, -3.6f), spot + new Vector3(0f, 1.5f, 0f), 42f, 1600, 900);
 
         }
 
