@@ -139,6 +139,7 @@ crashlytics-build.properties
 
 # Street Empire extras
 /artifacts/
+/docs/skyline-captures/
 *.ulf
 *.alf
 UnityEntitlementLicense*.xml

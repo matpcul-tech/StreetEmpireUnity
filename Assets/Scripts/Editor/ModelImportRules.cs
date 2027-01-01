@@ -14,7 +14,7 @@ namespace StreetEmpire.EditorTools
         // (2: cutout coverage, 4x4 ASTC alpha maps, anisotropic building walls)
         // (5: reduced streetwear rigs map Mixamo body bones only. The automatic pass was treating the
         // generic hand chains as fingers.)
-        public override uint GetVersion() => 10;   // 10: character hang correctives are back, PR 164 shoulder hold undone
+        public override uint GetVersion() => 11;   // 11: skyline facades stay 1024 and ASTC 6x6, including the glass maps
         // Building and vehicle GLBs are finished by Sovereign Assets (tools/sa_mesh_integrity.py) and by
         // MeshIntegrityFix at scene build: welded glass, outward panes, no torn window or lamp triangles.
         // Mesh compression stays off for those files (SceneBuilder.Compress, MeshMerge.Save compress false).
@@ -173,7 +173,7 @@ namespace StreetEmpire.EditorTools
                 // props: 8x8 blocks (2 bits a pixel), except hero maps, cutout wire and the lettered signs (6x6)
                 format = frond ? TextureImporterFormat.ASTC_4x4
                     : !prop ? (normal ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6)
-                    : (hero && !data) || Crisp(assetPath) ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8,
+                    : (hero && !data) || Crisp(assetPath) || assetPath.Contains("Props/edge-sky__") ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8,
                 compressionQuality = 50,
             });
             t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
@@ -221,6 +221,8 @@ namespace StreetEmpire.EditorTools
         static int Size(string path, bool normal, bool data, bool hero)
         {
             var file = System.IO.Path.GetFileName(path);
+            // skyline glass is seen across the haze: keep the kit's 1024, not the 256 used for near car glass
+            if (file.StartsWith("edge-sky__")) return 1024;
             if (file.Contains("glass")) return 256;
             if (data) return 512;
             if (hero) return normal ? 1024 : 2048;
