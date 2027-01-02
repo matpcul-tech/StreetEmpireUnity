@@ -465,6 +465,14 @@ namespace StreetEmpire.Game
             return pool != null ? pool.Count : 0;
         }
 
+        /// <summary>The body this crew wears that goes by this name ("reds-m-3"), or its first one.</summary>
+        public GameObject Wearing(string crew, string slug)
+        {
+            var pool = PoolFor(crew); if (pool == null || pool.Count == 0) return null;
+            foreach (var g in pool) { var r = g != null ? g.GetComponentInChildren<SkinnedMeshRenderer>(true) : null; if (r != null && r.sharedMaterial != null && r.sharedMaterial.name.StartsWith(slug)) return g; }
+            return pool[0];
+        }
+
         List<GameObject> PoolFor(string crew)
         {
             string wear = WearKey(crew);

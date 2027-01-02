@@ -59,6 +59,62 @@ namespace StreetEmpire.Game
             return true;
         }
 
+        /// <summary>How the suspect is holding up: looking at you, looking away, caught, or pleased with himself.</summary>
+        public const int Steady = 0, Uneasy = 1, Caught = 2, Cocky = 3;
+        /// <summary>StageView.Step at the end: the cuffs, a handshake at the door, or a walk out.</summary>
+        public const int TalkCuffs = 1, TalkPeace = 2, TalkWalk = 3;
+        Transform[] cuffs; bool talkCut;
+
+        /// <summary>The interview as it runs: the two of them over the table, then in on the suspect's face while there is
+        /// something to read in it, and out again when the detective has spoken. Then the end of it.</summary>
+        void PlayTalk()
+        {
+            var v = view; var him = Others[0]; bool done = holdT > 0f; Hud(false);
+            for (int i = 0; i < 3; i++) { bool lit = i == v.Choice; cardMat[i].SetColor("_EmissionColor", cardMat[i].GetColor("_BaseColor") * (lit ? plated ? 0.5f : 1.2f : 0f)); }
+            Me.Lean = 18f; Me.Nod = 4f; Me.Left = new Vector3(-0.5f, 0.82f, -0.28f); Me.Right = new Vector3(0.0f, 0.82f, -0.28f);
+            if (done && v.Step == TalkCuffs) { Cuff(him); return; }
+            if (done)
+            {
+                // on his feet: a hand over the table, or straight past it
+                him.Seat = 0f; him.At = new Vector3(-0.16f, 0f, 0.56f); Me.At = new Vector3(-0.28f, 0f, -0.52f); Me.Left = null; him.Lean = v.Step == TalkPeace ? 14f : 0f; him.Nod = 0f; him.Look = v.Step == TalkPeace ? 0f : 24f; him.Left = null;
+                him.Right = v.Step == TalkPeace ? new Vector3(-0.2f, 1.07f, 0.06f) : (Vector3?)null; Me.Lean = 12f; Me.Right = v.Step == TalkPeace ? new Vector3(-0.22f, 1.07f, 0.03f) : new Vector3(0.05f, 0.82f, -0.28f);
+                Look(new Vector3(1.55f, 1.6f, -1.2f), new Vector3(-0.05f, 1.2f, 0.2f), 50f); return;
+            }
+            float t = age; him.Lean = 12f; him.Nod = 2f; him.Look = 2f; him.Left = new Vector3(0.14f, 0.82f, 0.3f); him.Right = new Vector3(-0.1f, 0.82f, 0.3f);
+            if (v.Mood == Uneasy)
+            {
+                // away from you, back for a moment, away again; the hands do not sit still
+                float away = Mathf.Repeat(t, 4.6f) < 4f ? 1f : 0.15f; him.Look = 40f * away; him.Nod = 12f * away; float rub = Mathf.Sin(t * 5.5f) * 0.035f;
+                him.Left = new Vector3(0.05f + rub, 0.85f, 0.28f); him.Right = new Vector3(-0.03f - rub, 0.83f, 0.3f);
+            }
+            else if (v.Mood == Caught) { him.Nod = 34f; him.Lean = 24f; him.Look = -4f; him.Left = new Vector3(0.1f, 0.82f, 0.24f); him.Right = new Vector3(-0.1f, 0.82f, 0.24f); }
+            else if (v.Mood == Cocky) { him.Lean = -8f; him.Nod = -4f; him.Look = 8f; him.Left = new Vector3(0.26f, 0.84f, 0.42f); him.Right = new Vector3(-0.26f, 0.84f, 0.42f); }
+            if (!v.Close) { Me.Lean = 24f; Me.Right = new Vector3(0.08f, 0.82f, -0.05f); Look(new Vector3(1.5f, 1.55f, -1.55f), new Vector3(-0.02f, 1.02f, 0.5f), 48f); }
+            else Look(new Vector3(0.06f, 1.36f, -0.66f), new Vector3(0.02f, 1.0f, 0.72f), 44f);
+        }
+
+        /// <summary>Up, turned to the wall, both hands behind, and the cuffs go on.</summary>
+        void Cuff(StageActor him)
+        {
+            if (!talkCut) { talkCut = true; camSet = false; fadeT = 0.6f; him.At = new Vector3(1.35f, 0f, 1.25f); him.Yaw = 0f; Me.At = him.At + Vector3.back * 0.6f; Me.Yaw = 0f; }
+            var turn = Quaternion.identity; Vector3 back = him.At + turn * new Vector3(0f, 0.98f, -0.2f), side = turn * Vector3.right;
+            him.Seat = 0f; him.Lean = 8f; him.Nod = 20f; him.Look = 0f; float shut = Mathf.Clamp01((holdAge - 0.5f) / 0.5f);
+            him.Left = back - side * 0.07f; him.Right = back + side * 0.07f;
+            Me.Lean = 12f; Me.Nod = 16f; var reach = turn * Vector3.back * Mathf.Lerp(0.16f, 0.07f, shut); Me.Left = back - side * 0.1f + reach; Me.Right = back + side * 0.1f + reach;
+            if (cuffs == null) { var steel = M("cuff steel", 0.55f, 0.56f, 0.58f, 0.8f); cuffs = new[] { Can("Cuff", set, back, 0.085f, 0.022f, steel), Can("Cuff", set, back, 0.085f, 0.022f, steel), Can("Cuff chain", set, back, 0.014f, 0.1f, steel) }; }
+            foreach (var c in cuffs) c.gameObject.SetActive(holdAge > 0.75f);
+            Look(new Vector3(-0.15f, 1.4f, 0.05f), new Vector3(1.35f, 1.12f, 0.98f), 46f);
+        }
+
+        /// <summary>The cuffs sit on the wrists the pose ended up with.</summary>
+        void CuffProps()
+        {
+            if (cuffs == null || cuffs[0] == null || Others.Count == 0) return;
+            var him = Others[0]; Vector3 l = him.HandL, r = him.HandR, d = r - l;
+            cuffs[0].position = l; cuffs[1].position = r; cuffs[0].up = (him.PalmL - l).normalized; cuffs[1].up = (him.PalmR - r).normalized;
+            cuffs[2].position = (l + r) * 0.5f; if (d.sqrMagnitude > 1e-6f) cuffs[2].up = d.normalized; cuffs[2].localScale = new Vector3(0.014f, d.magnitude * 0.5f, 0.014f);
+        }
+
         /// <summary>On the cork: three crews, each on its color with its people, and red string from each to the picture of the scene.</summary>
         void PinBoard(Material dark)
         {

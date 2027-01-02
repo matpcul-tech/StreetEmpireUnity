@@ -37,7 +37,8 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(b.Done(0));
             Assert.AreEqual(JobPay.RescueCash, JobPay.For(JobVerb.Rescue, 1).Cash);
             Assert.IsTrue(JobPay.RoleAllows(ShiftIds.Swat, JobVerb.Rescue));
-            Assert.IsFalse(JobPay.RoleAllows(ShiftIds.Investigator, JobVerb.Rescue));
+            Assert.IsTrue(JobPay.RoleAllows(ShiftIds.Investigator, JobVerb.Rescue), "the detective goes in on his own warrant");
+            Assert.IsFalse(JobPay.RoleAllows(ShiftIds.Crew, JobVerb.Rescue));
         }
 
         [Test]

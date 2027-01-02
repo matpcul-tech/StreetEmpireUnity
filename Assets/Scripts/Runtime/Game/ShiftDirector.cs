@@ -207,9 +207,12 @@ namespace StreetEmpire.Game
             if (role != ShiftIds.Mechanic && chopInside) ExitChop();
             // the end of a job scene is up: the shift waits for it
             if (JobStage.Holding) { ClaimUse(); return; }
-            if (StoryCard.Showing) { ClaimUse(); return; }   // a chapter card is up
+            if (StoryCard.Showing) { ClaimUse(); CaseDesk.Instance?.Tab(false); return; }   // a chapter card is up
+            if (CaseDesk.Reading) { ClaimUse(); return; }   // the notebook is open
             var pos = session.player.transform.position;
             bool hold = Holding();
+            ShiftGate.OnWarrant = role == ShiftIds.Investigator && playerCase != null && playerCase.Phase >= 5;
+            if (CaseDesk.Instance != null && (scene == null || role != ShiftIds.Investigator && role != ShiftIds.Swat)) CaseDesk.CloseAll();
             // a hot car nobody strips (no mechanic on this side) is gone after a while: an NPC crew worked it
             if (role != ShiftIds.Mechanic && ChopShop.Has && Time.time > ChopShop.Since + 60f) { Destroy(ChopShop.Waiting.gameObject); ChopShop.Waiting = null; }
             if (role == ShiftIds.Investigator && PlayingShift.IsPatrol()) TickPatrol(dt, pos, hold);
@@ -267,7 +270,7 @@ namespace StreetEmpire.Game
             else if (playerCase.Phase == 6) ShiftBoard.Prompt = "Hold to raid the block.";
             bool near = Flat(pos, goal) <= Arrive + 1.2f;
             if (near) ClaimUse();
-            var pay = playerCase.Tick(dt, hold && near, swat);
+            var pay = playerCase.Tick(dt, hold && near, swat || warrant.Length > 0);
             if (pay.Verb == JobVerb.Arrest)
             {
                 if (suspect != null && suspect.Body != null) Destroy(suspect.Body.gameObject);
@@ -291,7 +294,7 @@ namespace StreetEmpire.Game
         void TickScene(float dt, Vector3 pos, bool hold, bool swat)
         {
             int role = swat ? ShiftIds.Swat : ShiftIds.Investigator;
-            if (scene == null) scene = OpenScene(pos, role);
+            if (scene == null) { book = null; scene = OpenScene(pos, role); }
             if (scene == null) { ShiftBoard.Prompt = "Walk to the scene."; return; }
             scene.Worked();
             string kind = IncidentKind.Name(scene.Incident.Kind);
@@ -306,9 +309,10 @@ namespace StreetEmpire.Game
                 return;
             }
             if (runner != null) { TickRunner(dt, pos, hold); return; }
-            if (accuse != null) { TickAccuse(dt, role, swat); return; }
             if (SpawnBodies) JobStage.WarmInterview();   // the room for the talk at the end
-            var work = scene.Work;
+            var work = scene.Work; var desk = CaseDesk.Ensure(); desk.About(scene, book);
+            if (work.Complete) { TickTalk(dt, pos, role, desk); return; }
+            desk.Tab(true); if (CaseDesk.Reading) return;
             int near = scene.NearItem(pos, 2.5f);
             int next = near >= 0 ? near : scene.NextItem(pos);
             if (next >= 0) Aim(scene.ItemPoint(next), "SCENE");
@@ -332,45 +336,76 @@ namespace StreetEmpire.Game
             sceneLatch = 0f;
             scene.MarkDone(work.Finished);
             Pay(pay);
-            if (witness) session.Say(item.Line, 4.5f);
-            else session.Say(string.IsNullOrEmpty(item.Line) ? "Bagged the " + item.Name + "." : "Bagged the " + item.Name + ". " + item.Line, 3.5f);
+            session.Say(witness ? item.Line : "In the notebook: " + item.Line, 4.5f);
             if (!work.Complete) return;
-            // now the call: name the crew (Sim/Jobs/Incidents.cs Accusation)
-            accuse = new Accusation(scene.Setup.Crew);
-            session.Say("Scene worked. Who did it? Tap the crew when it shows.", 3f);
+            // everything is in the notebook: now it is his to work out (Sim/Jobs/CaseTalk.cs)
+            if (book == null) book = new CaseBook(scene.Setup);
+            bookWait = 2.2f;
         }
 
-        Accusation accuse;
+        CaseBook book; float bookWait; int talkKey;
 
-        void TickAccuse(float dt, int role, bool swat)
+        /// <summary>The scene is worked. The notebook opens, he brings one of the three in, and they talk for as long as he likes.
+        /// What comes of it is his doing: a warrant, somebody cleared, or new evidence to go and find.</summary>
+        void TickTalk(float dt, Vector3 pos, int role, CaseDesk desk)
         {
             Aim(scene.Center, "SCENE");
             ClaimUse();
-            accuse.Tick(dt, UseDown());
-            ShiftBoard.Prompt = "Detective: name the crew. Tap on " + accuse.ShowingName + ".";
-            Stage(new StageView { Set = StageView.Interview, Key = scene.Incident.Id, Choice = accuse.Showing, Leavable = true, Title = swat ? "SWAT  \u00b7  THE INTERVIEW" : "DETECTIVE  \u00b7  THE INTERVIEW",
-                Line = "Who did it? Tap USE when the right crew lights up.", Options = SceneSetup.Crews }, Look(SuspectLooks[Mathf.Abs(scene.Incident.Seed) % SuspectLooks.Length]));
-            if (!accuse.Done) return;
-            bool good = accuse.Good;
-            JobStage.Hold(2.4f, "", good);
-            accuse = null;
-            IncidentFeed.Close(scene.Incident, role);
-            if (!good)
+            var talk = book.Talk;
+            if (talk == null)
             {
-                session.Say("Wrong crew. The witnesses and the tag said otherwise. The case goes cold.", 4f);
-                scene.ClearAfter(25f);
-                scene = null;
-                playerCase.SceneDone(false);
+                desk.Tab(true); if (CaseDesk.Reading) return;
+                ShiftBoard.Prompt = "Detective: open the notebook. Who did it?";
+                if (bookWait > 0f) { bookWait -= dt; if (bookWait <= 0f) desk.OpenNotes(true); return; }
+                if (UseDown()) desk.OpenNotes(true);
                 return;
             }
-            Pay(JobPay.For(JobVerb.Solved, 1));
-            IncidentFeed.Work(scene.Incident);
-            warrant = SceneSetup.TurfId(scene.Setup.Crew);
-            session.Say("Case closed: the " + scene.Setup.Crew + " crew. +$" + JobPay.SolvedCash + "." + (swat ? " Warrant signed: raid their spot." : " Warrant sent to SWAT."), 4.5f);
-            scene.ClearAfter(25f);
-            scene = null;
-            playerCase.SceneDone(swat);
+            var card = talk.Card; string crewId = SceneSetup.TurfId(SceneSetup.Crews[card.Crew]);
+            if (desk.Mode == CaseDesk.Shut) { talkKey++; desk.OpenTalk(); }
+            ShiftBoard.Prompt = "Detective: the interview. Take your time.";
+            var body = TurfWar.Instance != null ? TurfWar.Instance.Wearing(crewId, card.Look) : null;
+            Stage(new StageView { Set = StageView.Interview, Key = talkKey, Choice = card.Crew, Mood = desk.Mood, Close = desk.OnFace }, body != null ? body.transform : Look(SuspectLooks[0]));
+            if (!desk.Done) return;
+            desk.Close();
+            bool again = book.Settle(); string crew = SceneSetup.Crews[card.Crew];
+            if (talk.Outcome == CaseTalk.Closed) { CloseCase(talk, role, crew); return; }
+            bool clean = talk.Outcome == CaseTalk.LetGo && !talk.Guilty;
+            JobStage.Hold(1.8f, "", clean, clean ? JobStage.TalkPeace : JobStage.TalkWalk);
+            if (clean) { session.Say(card.First + " is clear. The case is still open.", 3f); bookWait = 1.2f; return; }
+            if (!talk.Guilty) session.rep = Mathf.Max(0, session.rep - 1);
+            string why = talk.Guilty ? talk.Outcome == CaseTalk.Lawyer ? card.First + " got a lawyer and walked." : card.First + " walked." : "It wasn't " + card.First + ". The " + crew + " crew is sore at you.";
+            if (book.Cold)
+            {
+                session.Say(why + " The case goes cold. It was " + Suspects.All[scene.Setup.People[scene.Setup.Culprit]].Name + ".", 5f);
+                IncidentFeed.Close(scene.Incident, role); EndScene(); playerCase.SceneDone(false); return;
+            }
+            scene.AddLead(book.Misses - 1); desk.About(scene, book);
+            session.Say(why + " New evidence turned up by the scene.", 4.5f);
         }
+
+        /// <summary>The right one. Arrest goes on to the crew's door with SWAT; the other two keep it between them.</summary>
+        void CloseCase(CaseTalk talk, int role, string crew)
+        {
+            bool arrest = talk.Choice == CaseTalk.Arrest; var call = scene.Incident; string who = talk.Card.First;
+            JobStage.Hold(arrest ? 3.6f : 2.2f, "", true, arrest ? JobStage.TalkCuffs : JobStage.TalkPeace);
+            IncidentFeed.Close(call, role);
+            Pay(JobPay.For(JobVerb.Solved, 1));
+            session.rep += arrest ? 3 : talk.Choice == CaseTalk.MakeGood ? 5 : 2;
+            if (arrest)
+            {
+                IncidentFeed.Work(call); warrantCall = call; warrant = SceneSetup.TurfId(crew);
+                session.Say("Case closed: " + who + " did it. +$" + JobPay.SolvedCash + ". Warrant signed for the " + crew + " spot. SWAT is waiting on you.", 5f);
+            }
+            else
+            {
+                IncidentFeed.Close(call, ShiftIds.Swat);
+                session.Say("Case closed: " + who + " did it. +$" + JobPay.SolvedCash + ". " + (talk.Choice == CaseTalk.MakeGood ? "It all went back tonight. People heard about that." : who + " owes you one on the next case."), 5f);
+            }
+            EndScene();
+            playerCase.SceneDone(arrest);
+        }
+
+        void EndScene() { scene.ClearAfter(25f); scene = null; book = null; CaseDesk.CloseAll(); }
 
         /// <summary>SWAT does not work scenes. A detective's worked scene names a crew and that is a warrant; with none
         /// open, a standoff: one of the rival crews holed up on its block. Either way it is straight to the raid.</summary>
@@ -577,7 +612,7 @@ namespace StreetEmpire.Game
             return true;
         }
 
-        /// <summary>One scene in three, a lookout from the crew that did it is still hanging round, and he runs when somebody
+        /// <summary>One scene in three, a lookout is still hanging round, and he runs when somebody
         /// starts asking questions. Catch him and cuff him: an arrest on top of the clues.</summary>
         void Lookout(CrimeScene at)
         {
@@ -587,7 +622,7 @@ namespace StreetEmpire.Game
             var who = SpawnNamed(LookPool(SuspectLooks[at.Incident.Seed % SuspectLooks.Length]), "Lookout", spot);
             if (who == null || who.Body == null) return;
             StartRunner(who, true, JobPay.For(JobVerb.Arrest, 1));
-            session.Say("A " + at.Setup.Crew + " lookout is still here, and he is running!", 3f);
+            session.Say("A lookout is still here, and he is running!", 3f);
         }
 
         /// <summary>The nearest open incident for this role, staged. With none open, one is made at a parked car.</summary>
@@ -1052,7 +1087,7 @@ namespace StreetEmpire.Game
             boostName = place.name;
             boostUntil = Time.time + 240f;
             ChopShop.NextCrewDrop = Time.time + ChopRule.CrewDropEvery;
-            session.Say("Order in: a buyer wants a " + CarName(car) + ". There's one parked near " + boostName + ". Boost it and bring it to the shop.", 4f);
+            session.Say("Order in: a buyer wants " + (CarName(car).StartsWith("SUV") || "aeiouAEIOU".IndexOf(CarName(car)[0]) >= 0 ? "an " : "a ") + CarName(car) + ". There's one parked near " + boostName + ". Boost it and bring it to the shop.", 4f);
             return true;
         }
 

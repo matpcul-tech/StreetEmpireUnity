@@ -51,11 +51,10 @@ namespace StreetEmpire.Tests
                 {
                     yield return null;
                     if (StoryCard.Showing) { StoryCard.Instance.Press(); continue; }
+                    if (CaseDesk.Showing) { CaseDeskTests.Solve(d, CaseTalk.Arrest); if (CaseDesk.Showing) continue; }
                     t += Time.deltaTime; held += Time.deltaTime;
                     if (ShiftBoard.Prompt != last) { last = ShiftBoard.Prompt; Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[BadgeBot] {0}s {1} | {2}", t.ToString("0.0"), last, s.Message); }
-                    var accuse = (Accusation)Field(d, "accuse"); bool press;
-                    if (accuse != null) { var scene = (CrimeScene)Field(d, "scene"); press = scene != null && accuse.ShowingName == scene.Setup.Crew; if (press && down && held > 0.3f) press = false; }
-                    else press = down ? held < 1.9f : held > 0.15f;
+                    bool press = down ? held < 1.9f : held > 0.15f;
                     if (press != down) { down = press; held = 0f; InputSystem.QueueStateEvent(pad, down ? new GamepadState().WithButton(GamepadButton.North) : new GamepadState()); }
                     if (!ShiftBoard.HasJob || JobStage.Active) continue;
                     var to = ShiftBoard.Point - s.player.transform.position; to.y = 0f;
@@ -77,7 +76,7 @@ namespace StreetEmpire.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator ACaseGoesFromTheTapeToTheRightName()
         {
-            yield return Play(2, () => BadgeFile.Complete(BadgeStory.Save), 170f);
+            CaseMemory.Reset(); yield return Play(2, () => BadgeFile.Complete(BadgeStory.Save), 170f);
             Assert.AreEqual(1, BadgeStory.Save.Solved);
         }
 

@@ -107,7 +107,10 @@ namespace StreetEmpire.Game
         public void Pose(Transform stage, float dt)
         {
             if (hips == null) return;
-            if (posed && hips.localPosition == posedHips) return;   // the Animator did not write this frame: do not add up
+            // the Animator did not write this frame: do not add up. A still clip writes the same hips again, and then the back and
+            // the arms are the clip's own; going by the hips alone left his arms hanging (the handshake, Jan 2).
+            if (posed && hips.localPosition == posedHips && Same(spine, posedSpine) && Same(upL, posedL) && Same(upR, posedR)) return;
+            Quaternion s0 = Turned(spine), l0 = Turned(upL), r0 = Turned(upR); var h0 = hips.localPosition;
             float e = 1f - Mathf.Exp(-9f * dt); if (dt <= 0f) e = 1f;
             crouch = Mathf.Lerp(crouch, Crouch, e); lean = Mathf.Lerp(lean, Lean, e); nod = Mathf.Lerp(nod, Nod, e); look = Mathf.Lerp(look, Look, e); twist = Mathf.Lerp(twist, Twist, e);
             Vector3 right = Root.right, up = Vector3.up;
@@ -135,7 +138,8 @@ namespace StreetEmpire.Game
             }
             Hand(stage, ref wl, ref atL, Left, upL, loL, handL, -right, dt, e);
             Hand(stage, ref wr, ref atR, Right, upR, loR, handR, right, dt, e);
-            posedHips = hips.localPosition; posed = true;
+            posedHips = hips.localPosition; posedSpine = Turned(spine); posedL = Turned(upL); posedR = Turned(upR);
+            posed = h0 != posedHips || !Same(spine, s0) || !Same(upL, l0) || !Same(upR, r0);   // nothing was changed: nothing to add up
         }
 
         void Hand(Transform stage, ref float w, ref Vector3 at, Vector3? want, Transform up, Transform lo, Transform hand, Vector3 outward, float dt, float e)
@@ -147,6 +151,10 @@ namespace StreetEmpire.Game
             var to = Vector3.Lerp(hand.position, stage.TransformPoint(at), Mathf.SmoothStep(0f, 1f, w));
             VehicleUser.TwoBone(up, lo, hand, to, outward * 0.6f + Vector3.down * 0.8f);
         }
+
+        Quaternion posedSpine, posedL, posedR;
+        static Quaternion Turned(Transform t) => t != null ? t.localRotation : Quaternion.identity;
+        static bool Same(Transform t, Quaternion q) { if (t == null) return true; var a = t.localRotation; return a.x == q.x && a.y == q.y && a.z == q.z && a.w == q.w; }
 
         static void Straight(Transform bone, Transform tip, Vector3 along)
         {

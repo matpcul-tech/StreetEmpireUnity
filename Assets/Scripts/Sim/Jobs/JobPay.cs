@@ -147,7 +147,8 @@ namespace StreetEmpire.Sim.Jobs
                     return role == ShiftIds.Investigator || role == ShiftIds.Swat;
                 case JobVerb.Raid:
                 case JobVerb.Rescue:
-                    return role == ShiftIds.Swat;
+                    // the detective who named him goes in with the team
+                    return role == ShiftIds.Swat || role == ShiftIds.Investigator;
                 case JobVerb.BusFare:
                 case JobVerb.BusStop:
                 case JobVerb.BusFull:

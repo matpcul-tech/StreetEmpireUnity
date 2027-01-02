@@ -6,12 +6,15 @@ namespace StreetEmpire.Sim.Jobs
     {
         public static bool CrewWorld(int role) => role == ShiftIds.Crew;
 
+        /// <summary>The detective is out on his own warrant: the raid's lines are his too.</summary>
+        public static bool OnWarrant;
+
         public static bool Allows(int role, string line)
         {
             if (string.IsNullOrEmpty(line)) return true;
             // a line of his own job always shows, whatever else it sounds like ("Reach the scene at" is EMS as well as a case)
             if (role == ShiftIds.Ems && IsEmsLine(line) || role == ShiftIds.Mechanic && IsMechLine(line) || role == ShiftIds.BusDriver && IsBusLine(line) || role == ShiftIds.CabDriver && IsCabLine(line)
-                || role == ShiftIds.Investigator && IsCaseLine(line) || role == ShiftIds.Swat && (IsSwatLine(line) || IsCaseLine(line))) return true;
+                || role == ShiftIds.Investigator && (IsCaseLine(line) || OnWarrant && IsSwatLine(line)) || role == ShiftIds.Swat && (IsSwatLine(line) || IsCaseLine(line))) return true;
             if (IsCrewLine(line)) return role == ShiftIds.Crew;
             if (IsSwatLine(line)) return role == ShiftIds.Swat;
             if (IsCaseLine(line)) return role == ShiftIds.Investigator || role == ShiftIds.Swat;
