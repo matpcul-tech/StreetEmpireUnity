@@ -86,11 +86,13 @@ namespace StreetEmpire.Tests
         [DefaultExecutionOrder(9000)]
         sealed class LateShot : MonoBehaviour
         {
+            void Update() { if (!done && pose.HasValue) Place(); }
+            void Place() { cam.transform.position = pose.Value.from; cam.transform.rotation = Quaternion.LookRotation(pose.Value.to - pose.Value.from); }
             public Camera cam; public RenderTexture rt; public bool done; public Canvas card;
             void LateUpdate()
             {
                 if (done) return;
-                cam.targetTexture = rt; if (pose.HasValue) { cam.transform.position = pose.Value.from; cam.transform.rotation = Quaternion.LookRotation(pose.Value.to - pose.Value.from); }
+                cam.targetTexture = rt; if (pose.HasValue) { Place(); if (CaseVision.On) CaseVision.Instance.SendMessage("LateUpdate"); }
                 if (card != null) { card.renderMode = RenderMode.ScreenSpaceCamera; card.worldCamera = cam; card.planeDistance = cam.nearClipPlane + 0.05f; Canvas.ForceUpdateCanvases(); var size = card.GetComponent<UnityEngine.UI.CanvasScaler>(); size.scaleFactor = H / CardCanvas.Tall; size.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ConstantPixelSize; Canvas.ForceUpdateCanvases(); if (CaseDesk.Showing) typeof(CaseDesk).GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(CaseDesk.Instance, null); Canvas.ForceUpdateCanvases(); }
                 cam.Render(); if (card != null) card.renderMode = RenderMode.ScreenSpaceOverlay; cam.targetTexture = null; done = true;
             }
