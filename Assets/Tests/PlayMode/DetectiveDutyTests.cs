@@ -51,7 +51,7 @@ namespace StreetEmpire.Tests
             Assert.IsNull(user.Car, "he is not in the car"); Assert.AreEqual(taken, Carjack.Count);
 
             // away from the scene he still does not pull people out of their cars
-            s.player.Teleport(c + new Vector3(0f, 0.2f, SceneSetup.TapeRadius + 30f), 0f); yield return null; car.transform.position = s.player.transform.position + Vector3.right * 2f; yield return null; yield return null;
+            s.player.Teleport(c + new Vector3(0f, 0.2f, StreetEmpire.Sim.Jobs.SceneSetup.TapeRadius + 30f), 0f); yield return null; car.transform.position = s.player.transform.position + Vector3.right * 2f; yield return null; yield return null;
             foreach (var other in UnityEngine.Object.FindObjectsByType<StreetEmpire.Vehicles.CarController>(FindObjectsSortMode.None)) if ((other.transform.position - s.player.transform.position).sqrMagnitude < 64f) UnityEngine.Object.Destroy(other.gameObject);
             yield return null; user.scriptUse = true; yield return null; yield return null;
             Assert.AreEqual(taken, Carjack.Count, "nobody is pulled out of a car on duty");
@@ -69,7 +69,7 @@ namespace StreetEmpire.Tests
             var at = car.transform.position + car.transform.forward * 22f;
             var tape = CrimeScene.Stage(new Incident { Id = 9001, Kind = IncidentKind.StolenCar, Seed = 3, X = at.x, Z = at.z }, null, null); float near = float.MaxValue, t = 0f;
             while (t < 12f) { near = Mathf.Min(near, Vector3.Distance(new Vector3(car.transform.position.x, 0f, car.transform.position.z), new Vector3(tape.Center.x, 0f, tape.Center.z))); t += Time.deltaTime; yield return null; }
-            Assert.Greater(near, SceneSetup.TapeRadius, "it never drives through the tape"); Assert.Greater(car.HeldByTape, 2f, "it stands and waits");
+            Assert.Greater(near, StreetEmpire.Sim.Jobs.SceneSetup.TapeRadius, "it never drives through the tape"); Assert.Greater(car.HeldByTape, 2f, "it stands and waits");
 
             // the tape comes down with him standing in the lane: longer than it used to have patience for
             UnityEngine.Object.Destroy(tape.gameObject); s.player.Teleport(car.transform.position + car.transform.forward * 6.5f + Vector3.up * 0.1f, 0f); yield return null; near = float.MaxValue; t = 0f;
