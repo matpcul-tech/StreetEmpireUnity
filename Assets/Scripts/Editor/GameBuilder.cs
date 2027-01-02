@@ -153,6 +153,8 @@ namespace StreetEmpire.EditorTools
             session.cruiserTemplate = VehicleBuilder.BuildPoliceTemplate(data).gameObject;
             session.ambulanceTemplate = VehicleBuilder.BuildAmbulanceTemplate().gameObject;
             session.towTemplate = VehicleBuilder.BuildTowTemplate().gameObject;
+            session.busTemplate = VehicleBuilder.BuildBusTemplate().gameObject;
+            session.cabTemplate = VehicleBuilder.BuildCabTemplate().gameObject;
 
             // the opening scuffle (state.js openingScuffle): two plain mugger bodies and one with a bat, inactive
             var opening = go.AddComponent<MuggerOpening>(); opening.job = runner;

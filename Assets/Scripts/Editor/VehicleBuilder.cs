@@ -197,6 +197,10 @@ namespace StreetEmpire.EditorTools
         /// <summary>The mechanic's tow truck (ShiftDirector spawns it for a tow call).</summary>
         public static CarController BuildTowTemplate() => BuildWorkTemplate("tow-truck", "Tow Truck Template", 22f, 11f, -68f);
 
+        /// <summary>The bus driver's own bus and the cab driver's own cab: they had none, and had to walk the route or find one.</summary>
+        public static CarController BuildBusTemplate() => BuildWorkTemplate("city-bus", "Bus Template", 20f, 9f, -72f);
+        public static CarController BuildCabTemplate() => BuildWorkTemplate("taxi", "Cab Template", 27f, 15f, -76f);
+
         static CarController BuildWorkTemplate(string kind, string name, float maxSpeed, float accel, float parkY)
         {
             float len = V2Length(kind);
