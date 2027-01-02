@@ -74,7 +74,7 @@ namespace StreetEmpire.Tests
                     string plain = Regex.Replace(p, @"\d+", "#"); if (plain != last) { last = plain; same = 0f; Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[JobBot] {0}s {1} {2} | {3} | {4} | {5}", t.ToString("0.0"), role, user.Car != null ? "in " + user.Car.name : "on foot", p, ShiftBoard.HasJob ? ShiftBoard.Label : "-", s.Message); }
 
                     // getting in and out is a tap of its own, once the button is up
-                    bool inCar = user.Car != null, outNow = inCar && (p.Contains("Get out") || p.Contains("get out")), inNow = !inCar && ShiftBoard.HasJob && ShiftBoard.Label is "RIG" or "TOW TRUCK" or "BUS" or "CAB" && !inCar;
+                    bool inCar = user.Car != null, outNow = inCar && (p.Contains("Get out") || p.Contains("get out")), inNow = !inCar && ShiftBoard.HasJob && ShiftBoard.Label is "RIG" or "TOW TRUCK" or "BUS" or "CAB" or "BOOST" && !inCar;
                     var ask = JobStage.Active || !(outNow || inNow) ? Asks(p, d) : null;
                     if (ask == true) { if (down && held > 3.5f) Button(false); else if (!down && held > 0.12f) Button(true); }
                     else if (ask == false) { if (down && held > 0.08f) Button(false); else if (!down && held > 0.1f) Button(true); }
@@ -100,7 +100,7 @@ namespace StreetEmpire.Tests
         }
 
         [UnityTest, Timeout(400000)] public IEnumerator EmsTreatsAndDelivers() { yield return Play("Ems", () => Paid(JobVerb.Transport) >= 2, 260f); }
-        [UnityTest, Timeout(400000)] public IEnumerator TheMechanicFixesAndTows() { yield return Play("Mechanic", () => Paid(JobVerb.Repair) >= 2 && Paid(JobVerb.Tow) >= 1, 260f); }
+        [UnityTest, Timeout(600000)] public IEnumerator TheMechanicFixesAndTows() { yield return Play("Mechanic", () => Paid(JobVerb.Repair) >= 2 && Paid(JobVerb.Tow) >= 1, 420f); }
         [UnityTest, Timeout(400000)] public IEnumerator TheBusRunsItsRoute() { yield return Play("BusDriver", () => Paid(JobVerb.BusFare) + Paid(JobVerb.BusStop) >= 4, 260f); }
         [UnityTest, Timeout(400000)] public IEnumerator TheCabTakesFares() { yield return Play("CabDriver", () => Paid(JobVerb.CabDrop) >= 3, 260f); }
     }

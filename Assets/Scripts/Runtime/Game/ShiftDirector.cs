@@ -1066,6 +1066,7 @@ namespace StreetEmpire.Game
             if (!inIt)
             {
                 Aim(boostCar.transform.position, "BOOST");
+                if (user != null && user.Car == null) user.Prefer(boostCar);   // the one he was sent for, whatever is parked next to it
                 ShiftBoard.Prompt = "Chop shop: boost the " + CarName(boostCar) + " near " + boostName + ".";
                 return true;
             }
@@ -1787,7 +1788,8 @@ namespace StreetEmpire.Game
                 }
                 if (hot != null && hot.Hot)
                     ShiftBoard.Prompt = "EMS: Scene is not safe at " + medicName + ". Wait for police (" + Mathf.CeilToInt(HotScene.PoliceSeconds - hot.Wait) + "s) or go in hot for +$" + JobPay.HotBonus + "." + Vitals();
-                if (Flat(pos, at) <= Arrive + (many ? 3f : 0.5f))
+                // from the rig it says so as soon as he has pulled up near: at 4 m it meant parking on top of the patient
+                if (Flat(pos, at) <= (InCar() ? 10f : Arrive + (many ? 3f : 0.5f)))
                 {
                     if (InCar()) ShiftBoard.Prompt = "EMS: Get out and treat " + (many ? "them." : "him.") + Vitals();
                     else
