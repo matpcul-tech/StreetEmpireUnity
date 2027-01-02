@@ -89,12 +89,12 @@ namespace StreetEmpire.Game
         }
         public void Show(int item) { if (Mode != Pick || book?.Talk == null || scene.Work == null || item < 0 || item >= scene.Work.Done.Length || !scene.Work.Done[item]) return; book.Talk.Show(item); Said(); }
         public void Decide(bool charge) { if (Mode != Talk || Replying || book?.Talk == null) return; book.Talk.Decide(charge); if (book.Talk.State != CaseTalk.Ending) Said(); else Draw(); }
-        public void Finish(int choice) { if (Mode != Talk || Replying || book?.Talk == null) return; book.Talk.Finish(choice); Said(); }
+        public void Finish(int choice) { if (Mode != Talk || Replying || book?.Talk == null) return; book.Talk.Finish(choice); taught = true; Said(); }
         public void Next() { if (Mode != Talk || !Replying) return; Replying = false; if (book?.Talk == null || book.Talk.State == CaseTalk.Over) { Done = true; return; } Draw(); }
         public void Back() { if (Mode == Pick) Go(Talk); else if (Mode == Notes && peek) { peek = false; Go(Talk); } else if (Mode == Notes) Close(); }
         void Peek() { if (Mode != Talk) return; peek = true; canBring = false; Go(Notes); }
 
-        string last = "";
+        string last = ""; static bool taught;
         void Said() { last = book.Talk.Reply; Replying = true; Go(Talk); }
 
         /// <summary>For the room: how the suspect is holding up (JobStage reads it into the pose).</summary>
@@ -194,7 +194,7 @@ namespace StreetEmpire.Game
                 string log = Cap(Fact.Places[s.Night[i, Fact.Place]]) + "\n" + Fact.Wears[s.Night[i, Fact.Shoes]] + "\n" + Cap(Fact.Cars[s.Night[i, Fact.Car]]);
                 View.Words(t, log, 8, 258, cw - 16, 104, 25, dim, TextAnchor.MiddleCenter, false);
                 int heat = CaseMemory.Heat(c.Crew);
-                View.Words(t, cleared ? "CLEARED" : heat > 0 ? "Sore at you: " + (CaseTalk.Patience - heat) + (CaseTalk.Patience - heat == 1 ? " mistake" : " mistakes") + " and it's a lawyer" : "", 8, 362, cw - 16, 34, cleared ? 26 : 18, cleared ? Good : Red, TextAnchor.MiddleCenter, cleared);
+                View.Words(t, cleared ? "CLEARED" : heat > 0 ? "SORE AT YOU" : "", 8, 362, cw - 16, 34, 26, cleared ? Good : Red, TextAnchor.MiddleCenter, true);
                 if (!canBring || cleared) continue;
                 View.Key(t, crossed ? "PUT BACK" : "CROSS OFF", 12, 398, cw - 24, 38, new Color(0.45f, 0.49f, 0.55f), () => Cross(who));
                 if (!crossed) View.Key(t, "BRING IN", 12, 442, cw - 24, 40, Amber, () => Bring(who));
@@ -234,7 +234,7 @@ namespace StreetEmpire.Game
             }
             var c = t.Now; if (c == null) return;
             View.Words(box, "You: \"" + c.Ask + "\"", 36, 8, bw - 72, 30, 23, Amber, TextAnchor.MiddleLeft, false); View.Words(box, c.Says, 36, 38, bw - 72, 52, 35, White, TextAnchor.MiddleLeft, false);
-            View.Words(box, t.Card.Say(c.Shifty ? Away[(t.At + t.Who) % Away.Length] : Straight[(t.At + t.Who) % Straight.Length]), 36, 90, bw - 72, 26, 21, new Color(0.72f, 0.75f, 0.8f), TextAnchor.MiddleLeft, false);
+            View.Words(box, t.Card.Say(c.Shifty ? Away[(t.At + t.Who) % Away.Length] : Straight[(t.At + t.Who) % Straight.Length]) + (taught ? "" : "   Eyes on you: Truth. Eyes away: Doubt, or Accuse if a clue proves it."), 36, 90, bw - 72, 26, 21, new Color(0.72f, 0.75f, 0.8f), TextAnchor.MiddleLeft, false);
             Say(box, bw, 0, "TRUTH", Claim.Words[0], Good, () => Answer(Claim.Truth)); Say(box, bw, 1, "DOUBT", Claim.Words[1], Amber, () => Answer(Claim.Doubt)); Say(box, bw, 2, "ACCUSE", Claim.Words[2], Red, () => Answer(Claim.Accuse));
         }
 

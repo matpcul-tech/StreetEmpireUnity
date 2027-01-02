@@ -612,7 +612,7 @@ namespace StreetEmpire.Game
             return true;
         }
 
-        /// <summary>One scene in three, a lookout from the crew that did it is still hanging round, and he runs when somebody
+        /// <summary>One scene in three, a lookout is still hanging round, and he runs when somebody
         /// starts asking questions. Catch him and cuff him: an arrest on top of the clues.</summary>
         void Lookout(CrimeScene at)
         {
@@ -622,7 +622,7 @@ namespace StreetEmpire.Game
             var who = SpawnNamed(LookPool(SuspectLooks[at.Incident.Seed % SuspectLooks.Length]), "Lookout", spot);
             if (who == null || who.Body == null) return;
             StartRunner(who, true, JobPay.For(JobVerb.Arrest, 1));
-            session.Say("A " + at.Setup.Crew + " lookout is still here, and he is running!", 3f);
+            session.Say("A lookout is still here, and he is running!", 3f);
         }
 
         /// <summary>The nearest open incident for this role, staged. With none open, one is made at a parked car.</summary>
