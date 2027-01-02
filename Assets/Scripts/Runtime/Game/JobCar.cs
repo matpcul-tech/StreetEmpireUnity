@@ -5,6 +5,7 @@
 // car treats it as solid (CarController).
 using System.Linq;
 using StreetEmpire.City;
+using StreetEmpire.Sim.Jobs;
 using UnityEngine;
 
 namespace StreetEmpire.Game
@@ -22,6 +23,8 @@ namespace StreetEmpire.Game
         /// <summary>Somebody's car, there to be taken (traffic). A job's own car is not.</summary>
         public bool jackable;
         public float Speed => v;
+        /// <summary>How long it has stood in front of a taped scene (TrafficFlow takes it away once nobody is looking).</summary>
+        public float HeldByTape => heldT; float heldT;
         public static readonly System.Collections.Generic.List<JobCar> All = new();
         /// <summary>An emergency vehicle running with its lights on (the EMS rig): traffic near it pulls to the curb and waits.</summary>
         public static Transform Lights;
@@ -249,9 +252,13 @@ namespace StreetEmpire.Game
         /// <summary>Something in the lane just ahead: another marked or traffic car, or the player. It will not wait for ever.</summary>
         bool Blocked(GameSession s, float dt)
         {
-            if (pushT > 0f) { pushT -= dt; return false; }
             Vector3 h = turning ? transform.forward : Heading, right = Vector3.Cross(Vector3.up, h), at = transform.position;
             bool Ahead(Vector3 q, float reach) { var rel = q - at; float f = Vector3.Dot(rel, h); return f > 0.5f && f < reach && Mathf.Abs(Vector3.Dot(rel, right)) < 2.1f; }
+            // a taped scene in the road, and a person standing there: it waits as long as it takes, and is never pushed through
+            bool tape = false; foreach (var c in CrimeScene.All) { var rel = c.Center - at; float f = Vector3.Dot(rel, h); if (f > 0f && f < SceneSetup.TapeRadius + 8f && Mathf.Abs(Vector3.Dot(rel, right)) < SceneSetup.TapeRadius + 1.2f) { tape = true; break; } }
+            heldT = tape ? heldT + dt : 0f; if (tape) return true;
+            if (s.player != null && s.player.enabled && Ahead(s.player.transform.position, 8f)) { waitT = 0f; pushT = 0f; return true; }
+            if (pushT > 0f) { pushT -= dt; return false; }
             bool hit = s.player != null && Ahead(s.player.transform.position, 8f);
             for (int i = 0; i < All.Count && !hit; i++) if (All[i] != this && Ahead(All[i].transform.position, 9f)) hit = true;
             if (!hit) { waitT = 0f; return false; }

@@ -289,6 +289,7 @@ namespace StreetEmpire.Game
             int role = swat ? ShiftIds.Swat : ShiftIds.Investigator;
             if (scene == null) scene = OpenScene(pos, role);
             if (scene == null) { ShiftBoard.Prompt = "Walk to the scene."; return; }
+            scene.Worked();
             string kind = IncidentKind.Name(scene.Incident.Kind);
             if (playerCase.Phase == 3)
             {
@@ -304,7 +305,7 @@ namespace StreetEmpire.Game
             if (accuse != null) { TickAccuse(dt, role, swat); return; }
             if (SpawnBodies) JobStage.WarmInterview();   // the room for the talk at the end
             var work = scene.Work;
-            int near = scene.NearItem(pos, 1.9f);
+            int near = scene.NearItem(pos, 2.5f);
             int next = near >= 0 ? near : scene.NextItem(pos);
             if (next >= 0) Aim(scene.ItemPoint(next), "SCENE");
             if (near < 0)
@@ -596,6 +597,7 @@ namespace StreetEmpire.Game
                 inc = IncidentFeed.Report(sceneKind, at, sceneKind == IncidentKind.Robbery);
                 if (inc == null) return null;
             }
+            CrimeScene.Settle(inc);
             System.Func<string, Vector3, Transform> person = null;
             if (SpawnBodies) person = (slug, at) => { var w = SpawnNamed(LookPool(slug), "Scene person", at); return w.Body; };
             var staged = CrimeScene.Stage(inc, transform, person);
@@ -1193,6 +1195,7 @@ namespace StreetEmpire.Game
 
         void TickSecure(float dt, Vector3 pos, bool hold, Incident call)
         {
+            CrimeScene.Settle(call);
             var at = new Vector3(call.X, 0f, call.Z);
             Aim(at, "CALL");
             respondT = Time.time;

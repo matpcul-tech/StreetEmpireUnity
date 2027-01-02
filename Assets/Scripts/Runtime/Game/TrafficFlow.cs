@@ -42,7 +42,7 @@ namespace StreetEmpire.Game
             {
                 var c = cars[i];
                 if (c == null) { cars.RemoveAt(i); continue; }
-                if ((c.transform.position - p).sqrMagnitude > drop * drop) { Destroy(c.gameObject); cars.RemoveAt(i); }
+                if ((c.transform.position - p).sqrMagnitude > drop * drop || c.HeldByTape > 3f && Unseen(c.transform.position)) { Destroy(c.gameObject); cars.RemoveAt(i); }
             }
             t -= Time.deltaTime; if (t > 0f || cars.Count >= max) return;
             t = every;
@@ -54,6 +54,7 @@ namespace StreetEmpire.Game
         void SpawnOne(GameSession s, string want)
         {
             if (!s.SpawnPoint(out var at, near, far, 3f)) return;
+            foreach (var c in CrimeScene.All) if ((c.Center - at).sqrMagnitude < 30f * 30f) return;
             foreach (var o in JobCar.All) if (o != null && (o.transform.position - at).sqrMagnitude < 16f * 16f) return;
             var body = Body(want);
             if (!string.IsNullOrEmpty(want) && body == null) return;
@@ -63,6 +64,11 @@ namespace StreetEmpire.Game
             cars.Add(car);
             var kind = StreetEmpire.Vehicles.CarLampSpots.KindOf(car.transform);
             if (CityDrivers.Instance != null && kind != null) CityDrivers.Instance.Seat(car.gameObject, kind);
+        }
+
+        static bool Unseen(Vector3 at)
+        {
+            var cam = Camera.main; if (cam == null) return true; var v = cam.WorldToViewportPoint(at + Vector3.up); return v.z < -4f || v.z > 0f && (v.x < -0.25f || v.x > 1.25f);
         }
 
         bool HasKind(string kind)

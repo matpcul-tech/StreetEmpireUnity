@@ -197,8 +197,13 @@ namespace StreetEmpire.Player
             p.y = transform.position.y; return (p - transform.position).sqrMagnitude < enterRange * enterRange;
         }
 
+        /// <summary>The car he was in last: his to get back into at a taped scene, where the other cars are left alone.</summary>
+        CarController last;
+
         public bool TryEnter()
         {
+            // working a scene with the tape up: USE there is for the scene, and the only car it opens is the one he came in
+            if (StreetEmpire.Game.CrimeScene.Working(transform.position)) { if (last == null || last.hasDriver || last.hauled || !InReach(last)) return false; wanted = last; wantedFrame = Time.frameCount; }
             CarController best = null; float bd = enterRange * enterRange;
             if (wanted != null && Time.frameCount - wantedFrame <= 2 && !wanted.hasDriver && !wanted.hauled && InReach(wanted)) best = wanted;
             else
@@ -211,7 +216,7 @@ namespace StreetEmpire.Player
             // no car that already drives in reach: take a parked one (ParkedCars swaps it for a car that drives)
             if (best == null) { var parked = ParkedCars.Nearest(transform.position, enterRange * 0.6f); if (parked != null) best = ParkedCars.Take(parked); }
             // nothing free: pull somebody out of the traffic
-            if (best == null) { var theirs = StreetEmpire.Game.Carjack.Nearest(transform.position, enterRange); if (theirs != null) best = StreetEmpire.Game.Carjack.Take(theirs, transform); }
+            if (best == null) { var theirs = StreetEmpire.Game.Carjack.Nearest(transform.position, enterRange); if (theirs != null && StreetEmpire.Game.PlayingShift.Law()) { StreetEmpire.Game.GameSession.Instance?.Say("You are on duty. Leave people in their cars.", 2f); return false; } if (theirs != null) best = StreetEmpire.Game.Carjack.Take(theirs, transform); }
             if (best == null) return false;
             best.SeatOnRoad();
             Car = best; Car.hasDriver = true;
@@ -235,7 +240,7 @@ namespace StreetEmpire.Player
         {
             var car = Car; if (car == null) return;
             bool stepOut = !Riding && !car.bike;
-            car.hasDriver = false; Car = null;
+            car.hasDriver = false; Car = null; last = car;
             Riding = false; open = null; Tuck = 0f; Forward = 0f; lean = null; if (motor.animator != null) motor.animator.SetBool(RidingId, false);
             var t = car.transform;
             car.SeatOnRoad();

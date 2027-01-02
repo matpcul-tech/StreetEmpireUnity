@@ -23,6 +23,9 @@ namespace StreetEmpire.Game
             return looks.Length > 0 && PatrolRule.IsPatrolBody(looks[OnlineArrival.BodyIndex % looks.Length]);
         }
 
+        /// <summary>On duty with a badge, a detective, a patrol officer or SWAT: no heat of his own, and he does not pull people out of their cars.</summary>
+        public static bool Law() { int r = Role(); return r == ShiftIds.Investigator || r == ShiftIds.Swat; }
+
         public static int FromName(string name)
         {
             if (name == "Investigator") return ShiftIds.Investigator;
