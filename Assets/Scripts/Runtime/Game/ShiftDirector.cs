@@ -1379,6 +1379,8 @@ namespace StreetEmpire.Game
             if (playerBus == null) playerBus = new BusRoute();
             if (busStops == null) busStops = BusStops();
             int i = playerBus.Stop;
+            bool trouble = playerBus.Waiting && busTrouble != null && busTrouble.State == BusTrouble.Brewing;
+            if (!trouble && ToOwn(ref ownBus, session.busTemplate, "bus", "BUS", pos)) return;
             var stop = busStops.Count == BusRoute.StopCount ? busStops[i].lane : StopAt(i);
             string name = busStops.Count == BusRoute.StopCount ? busStops[i].name : "the stop";
             if (riderStop != i) WaitRiders(i);
@@ -1387,7 +1389,7 @@ namespace StreetEmpire.Game
             bool at = Flat(pos, stop) <= Arrive + 1f;
             int boarding = at && !playerBus.Waiting ? riders.Count : 0;
             bool other = OtherPlayerBoarding(stop);
-            ShiftBoard.Prompt = playerBus.Waiting ? "Waiting at the stop." : "Drive or walk to the stop at " + name + ".";
+            ShiftBoard.Prompt = playerBus.Waiting ? "Waiting at the stop." : "Drive to the stop at " + name + ".";
             bool was = playerBus.Waiting;
             int aboard = playerBus.Aboard;
             // a rider starting a fight at the door holds the bus at the stop until it is dealt with
@@ -1537,6 +1539,7 @@ namespace StreetEmpire.Game
             if (playerCab == null) playerCab = new CabFare();
             if (runner != null) { TickRunner(dt, pos, Holding()); return; }
             if (cabWait > 0f) { cabWait -= dt; ShiftBoard.Prompt = "Dispatch is slow for your rating. Next fare soon."; return; }
+            if (ToOwn(ref ownCab, session.cabTemplate, "cab", "CAB", pos)) return;
             if (playerCab.Phase == 0) { playerCab.Begin(); PlanFare(pos); }
             if (playerCab.Phase == 1)
             {
@@ -1965,6 +1968,29 @@ namespace StreetEmpire.Game
         }
 
         /// <summary>A job's own vehicle (the rig, the tow truck) parked in the curb lane of a street 8 to 30 m away.</summary>
+        // the bus driver's bus and the cab driver's cab: parked close by when the shift starts and again when he has lost it
+        CarController ownBus, ownCab;
+        float nextOwnTry;
+
+        /// <summary>The way to his own bus or cab on foot. False once he is at a wheel.</summary>
+        bool ToOwn(ref CarController mine, GameObject template, string what, string label, Vector3 pos)
+        {
+            if (!SpawnBodies || template == null || InCar()) return false;
+            if (mine == null || mine.Wrecked || Flat(mine.transform.position, pos) > 160f)
+            {
+                if (Time.time < nextOwnTry) { ShiftBoard.Prompt = "Your " + what + " is on its way."; return true; }
+                nextOwnTry = Time.time + 2f;
+                if (mine != null) Destroy(mine.gameObject);
+                mine = ParkWorkVehicle(template, "Own " + what);
+                if (mine == null) return true;
+                session.Say("Your " + what + " is parked close by.", 2.5f);
+            }
+            Aim(mine.transform.position, label);
+            ShiftBoard.Prompt = "Get in your " + what + ".";
+            var user = session.player.GetComponent<VehicleUser>(); if (user != null) user.Prefer(mine);
+            return true;
+        }
+
         CarController ParkWorkVehicle(GameObject template, string name)
         {
             if (template == null || !session.SpawnPoint(out var at, 8f, 30f, 3.5f)) return null;
