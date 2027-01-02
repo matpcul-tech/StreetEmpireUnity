@@ -12,7 +12,7 @@ namespace StreetEmpire.Game
 {
     public class CaseDesk : MonoBehaviour
     {
-        public const int Shut = 0, Notes = 1, Talk = 2, Pick = 3;
+        public const int Shut = 0, Notes = 1, Talk = 2, Pick = 3, Calls = 4, Board = 5;
         static readonly Color Paper = new Color(0.93f, 0.90f, 0.82f), Ink = new Color(0.13f, 0.13f, 0.15f), Soft = new Color(0.40f, 0.37f, 0.32f), Night = new Color(0.02f, 0.04f, 0.08f, 0.93f), Amber = new Color(1f, 0.78f, 0.36f), Red = new Color(0.86f, 0.25f, 0.2f), Good = new Color(0.35f, 0.8f, 0.5f), White = new Color(0.96f, 0.96f, 0.94f);
         static readonly Color[] Crews = { new Color(0.85f, 0.2f, 0.18f), new Color(0.25f, 0.48f, 0.95f), new Color(0.9f, 0.66f, 0.16f) };
 
@@ -78,7 +78,20 @@ namespace StreetEmpire.Game
             if (View != null) { Destroy(View.gameObject); View = null; }
         }
 
+        int callA, callB; bool callBig; public int First => callA; public int Second => callB; System.Action<int> took;
+
+        /// <summary>Dispatch: two calls, and the big one when it is ready. The one he takes comes back by its kind (-1 for the big one).</summary>
+        public void OpenCalls(int a, int b, bool big, System.Action<int> then) { if (Mode != Shut) return; callA = a; callB = b; callBig = big; took = then; Hold(); Go(Calls); }
+
+        // kept between visits
+        const string Key = "case.memory"; static bool read;
+        public static void Keep() { PlayerPrefs.SetString(Key, CaseMemory.Pack()); PlayerPrefs.Save(); }
+        public static void Forget() { PlayerPrefs.DeleteKey(Key); CaseMemory.Reset(); }
+        void Awake() { if (!read) { read = true; CaseMemory.Unpack(PlayerPrefs.GetString(Key, "")); } }
+
         // ---------------------------------------------------------------- what the player (or a test) does
+
+        public void Take(int kind) { if (Mode != Calls) return; var t = took; took = null; Close(); t?.Invoke(kind); }
 
         public void Bring(int who) { if (Mode != Notes || !canBring || book.Talk != null || !book.Open(who)) return; book.Bring(who); Close(); }
         public void Cross(int who) { if (book == null || who < 0 || who > 2 || book.Cleared[who]) return; book.Crossed[who] = !book.Crossed[who]; Draw(); }
@@ -92,7 +105,8 @@ namespace StreetEmpire.Game
         public void Decide(bool charge) { if (Mode != Talk || Replying || book?.Talk == null) return; book.Talk.Decide(charge); if (book.Talk.State != CaseTalk.Ending) Said(); else Draw(); }
         public void Finish(int choice) { if (Mode != Talk || Replying || book?.Talk == null) return; book.Talk.Finish(choice); taught = true; Said(); }
         public void Next() { if (Mode != Talk || !Replying) return; Replying = false; if (book?.Talk == null || book.Talk.State == CaseTalk.Over) { Done = true; return; } Draw(); }
-        public void Back() { if (Mode == Pick) Go(Talk); else if (Mode == Notes && peek) { peek = false; Go(Talk); } else if (Mode == Notes) Close(); }
+        void ShowBoard() { if (Mode == Notes) Go(Board); }
+        public void Back() { if (Mode == Board) Go(Notes); else if (Mode == Pick) Go(Talk); else if (Mode == Notes && peek) { peek = false; Go(Talk); } else if (Mode == Notes) Close(); }
         void Peek() { if (Mode != Talk) return; peek = true; canBring = false; Go(Notes); }
 
         string last = ""; static bool taught;
@@ -158,7 +172,7 @@ namespace StreetEmpire.Game
         {
             if (View == null) View = CardCanvas.Make(transform, "Case Desk Canvas", 60);
             View.Clear(); wide = View.Wide;
-            if (Mode == Talk) DrawTalk(); else DrawBook(Mode == Pick);
+            if (Mode == Talk) DrawTalk(); else if (Mode == Calls) DrawCalls(); else if (Mode == Board) DrawBoard(); else DrawBook(Mode == Pick);
         }
 
         void DrawBook(bool picking)
@@ -180,8 +194,40 @@ namespace StreetEmpire.Game
             }
             if (!picking) DrawPeople(44 + left + 26, w - 44);
             View.Key(r, picking ? "NOT YET" : peek ? "BACK TO THE ROOM" : "CLOSE", 44, 626, picking || !peek ? 230 : 330, 64, new Color(0.8f, 0.82f, 0.85f), Back);
-            if (!picking && !peek) View.Words(r, canBring ? "Each clue clears somebody. Who is left?" : "Finish the scene, then bring somebody in.", 300, 626, w - 344, 64, 25, Amber, TextAnchor.MiddleLeft, false);
+            if (!picking && !peek) View.Key(r, "THE BOARD  " + CaseMemory.Board.Count, w - 284, 626, 240, 64, Paper, ShowBoard);
+            if (!picking && !peek) View.Words(r, canBring ? "Each clue clears somebody. Who is left?" : "Finish the scene, then bring somebody in.", 300, 626, w - 604, 64, 25, Amber, TextAnchor.MiddleLeft, false);
         }
+
+        void DrawCalls()
+        {
+            var r = View.Root; View.Full(Night); float w = wide; int n = callBig ? 3 : 2; float gap = 26f, cw = Mathf.Min(560f, (w - 88f - gap * (n - 1)) / n), x = (w - cw * n - gap * (n - 1)) * 0.5f;
+            View.Words(r, "DISPATCH", 44, 26, 600, 56, 50, White, TextAnchor.MiddleLeft, true); View.Words(r, callBig ? "Two calls came in. And the board is finished." : "Two calls came in. Which one do you take?", 44, 82, w - 88, 34, 26, Amber, TextAnchor.MiddleLeft, false);
+            for (int i = 0; i < n; i++)
+            {
+                int kind = i == 0 ? callA : i == 1 ? callB : -1; var c = View.Block(r, x + i * (cw + gap), 146, cw, 420, kind < 0 ? new Color(0.20f, 0.10f, 0.08f) : new Color(0.09f, 0.12f, 0.17f)).transform; View.Block(c, 0, 0, cw, 7, kind < 0 ? Red : StoryCard.Blue);
+                string crew = Suspects.CrewNames[CaseMemory.BigCrew]; var call = kind < 0 ? new[] { "The " + crew, "Every case you closed sold to the same people. You know the door now." } : SceneSetup.Call(kind);
+                View.Words(c, kind < 0 ? "THE BIG ONE" : IncidentKind.Name(kind).ToUpperInvariant(), 26, 26, cw - 52, 60, 52, White, TextAnchor.MiddleLeft, true); View.Words(c, call[0], 26, 92, cw - 52, 34, 25, new Color(0.72f, 0.75f, 0.8f), TextAnchor.MiddleLeft, false);
+                View.Words(c, call[1], 26, 142, cw - 52, 130, 31, White, TextAnchor.UpperLeft, false); View.Words(c, kind < 0 ? "Go in with SWAT. Cuffs only." : "Work the scene, then work out who.", 26, 280, cw - 52, 34, 22, new Color(0.72f, 0.75f, 0.8f), TextAnchor.MiddleLeft, false);
+                View.Key(c, kind < 0 ? "SERVE THE WARRANT" : "TAKE IT", 26, 330, cw - 52, 68, kind < 0 ? Red : Amber, () => Take(kind));
+            }
+        }
+
+        /// <summary>Everybody he closed a case on, and where the lines run.</summary>
+        void DrawBoard()
+        {
+            var r = View.Root; View.Full(new Color(0.16f, 0.105f, 0.06f, 0.97f)); float w = wide; var pins = CaseMemory.Board; int n = Mathf.Max(CaseMemory.Lines, pins.Count); float cw = Mathf.Min(220f, (w - 88f) / n - 18f), x = (w - n * (cw + 18f) + 18f) * 0.5f;
+            View.Words(r, "THE BOARD", 44, 22, 600, 56, 50, White, TextAnchor.MiddleLeft, true); View.Words(r, CaseMemory.BigReady ? "The lines meet. Dispatch will have the big one for you." : "Close " + (CaseMemory.Lines - pins.Count) + " more and the lines will meet.", 44, 78, w - 88, 32, 25, Amber, TextAnchor.MiddleLeft, false);
+            for (int i = 0; i < n; i++)
+            {
+                float px = x + i * (cw + 18f); bool has = i < pins.Count; var mid = new Vector2(px + cw * 0.5f, 400f); String(r, mid, new Vector2(w * 0.5f, 508f), has ? Red : new Color(1f, 1f, 1f, 0.10f));
+                var c = View.Block(r, px, 130, cw, 270, has ? Paper : new Color(0f, 0f, 0f, 0.22f)).transform; if (!has) { View.Words(c, "?", 0, 60, cw, 130, 110, new Color(1f, 1f, 1f, 0.2f), TextAnchor.MiddleCenter, true); continue; }
+                var who = Suspects.All[pins[i].Person]; float f = Mathf.Min(cw - 24f, 168f); View.Face(c, FaceOf(who.Look), (cw - f) * 0.5f, 12, f, f); View.Words(c, who.Name.ToUpperInvariant(), 8, 184, cw - 16, 34, 30, Ink, TextAnchor.MiddleCenter, true); View.Words(c, Cap(IncidentKind.Name(pins[i].Kind)), 8, 220, cw - 16, 36, 21, Soft, TextAnchor.MiddleCenter, false);
+            }
+            var top = View.Block(r, w * 0.5f - 190f, 500, 380, 84, CaseMemory.BigReady ? Red : new Color(0.1f, 0.07f, 0.05f)).transform; View.Words(top, CaseMemory.BigReady ? "THE " + Suspects.CrewNames[CaseMemory.BigCrew].ToUpperInvariant() : "WHO IS BUYING?", 10, 0, 360, 84, 46, White, TextAnchor.MiddleCenter, true);
+            View.Key(r, "BACK", 44, 626, 230, 64, new Color(0.8f, 0.82f, 0.85f), Back); if (CaseMemory.Bosses > 0) View.Words(r, "Doors at the top: " + CaseMemory.Bosses, 300, 626, 500, 64, 25, Amber, TextAnchor.MiddleLeft, false);
+        }
+
+        void String(Transform on, Vector2 a, Vector2 b, Color c) { var d = b - a; var l = View.Block(on, a.x, a.y, d.magnitude, 3.5f, c).rectTransform; l.pivot = new Vector2(0f, 0.5f); l.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg); }
 
         void DrawPeople(float x0, float x1)
         {
@@ -234,7 +280,7 @@ namespace StreetEmpire.Game
             if (t.State == CaseTalk.Ending)
             {
                 View.Words(box, "\"Why?\"", 36, 8, bw - 72, 30, 23, Amber, TextAnchor.MiddleLeft, false); View.Words(box, t.Reply, 36, 38, bw - 72, 70, 31, White, TextAnchor.MiddleLeft, false);
-                Say(box, bw, 0, "ARREST", "\"Turn around. Hands behind you.\"", Red, () => Finish(CaseTalk.Arrest)); Say(box, bw, 1, "MAKE IT RIGHT", "\"Give it all back, and say sorry.\"", Good, () => Finish(CaseTalk.MakeGood)); Say(box, bw, 2, "INFORMANT", "\"You owe me one. I'll call.\"", Amber, () => Finish(CaseTalk.Inform)); return;
+                Say(box, bw, 0, "ARREST", "\"Turn around. Hands behind you.\"", Red, () => Finish(CaseTalk.Arrest)); Say(box, bw, 1, "MAKE IT RIGHT", scene.Setup.Kind == IncidentKind.Tagging ? "\"Paint it back, and say sorry.\"" : "\"Give it all back, and say sorry.\"", Good, () => Finish(CaseTalk.MakeGood)); Say(box, bw, 2, "INFORMANT", "\"You owe me one. I'll call.\"", Amber, () => Finish(CaseTalk.Inform)); return;
             }
             var c = t.Now; if (c == null) return;
             View.Words(box, "You: \"" + c.Ask + "\"", 36, 8, bw - 72, 30, 23, Amber, TextAnchor.MiddleLeft, false); View.Words(box, c.Says, 36, 38, bw - 72, 52, 35, White, TextAnchor.MiddleLeft, false);

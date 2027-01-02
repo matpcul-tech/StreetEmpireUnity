@@ -360,7 +360,7 @@ namespace StreetEmpire.Multiplayer
         [Rpc(SendTo.Server)]
         public void ReportIncidentRpc(int kind, float x, float z, bool hurt, int seed)
         {
-            if (kind <= StreetEmpire.Sim.Jobs.IncidentKind.None || kind > StreetEmpire.Sim.Jobs.IncidentKind.Crash) return;
+            if (kind <= StreetEmpire.Sim.Jobs.IncidentKind.None || kind > StreetEmpire.Sim.Jobs.IncidentKind.Last) return;
             roomIncidents.Report(kind, x, z, RoomNow(), hurt, seed);
             PublishIncidents();
         }

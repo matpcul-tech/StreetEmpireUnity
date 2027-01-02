@@ -28,7 +28,9 @@ namespace StreetEmpire.Tests
             for (int i = 0; i < scene.Work.Done.Length; i++) scene.Work.Done[i] = true;
             CaseMemory.Informant = 3; CaseMemory.Raise(0); var book = new CaseBook(scene.Setup); var desk = CaseDesk.Ensure(); desk.About(scene, book);
             yield return Paint("case-0-warm", null); desk.Tab(true); yield return Paint("case-1-tab", (CardCanvas)typeof(CaseDesk).GetField("tab", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(desk));
-            desk.OpenNotes(true); desk.Cross(0); yield return Paint("case-2-notebook", desk.View); desk.Bring(scene.Setup.Culprit);
+            desk.OpenCalls(IncidentKind.Tagging, IncidentKind.Delivery, false, null); yield return Paint("case-a-calls", desk.View); desk.Take(1);
+            for (int i = 0; i < 4; i++) CaseMemory.Close(new[] { 3, 0, 2, 4 }[i], 1 + i); desk.OpenCalls(IncidentKind.Tagging, IncidentKind.StolenCar, true, null); yield return Paint("case-b-big", desk.View); desk.Take(1);
+            desk.OpenNotes(true); typeof(CaseDesk).GetMethod("ShowBoard", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(desk, null); yield return Paint("case-c-board", desk.View); desk.Back(); desk.Cross(0); yield return Paint("case-2-notebook", desk.View); desk.Bring(scene.Setup.Culprit);
             desk.OpenTalk(); var t = book.Talk; int key = 1;
             yield return Run(desk, t, key, 2.5f); int n = 0;
             while (t.State == CaseTalk.Talking && n < 6)
@@ -50,7 +52,7 @@ namespace StreetEmpire.Tests
             OnlineArrival.Set("Investigator", "", "Investigator", 150, Vector3.zero); SceneManager.LoadScene("Eastside"); yield return null; yield return null;
             var s = GameSession.Instance; var d = s.GetComponent<ShiftDirector>(); d.enabled = false; GameClock.Frozen = true; GameClock.FrozenHour = 14f; yield return null; int seed = 1; while (Shoes(seed) == false) seed++;
             CrimeScene scene = null; var at = CrimeScene.ClearOfTraffic(s.player.transform.position); s.player.Teleport(at + new Vector3(1.2f, 0.2f, -2.6f), 0f); yield return null;
-            foreach (int kind in new[] { IncidentKind.StolenCar, IncidentKind.Fight, IncidentKind.Robbery, IncidentKind.Crash })
+            foreach (int kind in new[] { IncidentKind.StolenCar, IncidentKind.Fight, IncidentKind.Robbery, IncidentKind.Crash, IncidentKind.Tagging, IncidentKind.Delivery })
             {
                 if (scene != null) Object.DestroyImmediate(scene.gameObject);
                 scene = CrimeScene.Stage(new Incident { Id = 80 + kind, Kind = kind, Seed = seed, X = at.x, Z = at.z }, null, null); if (kind == IncidentKind.Fight) { int l = scene.AddLead(0); scene.AddLead(1); }

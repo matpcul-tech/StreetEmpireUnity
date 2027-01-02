@@ -2,6 +2,8 @@
 // interview with no clock. The suspect says four things. The eyes stay on you when it is true. When they do not, something
 // is being hidden, and if a clue in the notebook says otherwise you can prove it. Innocent people hide things too.
 // Everything said comes from what the scene holds (Incidents.cs SceneSetup), so the notebook decides it, not luck.
+using System.Collections.Generic;
+
 namespace StreetEmpire.Sim.Jobs
 {
     /// <summary>What a clue is worth. The first three are about the night of the three suspects (Fact) and clear one of them.</summary>
@@ -63,7 +65,42 @@ namespace StreetEmpire.Sim.Jobs
         public static int Heat(int crew) => crew >= 0 && crew < heat.Length ? heat[crew] : 0;
         public static void Raise(int crew) { if (crew >= 0 && crew < heat.Length && heat[crew] < Most) heat[crew]++; }
         public static void Cool(int crew) { if (crew >= 0 && crew < heat.Length && heat[crew] > 0) heat[crew]--; }
-        public static void Reset() { for (int i = 0; i < heat.Length; i++) heat[i] = 0; Informant = -1; }
+        public static void Reset() { for (int i = 0; i < heat.Length; i++) heat[i] = 0; Informant = -1; board.Clear(); Bosses = 0; }
+
+        // ---------------------------------------------------------------- the crime board
+
+        /// <summary>Closed cases it takes before the lines on the board meet.</summary>
+        public const int Lines = 4;
+        static readonly List<Pin> board = new List<Pin>();
+        public struct Pin { public int Person, Kind; }
+        public static IReadOnlyList<Pin> Board => board;
+        /// <summary>Times he went to the top of it.</summary>
+        public static int Bosses;
+        public static void Close(int person, int kind) { if (board.Count < 8) board.Add(new Pin { Person = person, Kind = kind }); }
+        public static bool BigReady => board.Count >= Lines;
+        /// <summary>The crew the most lines run to. Everybody on the board sold to the same people, and these are them.</summary>
+        public static int BigCrew
+        {
+            get { var n = new int[3]; foreach (var p in board) n[Suspects.All[p.Person].Crew]++; int best = 0; for (int i = 1; i < 3; i++) if (n[i] > n[best]) best = i; return best; }
+        }
+        public static void BigDone() { board.Clear(); Bosses++; }
+
+        /// <summary>As one line of text, to keep between visits.</summary>
+        public static string Pack()
+        {
+            var s = heat[0] + "," + heat[1] + "," + heat[2] + "," + Informant + "," + Bosses; foreach (var p in board) s += "," + (p.Person * 10 + p.Kind); return s;
+        }
+
+        /// <summary>Back from that line. Anything odd in it and everything starts clean.</summary>
+        public static void Unpack(string s)
+        {
+            Reset(); if (string.IsNullOrEmpty(s)) return; var part = s.Split(','); var n = new int[part.Length];
+            for (int i = 0; i < part.Length; i++) if (!int.TryParse(part[i], out n[i])) return;
+            if (n.Length < 5) return;
+            for (int i = 0; i < 3; i++) heat[i] = n[i] < 0 ? 0 : n[i] > Most ? Most : n[i];
+            Informant = n[3] >= 0 && n[3] < Suspects.All.Length ? n[3] : -1; Bosses = n[4] < 0 ? 0 : n[4];
+            for (int i = 5; i < n.Length; i++) if (n[i] >= 0 && n[i] / 10 < Suspects.All.Length) Close(n[i] / 10, n[i] % 10);
+        }
     }
 
     public sealed class Claim
@@ -177,7 +214,7 @@ namespace StreetEmpire.Sim.Jobs
         void End(int outcome)
         {
             Outcome = outcome; State = Over;
-            if (outcome == Closed) CaseMemory.Cool(Card.Crew);
+            if (outcome == Closed) { CaseMemory.Cool(Card.Crew); CaseMemory.Close(scene.People[Who], scene.Kind); }
             else if (!Guilty && outcome != LetGo) CaseMemory.Raise(Card.Crew);
         }
 
@@ -210,6 +247,8 @@ namespace StreetEmpire.Sim.Jobs
                 case IncidentKind.Fight: return "Somebody got jumped.";
                 case IncidentKind.Robbery: return "Somebody got robbed.";
                 case IncidentKind.Crash: return "Somebody got hit and the driver ran.";
+                case IncidentKind.Tagging: return "Somebody painted over the mural.";
+                case IncidentKind.Delivery: return "The store's delivery walked off.";
                 default: return "Somebody's car got broken into.";
             }
         }
@@ -224,6 +263,12 @@ namespace StreetEmpire.Sim.Jobs
                 case IncidentKind.Crash:
                     return lie ? Proved(ClueTag.Proof, "You drive last night?", "\"No. The car's been parked all week.\"", "You read three numbers off the plate. {He} knows the other three.")
                         : True("You drive last night?", "\"I did. It's out front. Not a scratch on it, go look.\"", "You look. Not a scratch.");
+                case IncidentKind.Tagging:
+                    return lie ? Proved(ClueTag.Proof, "You paint?", "\"Me? I can't draw a straight line.\"", "You lay the print off the stencil next to {his}. They match. There is still paint under the nail.")
+                        : True("You paint?", "\"My kitchen, once. Print my hands, go ahead.\"", "You do. They don't match.");
+                case IncidentKind.Delivery:
+                    return lie ? Proved(ClueTag.Proof, "You sign for a delivery?", "\"I never signed nothing for nobody.\"", "You ask for a signature and put the slip next to it. Same hand. {He} puts the pen down.")
+                        : True("You sign for a delivery?", "\"No. Give me a pen, I'll show you.\"", "It's nothing like the slip.");
                 case IncidentKind.Robbery:
                     return lie ? Proved(ClueTag.Proof, "You ever see this wallet?", "\"Never touched it in my life.\"", "You lay the two prints side by side. They match. {He} pulls {his} hands off the table.")
                         : True("You ever see this wallet?", "\"No. Print my hands. I'll wait.\"", "You do. They don't match.");

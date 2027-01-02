@@ -284,7 +284,7 @@ namespace StreetEmpire.Game
             {
                 Pay(pay);
                 if (pay.Verb == JobVerb.Clue) session.Say("Clue collected.", 2f);
-                else if (pay.Verb == JobVerb.Raid) { caseGoalSet = false; caseCalls++; session.Say("Raid complete.", 2.5f); IncidentFeed.Close(warrantCall, ShiftIds.Swat); warrantCall = null; warrant = ""; }
+                else if (pay.Verb == JobVerb.Raid) { caseGoalSet = false; caseCalls++; session.Say("Raid complete.", 2.5f); if (bigOne) FinishBigOne("crew"); IncidentFeed.Close(warrantCall, ShiftIds.Swat); warrantCall = null; warrant = ""; }
             }
         }
 
@@ -294,7 +294,13 @@ namespace StreetEmpire.Game
         void TickScene(float dt, Vector3 pos, bool hold, bool swat)
         {
             int role = swat ? ShiftIds.Swat : ShiftIds.Investigator;
-            if (scene == null) { book = null; scene = OpenScene(pos, role); }
+            if (scene == null)
+            {
+                book = null; chased = false;
+                if (SpawnBodies && !swat && !TickCalls(dt, pos)) return;   // he picks what he goes to
+                if (playerCase.Phase != 3) return;                          // it was the big one
+                scene = OpenScene(pos, role);
+            }
             if (scene == null) { ShiftBoard.Prompt = "Walk to the scene."; return; }
             scene.Worked();
             string kind = IncidentKind.Name(scene.Incident.Kind);
@@ -343,7 +349,63 @@ namespace StreetEmpire.Game
             bookWait = 2.2f;
         }
 
-        CaseBook book; float bookWait; int talkKey;
+        CaseBook book; float bookWait, callWait; int talkKey, callKind, lastKind; bool chased, callTaken; Incident callReal;
+        /// <summary>The warrant is for the top of the board, not for one case.</summary>
+        bool bigOne;
+
+        /// <summary>Two calls come in and he takes one. Something that really happened close by is one of them; once the lines on
+        /// the board meet there is a third. True when he has picked.</summary>
+        bool TickCalls(float dt, Vector3 pos)
+        {
+            if (callTaken) { callTaken = false; callWait = 2.5f; return true; }
+            var desk = CaseDesk.Ensure(); ShiftBoard.Prompt = "Detective: dispatch is on the line.";
+            if (InCar() && Mathf.Abs(session.player.GetComponent<VehicleUser>().Car.state.v) > 3f) { ShiftBoard.Prompt = "Detective: two calls came in. Pull over and take one."; return false; }
+            if (callWait > 0f) { callWait -= dt; return false; }
+            callReal = IncidentFeed.Board.Nearest(ShiftIds.Investigator, pos.x, pos.z, IncidentFeed.Now, 160f);
+            int a = callReal != null ? callReal.Kind : Other(lastKind, -1, caseCalls), b = Other(lastKind, a, caseCalls + 1);
+            desk.OpenCalls(a, b, CaseMemory.BigReady, kind =>
+            {
+                caseCalls++;
+                if (kind < 0) { StartBigOne(); return; }
+                callKind = callReal != null && kind == callReal.Kind ? 0 : kind; lastKind = kind; callTaken = true;
+            });
+            return false;
+        }
+
+        /// <summary>A kind of case that is not the last one and not the other on the card.</summary>
+        static int Other(int last, int taken, int n)
+        {
+            var all = new[] { IncidentKind.Tagging, IncidentKind.StolenCar, IncidentKind.Delivery, IncidentKind.Robbery };
+            for (int i = 0; i < all.Length; i++) { int k = all[(n * 3 + i) % all.Length]; if (k != last && k != taken) return k; }
+            return IncidentKind.Robbery;
+        }
+
+        void StartBigOne()
+        {
+            bigOne = true; warrantCall = null; warrant = SceneSetup.TurfId(SceneSetup.Crews[CaseMemory.BigCrew]);
+            session.Say("Every line on the board ends at one door. The judge signed it. Go with SWAT.", 5f);
+            playerCase = new CaseWork(); playerCase.OpenWarrant();
+        }
+
+        /// <summary>The top of the board came out in cuffs: the money, the name, and that corner is nobody's again.</summary>
+        void FinishBigOne(string crewName)
+        {
+            bigOne = false; CaseMemory.BigDone(); CaseDesk.Keep(); session.rep += 10; session.cash += 200;
+            var turf = TurfWar.Instance; var pos = session.player.transform.position; StreetEmpire.Sim.TurfBlock best = null; float bd = float.MaxValue; int held = 0;
+            if (turf != null && turf.State != null) foreach (var b in turf.State.blocks) { if (b.owner != warrant) continue; held++; float d = Flat(turf.Center(b.id), pos); if (d < bd) { bd = d; best = b; } }
+            if (best != null && held > 1) { best.owner = StreetEmpire.Sim.Turf.Locals; best.guards = 0; }
+            session.Say("That was the top of the board. +$200. " + (held > 1 ? "The " + crewName + " lost this corner." : "The " + crewName + " will be quiet for a while."), 6f);
+        }
+
+        /// <summary>He saw the badge and ran. Catch him or not, he ends up in the chair: the patrol cars are out too.</summary>
+        bool Bolts(CaseTalk talk, string crewId, Vector3 pos)
+        {
+            if (chased) return false; chased = true; if (!SpawnBodies || TurfWar.Instance == null || InCar() || !scene.Setup.Bolts(talk.Who)) return false;
+            var look = TurfWar.Instance.Wearing(crewId, talk.Card.Look); if (look == null) return false;
+            var way = pos - scene.Center; way.y = 0f; way = way.sqrMagnitude > 0.1f ? way.normalized : Vector3.forward;
+            var who = SpawnNamed(look, "Suspect on the run", CrimeScene.Ground(pos + way * 8f)); if (who == null || who.Body == null) return false;
+            StartRunner(who, true, JobPay.For(JobVerb.Arrest, 1)); session.Say(talk.Card.Say("{Name} saw the badge, and {he} is running!"), 3f); return true;
+        }
 
         /// <summary>The scene is worked. The notebook opens, he brings one of the three in, and they talk for as long as he likes.
         /// What comes of it is his doing: a warrant, somebody cleared, or new evidence to go and find.</summary>
@@ -361,13 +423,14 @@ namespace StreetEmpire.Game
                 return;
             }
             var card = talk.Card; string crewId = SceneSetup.TurfId(SceneSetup.Crews[card.Crew]);
+            if (desk.Mode == CaseDesk.Shut && Bolts(talk, crewId, pos)) return;
             if (desk.Mode == CaseDesk.Shut) { talkKey++; desk.OpenTalk(); }
             ShiftBoard.Prompt = "Detective: the interview. Take your time.";
             var body = TurfWar.Instance != null ? TurfWar.Instance.Wearing(crewId, card.Look) : null;
             Stage(new StageView { Set = StageView.Interview, Key = talkKey, Choice = card.Crew, Mood = desk.Mood, Close = desk.OnFace }, body != null ? body.transform : Look(SuspectLooks[0]));
             if (!desk.Done) return;
-            desk.Close();
-            bool again = book.Settle(); string crew = SceneSetup.Crews[card.Crew];
+            desk.Close(); chased = false;
+            bool again = book.Settle(); CaseDesk.Keep(); string crew = SceneSetup.Crews[card.Crew];
             if (talk.Outcome == CaseTalk.Closed) { CloseCase(talk, role, crew); return; }
             bool clean = talk.Outcome == CaseTalk.LetGo && !talk.Guilty;
             JobStage.Hold(1.8f, "", clean, clean ? JobStage.TalkPeace : JobStage.TalkWalk);
@@ -535,6 +598,7 @@ namespace StreetEmpire.Game
                 breach = null;
                 var pay = playerCase.RaidDone();
                 if (pay.Paid) { Pay(pay); session.Say("Raid complete. The " + crewName + " spot is shut down.", 3.5f); }
+                if (bigOne) FinishBigOne(crewName);
                 warrant = "";
                 IncidentFeed.Close(warrantCall, ShiftIds.Swat);
                 warrantCall = null;
@@ -628,13 +692,16 @@ namespace StreetEmpire.Game
         /// <summary>The nearest open incident for this role, staged. With none open, one is made at a parked car.</summary>
         CrimeScene OpenScene(Vector3 pos, int role)
         {
-            var inc = IncidentFeed.Board.Nearest(role, pos.x, pos.z, IncidentFeed.Now, 160f);
+            var inc = callKind > 0 ? null : IncidentFeed.Board.Nearest(role, pos.x, pos.z, IncidentFeed.Now, 160f);
             if (inc == null)
             {
-                Vector3 at = ScenePoint(pos);
+                Vector3 at = ScenePoint(pos); int pick = callKind; callKind = 0;
+                if (pick > 0) { inc = IncidentFeed.Report(pick, at, pick == IncidentKind.Robbery || pick == IncidentKind.Fight); if (inc == null) return null; }
+                else {
                 sceneKind = sceneKind == IncidentKind.StolenCar ? IncidentKind.Robbery : IncidentKind.StolenCar;
                 inc = IncidentFeed.Report(sceneKind, at, sceneKind == IncidentKind.Robbery);
                 if (inc == null) return null;
+                }
             }
             CrimeScene.Settle(inc);
             System.Func<string, Vector3, Transform> person = null;

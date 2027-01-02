@@ -41,7 +41,7 @@ namespace StreetEmpire.Game
             PlayerPrefs.DeleteKey(TurfWar.SaveKey);
             PlayerPrefs.DeleteKey(SideHustles.StashKey);
             PlayerPrefs.DeleteKey(ProfileKey);
-            BadgeStory.Wipe();
+            BadgeStory.Wipe(); CaseDesk.Forget();
             JobVideo.ResetSeen();
             LookChoice.Clear();
             PlayerCrew.Clear();

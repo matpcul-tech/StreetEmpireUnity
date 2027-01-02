@@ -34,7 +34,7 @@ namespace StreetEmpire.Tests
         /// <summary>One step of a case played right: bring in who the clues leave, answer by the notebook, and end it this way.</summary>
         public static void Solve(ShiftDirector d, int choice, int who = -1)
         {
-            var desk = CaseDesk.Instance; var scene = (CrimeScene)Field(d, "scene"); var book = (CaseBook)Field(d, "book"); if (desk == null || scene == null) return;
+            var desk = CaseDesk.Instance; if (desk != null && desk.Mode == CaseDesk.Calls) { desk.Take(desk.First); return; } var scene = (CrimeScene)Field(d, "scene"); var book = (CaseBook)Field(d, "book"); if (desk == null || scene == null) return;
             if (book == null) { desk.Back(); return; }
             if (desk.Mode == CaseDesk.Notes) { desk.Bring(who >= 0 ? who : scene.Setup.Culprit); return; }
             if (desk.Replying) { desk.Next(); return; }
@@ -98,6 +98,22 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(CaseVision.On); Assert.AreEqual(scene.Items.Length - 1, CaseVision.Instance.Lit, "what he has already is not lit"); Assert.Greater(scene.Items[0].GetComponentsInChildren<MeshRenderer>().Length, drawn);
             float t = 0f; while (CaseVision.On && t < CaseVision.Seconds + 3f) { t += Time.deltaTime; yield return null; }
             yield return null; Assert.IsFalse(CaseVision.On, "over by itself"); Assert.AreEqual(drawn, scene.Items[0].GetComponentsInChildren<MeshRenderer>().Length, "and the town is as it was"); UnityEngine.Object.Destroy(scene.gameObject);
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator HePicksHisCallAndTheBoardEndsAtADoor()
+        {
+            ShiftDirector.SpawnBodies = true; OnlineArrival.Set("Investigator", "", "Investigator", 150, Vector3.zero); SceneManager.LoadScene("Eastside"); yield return null; yield return null;
+            var s = GameSession.Instance; var d = s.GetComponent<ShiftDirector>(); float until = Time.realtimeSinceStartup + 40f; while ((CaseDesk.Instance == null || CaseDesk.Instance.Mode != CaseDesk.Calls) && Time.realtimeSinceStartup < until) yield return null;
+            var desk = CaseDesk.Instance; Assert.IsNotNull(desk); Assert.AreEqual(CaseDesk.Calls, desk.Mode, "dispatch has two"); Assert.IsNull(Field(d, "scene"), "nothing is staged until he picks"); Assert.AreNotEqual(desk.First, desk.Second); Assert.AreEqual(0f, Time.timeScale);
+            int took = desk.First; desk.Take(took); until = Time.realtimeSinceStartup + 20f; while ((CrimeScene)Field(d, "scene") == null && Time.realtimeSinceStartup < until) yield return null;
+            var scene = (CrimeScene)Field(d, "scene"); Assert.IsNotNull(scene); Assert.AreEqual(took, scene.Incident.Kind, "the one he took"); Assert.AreEqual(1f, Time.timeScale);
+
+            // four closed cases later the door at the end of the lines is his to go through
+            UnityEngine.Object.Destroy(scene.gameObject); typeof(ShiftDirector).GetField("scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(d, null); typeof(ShiftDirector).GetField("playerCase", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(d, null); typeof(ShiftDirector).GetField("callTaken", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(d, false);
+            for (int i = 0; i < CaseMemory.Lines; i++) CaseMemory.Close(i % 2, 1 + i); until = Time.realtimeSinceStartup + 20f; while (desk.Mode != CaseDesk.Calls && Time.realtimeSinceStartup < until) yield return null;
+            Assert.AreEqual(CaseDesk.Calls, desk.Mode); desk.Take(-1); yield return null; yield return null; Assert.AreEqual("reds", (string)Field(d, "warrant")); Assert.AreEqual(5, ((CaseWork)Field(d, "playerCase")).Phase); Assert.IsTrue((bool)Field(d, "bigOne"));
+            int rep = s.rep; typeof(ShiftDirector).GetMethod("FinishBigOne", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(d, new object[] { "Red Kings" }); Assert.AreEqual(rep + 10, s.rep); Assert.AreEqual(0, CaseMemory.Board.Count); Assert.AreEqual(1, CaseMemory.Bosses);
         }
     }
 }

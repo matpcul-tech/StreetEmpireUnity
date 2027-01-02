@@ -249,6 +249,10 @@ namespace StreetEmpire.Game
                 case "torn sleeve": return "sleeve";
                 case "bumper piece": return "bumper";
                 case "broken headlight": return "headlight";
+                case "spray can": size = 1.5f; return "spraycan";
+                case "torn stencil": return "stencil";
+                case "empty box": size = 1f; return "carton";
+                case "delivery slip": size = 1.6f; return "slip";
                 case "store camera tape": size = 1.5f; return "camtape";
                 case "dropped key": size = 2f; return "lockerkey";
                 default: return "glove";

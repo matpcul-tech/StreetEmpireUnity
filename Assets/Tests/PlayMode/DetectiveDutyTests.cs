@@ -40,7 +40,7 @@ namespace StreetEmpire.Tests
             Assert.IsTrue(BadgeStory.StartNew(false)); BadgeStory.Save.Chapter = 2; Assert.IsTrue(BadgeStory.Resume()); yield return null; yield return null;
             var s = GameSession.Instance; var d = s.GetComponent<ShiftDirector>(); var user = s.player.GetComponent<VehicleUser>(); CrimeScene scene = null; float t = 0f;
             Assert.IsTrue(PlayingShift.Law(), "on duty");
-            while ((scene == null || StoryCard.Showing) && t < 20f) { if (StoryCard.Showing) StoryCard.Instance.Press(); scene = (CrimeScene)typeof(ShiftDirector).GetField("scene", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(d); t += Time.unscaledDeltaTime; yield return null; }
+            while ((scene == null || StoryCard.Showing) && t < 20f) { if (StoryCard.Showing) StoryCard.Instance.Press(); if (CaseDesk.Showing) CaseDesk.Instance.Take(CaseDesk.Instance.First); scene = (CrimeScene)typeof(ShiftDirector).GetField("scene", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(d); t += Time.unscaledDeltaTime; yield return null; }
             Assert.IsNotNull(scene, "a scene to work"); var c = scene.Center;
             Assert.GreaterOrEqual(Mathf.Min(Off(c.x, s.streetX), Off(c.z, s.streetZ)), CrimeScene.OffStreet - 0.1f, "the tape is off the road");
 

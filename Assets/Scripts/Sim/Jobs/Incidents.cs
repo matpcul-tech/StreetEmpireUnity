@@ -12,6 +12,8 @@ namespace StreetEmpire.Sim.Jobs
         public const int Robbery = 2;
         public const int StolenCar = 3;
         public const int Crash = 4;
+        /// <summary>The detective's own, called in by the block: a mural painted over, a delivery that never made it inside.</summary>
+        public const int Tagging = 5, Delivery = 6, Last = Delivery;
 
         public static string Name(int kind)
         {
@@ -21,6 +23,8 @@ namespace StreetEmpire.Sim.Jobs
                 case Robbery: return "robbery";
                 case StolenCar: return "car break-in";
                 case Crash: return "hit and run";
+                case Tagging: return "ruined mural";
+                case Delivery: return "missing delivery";
                 default: return "call";
             }
         }
@@ -29,7 +33,7 @@ namespace StreetEmpire.Sim.Jobs
         public static int Calls(int kind, bool hurt)
         {
             int bits = 0;
-            if (kind == Fight || kind == Robbery || kind == StolenCar || kind == Crash) bits |= Bit(ShiftIds.Investigator) | Bit(ShiftIds.Swat);
+            if (kind >= Fight && kind <= Last) bits |= Bit(ShiftIds.Investigator) | Bit(ShiftIds.Swat);
             if (kind == Crash) bits |= Bit(ShiftIds.Mechanic);
             if (hurt) bits |= Bit(ShiftIds.Ems);
             return bits;
@@ -207,6 +211,23 @@ namespace StreetEmpire.Sim.Jobs
             }
         }
 
+        /// <summary>Does this one see the badge and run? Some who did it, and some who only have another reason to.</summary>
+        public bool Bolts(int who) => (Mark + Motive + who) % 3 == 0;
+
+        /// <summary>What dispatch says: who is asking, and what happened.</summary>
+        public static string[] Call(int kind)
+        {
+            switch (kind)
+            {
+                case IncidentKind.Fight: return new[] { "A man on the sidewalk", "\"Somebody jumped me and took off. I never saw it coming.\"" };
+                case IncidentKind.Robbery: return new[] { "A woman walking home", "\"They got my wallet. My rent was in there.\"" };
+                case IncidentKind.Crash: return new[] { "A driver with a bent door", "\"They hit me and kept going. Didn't even tap the brakes.\"" };
+                case IncidentKind.Tagging: return new[] { "The whole block", "\"Somebody painted over our mural last night.\"" };
+                case IncidentKind.Delivery: return new[] { "The corner store", "\"My delivery was signed for. Not by me.\"" };
+                default: return new[] { "A car owner", "\"I was gone two minutes. Two.\"" };
+            }
+        }
+
         public int Count(int type)
         {
             int n = 0;
@@ -237,7 +258,7 @@ namespace StreetEmpire.Sim.Jobs
                 for (int w = 0; w < 3; w++) setup.Night[w, f] = w == alone ? odd : most;
             }
             setup.Crew = Crews[Suspects.All[setup.People[him]].Crew];
-            setup.Mark = (int)(Next() % 3u); setup.Motive = (int)(Next() % (uint)Suspects.Motives.Length);
+            setup.Mark = (int)(Next() % 3u); setup.Motive = (int)(Next() % (uint)Suspects.Motives.Length); if (kind == IncidentKind.Tagging && setup.Motive == 0) setup.Motive = 2;   // nobody paints over a wall for a clinic bill
 
             var items = new List<SceneItem>();
             string[] marks = Evidence(kind);
@@ -287,6 +308,8 @@ namespace StreetEmpire.Sim.Jobs
                 case IncidentKind.Robbery: return "Victim: \"They took everything I had.\"";
                 case IncidentKind.StolenCar: return "Owner: \"I was gone two minutes.\"";
                 case IncidentKind.Crash: return "Driver: \"They hit me and kept going.\"";
+                case IncidentKind.Tagging: return "Neighbor: \"My kids helped paint that wall.\"";
+                case IncidentKind.Delivery: return "Store owner: \"Forty boxes. Gone in ten minutes.\"";
                 default: return "";
             }
         }
@@ -298,6 +321,8 @@ namespace StreetEmpire.Sim.Jobs
                 case IncidentKind.Fight: return new[] { "torn sleeve", "dropped phone", "shoe print" };
                 case IncidentKind.Robbery: return new[] { "dropped cap", "empty wallet", "shoe print" };
                 case IncidentKind.Crash: return new[] { "bumper piece", "broken headlight", "shoe print" };
+                case IncidentKind.Tagging: return new[] { "spray can", "torn stencil", "shoe print" };
+                case IncidentKind.Delivery: return new[] { "empty box", "delivery slip", "shoe print" };
                 default: return new[] { "dropped glove", "pried lock", "shoe print" };
             }
         }
@@ -309,6 +334,8 @@ namespace StreetEmpire.Sim.Jobs
                 case IncidentKind.Fight: return "Not the victim's phone. It called out at 9:40, from right here.";
                 case IncidentKind.Robbery: return "One clean thumbprint on the empty wallet. Not the victim's.";
                 case IncidentKind.Crash: return "A corner of a license plate by the broken headlight. Three numbers.";
+                case IncidentKind.Tagging: return "One clean thumbprint on the torn stencil, in wet paint.";
+                case IncidentKind.Delivery: return "The delivery slip is signed. The name is fake. The handwriting isn't.";
                 default: return "One clean thumbprint on the pried lock. Not the owner's.";
             }
         }
