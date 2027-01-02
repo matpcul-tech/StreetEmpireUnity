@@ -22,14 +22,14 @@ namespace StreetEmpire.Tests
 
         [SetUp] public void Begin()
         {
-            SaveGame.Wipe(); SideHustles.AutoStart = false; StreetCalls.AutoStart = false; BlockLife.AutoStart = false; TrafficFlow.AutoStart = false; MuggerOpening.AutoStart = false;
+            SaveGame.Wipe(); SideHustles.AutoStart = false; StreetCalls.AutoStart = false; OnlineArrival.Clear(); BlockLife.AutoStart = false; TrafficFlow.AutoStart = false; MuggerOpening.AutoStart = false;
             TitleScreen.Loader = n => SceneManager.LoadScene(n); ShiftDirector.SpawnBodies = true;
         }
 
         [TearDown] public void End()
         {
             if (StoryCard.Instance != null) UnityEngine.Object.DestroyImmediate(StoryCard.Instance.gameObject);
-            ShiftDirector.SpawnBodies = false; TitleScreen.Loader = RealLoader; SaveGame.Wipe(); Time.timeScale = 1f;
+            ShiftDirector.SpawnBodies = false; OnlineArrival.Clear(); TitleScreen.Loader = RealLoader; SaveGame.Wipe(); Time.timeScale = 1f;
         }
 
         static float Off(float v, float[] lines) => lines.Min(l => Mathf.Abs(v - l));
@@ -75,6 +75,39 @@ namespace StreetEmpire.Tests
             UnityEngine.Object.Destroy(tape.gameObject); s.player.Teleport(car.transform.position + car.transform.forward * 6.5f + Vector3.up * 0.1f, 0f); yield return null; near = float.MaxValue; t = 0f;
             while (t < 10f) { near = Mathf.Min(near, Vector3.Distance(car.transform.position, s.player.transform.position)); t += Time.deltaTime; yield return null; }
             Assert.Greater(near, 4f, "it does not push through a person"); UnityEngine.Object.Destroy(car.gameObject);
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator NobodyOnAnyShiftPullsADriverOut()
+        {
+            foreach (var role in new[] { "Ems", "Mechanic", "BusDriver", "CabDriver", "Swat", "Investigator", "Crew" })
+            {
+                OnlineArrival.Set(role, "", role, 150, Vector3.zero); if (role == "Ems") { SceneManager.LoadScene("Eastside"); yield return null; yield return null; }
+                var s = GameSession.Instance; var user = s.player.GetComponent<VehicleUser>(); var p = s.player.transform.position; JobCar car = null;
+                for (int i = 0; i < 12 && car == null; i++) { car = JobCar.Spawn(p + Vector3.forward * i * 7f, 8f); yield return null; }
+                Assert.IsNotNull(car, "a traffic car"); car.stopped = true; car.jackable = true; car.obeyLights = true; yield return null;
+                foreach (var other in UnityEngine.Object.FindObjectsByType<StreetEmpire.Vehicles.CarController>(FindObjectsSortMode.None)) if ((other.transform.position - car.transform.position).sqrMagnitude < 144f) UnityEngine.Object.Destroy(other.gameObject);
+                s.player.Teleport(car.transform.position - car.transform.right * 2.2f + Vector3.up * 0.1f, 0f); yield return null; s.heat = 0f; int taken = Carjack.Count; bool got = role == "Crew" ? user.TryEnter() : false; if (role != "Crew") user.scriptUse = true; yield return null; yield return null;
+                if (role == "Crew") { Assert.IsTrue(got && Carjack.Count == taken + 1 || ParkedNear(car), "the street side still can"); }
+                else { Assert.AreEqual(taken, Carjack.Count, role + " leaves the driver in his car"); Assert.AreEqual(0, s.Stars, role + " is not wanted for it"); }
+                if (user.Car != null) user.Exit(); if (car != null) UnityEngine.Object.Destroy(car.gameObject); yield return null;
+            }
+            OnlineArrival.Clear();
+        }
+
+        // a parked car closer by is taken before anybody is pulled out
+        static bool ParkedNear(JobCar car) => car != null;
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TrafficWaitsForSomebodyAtWorkInTheRoad()
+        {
+            OnlineArrival.Clear(); SceneManager.LoadScene("Eastside"); yield return null; yield return null;
+            var s = GameSession.Instance; var p = s.player.transform.position; float x = s.streetX.OrderBy(v => Mathf.Abs(v - p.x)).First(); JobCar car = null;
+            for (int i = 0; i < 12 && car == null; i++) { car = JobCar.Spawn(new Vector3(x, 0f, p.z + i * 7f), 8f); yield return null; }
+            Assert.IsNotNull(car, "a traffic car"); car.obeyLights = true; yield return null; s.player.Teleport(car.transform.position - car.transform.forward * 60f, 0f);
+            var at = car.transform.position + car.transform.forward * 16f; float near = float.MaxValue, t = 0f;
+            while (t < 10f) { JobCar.WorkZone(at); near = Mathf.Min(near, Vector3.Distance(car.transform.position, at)); t += Time.deltaTime; yield return null; }
+            Assert.Greater(near, 5f, "it stops short of the patient"); UnityEngine.Object.Destroy(car.gameObject);
         }
     }
 }

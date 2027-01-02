@@ -81,6 +81,10 @@ jobs:
       # are stopped at 45, while the log can still be read, and the memory is written down once a minute next to it.
       - name: Keep a memory record
         run: nohup bash -c 'while true; do echo "$(date -u +%T) $(free -m | awk "/Mem/{printf \"used %s free %s \",\$3,\$7} /Swap/{printf \"swap %s\",\$3}")"; sleep 60; done' > "$RUNNER_TEMP/memory.txt" 2>&1 &
+      # Setting up the town takes the editor to 15.3 of the machine's 16 GB. Past that the runner's own agent gets no memory, GitHub
+      # loses the machine, and the part is gone with its log (part JP, Jan 2, twice). Past 12 GB the editor goes to swap instead.
+      - name: Leave the runner some memory
+        run: nohup bash -c 'while true; do for c in $(docker ps -q); do grep -qs "$c" "$RUNNER_TEMP/capped.txt" || { docker update --memory 12g --memory-swap 27g "$c" && echo "$c capped at $(date -u +%T)" >> "$RUNNER_TEMP/capped.txt"; }; done; sleep 5; done' > "$RUNNER_TEMP/cap.txt" 2>&1 &
       - uses: game-ci/unity-test-runner@v4
         id: tests
         timeout-minutes: 45
@@ -96,7 +100,7 @@ jobs:
           checkName: Test results ${{ matrix.part }}
       - name: The memory record
         if: always()
-        run: cat "$RUNNER_TEMP/memory.txt" || true
+        run: cat "$RUNNER_TEMP/memory.txt" "$RUNNER_TEMP/capped.txt" "$RUNNER_TEMP/cap.txt" || true
       # The filter wants class names that end in Tests: without that, P also matched StreetEmpire.Tests.PlayMode.dll and that
       # part ran the whole suite. So a test class with another name would run in no part: say so here. (The photo classes
       # end in Shots or Capture and are left out on purpose.)

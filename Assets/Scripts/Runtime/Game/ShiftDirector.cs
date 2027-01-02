@@ -50,7 +50,11 @@ namespace StreetEmpire.Game
         /// <summary>True while a shift hold job (repair, revive, cuff, clue, raid) is in reach. Use then works the job
         /// and VehicleUser does not get in a car or carjack (playtest v76z28: Use put the Mechanic in the wreck).</summary>
         public static bool UseClaimed => Time.frameCount - useClaimFrame <= 1;
-        static void ClaimUse() { useClaimFrame = Time.frameCount; }
+        static void ClaimUse()
+        {
+            useClaimFrame = Time.frameCount;
+            var s = GameSession.Instance; if (s != null && s.player != null && s.player.enabled) JobCar.WorkZone(s.player.transform.position);
+        }
         readonly HashSet<CarController> repaired = new();
         CaseWork playerCase;
         BusRoute playerBus;
@@ -2703,6 +2707,8 @@ namespace StreetEmpire.Game
             ShiftBoard.HasJob = true;
             ShiftBoard.Point = world;
             ShiftBoard.Label = label;
+            // beside a patient or a wreck, USE is for that: the cars round it stay shut, but for the one he came in
+            if (label == "PATIENT" || label == "WRECK") CrimeScene.Working(world, 7f);
         }
 
         void ClearWorkers()
