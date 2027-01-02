@@ -73,6 +73,20 @@ namespace StreetEmpire.Tests
             }
         }
 
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheDetectiveAndTheStopSignOnCamera()
+        {
+            yield return Town(); GameClock.FrozenHour = 15f; var spot = Spot(out var here); yield return Live(20); yield return Snap("warm", spot + Vector3.up * 2f, spot + Vector3.forward * 10f + Vector3.up, 50f, 64, 36);
+            var cast = Object.FindFirstObjectByType<RoleCast>(FindObjectsInactive.Include); var she = Object.Instantiate(cast.investigator[1], spot + new Vector3(3f, 0f, 2f), Quaternion.identity); she.SetActive(true); yield return null;
+            foreach (var c in she.GetComponentsInChildren<Behaviour>()) c.enabled = false; var root = she.transform;
+            void Turn(string bone, float deg) { var b = she.GetComponentsInChildren<Transform>().First(x => x.name.EndsWith(bone)); b.Rotate(root.right, deg, Space.World); }
+            Turn("LeftUpLeg", -50f); Turn("LeftLeg", 75f); Turn("RightUpLeg", 25f); Turn("RightLeg", 20f); Turn("LeftArm", 0f); var at = root.position + Vector3.up * 0.75f;
+            yield return Snap("det-back", at + new Vector3(1.1f, 0.4f, -2.3f), at, 50f, 900, 700); yield return Snap("det-front", at + new Vector3(-1.1f, 0.3f, 2.3f), at, 50f, 900, 700);
+            var swat = Object.Instantiate(cast.swat[0], spot + new Vector3(-3f, 0f, 2f), Quaternion.identity); swat.SetActive(true); yield return Live(5); at = swat.transform.position + Vector3.up * 1.1f; yield return Snap("swat-back", at + new Vector3(0.5f, 0.3f, -2f), at, 50f, 700, 700);
+            var sign = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => m.model == "stop-sign").OrderBy(m => (m.transform.position - here).sqrMagnitude).First().transform; at = sign.position + Vector3.up * 2.1f; GameSession.Instance.player.Teleport(sign.position + sign.forward * 8f, 0f); yield return Live(25);
+            yield return Snap("stop-front", at + sign.forward * 3.2f + sign.right * 0.8f, at, 50f, 600, 600); yield return Snap("stop-back", at - sign.forward * 3.2f + sign.right * 0.8f, at, 50f, 600, 600);
+        }
+
         Camera cam;
 
         IEnumerator Town()
@@ -90,7 +104,8 @@ namespace StreetEmpire.Tests
 
         IEnumerator Snap(string name, Vector3 from, Vector3 to, float fov, int w, int h)
         {
-            int k = w > 1200 ? 2 : 1; var rt = new RenderTexture(w * k, h * k, 24);   // the cover is drawn twice as big and brought down: smooth edges cam.aspect = w / (float)h;
+            int k = w > 1200 ? 2 : 1; var rt = new RenderTexture(w * k, h * k, 24);   // the cover is drawn twice as big and brought down: smooth edges
+            cam.aspect = w / (float)h;
             var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (from, Quaternion.LookRotation(to - from), fov); while (!snap.done) yield return null; Object.Destroy(snap);
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false); if (k > 1) { var small = new RenderTexture(w, h, 0) { filterMode = FilterMode.Bilinear }; rt.filterMode = FilterMode.Bilinear; Graphics.Blit(rt, small); Object.Destroy(rt); rt = small; } var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
             string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(w > 1200 ? 93 : 85)); int parts = (b64.Length + 5999) / 6000; Object.Destroy(tex); Object.Destroy(rt);

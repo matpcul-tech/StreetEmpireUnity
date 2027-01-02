@@ -20,6 +20,45 @@ namespace StreetEmpire.Game
         readonly List<GameObject> people = new List<GameObject>();
         float clearAt = -1f;
 
+        /// <summary>Every scene with its tape up. Traffic stops for them.</summary>
+        public static readonly List<CrimeScene> All = new();
+        void OnEnable() => All.Add(this);
+        void OnDisable() => All.Remove(this);
+
+        static Vector3 workAt; static int workFrame = -10;
+        /// <summary>The shift director says each frame which scene the player is working.</summary>
+        public void Worked() { workAt = Center; workFrame = Time.frameCount; }
+        /// <summary>Is this spot at the scene the player is working (the tape, its witnesses and a few steps round them)?</summary>
+        public static bool Working(Vector3 p) { p.y = workAt.y; return Time.frameCount - workFrame <= 1 && (p - workAt).sqrMagnitude < (SceneSetup.TapeRadius + 7f) * (SceneSetup.TapeRadius + 7f); }
+
+        /// <summary>From the middle of a street to the middle of a scene: the tape and the witnesses stay out of the lanes.</summary>
+        public const float OffStreet = 10.6f;
+        /// <summary>The nearest place for a scene that keeps it off the road (the phone, build 5d41976: traffic drove through the
+        /// detective's first scene), with no wall where the evidence and the witnesses go.</summary>
+        public static Vector3 ClearOfTraffic(Vector3 at)
+        {
+            var s = GameSession.Instance; if (s == null || s.streetX == null || s.streetZ == null || s.streetX.Length == 0 || s.streetZ.Length == 0) return at;
+            float Off(float v, float[] lines) { float d = float.MaxValue; foreach (var l in lines) d = Mathf.Min(d, Mathf.Abs(v - l)); return d; }
+            bool Inside(Vector3 q) { float x0 = Mathf.Min(s.streetX), x1 = Mathf.Max(s.streetX), z0 = Mathf.Min(s.streetZ), z1 = Mathf.Max(s.streetZ); return q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1; }
+            Vector3 best = at; float bd = float.MaxValue;
+            for (float dx = -28f; dx <= 28f; dx += 2f)
+                for (float dz = -28f; dz <= 28f; dz += 2f)
+                {
+                    var q = new Vector3(at.x + dx, at.y, at.z + dz); if (!Inside(q) || Off(q.x, s.streetX) < OffStreet || Off(q.z, s.streetZ) < OffStreet) continue;
+                    float cost = dx * dx + dz * dz; if (cost >= bd) continue;
+                    // what stands in the way: walls cost most, a parked car or a tree only a little
+                    int walls = 0; foreach (var h in Physics.OverlapSphere(q + Vector3.up, SceneSetup.TapeRadius - 1f, ~0, QueryTriggerInteraction.Ignore)) {
+                        if (h.GetComponentInParent<StreetEmpire.City.BuildingMarker>() != null) { walls += 3; continue; }
+                        var m = h.GetComponentInParent<StreetEmpire.City.PropMarker>(); if (m != null && m.kind != null && (m.kind.Contains("fence") || m.kind.Contains("wall"))) walls++;
+                    }
+                    cost += walls * 300f; if (cost < bd) { bd = cost; best = q; }
+                }
+            return best;
+        }
+        /// <summary>Move a call to where its scene can stand. Once: after that it is where it belongs.</summary>
+        public static void Settle(Incident inc) { if (inc == null || settled.Contains(inc)) return; settled.Add(inc); var at = ClearOfTraffic(new Vector3(inc.X, 0f, inc.Z)); inc.X = at.x; inc.Z = at.z; if (settled.Count > 32) settled.RemoveAt(0); }
+        static readonly List<Incident> settled = new();
+
         static Material tapeMat, postMat, tentMat;
 
         public static CrimeScene Stage(Incident inc, Transform parent, Func<string, Vector3, Transform> person)

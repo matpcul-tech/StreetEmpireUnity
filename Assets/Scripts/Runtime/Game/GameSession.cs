@@ -97,7 +97,7 @@ namespace StreetEmpire.Game
 
         /// <summary>addHeat(s, p, n): capped at maxHeat, and any new heat resets the calm timer.</summary>
         public void AddHeat(string sourceId) => AddHeat(HeatFor(sourceId));
-        public void AddHeat(float n) { heat = Mathf.Min(police.maxHeat, heat + n); calmT = 0; }
+        public void AddHeat(float n) { if (PlayingShift.Law()) return; heat = Mathf.Min(police.maxHeat, heat + n); calmT = 0; }
         /// <summary>An officer has just hit him: that is no calm. Without this a chase that ran long lost its heat while two
         /// officers stood over him, and they walked off (the police test, Dec 28: both cruisers jammed 40 m out).</summary>
         public void PoliceContact() => calmT = 0f;
@@ -113,6 +113,8 @@ namespace StreetEmpire.Game
             if (player == null) return;
             if (downT > 0) { downT -= dt; if (downT <= 0) Respawn(); return; }
 
+            // an officer on duty is not wanted: no heat of his own, whatever he brought along
+            if (heat > 0f && PlayingShift.Law()) heat = 0f;
             // heat decays when nobody is chasing you
             var d = police.decay; calmT += dt;
             var pp = player.transform.position;
