@@ -73,6 +73,20 @@ namespace StreetEmpire.Tests
             }
         }
 
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheDetectiveAndTheStopSignOnCamera()
+        {
+            yield return Town(); GameClock.FrozenHour = 15f; var spot = Spot(out var here); yield return Live(20); yield return Snap("warm", spot + Vector3.up * 2f, spot + Vector3.forward * 10f + Vector3.up, 50f, 64, 36);
+            var cast = Object.FindFirstObjectByType<RoleCast>(FindObjectsInactive.Include); var she = Object.Instantiate(cast.investigator[1], spot + new Vector3(3f, 0f, 2f), Quaternion.identity); she.SetActive(true); yield return null;
+            foreach (var c in she.GetComponentsInChildren<Behaviour>()) c.enabled = false; var root = she.transform;
+            void Turn(string bone, float deg) { var b = she.GetComponentsInChildren<Transform>().First(x => x.name.EndsWith(bone)); b.Rotate(root.right, deg, Space.World); }
+            Turn("LeftUpLeg", -50f); Turn("LeftLeg", 75f); Turn("RightUpLeg", 25f); Turn("RightLeg", 20f); Turn("LeftArm", 0f); var at = root.position + Vector3.up * 0.75f;
+            yield return Snap("det-back", at + new Vector3(1.1f, 0.4f, -2.3f), at, 50f, 900, 700); yield return Snap("det-front", at + new Vector3(-1.1f, 0.3f, 2.3f), at, 50f, 900, 700);
+            var swat = Object.Instantiate(cast.swat[0], spot + new Vector3(-3f, 0f, 2f), Quaternion.identity); swat.SetActive(true); yield return Live(5); at = swat.transform.position + Vector3.up * 1.1f; yield return Snap("swat-back", at + new Vector3(0.5f, 0.3f, -2f), at, 50f, 700, 700);
+            var sign = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => m.model == "stop-sign").OrderBy(m => (m.transform.position - here).sqrMagnitude).First().transform; at = sign.position + Vector3.up * 2.1f; GameSession.Instance.player.Teleport(sign.position + sign.forward * 8f, 0f); yield return Live(25);
+            yield return Snap("stop-front", at + sign.forward * 3.2f + sign.right * 0.8f, at, 50f, 600, 600); yield return Snap("stop-back", at - sign.forward * 3.2f + sign.right * 0.8f, at, 50f, 600, 600);
+        }
+
         Camera cam;
 
         IEnumerator Town()

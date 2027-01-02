@@ -729,6 +729,7 @@ namespace StreetEmpire.EditorTools
                 // bounds are the posed body only while the mesh is skinned every frame
                 r.updateWhenOffscreen = true;
             }
+            if (LegFix.Cut.ContainsKey(look.prefix)) foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) r.sharedMesh = LegFix.Apply(r, look.prefix);
             if (look.dir == "Peds" && System.Array.IndexOf(ArmFixed, look.prefix) >= 0) foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) r.sharedMesh = ArmFix(r, look.prefix);
             // NPC v3: every file comes at 1.80 m, so each one is brought to its own height here (the women
             // 1.66 and 1.70, the older men 1.72 and 1.76); before, only a file more than a tenth off was rescaled
