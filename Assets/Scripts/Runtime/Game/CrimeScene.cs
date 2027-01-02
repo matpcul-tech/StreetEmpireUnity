@@ -118,14 +118,6 @@ namespace StreetEmpire.Game
             return i;
         }
 
-        /// <summary>New evidence turned up outside the tape (SceneSetup.AddLead). Returns its item.</summary>
-        public int AddLead(int n)
-        {
-            int i = Setup.AddLead(n); Work.Grow(); Array.Resize(ref Items, Setup.Items.Length);
-            var it = Setup.Items[i]; if (Materials()) Items[i] = Tent(Ground(Center + new Vector3(it.Dx, 0f, it.Dz)), i);
-            return i;
-        }
-
         /// <summary>Taken down this many seconds from now: the tape and the people go.</summary>
         public void ClearAfter(float seconds) => clearAt = Time.time + seconds;
 
