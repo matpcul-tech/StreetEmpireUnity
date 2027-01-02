@@ -90,7 +90,8 @@ namespace StreetEmpire.Tests
 
         IEnumerator Snap(string name, Vector3 from, Vector3 to, float fov, int w, int h)
         {
-            int k = w > 1200 ? 2 : 1; var rt = new RenderTexture(w * k, h * k, 24);   // the cover is drawn twice as big and brought down: smooth edges cam.aspect = w / (float)h;
+            int k = w > 1200 ? 2 : 1; var rt = new RenderTexture(w * k, h * k, 24);   // the cover is drawn twice as big and brought down: smooth edges
+            cam.aspect = w / (float)h;
             var snap = cam.gameObject.AddComponent<LastSnap>(); snap.cam = cam; snap.rt = rt; snap.pose = (from, Quaternion.LookRotation(to - from), fov); while (!snap.done) yield return null; Object.Destroy(snap);
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false); if (k > 1) { var small = new RenderTexture(w, h, 0) { filterMode = FilterMode.Bilinear }; rt.filterMode = FilterMode.Bilinear; Graphics.Blit(rt, small); Object.Destroy(rt); rt = small; } var prev = RenderTexture.active; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply(); RenderTexture.active = prev;
             string b64 = System.Convert.ToBase64String(tex.EncodeToJPG(w > 1200 ? 93 : 85)); int parts = (b64.Length + 5999) / 6000; Object.Destroy(tex); Object.Destroy(rt);
