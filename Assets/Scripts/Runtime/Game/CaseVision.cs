@@ -11,7 +11,7 @@ namespace StreetEmpire.Game
     public class CaseVision : MonoBehaviour
     {
         public const float Seconds = 6f;
-        static readonly Color Night = new Color(0.01f, 0.045f, 0.12f, 0.66f), Warm = new Color(1f, 0.56f, 0.1f), Cold = new Color(0.25f, 0.85f, 1f);
+        static readonly Color Night = new Color(0.01f, 0.07f, 0.19f, 0.74f), Warm = new Color(1f, 0.56f, 0.1f), Cold = new Color(0.25f, 0.85f, 1f);
 
         public static CaseVision Instance { get; private set; }
         public static bool On => Instance != null;
