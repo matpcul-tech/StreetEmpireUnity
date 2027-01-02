@@ -25,11 +25,13 @@ namespace StreetEmpire.Game
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
 
-        static Vector3 workAt; static int workFrame = -10;
+        static Vector3 workAt; static int workFrame = -10; static float workRadius;
         /// <summary>The shift director says each frame which scene the player is working.</summary>
-        public void Worked() { workAt = Center; workFrame = Time.frameCount; }
+        public void Worked() => Working(Center, SceneSetup.TapeRadius + 7f);
+        /// <summary>The same for a patient or a wreck: round it USE is for the job.</summary>
+        public static void Working(Vector3 at, float radius) { workAt = at; workRadius = radius; workFrame = Time.frameCount; }
         /// <summary>Is this spot at the scene the player is working (the tape, its witnesses and a few steps round them)?</summary>
-        public static bool Working(Vector3 p) { p.y = workAt.y; return Time.frameCount - workFrame <= 1 && (p - workAt).sqrMagnitude < (SceneSetup.TapeRadius + 7f) * (SceneSetup.TapeRadius + 7f); }
+        public static bool Working(Vector3 p) { p.y = workAt.y; return Time.frameCount - workFrame <= 1 && (p - workAt).sqrMagnitude < workRadius * workRadius; }
 
         /// <summary>From the middle of a street to the middle of a scene: the tape and the witnesses stay out of the lanes.</summary>
         public const float OffStreet = 10.6f;

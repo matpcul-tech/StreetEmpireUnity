@@ -216,7 +216,7 @@ namespace StreetEmpire.Player
             // no car that already drives in reach: take a parked one (ParkedCars swaps it for a car that drives)
             if (best == null) { var parked = ParkedCars.Nearest(transform.position, enterRange * 0.6f); if (parked != null) best = ParkedCars.Take(parked); }
             // nothing free: pull somebody out of the traffic
-            if (best == null) { var theirs = StreetEmpire.Game.Carjack.Nearest(transform.position, enterRange); if (theirs != null && StreetEmpire.Game.PlayingShift.Law()) { StreetEmpire.Game.GameSession.Instance?.Say("You are on duty. Leave people in their cars.", 2f); return false; } if (theirs != null) best = StreetEmpire.Game.Carjack.Take(theirs, transform); }
+            if (best == null) { var theirs = StreetEmpire.Game.Carjack.Nearest(transform.position, enterRange); if (theirs != null && !StreetEmpire.Game.PlayingShift.IsCrew()) { StreetEmpire.Game.GameSession.Instance?.Say("You are on the job. Leave people in their cars.", 2f); return false; } if (theirs != null) best = StreetEmpire.Game.Carjack.Take(theirs, transform); }
             if (best == null) return false;
             best.SeatOnRoad();
             Car = best; Car.hasDriver = true;

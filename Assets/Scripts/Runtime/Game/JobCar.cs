@@ -23,6 +23,9 @@ namespace StreetEmpire.Game
         /// <summary>Somebody's car, there to be taken (traffic). A job's own car is not.</summary>
         public bool jackable;
         public float Speed => v;
+        static Vector3 zone; static int zoneFrame = -10;
+        /// <summary>The player is at work on foot here this frame: traffic waits for him.</summary>
+        public static void WorkZone(Vector3 at) { zone = at; zoneFrame = Time.frameCount; }
         /// <summary>How long it has stood in front of a taped scene (TrafficFlow takes it away once nobody is looking).</summary>
         public float HeldByTape => heldT; float heldT;
         public static readonly System.Collections.Generic.List<JobCar> All = new();
@@ -256,6 +259,8 @@ namespace StreetEmpire.Game
             bool Ahead(Vector3 q, float reach) { var rel = q - at; float f = Vector3.Dot(rel, h); return f > 0.5f && f < reach && Mathf.Abs(Vector3.Dot(rel, right)) < 2.1f; }
             // a taped scene in the road, and a person standing there: it waits as long as it takes, and is never pushed through
             bool tape = false; foreach (var c in CrimeScene.All) { var rel = c.Center - at; float f = Vector3.Dot(rel, h); if (f > 0f && f < SceneSetup.TapeRadius + 8f && Mathf.Abs(Vector3.Dot(rel, right)) < SceneSetup.TapeRadius + 1.2f) { tape = true; break; } }
+            // and somebody working in the road, on a patient or a wreck
+            if (!tape && Time.frameCount - zoneFrame <= 2) { var rel = zone - at; float f = Vector3.Dot(rel, h); tape = f > 0f && f < 12f && Mathf.Abs(Vector3.Dot(rel, right)) < 3.2f; }
             heldT = tape ? heldT + dt : 0f; if (tape) return true;
             if (s.player != null && s.player.enabled && Ahead(s.player.transform.position, 8f)) { waitT = 0f; pushT = 0f; return true; }
             if (pushT > 0f) { pushT -= dt; return false; }
