@@ -87,6 +87,19 @@ namespace StreetEmpire.Tests
             yield return Snap("stop-front", at + sign.forward * 3.2f + sign.right * 0.8f, at, 50f, 600, 600); yield return Snap("stop-back", at - sign.forward * 3.2f + sign.right * 0.8f, at, 50f, 600, 600);
         }
 
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheVideoCarsOnCamera()
+        {
+            yield return Town(); GameClock.FrozenHour = 15f; var here = GameSession.Instance.player.transform.position; var marks = Object.FindObjectsByType<PropMarker>(FindObjectsSortMode.None).Where(m => m.kind == "parked car").ToArray(); bool first = true;
+            foreach (var kind in new[] { "sedan-clean", "coupe", "lowrider", "police", "pickup", "suv", "luxury-sedan", "supercar-gt", "tow-truck", "taxi" })
+            {
+                var m = marks.Where(x => x.model == kind).OrderBy(x => (x.transform.position - here).sqrMagnitude).FirstOrDefault(); if (m == null) { Debug.Log("no " + kind + " parked"); continue; }
+                var box = m.GetComponent<BoxCollider>(); var t = m.transform; var c = t.TransformPoint(box.center); float len = Mathf.Max(box.size.z, box.size.x); Vector3 side = Physics.Raycast(c + Vector3.up + t.right * 1.6f, t.right, 7f) ? -t.right : t.right;
+                GameSession.Instance.player.Teleport(c + side * 12f, 0f); yield return Live(12); if (first) { yield return Snap("warm", c + side * 6f, c, 50f, 64, 36); first = false; }
+                yield return Snap("car-" + kind + "-f", c + t.forward * (len * 0.72f) + side * (len * 0.62f) + Vector3.up * 0.75f, c, 52f, 900, 520); yield return Snap("car-" + kind + "-r", c - t.forward * (len * 0.72f) + side * (len * 0.62f) + Vector3.up * 0.75f, c, 52f, 900, 520);
+            }
+        }
+
         Camera cam;
 
         IEnumerator Town()
