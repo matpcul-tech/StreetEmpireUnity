@@ -77,7 +77,7 @@ namespace StreetEmpire.Game
             {
                 // on his feet: a hand over the table, or straight past it
                 him.Seat = 0f; him.At = new Vector3(-0.16f, 0f, 0.56f); Me.At = new Vector3(-0.28f, 0f, -0.52f); Me.Left = null; him.Lean = v.Step == TalkPeace ? 14f : 0f; him.Nod = 0f; him.Look = v.Step == TalkPeace ? 0f : 24f; him.Left = null;
-                him.Right = v.Step == TalkPeace ? new Vector3(-0.2f, 1.07f, 0.06f) : (Vector3?)null; Me.Lean = 12f; Me.Right = v.Step == TalkPeace ? new Vector3(-0.22f, 1.07f, 0.03f) : new Vector3(0.05f, 0.82f, -0.28f);
+                him.Right = v.Step == TalkPeace ? new Vector3(-0.2f, 1.07f, 0.06f) : (Vector3?)null; Me.Lean = 12f; Me.Right = v.Step == TalkPeace ? new Vector3(-0.22f, 1.07f, 0.11f) : new Vector3(0.05f, 0.82f, -0.28f);
                 Look(new Vector3(1.55f, 1.6f, -1.2f), new Vector3(-0.05f, 1.2f, 0.2f), 50f); return;
             }
             float t = age; him.Lean = 12f; him.Nod = 2f; him.Look = 2f; him.Left = new Vector3(0.14f, 0.82f, 0.3f); him.Right = new Vector3(-0.1f, 0.82f, 0.3f);

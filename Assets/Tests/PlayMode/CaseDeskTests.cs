@@ -87,5 +87,17 @@ namespace StreetEmpire.Tests
             yield return WorkScene(d); until = Time.realtimeSinceStartup + 40f; while (Field(d, "book") != null && Time.realtimeSinceStartup < until) { if (CaseDesk.Showing) Solve(d, CaseTalk.MakeGood); yield return null; }
             Assert.IsNull(Field(d, "book"), "closed the second time"); Assert.AreEqual("", (string)Field(d, "warrant"), "no door for this one");
         }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator LookCloserLightsWhatIsLeftAndEndsByItself()
+        {
+            OnlineArrival.Set("Investigator", "", "Investigator", 150, Vector3.zero); SceneManager.LoadScene("Eastside"); yield return null; yield return null;
+            var s = GameSession.Instance; s.GetComponent<ShiftDirector>().enabled = false; var at = s.player.transform.position; var scene = CrimeScene.Stage(new Incident { Id = 91, Kind = IncidentKind.Robbery, Seed = 12, X = at.x + 4f, Z = at.z }, null, null); yield return null;
+            int things = 0; for (int i = 0; i < scene.Items.Length; i++) if (scene.Setup.Items[i].Type == SceneItemType.Evidence) { Assert.IsNotNull(scene.Items[i].GetComponentInChildren<MeshFilter>(), scene.Setup.Items[i].Name + " lies there"); Assert.IsNull(scene.Items[i].GetComponent<MeshFilter>(), scene.Setup.Items[i].Name + " is a real thing, not the folded card"); things++; }
+            Assert.AreEqual(3, things); int drawn = scene.Items[0].GetComponentsInChildren<MeshRenderer>().Length; scene.Work.Done[1] = true; scene.MarkDone(1); CaseVision.Look(scene); yield return null;
+            Assert.IsTrue(CaseVision.On); Assert.AreEqual(scene.Items.Length - 1, CaseVision.Instance.Lit, "what he has already is not lit"); Assert.Greater(scene.Items[0].GetComponentsInChildren<MeshRenderer>().Length, drawn);
+            float t = 0f; while (CaseVision.On && t < CaseVision.Seconds + 3f) { t += Time.deltaTime; yield return null; }
+            yield return null; Assert.IsFalse(CaseVision.On, "over by itself"); Assert.AreEqual(drawn, scene.Items[0].GetComponentsInChildren<MeshRenderer>().Length, "and the town is as it was"); UnityEngine.Object.Destroy(scene.gameObject);
+        }
     }
 }
