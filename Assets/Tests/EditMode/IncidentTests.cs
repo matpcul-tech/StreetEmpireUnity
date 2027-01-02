@@ -110,18 +110,13 @@ namespace StreetEmpire.Tests
                     Assert.IsTrue(w == 2 || w == 3, "kind " + kind + " witnesses " + w);
                     Assert.IsFalse(string.IsNullOrEmpty(s.VictimLine));
                     Assert.Contains(s.Crew, SceneSetup.Crews);
-                    int agree = 0;
                     foreach (var it in s.Items)
                     {
                         float r = (float)System.Math.Sqrt(it.Dx * it.Dx + it.Dz * it.Dz);
                         if (it.Type == SceneItemType.Evidence) Assert.Less(r, SceneSetup.TapeRadius - 1f, "evidence inside the tape");
-                        else
-                        {
-                            Assert.Greater(r, SceneSetup.TapeRadius, "witnesses outside the tape");
-                            if (it.Line.Contains(s.Crew)) agree++;
-                        }
+                        else Assert.Greater(r, SceneSetup.TapeRadius, "witnesses outside the tape");
+                        Assert.IsFalse(string.IsNullOrEmpty(it.Line), "every clue says something");
                     }
-                    Assert.GreaterOrEqual(agree, 2, "most witnesses name the same crew");
                 }
         }
 

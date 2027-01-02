@@ -161,8 +161,10 @@ namespace StreetEmpire.Sim.Jobs
         public string Name;
         /// <summary>Where it sits, from the middle of the scene, in meters.</summary>
         public float Dx, Dz;
-        /// <summary>What a witness says.</summary>
+        /// <summary>What it says: the find, or a witness's words. The notebook keeps it.</summary>
         public string Line;
+        /// <summary>What it is worth to the case (ClueTag).</summary>
+        public int Tag;
     }
 
     /// <summary>What a scene holds. The same incident always stages the same scene.</summary>
@@ -176,8 +178,20 @@ namespace StreetEmpire.Sim.Jobs
         public int Kind;
         public bool VictimDown;
         public string VictimLine;
-        /// <summary>The crew most witnesses saw.</summary>
+        /// <summary>The crew that did it. Nobody at the scene says so: the clues have to be put together.</summary>
         public string Crew;
+        /// <summary>The three people it could be (indexes into Suspects.All), which of the three did it, and the patrol log of
+        /// their night: where each was, in what shoes, in what car (Fact values).</summary>
+        public int[] People; public int Culprit; public int[,] Night;
+        /// <summary>What a witness noticed about the one who ran, and why it was done.</summary>
+        public int Mark, Motive;
+
+        /// <summary>Does this clue fit this one of the three? A clue that says nothing about the three fits them all.</summary>
+        public bool Fits(int item, int who)
+        {
+            int fact = Items[item].Tag - 1;
+            return fact < 0 || fact > 2 || Night[who, fact] == Night[Culprit, fact];
+        }
         public SceneItem[] Items;
 
         /// <summary>The turf crew id for a crew color the witnesses name (crews.json).</summary>
@@ -209,37 +223,60 @@ namespace StreetEmpire.Sim.Jobs
             var setup = new SceneSetup { Kind = kind };
             setup.VictimDown = kind == IncidentKind.Fight || kind == IncidentKind.Robbery;
             setup.VictimLine = Victim(kind);
-            int truth = (int)(Next() % (uint)Crews.Length);
-            setup.Crew = Crews[truth];
+            // what happened comes first: three people, one of them did it, and every pair of them has one thing in common. The
+            // two things he shares are the two the scene tells, so each clears one of the others and neither names him alone.
+            var people = new[] { 0, 1, 2, 3, 4, 5 };
+            for (int i = 0; i < 3; i++) { int j = i + (int)(Next() % (uint)(6 - i)); int keep = people[i]; people[i] = people[j]; people[j] = keep; }
+            setup.People = new[] { people[0], people[1], people[2] };
+            int him = setup.Culprit = (int)(Next() % 3u), one = (him + 1) % 3, two = (him + 2) % 3;
+            int silent = (int)(Next() % 3u), shareOne = (silent + 1) % 3, shareTwo = (silent + 2) % 3;
+            setup.Night = new int[3, 3];
+            for (int f = 0; f < 3; f++)
+            {
+                int most = (int)(Next() % 3u), odd = (most + 1 + (int)(Next() % 2u)) % 3, alone = f == silent ? him : f == shareOne ? two : one;
+                for (int w = 0; w < 3; w++) setup.Night[w, f] = w == alone ? odd : most;
+            }
+            setup.Crew = Crews[Suspects.All[setup.People[him]].Crew];
+            setup.Mark = (int)(Next() % 3u); setup.Motive = (int)(Next() % (uint)Suspects.Motives.Length);
 
             var items = new List<SceneItem>();
             string[] marks = Evidence(kind);
             float turn = Unit() * 6.2832f;
-            for (int i = 0; i < marks.Length; i++)
+            for (int i = 0; i < 3; i++)
             {
                 float a = turn + i * 2.0944f + (Unit() - 0.5f) * 0.6f;
                 float r = 1.8f + Unit() * 1.6f;
-                items.Add(new SceneItem { Type = SceneItemType.Evidence, Name = marks[i], Dx = r * Cos(a), Dz = r * Sin(a) });
+                int tag = i == 0 && silent != Fact.Place ? ClueTag.Place : i == 1 ? ClueTag.Proof : i == 2 && silent != Fact.Shoes ? ClueTag.Shoes : ClueTag.Nothing;
+                string line = i == 0 ? (tag == ClueTag.Place ? Fact.Traces[setup.Night[him, Fact.Place]] + " on the " + marks[0] + "." : "The " + marks[0] + " is the victim's own. Nothing on it.")
+                    : i == 1 ? Proof(kind)
+                    : tag == ClueTag.Shoes ? "One fresh shoe print: " + Fact.Prints[setup.Night[him, Fact.Shoes]] + "." : "Shoe prints on shoe prints. Half the block walked through here.";
+                items.Add(new SceneItem { Type = SceneItemType.Evidence, Name = marks[i], Dx = r * Cos(a), Dz = r * Sin(a), Tag = tag, Line = line });
             }
             int witnesses = 2 + (int)(Next() % 2u);
             float wturn = Unit() * 6.2832f;
             for (int i = 0; i < witnesses; i++)
             {
-                // the first two saw it right; a third is less sure and names another crew
-                string crew = i < 2 ? Crews[truth] : Crews[(truth + 1 + (int)(Next() % (uint)(Crews.Length - 1))) % Crews.Length];
                 float a = wturn + i * (6.2832f / witnesses);
                 float r = TapeRadius + 1.4f;
-                items.Add(new SceneItem { Type = SceneItemType.Witness, Name = "witness", Dx = r * Cos(a), Dz = r * Sin(a), Line = Line(kind, i, crew) });
-            }
-            // one piece of evidence points at the crew too (a tag, a color), so the call does not rest on witnesses alone
-            if (marks.Length > 0)
-            {
-                var tag = items[0];
-                tag.Line = "Near the " + marks[0] + ": a " + Crews[truth] + " crew tag sprayed on the wall.";
-                items[0] = tag;
+                int tag = i == 0 ? ClueTag.Mark : i == 1 && silent != Fact.Car ? ClueTag.Car : ClueTag.Nothing;
+                string line = i == 0 ? Saw(setup.Mark) : i == 1 ? (tag == ClueTag.Car ? "A " + Fact.Cars[setup.Night[him, Fact.Car]] + " pulled off right after. I didn't see who drove." : "I heard a car pull off. I never saw it.")
+                    : "I only came out for the sirens. Sorry, detective.";
+                items.Add(new SceneItem { Type = SceneItemType.Witness, Name = "witness", Dx = r * Cos(a), Dz = r * Sin(a), Tag = tag, Line = "Witness: \"" + line + "\"" });
             }
             setup.Items = items.ToArray();
             return setup;
+        }
+
+        /// <summary>New evidence, after a try at the case went wrong: a few steps outside the tape, and it says who was there
+        /// plainly enough. Returns its place in Items.</summary>
+        public int AddLead(int n)
+        {
+            var who = Suspects.All[People[Culprit]]; float a = Mark * 2f + n * 2.4f, r = TapeRadius + 4.5f;
+            var list = new List<SceneItem>(Items);
+            list.Add(new SceneItem { Type = SceneItemType.Evidence, Tag = ClueTag.Lead, Dx = r * Cos(a), Dz = r * Sin(a), Name = n % 2 == 0 ? "store camera tape" : "dropped key",
+                Line = n % 2 == 0 ? "The store camera, 9:38. Somebody in " + Crews[who.Crew] + ", running to a " + Fact.Cars[Night[Culprit, Fact.Car]] + "." : "A locker key from the " + Fact.Places[Night[Culprit, Fact.Place]] + ". The tag says " + who.First + "." });
+            Items = list.ToArray();
+            return Items.Length - 1;
         }
 
         static string Victim(int kind)
@@ -258,22 +295,32 @@ namespace StreetEmpire.Sim.Jobs
         {
             switch (kind)
             {
-                case IncidentKind.Fight: return new[] { "dropped phone", "broken bottle", "torn sleeve" };
-                case IncidentKind.Robbery: return new[] { "empty wallet", "dropped cap", "shoe print" };
-                case IncidentKind.StolenCar: return new[] { "broken glass", "dropped glove", "pried lock" };
-                case IncidentKind.Crash: return new[] { "skid marks", "broken headlight", "bumper piece" };
-                default: return new[] { "dropped cap" };
+                case IncidentKind.Fight: return new[] { "torn sleeve", "dropped phone", "shoe print" };
+                case IncidentKind.Robbery: return new[] { "dropped cap", "empty wallet", "shoe print" };
+                case IncidentKind.Crash: return new[] { "bumper piece", "broken headlight", "shoe print" };
+                default: return new[] { "dropped glove", "pried lock", "shoe print" };
             }
         }
 
-        static string Line(int kind, int i, string crew)
+        static string Proof(int kind)
         {
-            if (i >= 2) return "Witness: \"Maybe " + crew + "? I only saw the back of him.\"";
-            if (kind == IncidentKind.Crash)
-                return i == 0 ? "Witness: \"The other car had " + crew + " colors hanging off the mirror.\"" : "Witness: \"Driver in " + crew + " never even slowed down.\"";
-            if (kind == IncidentKind.StolenCar)
-                return i == 0 ? "Witness: \"Kid in " + crew + " was trying doors all night.\"" : "Witness: \"I heard glass, then saw " + crew + " running.\"";
-            return i == 0 ? "Witness: \"" + crew + " colors. He ran for the alley.\"" : "Witness: \"Guy in " + crew + " was yelling at him, then took off.\"";
+            switch (kind)
+            {
+                case IncidentKind.Fight: return "Not the victim's phone. It called out at 9:40, from right here.";
+                case IncidentKind.Robbery: return "One clean thumbprint on the empty wallet. Not the victim's.";
+                case IncidentKind.Crash: return "A corner of a license plate by the broken headlight. Three numbers.";
+                default: return "One clean thumbprint on the pried lock. Not the owner's.";
+            }
+        }
+
+        static string Saw(int mark)
+        {
+            switch (mark)
+            {
+                case 0: return "Whoever it was ran with a limp. Left leg.";
+                case 1: return "Somebody was whistling. Same three notes, over and over.";
+                default: return "I heard coughing all the way down the block.";
+            }
         }
 
         static float Cos(float a) => (float)System.Math.Cos(a);
@@ -287,7 +334,7 @@ namespace StreetEmpire.Sim.Jobs
         public const float HoldWitness = 0.6f;
 
         public readonly SceneSetup Setup;
-        public readonly bool[] Done;
+        public bool[] Done { get; private set; }
         public float Hold;
         int on = -1;
 
@@ -303,6 +350,9 @@ namespace StreetEmpire.Sim.Jobs
         }
 
         public bool Complete => Left == 0;
+
+        /// <summary>The scene got a new piece of evidence (SceneSetup.AddLead).</summary>
+        public void Grow() { var d = Done; System.Array.Resize(ref d, Setup.Items.Length); Done = d; }
 
         /// <summary>The item finished on the last tick that paid, or -1.</summary>
         public int Finished { get; private set; } = -1;
@@ -320,41 +370,6 @@ namespace StreetEmpire.Sim.Jobs
             Done[near] = true;
             Finished = near;
             return JobPay.For(JobVerb.Clue, 1);
-        }
-    }
-
-    /// <summary>A worked scene ends with the detective naming the crew: the crews cycle on the prompt, tap the one the
-    /// evidence and most witnesses point to. Right: the case is closed (a bonus) and the warrant goes out. Wrong: the
-    /// case goes cold, no warrant.</summary>
-    public sealed class Accusation
-    {
-        public const float CycleSeconds = 1.3f;
-        public const int Right = 1, Wrong = 2;
-
-        public readonly int Truth;
-        public float Clock;
-        public bool Done;
-        public bool Good;
-        public int Event { get; private set; }
-
-        public Accusation(string crew)
-        {
-            Truth = System.Array.IndexOf(SceneSetup.Crews, crew);
-            if (Truth < 0) Truth = 0;
-        }
-
-        public int Showing => (int)(Clock / CycleSeconds) % SceneSetup.Crews.Length;
-        public string ShowingName => SceneSetup.Crews[Showing];
-
-        public void Tick(float dt, bool tapped)
-        {
-            Event = -1;
-            if (Done) return;
-            Clock += dt;
-            if (!tapped) return;
-            Done = true;
-            Good = Showing == Truth;
-            Event = Good ? Right : Wrong;
         }
     }
 }

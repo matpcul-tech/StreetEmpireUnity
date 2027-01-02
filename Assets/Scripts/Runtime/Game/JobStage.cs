@@ -31,6 +31,8 @@ namespace StreetEmpire.Game
         public int Set, Key;
         /// <summary>Which work, which step of it, and which choice is up (each set reads them its own way).</summary>
         public int Act, Step, Choice;
+        /// <summary>The interview: how the suspect is holding up (JobStage.Steady and on), and whether it is the detective's turn.</summary>
+        public int Mood; public bool Answered;
         /// <summary>The hold, 0 to 1; how the person is doing, 0 to 1 (below 0: not shown).</summary>
         public float K, Health = -1f;
         public bool Working, Tapped, Beat, Leavable;
@@ -82,6 +84,12 @@ namespace StreetEmpire.Game
         }
 
         /// <summary>Keep the scene up to its end: the shift waits, and a tap on Use after a moment skips the rest.</summary>
+        public static void Hold(float seconds, string line, bool went, int step)
+        {
+            if (Active) Instance.view.Step = Instance.lastStep = step;
+            Hold(seconds, line, went);
+        }
+
         public static void Hold(float seconds, string line, bool went)
         {
             if (!Active) return;
@@ -118,7 +126,7 @@ namespace StreetEmpire.Game
             motor = v.Player; motorWas = motor.enabled; motor.enabled = false;
             var user = motor.GetComponent<VehicleUser>(); car = user != null ? user.Car : null;
             if (car != null) { carWas = car.enabled; car.state.v = 0f; car.enabled = false; }
-            Palette(); plated = outside = rigPics = false; ride = 0; cardSize = new Vector3(0.78f, 0.62f, 0.02f); streetKey = null;
+            Palette(); cuffs = null; talkCut = false; plated = outside = rigPics = false; ride = 0; cardSize = new Vector3(0.78f, 0.62f, 0.02f); streetKey = null;
             switch (v.Set)
             {
                 case StageView.Rig: BuildRig(); break;
@@ -193,7 +201,7 @@ namespace StreetEmpire.Game
         {
             if (set == null) return;
             Me.Pose(set, dt); foreach (var o in Others) o.Pose(set, dt);
-            Props(); ToolProps(); if (view.Set == StageView.Road) RoadProps();
+            Props(); ToolProps(); if (view.Set == StageView.Road) RoadProps(); if (view.Set == StageView.Interview) CuffProps();
             Shoot();
         }
 
@@ -709,17 +717,7 @@ namespace StreetEmpire.Game
             var v = view; var him = Others[0]; bool done = holdT > 0f;
             if (interview)
             {
-                // the detective leans on the table; the board lights the crew he would name if he tapped now
-                Me.Lean = 24f; Me.Nod = 0f; Me.Left = new Vector3(-0.5f, 0.82f, -0.28f); Me.Right = new Vector3(0.0f, 0.82f, -0.28f);
-                him.Lean = 14f; him.Nod = 10f; him.Look = Mathf.Sin(age * 0.7f) * 16f; him.Left = new Vector3(0.14f, 0.82f, 0.3f); him.Right = new Vector3(-0.1f, 0.82f, 0.3f);
-                for (int i = 0; i < 3; i++) { bool lit = i == v.Choice; cardMat[i].SetColor("_EmissionColor", cardMat[i].GetColor("_BaseColor") * (lit ? (plated ? 0.7f : 1.5f) + (done ? 0.8f * Mathf.Sin(age * 12f) : 0f) : 0f)); cards[i].localScale = cardSize * (lit ? 1.12f : 1f); }
-                if (done)
-                {
-                    float slam = Bump(holdAge, 0f, 0.35f); Me.Right = holdAge < 0.6f ? new Vector3(0.05f, 0.82f + 0.3f * (1f - Mathf.Clamp01(holdAge / 0.14f)), -0.1f) : new Vector3(0.0f, 1.22f, -0.12f); if (holdAge < dt * 1.5f) shake = 0.02f; Me.Lean = 24f + 8f * slam;
-                    if (good) { him.Nod = 34f; him.Lean = 26f; him.Look = 0f; } else { him.Lean = -8f; him.Nod = -6f; him.Look = 14f * Mathf.Sin(holdAge * 6f); him.Left = new Vector3(0.24f, 0.98f, 0.52f); him.Right = new Vector3(-0.24f, 0.98f, 0.52f); }
-                }
-                Look(done && !good ? new Vector3(1.1f, 1.5f, -1.15f) : new Vector3(1.55f - Mathf.Min(0.35f, age * 0.03f), 1.62f, -1.75f), new Vector3(-0.08f, 1.22f, 0.75f), 52f);
-                return;
+                PlayTalk(); return;
             }
             // the back room: he counts it across, a stack at a time (it goes by itself; Use skips it)
             const float each = 0.5f; float t = age - 0.5f; int n = Mathf.Clamp(Mathf.FloorToInt(t / each), 0, 6); float u = Mathf.Repeat(t, each) / each; bool dealing = t > 0f && n < 6;
