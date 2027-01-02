@@ -103,14 +103,18 @@ namespace StreetEmpire.Game
         public void MarkDone(int i)
         {
             if (i < 0 || i >= Items.Length || Items[i] == null) return;
-            if (Setup.Items[i].Type == SceneItemType.Evidence) Items[i].gameObject.SetActive(false);
+            if (Setup.Items[i].Type != SceneItemType.Evidence) return;
+            // bagged: it is gone, and the numbered card stays where it was. A print stays too, nobody picks that up
+            var at = Items[i]; bool print = Setup.Items[i].Name == "shoe print"; foreach (Transform c in at) if (!print) c.gameObject.SetActive(false);
+            var card = PropModel.Tool("marker" + Mathf.Clamp(++markers, 1, 8), at, new Vector3(print ? 0.24f : 0f, 0f, 0f)); if (card != null) card.localScale = Vector3.one * 1.3f;
+            if (at.TryGetComponent<MeshRenderer>(out var old) && card != null) old.enabled = false;
         }
 
         /// <summary>New evidence turned up outside the tape (SceneSetup.AddLead). Returns its item.</summary>
         public int AddLead(int n)
         {
             int i = Setup.AddLead(n); Work.Grow(); Array.Resize(ref Items, Setup.Items.Length);
-            var it = Setup.Items[i]; if (Materials()) Items[i] = Tent(Ground(Center + new Vector3(it.Dx, 0f, it.Dz)), i);
+            var it = Setup.Items[i]; if (Materials()) Items[i] = Clue(Ground(Center + new Vector3(it.Dx, 0f, it.Dz)), i);
             return i;
         }
 
@@ -140,7 +144,7 @@ namespace StreetEmpire.Game
             {
                 var it = Setup.Items[i];
                 var at = Ground(Center + new Vector3(it.Dx, 0f, it.Dz));
-                if (it.Type == SceneItemType.Evidence) { Items[i] = Tent(at, i); continue; }
+                if (it.Type == SceneItemType.Evidence) { Items[i] = Clue(at, i); continue; }
                 var who = person != null ? person(looks[witnessN++], at) : null;
                 if (who == null) { var mark = new GameObject("Witness spot"); mark.transform.SetParent(transform, false); mark.transform.position = at; Items[i] = mark.transform; continue; }
                 who.name = "Scene witness";
@@ -201,6 +205,46 @@ namespace StreetEmpire.Game
             }
             Piece("Tape", v, t, tapeMat);
             Piece("Posts", pv, pt, postMat);
+        }
+
+        int markers;
+
+        /// <summary>The thing itself, lying where it was dropped, a little over its real size so a thumb can find it. The folded card
+        /// stands in when there is no model.</summary>
+        Transform Clue(Vector3 at, int i)
+        {
+            var it = Setup.Items[i]; var go = new GameObject("Evidence " + (i + 1)); go.transform.SetParent(transform, false); go.transform.position = at; go.transform.rotation = Quaternion.Euler(0f, Incident.Seed % 360 + i * 47f, 0f);
+            Transform Put(string tool, Vector3 off, float yaw, float size) { var t = PropModel.Tool(tool, go.transform, off, Quaternion.Euler(0f, yaw, 0f)); if (t != null) t.localScale = Vector3.one * size; return t; }
+            if (it.Name == "shoe print")
+            {
+                // one clean print, or everybody's
+                string mine = Print(Setup.Night[Setup.Culprit, Fact.Shoes]);
+                if (it.Tag == ClueTag.Shoes) { if (Put(mine, Vector3.zero, 0f, 1.25f) != null) return go.transform; }
+                else { bool any = false; for (int k = 0; k < 6; k++) any |= Put(Print(k % 3), new Vector3(Mathf.Cos(k * 2.4f) * 0.07f * (k + 1), 0.001f * k, Mathf.Sin(k * 2.4f) * 0.07f * (k + 1)), k * 77f, 1.15f) != null; if (any) return go.transform; }
+            }
+            else if (Put(Tool(it.Name, out float size), Vector3.zero, 0f, size) != null) return go.transform;
+            Destroy(go); return Tent(at, i);
+        }
+
+        public static string Print(int shoes) => shoes == 0 ? "print-boot" : shoes == 1 ? "print-sneaker" : "print-dress";
+
+        static string Tool(string name, out float size)
+        {
+            size = 1.3f;
+            switch (name)
+            {
+                case "dropped glove": return "glove";
+                case "pried lock": size = 1.9f; return "lock";
+                case "empty wallet": size = 1.5f; return "wallet";
+                case "dropped cap": return "cap";
+                case "dropped phone": size = 1.6f; return "phone";
+                case "torn sleeve": return "sleeve";
+                case "bumper piece": return "bumper";
+                case "broken headlight": return "headlight";
+                case "store camera tape": size = 1.5f; return "camtape";
+                case "dropped key": size = 2f; return "lockerkey";
+                default: return "glove";
+            }
         }
 
         Transform Tent(Vector3 at, int i)

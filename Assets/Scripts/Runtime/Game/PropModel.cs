@@ -13,8 +13,9 @@ namespace StreetEmpire.Game
         // the small things (tools/props/tools_kit.py) share one set of pictures a kit
         static readonly string[] Medical = { "splint", "splint-straps", "splint-loose", "wrap", "gauze", "pad", "bvm-mask", "bvm-bag", "glucose", "coldpack", "pillow", "paddle", "monitor", "drip", "torch", "reader", "ticket", "bills", "casefile", "recorder", "charge" };
         static readonly string[] Roadside = { "toolbox", "jack", "lugwrench", "wrench", "lugnut", "rotor", "battery", "radiator", "radcap", "neck", "hose", "charger", "clamp-red", "clamp-black", "jug", "tank", "impact", "jackstand" };
+        static readonly string[] Clues = { "glove", "lock", "wallet", "cap", "phone", "sleeve", "bumper", "headlight", "print-boot", "print-sneaker", "print-dress", "camtape", "lockerkey", "marker1", "marker2", "marker3", "marker4", "marker5", "marker6", "marker7", "marker8" };
         static readonly bool[] warmed = new bool[2];
-        static string Skin(string name) => !name.StartsWith("tool-") ? name : Array.IndexOf(Roadside, name.Substring(5)) >= 0 ? "kit-road" : "kit-ems";
+        static string Skin(string name) => !name.StartsWith("tool-") ? name : Array.IndexOf(Roadside, name.Substring(5)) >= 0 ? "kit-road" : Array.IndexOf(Clues, name.Substring(5)) >= 0 ? "kit-case" : "kit-ems";
 
         /// <summary>Have a whole kit ready: the medical and police things, or the roadside and shop ones.</summary>
         public static void WarmKit(bool road) { if (skins.TryGetValue(road ? "kit-road" : "kit-ems", out var on) && on != null && warmed[road ? 1 : 0]) return; warmed[road ? 1 : 0] = true; foreach (var n in road ? Roadside : Medical) Warm("tool-" + n); }

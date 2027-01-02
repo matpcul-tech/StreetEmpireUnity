@@ -55,10 +55,11 @@ namespace StreetEmpire.Game
             if (n != tabCount || Mathf.Abs(tab.Wide - tabWide) > 1f)
             {
                 tab.Clear(); tabCount = n; tabWide = tab.Wide;
-                var b = tab.Key(tab.Root, "NOTEBOOK  " + n, tabWide * 0.5f - 120f, 84f, 240f, 56f, book != null ? Amber : Paper, () => OpenNotes(book != null));
+                tab.Key(tab.Root, "NOTEBOOK  " + n, tabWide * 0.5f - 232f, 84f, 224f, 56f, book != null ? Amber : Paper, () => OpenNotes(book != null));
+                tab.Key(tab.Root, "LOOK CLOSER", tabWide * 0.5f + 8f, 84f, 224f, 56f, new Color(0.35f, 0.85f, 0.95f), () => CaseVision.Look(scene));
             }
             tab.Taps();
-            var k = Keyboard.current; if (k != null && k.nKey.wasPressedThisFrame) OpenNotes(book != null);
+            var k = Keyboard.current; if (k != null && k.nKey.wasPressedThisFrame) OpenNotes(book != null); if (k != null && k.vKey.wasPressedThisFrame) CaseVision.Look(scene);
         }
         int tabCount = -1; float tabWide;
 

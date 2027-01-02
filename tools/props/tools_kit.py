@@ -2,7 +2,7 @@
 """The tools people hold in the job scenes (Matthew, Dec 30: "they still have generic pieces, a long rectangle hangs in the air above
 the patient"). Every one is modeled here at its real size and all of a kit share one set of pictures, so a scene draws them with one
 material. PropModel.cs reads them (a mesh block each, prop-tool-<name>.bytes; the pictures are prop-kit-<kit>-color/normal/gloss).
-  python3 tools/props/tools_kit.py Assets/Resources [ems|road] [--look picture-prefix]
+  python3 tools/props/tools_kit.py Assets/Resources [ems|road|case] [--look picture-prefix]
 Places are the game's: x right, y up, z ahead, metres."""
 import time, bpy, bmesh, sys, math, struct, os, numpy as np, cv2
 from mathutils import Vector, Matrix
@@ -24,6 +24,8 @@ MATS = {
     'rust': ((.23, .15, .11), .7, .7, 'cast', .7, (.5, .48, .46), .6), 'paper': ((.72, .70, .64), .9, 0, 'grain', .15, None, .15), 'manila': ((.58, .43, .23), .85, 0, 'grain', .2, None, .25), 'tape': ((.42, .40, .33), .6, 0, 'web', .3, None, .3), 'clay': ((.50, .47, .38), .7, 0, 'grain', .4, None, .3),
     'jug': ((.03, .22, .42), .3, 0, 'grain', .1, None, .25), 'milk': ((.66, .68, .66), .3, 0, None, 0, None, .3), 'fins': ((.20, .21, .22), .5, .6, 'fins', 1., None, .5), 'knurl': ((.035, .035, .038), .4, .5, 'knurl', .9, None, .2), 'glass': ((.05, .06, .07), .08, 0, None, 0, None, .1), 'wood': ((.32, .19, .09), .7, 0, 'grain', .3, None, .3),
 }
+MATS.update({'leather': ((.11, .055, .028), .6, 0, 'cast', .5, (.22, .13, .08), .4), 'hide': ((.05, .047, .045), .65, 0, 'cast', .5, (.13, .12, .11), .35), 'denim': ((.085, .13, .23), .92, 0, 'linen', .7, (.25, .32, .42), .3), 'mud': ((.075, .05, .032), .95, 0, 'cast', .9, None, .3),
+    'brass': ((.50, .34, .12), .34, 1, 'brush', .3, (.7, .55, .28), .5), 'cap': ((.055, .075, .14), .9, 0, 'linen', .6, (.14, .17, .26), .25), 'paint': ((.36, .37, .39), .28, .35, 'grain', .1, (.03, .03, .032), .5), 'shard': ((.55, .62, .66), .1, .1, None, 0, None, .1), 'marker': ((.80, .56, .02), .45, 0, 'grain', .12, None, .15)})
 LABEL = {}      # name: picture
 
 def label(name, w, h, draw, bg):
@@ -348,9 +350,82 @@ def road():
     p.lathe((0, .20, 0), 'y', [(-.05, .042), (-.045, .046), (.05, .036), (.056, .032)], 'red', 24); p.box((0, .29, 0), (.034, .20, .022), 'dull', .003); [p.box((.0185, .235 + i * .02, 0), (.006, .010, .02), 'dull', .001, (0, 0, 24)) for i in range(7)]; p.box((0, .388, 0), (.13, .014, .05), 'dull', .004); [p.box((s * .06, .40, 0), (.014, .026, .05), 'dull', .004) for s in (-1, 1)]; p.tube([(.04, .225, 0), (.075, .23, 0), (.12, .20, 0)], .006, 'chrome', 10); out.append(p.done()); return out
 
 # ---------------------------------------------------------------- one set of pictures, and the files
+# ---------------------------------------------------------------- what a detective finds on the ground (Jan 2, 2027: real things, not yellow squares)
+def case():
+    out = []; new = lambda n, res=1.: Prop(n, res); rng = np.random.default_rng(4)
+    # a glove, palm down, the fingers a little curled
+    p = new('glove', 1.3); p.pillow((0, .022, 0), (.105, .044, .125), 'hide', .45, 16, .006, None, .0015, 2)
+    for i, (x, l, a) in enumerate(((-.040, .070, -7), (-.014, .086, -2), (.014, .082, 3), (.039, .064, 9))):
+        t = math.radians(a); q = lambda k, y: (x + math.sin(t) * k, y, .052 + math.cos(t) * k); p.tube([q(0, .024), q(l * .45, .030), q(l * .8, .022), q(l, .013)], .0125, 'hide', 14, 5, lambda v: 1 - .25 * max(0, v - .8) / .2)
+    p.tube([(.045, .022, -.02), (.068, .024, .008), (.078, .018, .036), (.080, .014, .052)], .0135, 'hide', 14, 5, lambda v: 1 - .25 * max(0, v - .8) / .2)
+    p.lathe((0, .021, -.095), 'z', [(-.018, .040), (-.016, .0445), (.016, .0445), (.036, .043)], 'nylon', 28, (1, .44)); p.box((0, .0415, -.088), (.052, .005, .024), 'web', .002); out.append(p.done())
+    # a padlock forced open: the shackle bent out of its hole
+    p = new('lock', 1.2); p.box((0, .014, 0), (.062, .028, .05), 'brass', .005); p.box((0, .014, 0), (.0635, .020, .044), 'dull', .003); p.can((0, .0285, -.004), 'y', .0085, .002, 'dull', .0004); p.box((0, .0298, -.004), (.0018, .001, .010), 'black', .0002)
+    p.tube([(-.021, .014, .02), (-.021, .014, .046), (-.012, .016, .066), (.010, .020, .070), (.030, .027, .058), (.037, .031, .036)], .0052, 'chrome', 14, 7); [p.box((x, .0285, z), (.022, .0008, .0016), 'chrome', .0003, (0, a, 0)) for x, z, a in ((.014, .012, 38), (-.016, .016, -24), (.018, -.016, 62))]; out.append(p.done())
+    # a wallet, open and empty
+    p = new('wallet', 1.2)
+    for sx in (-1, 1):
+        p.box((sx * .052, .0075 + (.004 if sx > 0 else 0), 0), (.100, .008, .088), 'leather', .0035, (0, 0, 6 if sx > 0 else 0)); [p.box((sx * .054, .0125 + k * .0012 + (.0045 if sx > 0 else 0), -.012 - k * .010), (.086, .0016, .058 - k * .012), 'leather', .0006, (0, 0, 6 if sx > 0 else 0)) for k in range(3)]
+    p.box((0, .006, 0), (.016, .006, .088), 'leather', .0025); p.box((-.050, .017, .006), (.084, .0008, .050), 'paper', .0002, (0, 9, 0)); out.append(p.done())
+    # a cap on its side of the street
+    p = new('cap', 1.2); R = .088
+    p.grid(lambda u, v: ((lambda a, e: (math.cos(a) * math.cos(e) * R * (1 - .02 * abs(math.sin(a * 3))), .004 + math.sin(e) * .098, math.sin(a) * math.cos(e) * R * 1.12))(u * 2 * pi, v * pi / 2 * .995)), 36, 14, 'cap', wrapu=True); p.can((0, .102, 0), 'y', .007, .006, 'cap', .002)
+    for top in (1, 0): p.grid(lambda u, v, top=top: ((lambda a, k: (math.sin(a) * (R * .97 + k * .012), .010 - .018 * (math.sin(a) ** 2) * .5 + .006 * k + (.0022 if top else -.0022) + .006, math.cos(a) * R * 1.08 + k * .066 * math.cos(a * .95)))((u - .5) * 2.3, v)), 20, 6, 'cap', flip=not top)
+    p.grid(lambda u, v: ((lambda a: (math.sin(a) * (R * .97 + .012), .022 - .009 * (math.sin(a) ** 2) + (.0022 if v > .5 else -.0022), math.cos(a) * R * 1.08 + .066 * math.cos(a * .95)))((u - .5) * 2.3)), 20, 1, 'cap')
+    for k in range(3): a = k * pi / 3; p.tube([(math.cos(a) * math.cos(e) * R * 1.005, .004 + math.sin(e) * .0990, math.sin(a) * math.cos(e) * R * 1.125) for e in np.linspace(.02, pi - .02, 13)], .0011, 'web', 6, 2)
+    out.append(p.done())
+    # a phone face up, somebody calling
+    label('screen', 300, 620, lambda d, f: (d.rectangle([0, 0, 300, 620], fill=(12, 20, 34)), d.ellipse([95, 110, 205, 220], fill=(64, 92, 130)), d.ellipse([125, 130, 175, 180], fill=(190, 205, 222)), d.pieslice([112, 176, 188, 250], 180, 360, fill=(190, 205, 222)), d.text((150, 270), 'MISSED CALL', font=f(30), fill=(236, 240, 246), anchor='mm'), d.text((150, 50), '9:40', font=f(50), fill=(236, 240, 246), anchor='mm'), d.ellipse([50, 470, 120, 540], fill=(200, 50, 44)), d.ellipse([180, 470, 250, 540], fill=(50, 170, 90))), (12, 20, 34))
+    p = new('phone', 1.4); p.box((0, .0048, 0), (.076, .009, .156), 'black', .0042, None, 3); p.print('screen', (-.0345, .0096, -.0735), (.069, 0, 0), (0, 0, .147)); p.box((.0385, .0052, .03), (.0012, .003, .022), 'dull', .0004)
+    for a in ((.012, .030, .034, .060), (.012, .030, -.006, .056), (.012, .030, .030, .018)): p.tube([(a[0], .0099, a[1]), ((a[0] + a[2]) / 2 + .003, .0099, (a[1] + a[3]) / 2), (a[2], .0099, a[3])], .0003, 'white', 5, 2)
+    out.append(p.done())
+    # a sleeve torn off at the shoulder
+    p = new('sleeve', 1.2)
+    def cloth(u, v): a = u * 2 * pi; w = .062 + .022 * v; rip = (.016 * math.sin(a * 5 + 1) + .010 * math.sin(a * 11)) * max(0, v - .86) / .14; return (math.cos(a) * w * (1 + .05 * math.sin(v * 19 + a)) + .02 * math.sin(v * 3.2), .003 + (.5 + .5 * math.sin(a)) * (.030 + .012 * math.sin(v * 15 + 1) + .008 * math.sin(v * 31 + a * 2)), (v - .5) * .36 + rip)
+    p.grid(cloth, 40, 44, 'denim', wrapu=True); p.grid(lambda u, v: tuple(np.array(cloth(u, v)) * (1, 1, 1) + (0, .0012 - .0024 * (.5 + .5 * math.sin(u * 2 * pi)), .0)), 40, 44, 'denim', wrapu=True, flip=True)
+    p.lathe((.0, .018, -.176), 'z', [(-.014, .060), (-.012, .064), (.014, .064), (.016, .061)], 'denim', 32, (1, .30), close=False); [p.can((.062 + .0, .020, -.176), 'x', .006, .004, 'brass', .001)]; out.append(p.done(False))
+    # a corner off a bumper, the paint cracked at the break
+    p = new('bumper', 1.2)
+    for k, (m, dy) in enumerate((('paint', 0), ('black', -.005))): p.grid(lambda u, v, dy=dy: ((lambda a, b: (math.sin(a) * (.30 + .02 * b) - .05, .010 + dy + .085 * math.sin(b * 1.45) + .004 * math.sin(a * 23) * (u > .93 or u < .07), .20 - math.cos(a) * .22 + b * .12 + .012 * math.sin(a * 17) * (v > .9)))((u - .4) * 1.5, v)), 36, 14, m, flip=bool(k))
+    p.box((-.02, .030, .030), (.12, .016, .014), 'black', .003, (0, -8, 0)); p.tube([(.10, .02, .05), (.13, .012, .10), (.12, .006, .15)], .0035, 'black', 8); out.append(p.done(False))
+    # what is left of a headlight, and the corner of a plate
+    label('plate', 260, 200, lambda d, f: (d.rectangle([0, 0, 260, 26], fill=(40, 72, 140)), d.text((18, 46), '7K4', font=f(104), fill=(28, 44, 92))), (226, 228, 224))
+    p = new('headlight', 1.2); p.grid(lambda u, v: ((lambda a, e: (math.cos(a) * math.sin(e) * .085, .060 - math.cos(e) * .056, math.sin(a) * math.sin(e) * .065))(u * 2 * pi * .72, .12 + v * 1.35)), 30, 10, 'chrome'); p.grid(lambda u, v: ((lambda a, e: (math.cos(a) * math.sin(e) * .088, .060 - math.cos(e) * .059, math.sin(a) * math.sin(e) * .068))(u * 2 * pi * .72, .12 + v * 1.35)), 30, 10, 'black', flip=True); p.can((0, .024, 0), 'y', .010, .026, 'shard')
+    for i in range(16):
+        a, d_, q = rng.uniform(0, 6.3), rng.uniform(.08, .17), rng.uniform(.012, .032); p.box((math.cos(a) * d_, .004, math.sin(a) * d_ * .8), (q, .0035, q * rng.uniform(.5, 1)), 'shard', .0008, (rng.uniform(-9, 9), rng.uniform(0, 180), rng.uniform(-9, 9)))
+    p.box((-.13, .006, .06), (.104, .0022, .080), 'white', .0008, (0, 0, 4)); p.print('plate', (-.181, .0036, .021), (.1018, .0071, 0), (0, 0, .078)); out.append(p.done(False))
+    # a shoe print in mud: three soles
+    def sole(k): w = .046 - .012 * math.exp(-((k - .42) / .13) ** 2) - .004 * (k > .8); return w * math.sqrt(max(0, 1 - abs(k * 2 - 1) ** 5)), .006 * math.sin(k * 3)
+    for nm, step, gap in (('print-boot', .034, .30), ('print-sneaker', .017, .16), ('print-dress', .0, .0)):
+        p = new(nm, 1.2); L_ = .30
+        if step:
+            n = int(L_ / step)
+            for i in range(n):
+                k = (i + .5) / n; w, c = sole(k)
+                if w < .008 or (nm == 'print-boot' and .36 < k < .46): continue
+                cells = 2 if nm == 'print-boot' else 1
+                for j in range(cells): p.box((c + (j - (cells - 1) / 2) * w, .002, (k - .5) * L_), (2 * w / cells * .86, .005, step * (1 - gap)), 'mud', .0012, (0, (16 if j else -16) if cells > 1 else 10 * math.sin(i * 1.3), 0))
+        else:
+            for k0, k1 in ((0.005, .30), (.42, .995)): p.grid(lambda u, v, k0=k0, k1=k1: ((lambda k: (sole(k)[1] + (u * 2 - 1) * max(.004, sole(k)[0]) * .86 * (1 if k0 > .1 else .82), .0035, (k - .5) * L_))(k0 + (k1 - k0) * v)), 10, 18, 'mud')
+        for i in range(9): a = rng.uniform(0, 6.3); p.pillow((math.cos(a) * rng.uniform(.04, .07), .002, math.sin(a) * rng.uniform(.08, .17)), (.012, .004, .014), 'mud', .5, 4)
+        out.append(p.done(False))
+    # the store camera's tape, and a locker key on its tag
+    label('cam', 320, 120, lambda d, f: (d.text((16, 14), 'CAMERA 2', font=f(40), fill=(30, 30, 34)), d.text((16, 66), '9:30 - 10:00', font=f(32, False), fill=(60, 60, 66))), (232, 229, 216))
+    p = new('camtape', 1.2); p.box((0, .0125, 0), (.187, .025, .103), 'black', .003); p.print('cam', (-.06, .0254, .008), (.12, 0, 0), (0, 0, .036)); [p.can((x, .0252, -.022), 'y', .0165, .0012, 'glass', .0003) for x in (-.045, .045)]; [p.can((x, .0256, -.022), 'y', .009, .0012, 'white', .0003, 12) for x in (-.045, .045)]; out.append(p.done(False))
+    label('tag', 200, 120, lambda d, f: d.text((100, 60), 'No. 27', font=f(48), fill=(250, 248, 240), anchor='mm'), (176, 60, 22))
+    p = new('lockerkey', 1.2); p.can((0, .0035, 0), 'y', .0135, .0028, 'brass', .0008); p.box((0, .0035, .030), (.0085, .0026, .038), 'brass', .0008); [p.box((.0052, .0035, z), (.005, .0024, .0038), 'brass', .0006) for z in (.026, .034, .042)]; p.tube([(math.cos(a) * .014, .0035 + .003 * math.sin(a), -.018 + math.sin(a) * .014) for a in np.linspace(0, 2 * pi, 13)], .0009, 'chrome', 6, 2)
+    p.box((.012, .004, -.060), (.062, .0045, .040), 'red', .002, (0, 12, 0)); p.print('tag', (-.0135, .00655, -.0715), (.0555, 0, -.0118), (.0066, 0, .0313)); out.append(p.done(False))
+    # the small folded card that stays where something was found
+    for k in range(1, 9):
+        label('n%d' % k, 160, 200, lambda d, f, k=k: d.text((80, 100), str(k), font=f(150), fill=(20, 20, 22), anchor='mm'), (214, 168, 20)); p = new('marker%d' % k, .8); q = math.degrees(math.atan2(.045, .13))
+        for s_ in (-1, 1): p.box((0, .064, s_ * .0235), (.105, .138, .003), 'marker', .001, (s_ * q * -1, 0, 0))
+        for s_ in (-1, 1): p.print('n%d' % k, (-.043 * -s_ if s_ > 0 else -.043, .008, s_ * .0465), ((.086 if s_ < 0 else -.086), 0, 0), (0, .112, s_ * -.0385))
+        out.append(p.done(False))
+    return out
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.use_denoising = False; w = bpy.data.worlds.new('w'); sc.world = w
-    obs = ems() if KIT == 'ems' else road(); at = {}; tot = 0
+    obs = {'ems': ems, 'road': road, 'case': case}[KIT](); at = {}; tot = 0
     for i, o in enumerate(obs):   # apart, so no tool darkens another
         at[o.name] = B(((i % 8) * 3., 0, (i // 8) * 3.)); o.location = at[o.name]; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; me = o.data; sheet = me.uv_layers.new(name='sheet'); me.uv_layers.active = sheet
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=0, area_weight=.2, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
