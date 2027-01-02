@@ -364,7 +364,7 @@ namespace StreetEmpire.Game
             if (desk.Mode == CaseDesk.Shut) { talkKey++; desk.OpenTalk(); }
             ShiftBoard.Prompt = "Detective: the interview. Take your time.";
             var body = TurfWar.Instance != null ? TurfWar.Instance.Wearing(crewId, card.Look) : null;
-            Stage(new StageView { Set = StageView.Interview, Key = talkKey, Choice = card.Crew, Mood = desk.Mood, Answered = desk.Replying }, body != null ? body.transform : Look(SuspectLooks[0]));
+            Stage(new StageView { Set = StageView.Interview, Key = talkKey, Choice = card.Crew, Mood = desk.Mood, Close = desk.OnFace }, body != null ? body.transform : Look(SuspectLooks[0]));
             if (!desk.Done) return;
             desk.Close();
             bool again = book.Settle(); string crew = SceneSetup.Crews[card.Crew];

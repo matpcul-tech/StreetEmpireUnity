@@ -31,8 +31,8 @@ namespace StreetEmpire.Game
         public int Set, Key;
         /// <summary>Which work, which step of it, and which choice is up (each set reads them its own way).</summary>
         public int Act, Step, Choice;
-        /// <summary>The interview: how the suspect is holding up (JobStage.Steady and on), and whether it is the detective's turn.</summary>
-        public int Mood; public bool Answered;
+        /// <summary>The interview: how the suspect is holding up (JobStage.Steady and on), and whether the camera is in on that face.</summary>
+        public int Mood; public bool Close;
         /// <summary>The hold, 0 to 1; how the person is doing, 0 to 1 (below 0: not shown).</summary>
         public float K, Health = -1f;
         public bool Working, Tapped, Beat, Leavable;

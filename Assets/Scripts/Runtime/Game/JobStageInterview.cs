@@ -65,8 +65,8 @@ namespace StreetEmpire.Game
         public const int TalkCuffs = 1, TalkPeace = 2, TalkWalk = 3;
         Transform[] cuffs; bool talkCut;
 
-        /// <summary>The interview as it runs: the camera is over the detective's shoulder, on the suspect's face, while there is something to read
-        /// in it, and off to the side when the detective has spoken. Then the end of it.</summary>
+        /// <summary>The interview as it runs: the two of them over the table, then in on the suspect's face while there is
+        /// something to read in it, and out again when the detective has spoken. Then the end of it.</summary>
         void PlayTalk()
         {
             var v = view; var him = Others[0]; bool done = holdT > 0f; Hud(false);
@@ -80,17 +80,17 @@ namespace StreetEmpire.Game
                 him.Right = v.Step == TalkPeace ? new Vector3(-0.2f, 1.07f, 0.06f) : (Vector3?)null; Me.Lean = 12f; Me.Right = v.Step == TalkPeace ? new Vector3(-0.22f, 1.07f, 0.03f) : new Vector3(0.05f, 0.82f, -0.28f);
                 Look(new Vector3(1.55f, 1.6f, -1.2f), new Vector3(-0.05f, 1.2f, 0.2f), 50f); return;
             }
-            float t = age; him.Lean = 12f; him.Nod = 2f; him.Look = 9f; him.Left = new Vector3(0.14f, 0.82f, 0.3f); him.Right = new Vector3(-0.1f, 0.82f, 0.3f);
+            float t = age; him.Lean = 12f; him.Nod = 2f; him.Look = 2f; him.Left = new Vector3(0.14f, 0.82f, 0.3f); him.Right = new Vector3(-0.1f, 0.82f, 0.3f);
             if (v.Mood == Uneasy)
             {
                 // away from you, back for a moment, away again; the hands do not sit still
-                float away = Mathf.Repeat(t, 4.6f) < 4f ? 1f : 0.15f; him.Look = -38f * away; him.Nod = 12f * away; float rub = Mathf.Sin(t * 5.5f) * 0.035f;
+                float away = Mathf.Repeat(t, 4.6f) < 4f ? 1f : 0.15f; him.Look = 40f * away; him.Nod = 12f * away; float rub = Mathf.Sin(t * 5.5f) * 0.035f;
                 him.Left = new Vector3(0.05f + rub, 0.85f, 0.28f); him.Right = new Vector3(-0.03f - rub, 0.83f, 0.3f);
             }
             else if (v.Mood == Caught) { him.Nod = 34f; him.Lean = 24f; him.Look = -4f; him.Left = new Vector3(0.1f, 0.82f, 0.24f); him.Right = new Vector3(-0.1f, 0.82f, 0.24f); }
             else if (v.Mood == Cocky) { him.Lean = -8f; him.Nod = -4f; him.Look = 8f; him.Left = new Vector3(0.26f, 0.84f, 0.42f); him.Right = new Vector3(-0.26f, 0.84f, 0.42f); }
-            if (v.Answered) { Me.Lean = 26f; Me.Right = new Vector3(0.08f, 0.82f, -0.05f); Look(new Vector3(1.5f, 1.55f, -1.55f), new Vector3(-0.02f, 1.02f, 0.5f), 48f); }
-            else Look(new Vector3(0.34f, 1.56f, -1.75f), new Vector3(0.0f, 1.0f, 0.72f), 38f);
+            if (!v.Close) { Me.Lean = 24f; Me.Right = new Vector3(0.08f, 0.82f, -0.05f); Look(new Vector3(1.5f, 1.55f, -1.55f), new Vector3(-0.02f, 1.02f, 0.5f), 48f); }
+            else Look(new Vector3(0.06f, 1.36f, -0.66f), new Vector3(0.02f, 1.0f, 0.72f), 44f);
         }
 
         /// <summary>Up, turned to the wall, both hands behind, and the cuffs go on.</summary>

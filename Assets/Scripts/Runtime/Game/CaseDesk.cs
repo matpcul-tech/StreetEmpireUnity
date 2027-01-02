@@ -97,6 +97,9 @@ namespace StreetEmpire.Game
         string last = ""; static bool taught;
         void Said() { last = book.Talk.Reply; Replying = true; Go(Talk); }
 
+        /// <summary>The camera goes in on the face a moment after something is said.</summary>
+        public bool OnFace => !Replying && (Mode == Pick || Mode == Talk && age > 0.8f);
+
         /// <summary>For the room: how the suspect is holding up (JobStage reads it into the pose).</summary>
         public int Mood
         {

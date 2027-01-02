@@ -44,7 +44,7 @@ namespace StreetEmpire.Tests
 
         static IEnumerator Run(CaseDesk desk, CaseTalk t, int key, float seconds)
         {
-            var who = TurfWar.Instance.Wearing(StreetEmpire.Sim.Jobs.SceneSetup.TurfId(StreetEmpire.Sim.Jobs.SceneSetup.Crews[t.Card.Crew]), t.Card.Look); hold = () => JobStage.Show(new StageView { Set = StageView.Interview, Key = key, Choice = t.Card.Crew, Mood = desk != null ? desk.Mood : 0, Answered = desk != null && desk.Replying, Player = GameSession.Instance.player, Others = new[] { who.transform } });
+            var who = TurfWar.Instance.Wearing(StreetEmpire.Sim.Jobs.SceneSetup.TurfId(StreetEmpire.Sim.Jobs.SceneSetup.Crews[t.Card.Crew]), t.Card.Look); hold = () => JobStage.Show(new StageView { Set = StageView.Interview, Key = key, Choice = t.Card.Crew, Mood = desk != null ? desk.Mood : 0, Close = desk != null && desk.OnFace, Player = GameSession.Instance.player, Others = new[] { who.transform } });
             for (float a = 0f; a < seconds; a += Time.deltaTime) { hold(); yield return null; }
         }
         static System.Action hold;
