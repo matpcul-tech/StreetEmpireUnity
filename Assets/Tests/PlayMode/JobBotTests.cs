@@ -75,11 +75,11 @@ namespace StreetEmpire.Tests
 
                     // getting in and out is a tap of its own, once the button is up
                     bool inCar = user.Car != null, outNow = inCar && (p.Contains("Get out") || p.Contains("get out")), inNow = !inCar && ShiftBoard.HasJob && ShiftBoard.Label is "RIG" or "TOW TRUCK" or "BUS" or "CAB" or "BOOST" && !inCar;
-                    var ask = JobStage.Active || !(outNow || inNow) ? Asks(p, d) : null;
+                    bool shop = (bool)Field(d, "chopInside"); var ask = shop ? true : JobStage.Active || !(outNow || inNow) ? Asks(p, d) : null;
                     if (ask == true) { if (down && held > 3.5f) Button(false); else if (!down && held > 0.12f) Button(true); }
                     else if (ask == false) { if (down && held > 0.08f) Button(false); else if (!down && held > 0.1f) Button(true); }
                     else if (down) { if (held > 0.06f) Button(false); }
-                    if (JobStage.Active || !ShiftBoard.HasJob || t - moved < 0.6f) continue;
+                    if (shop || JobStage.Active || !ShiftBoard.HasJob || t - moved < 0.6f) continue;
 
                     var at = s.player.transform.position; if (inCar) at = user.Car.transform.position; var to = ShiftBoard.Point - at; to.y = 0f;
                     if (outNow && to.magnitude < 9f) { user.Car.state.v = 0f; if (!down && held > 0.2f) { Button(true); moved = t; } continue; }
