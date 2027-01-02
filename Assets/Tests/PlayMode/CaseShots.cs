@@ -57,7 +57,7 @@ namespace StreetEmpire.Tests
             typeof(BadgeShots).GetMethod("Log", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { name, rt }); Object.Destroy(rt);
         }
 
-        [DefaultExecutionOrder(6000)]
+        [DefaultExecutionOrder(9000)]
         sealed class LateShot : MonoBehaviour
         {
             public Camera cam; public RenderTexture rt; public bool done; public Canvas card;
@@ -65,7 +65,7 @@ namespace StreetEmpire.Tests
             {
                 if (done) return;
                 cam.targetTexture = rt;
-                if (card != null) { card.renderMode = RenderMode.ScreenSpaceCamera; card.worldCamera = cam; card.planeDistance = cam.nearClipPlane + 0.05f; Canvas.ForceUpdateCanvases(); }
+                if (card != null) { card.renderMode = RenderMode.ScreenSpaceCamera; card.worldCamera = cam; card.planeDistance = cam.nearClipPlane + 0.05f; Canvas.ForceUpdateCanvases(); var size = card.GetComponent<UnityEngine.UI.CanvasScaler>(); size.scaleFactor = H / CardCanvas.Tall; size.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ConstantPixelSize; Canvas.ForceUpdateCanvases(); if (CaseDesk.Showing) typeof(CaseDesk).GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(CaseDesk.Instance, null); Canvas.ForceUpdateCanvases(); }
                 cam.Render(); if (card != null) card.renderMode = RenderMode.ScreenSpaceOverlay; cam.targetTexture = null; done = true;
             }
         }
